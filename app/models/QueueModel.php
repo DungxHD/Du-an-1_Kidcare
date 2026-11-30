@@ -1,0 +1,245 @@
+<?php
+/**
+ * QueueModel - Hàng đợi tiếp đón tại phòng khám trên SQL PDO.
+ */
+class QueueModel
+{
+    private static function formatRow(array $r): array
+    {
+        $st = match ($r['trang_thai'] ?? 'waiting') {
+            'completed' => 'done',
+            'in-progress' => 'in-progress',
+            'cancelled' => 'cancelled',
+            default => 'waiting',
+        };
+        $stText = match ($st) {
+            'in-progress' => 'Đang khám',
+            'done' => 'Đã khám xong',
+            'cancelled' => 'Đã hủy',
+            default => 'Chờ khám',
+        };
+        return [
+            'id' => (int)$r['ma_hang_doi_id'],
+            'stt' => (int)$r['ma_hang_doi_id'],
+            'number' => $r['so_thu_tu'],
+            'date' => $r['ngay_hang_doi'],
+            'patient_id' => (int)$r['ma_benh_nhi_id'],
+            'patient_name' => $r['ho_va_ten_cua_be'],
+            'age' => ClinicService::calcAge($r['ngay_thang_nam_sinh']),
+            'parent_name' => $r['ho_ten_nguoi_giam_ho'],
+            'phone' => $r['so_dien_thoai_tra_cuu'],
+            'room' => $r['room_code'] ?? 'PK101',
+            'room_name' => $r['ten_buong_kham'] ?? 'Phòng khám 01',
+            'doctor' => $r['doctor_name'] ?? 'Bác sĩ Nhi khoa',
+            'status' => $st,
+            'status_text' => $stText,
+            'confirmed' => !empty($r['da_xac_nhan']),
+            'type' => $r['loai_tiep_nhan'] ?: 'Khách vãng lai',
+            'time' => substr((string)$r['gio_tiep_nhan'], 0, 5),
+            'wait_time' => '10 phút',
+            'priority' => !empty($r['muc_do_uu_tien']),
+            'priority_reason' => $r['ly_do_uu_tien'] ?? null,
+        ];
+    }
+
+    public static function all(array $filters = []): array
+    {
+        $rows = Database::fetchAll(
+            "SELECT h.*, b.ho_va_ten_cua_be, b.ngay_thang_nam_sinh, b.ho_ten_nguoi_giam_ho, b.so_dien_thoai_tra_cuu,
+                    u.ho_va_ten AS doctor_name, pk.ma_dinh_danh_buong AS room_code, pk.ten_buong_kham
+             FROM hang_doi_kham_benh h
+             JOIN ho_so_benh_nhi b ON b.ma_benh_nhi_id = h.ma_benh_nhi_id
+             LEFT JOIN ho_so_bac_si bs ON bs.ma_bac_si_id = h.ma_bac_si_id
+             LEFT JOIN nguoi_dung u ON u.ma_nguoi_dung_id = bs.ma_nguoi_dung_id
+             LEFT JOIN buong_kham pk ON pk.ma_buong_kham_id = h.ma_buong_kham_id
+             ORDER BY h.muc_do_uu_tien DESC, h.ma_hang_doi_id ASC"
+        );
+        $list = array_map([self::class, 'formatRow'], $rows);
+        if (isset($filters['status'])) {
+            $list = array_values(array_filter($list, fn($r) => $r['status'] === $filters['status']));
+        }
+        if (isset($filters['room'])) {
+            $list = array_values(array_filter($list, fn($r) => $r['room'] === $filters['room'] || $r['room_name'] === $filters['room']));
+        }
+        return $list;
+    }
+
+    public static function find($number): ?array
+    {
+        $row = Database::fetchOne(
+            "SELECT h.*, b.ho_va_ten_cua_be, b.ngay_thang_nam_sinh, b.ho_ten_nguoi_giam_ho, b.so_dien_thoai_tra_cuu,
+                    u.ho_va_ten AS doctor_name, pk.ma_dinh_danh_buong AS room_code, pk.ten_buong_kham
+             FROM hang_doi_kham_benh h
+             JOIN ho_so_benh_nhi b ON b.ma_benh_nhi_id = h.ma_benh_nhi_id
+             LEFT JOIN ho_so_bac_si bs ON bs.ma_bac_si_id = h.ma_bac_si_id
+             LEFT JOIN nguoi_dung u ON u.ma_nguoi_dung_id = bs.ma_nguoi_dung_id
+             LEFT JOIN buong_kham pk ON pk.ma_buong_kham_id = h.ma_buong_kham_id
+             WHERE h.so_thu_tu = ? LIMIT 1",
+            [trim((string)$number)]
+        );
+        return $row ? self::formatRow($row) : null;
+    }
+
+    public static function nextDailyNumber(): string
+    {
+        $today = date('Y-m-d');
+        $cnt = (int)Database::fetchValue("SELECT COUNT(*) FROM hang_doi_kham_benh WHERE ngay_hang_doi = ?", [$today]);
+        $num = $cnt + 1;
+        $code = 'STT-' . sprintf('%02d', $num);
+        while (Database::fetchValue("SELECT COUNT(*) FROM hang_doi_kham_benh WHERE so_thu_tu = ?", [$code]) > 0) {
+            $num++;
+            $code = 'STT-' . sprintf('%02d', $num);
+        }
+        return $code;
+    }
+
+    public static function checkIn(array $data): array
+    {
+        if (empty($data['patient_name']) || empty($data['phone'])) {
+            return ['error' => 'Vui lòng nhập Họ tên bé và Số điện thoại để tiếp nhận.'];
+        }
+        $type = $data['type'] ?? 'Khách vãng lai';
+        $dailyNum = self::nextDailyNumber();
+        $docProf = ClinicService::resolveDoctorProfile($data['doctor'] ?? '');
+        $roomCode = trim((string)($data['room'] ?? '')) ?: $docProf['room'];
+        $roomId = ClinicService::getRoomIdByLabel($roomCode);
+
+        $case = ClinicService::ensureClinicalCaseForVisit([
+            'patient_id' => $data['patient_id'] ?? null,
+            'patient_name' => $data['patient_name'],
+            'phone' => $data['phone'],
+            'parent_name' => $data['parent_name'] ?? '',
+            'doctor' => $docProf['name'],
+            'room' => $roomCode,
+        ]);
+        $pid = (int)($case['patient_id'] ?? 1);
+        $emrId = $case['emr_id'] ?? null;
+
+        Database::insert(
+            "INSERT INTO hang_doi_kham_benh (so_thu_tu, ma_benh_nhi_id, ma_benh_an_id, ma_bac_si_id, ma_buong_kham_id, loai_tiep_nhan, gio_tiep_nhan, muc_do_uu_tien, ly_do_uu_tien, da_xac_nhan, trang_thai, ngay_hang_doi)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'waiting', ?)",
+            [
+                $dailyNum,
+                $pid,
+                $emrId,
+                $docProf['id'],
+                $roomId,
+                $type,
+                date('H:i:s'),
+                $type === 'Ưu tiên triage' ? 1 : 0,
+                $data['priority_reason'] ?? null,
+                isset($data['confirmed']) ? ($data['confirmed'] ? 1 : 0) : 1,
+                date('Y-m-d'),
+            ]
+        );
+        return self::find($dailyNum) ?? ['number' => $dailyNum];
+    }
+
+    public static function confirm($number): array
+    {
+        $row = self::find($number);
+        if (!$row) {
+            return ['error' => 'Không tìm thấy số thứ tự này.'];
+        }
+        Database::execute("UPDATE hang_doi_kham_benh SET da_xac_nhan = 1 WHERE so_thu_tu = ?", [$row['number']]);
+        return self::find($row['number']) ?? $row;
+    }
+
+    public static function callNext($room = null): array
+    {
+        $rows = self::all(['status' => 'waiting']);
+        if ($room) {
+            $rows = array_values(array_filter($rows, fn($r) => $r['room'] === $room || $r['room_name'] === $room));
+        }
+        if (empty($rows)) {
+            return ['error' => 'Không còn bệnh nhi nào đang chờ khám.'];
+        }
+        $confirmed = array_values(array_filter($rows, fn($r) => !empty($r['confirmed'])));
+        $pool = !empty($confirmed) ? $confirmed : $rows;
+        usort($pool, fn($a, $b) => ($b['priority'] <=> $a['priority']) ?: strcmp($a['time'], $b['time']));
+        return self::start($pool[0]['number']);
+    }
+
+    public static function start($number): array
+    {
+        $row = self::find($number);
+        if (!$row) {
+            return ['error' => 'Không tìm thấy số thứ tự này.'];
+        }
+        Database::execute("UPDATE hang_doi_kham_benh SET trang_thai='in-progress', da_xac_nhan=1 WHERE so_thu_tu=?", [$row['number']]);
+        ClinicService::updateAppointmentStatus($row['patient_id'], 'in_progress');
+        return self::find($row['number']) ?? $row;
+    }
+
+    public static function complete($number): array
+    {
+        $row = self::find($number);
+        if (!$row) {
+            return ['error' => 'Không tìm thấy số thứ tự này.'];
+        }
+        Database::execute("UPDATE hang_doi_kham_benh SET trang_thai='completed' WHERE so_thu_tu=?", [$row['number']]);
+        ClinicService::updateAppointmentStatus($row['patient_id'], 'completed');
+        return self::find($row['number']) ?? $row;
+    }
+
+    public static function cancel($number): array
+    {
+        $row = self::find($number);
+        if (!$row) {
+            return ['error' => 'Không tìm thấy số thứ tự này.'];
+        }
+        Database::execute("UPDATE hang_doi_kham_benh SET trang_thai='cancelled' WHERE so_thu_tu=?", [$row['number']]);
+        return self::find($row['number']) ?? $row;
+    }
+
+    public static function setPriority($number, bool $flag, ?string $reason = null): array
+    {
+        $row = self::find($number);
+        if (!$row) {
+            return ['error' => 'Không tìm thấy số thứ tự này.'];
+        }
+        Database::execute("UPDATE hang_doi_kham_benh SET muc_do_uu_tien=?, ly_do_uu_tien=? WHERE so_thu_tu=?", [$flag ? 1 : 0, $reason, $row['number']]);
+        return self::find($row['number']) ?? $row;
+    }
+
+    public static function assignRoom($number, string $room, ?string $doctor = null): array
+    {
+        $row = self::find($number);
+        if (!$row) {
+            return ['error' => 'Không tìm thấy số thứ tự này.'];
+        }
+        $roomId = ClinicService::getRoomIdByLabel($room);
+        if ($doctor) {
+            $docProf = ClinicService::resolveDoctorProfile($doctor);
+            Database::execute("UPDATE hang_doi_kham_benh SET ma_buong_kham_id=?, ma_bac_si_id=? WHERE so_thu_tu=?", [$roomId, $docProf['id'], $row['number']]);
+            Database::execute("UPDATE benh_an_dien_tu_emr SET ma_buong_kham_id=?, ma_bac_si_id=? WHERE ma_benh_nhi_id=? AND trang_thai_ca!='HOAN_TAT'", [$roomId, $docProf['id'], $row['patient_id']]);
+        } else {
+            Database::execute("UPDATE hang_doi_kham_benh SET ma_buong_kham_id=? WHERE so_thu_tu=?", [$roomId, $row['number']]);
+            Database::execute("UPDATE benh_an_dien_tu_emr SET ma_buong_kham_id=? WHERE ma_benh_nhi_id=? AND trang_thai_ca!='HOAN_TAT'", [$roomId, $row['patient_id']]);
+        }
+        return self::find($row['number']) ?? $row;
+    }
+
+    public static function reassignDoctor($number, string $doctorName): array
+    {
+        $row = self::find($number);
+        if (!$row) {
+            return ['error' => 'Không tìm thấy số thứ tự này.'];
+        }
+        if (in_array($row['status'], ['done', 'cancelled'], true)) {
+            return ['error' => 'Ca khám này đã kết thúc, không thể đổi bác sĩ.'];
+        }
+        $docProf = ClinicService::resolveDoctorProfile($doctorName);
+        $roomId = ClinicService::getRoomIdByLabel($docProf['room']);
+        Database::execute("UPDATE hang_doi_kham_benh SET ma_bac_si_id=?, ma_buong_kham_id=? WHERE so_thu_tu=?", [$docProf['id'], $roomId, $row['number']]);
+        Database::execute("UPDATE benh_an_dien_tu_emr SET ma_bac_si_id=?, ma_buong_kham_id=? WHERE ma_benh_nhi_id=? AND trang_thai_ca!='HOAN_TAT'", [$docProf['id'], $roomId, $row['patient_id']]);
+
+        NotificationModel::create([
+            'title' => 'Đổi bác sĩ cho số thứ tự ' . $row['number'],
+            'content' => 'Bệnh nhi ' . $row['patient_name'] . ' được chuyển sang ' . $docProf['name'] . ' tại ' . $docProf['room'] . '.',
+            'channel' => 'Zalo ZNS',
+            'phone' => $row['phone'] ?: CUSTOMER_DEMO_PHONE,
+        ]);
+        return self::find($row['number']) ?? $row;
+    }
+}

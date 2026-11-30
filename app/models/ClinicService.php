@@ -1,0 +1,3022 @@
+<?php
+/**
+ * ClinicService - Tầng dịch vụ nghiệp vụ & truy vấn SQL PDO trung tâm cho KiddieCare.
+ * Thay thế hoàn toàn DemoData & Store JSON cũ: 100% dữ liệu đọc/ghi trên DB quan hệ (28 bảng).
+ */
+class ClinicService
+{
+    /* =========================================================================
+     * 1. TIỆN ÍCH CHUNG: NGÀY THÁNG, CHUẨN HÓA BÁC SĨ & VAI TRÒ
+     * ========================================================================= */
+
+    public static function initSessionData(): void
+    {
+        // Khởi tạo kết nối DB quan hệ (MySQL chính / SQLite dự phòng) ngay đầu request.
+        Database::pdo();
+    }
+
+    public static function resetData(): void
+    {
+        Database::reseed();
+        unset($_SESSION['active_consultation'], $_SESSION['doctor_cls_pending_names'], $_SESSION['doctor_status']);
+    }
+
+    public static function resetAdminData(): void
+    {
+        self::resetData();
+    }
+
+    public static function toIsoDate(?string $dateStr): ?string
+    {
+        $raw = trim((string)$dateStr);
+        if ($raw === '') {
+            return null;
+        }
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $raw, $m)) {
+            return "{$m[1]}-{$m[2]}-{$m[3]}";
+        }
+        if (preg_match('/^(\d{1,2})\/(\d{1,2})\/(\d{4})/', $raw, $m)) {
+            return sprintf('%04d-%02d-%02d', (int)$m[3], (int)$m[2], (int)$m[1]);
+        }
+        $ts = strtotime($raw);
+        return $ts !== false ? date('Y-m-d', $ts) : null;
+    }
+
+    public static function toVnDate(?string $dateStr, string $fallback = ''): string
+    {
+        $raw = trim((string)$dateStr);
+        if ($raw === '') {
+            return $fallback;
+        }
+        if (preg_match('/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/', $raw, $m)) {
+            return sprintf('%02d/%02d/%04d', (int)$m[1], (int)$m[2], (int)$m[3]);
+        }
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})(?:\s+(\d{2}:\d{2}))?/', $raw, $m)) {
+            $d = "{$m[3]}/{$m[2]}/{$m[1]}";
+            return !empty($m[4]) ? ($d . ' ' . $m[4]) : $d;
+        }
+        return $raw;
+    }
+
+    public static function formatVnDateTime(?string $dtStr): string
+    {
+        $raw = trim((string)$dtStr);
+        if ($raw === '') {
+            return '';
+        }
+        $ts = strtotime($raw);
+        return $ts !== false ? date('H:i d/m/Y', $ts) : $raw;
+    }
+
+    public static function calcAge(?string $dob): string
+    {
+        $iso = self::toIsoDate($dob);
+        if (!$iso) {
+            return '';
+        }
+        $date = DateTime::createFromFormat('Y-m-d', $iso);
+        if (!$date) {
+            return '';
+        }
+        $diff = $date->diff(new DateTime());
+        if ($diff->y >= 1) {
+            return $diff->y . ' tuổi';
+        }
+        $months = max(1, ($diff->y * 12) + $diff->m);
+        return $months . ' tháng';
+    }
+
+    public static function calcAgeYears(?string $dob): float
+    {
+        $iso = self::toIsoDate($dob);
+        if (!$iso) {
+            return 2.0;
+        }
+        $date = DateTime::createFromFormat('Y-m-d', $iso);
+        if (!$date) {
+            return 2.0;
+        }
+        $diff = $date->diff(new DateTime());
+        return round($diff->y + ($diff->m / 12), 1);
+    }
+
+    public static function makeInitials(string $fullName): string
+    {
+        $clean = preg_replace('/\s*\([^)]*\)/u', '', trim($fullName));
+        $clean = preg_replace('/^(PGS\.TS\.BS|BS\.CKII|BS\.CKI|ThS\.BS|TS\.BS|BS\.|ĐD\.|DS\.|Chị|Anh)\s+/iu', '', trim((string)$clean));
+        $parts = preg_split('/\s+/', trim((string)$clean));
+        if (empty($parts)) {
+            return 'KC';
+        }
+        if (count($parts) === 1) {
+            return mb_strtoupper(mb_substr($parts[0], 0, 2, 'UTF-8'), 'UTF-8');
+        }
+        $first = mb_substr($parts[count($parts) - 2], 0, 1, 'UTF-8');
+        $last = mb_substr($parts[count($parts) - 1], 0, 1, 'UTF-8');
+        return mb_strtoupper($first . $last, 'UTF-8');
+    }
+
+    public static function normalizeDoctorName($name): string
+    {
+        $clean = mb_strtolower(trim((string)$name), 'UTF-8');
+        $clean = preg_replace('/^(pgs\.ts\.bs|bs\.ckii|bs\.cki|ths\.bs|ts\.bs|bs\.|bs|bác sĩ)\s*/iu', '', $clean);
+        return trim(preg_replace('/\s+/', ' ', (string)$clean));
+    }
+
+    public static function isSameDoctor($nameA, $nameB): bool
+    {
+        $a = self::normalizeDoctorName($nameA);
+        $b = self::normalizeDoctorName($nameB);
+        if ($a === '' || $b === '') {
+            return false;
+        }
+        return $a === $b || mb_strpos($a, $b) !== false || mb_strpos($b, $a) !== false;
+    }
+
+    public static function isDoctorOff($doctorName): bool
+    {
+        $target = trim((string)$doctorName);
+        if ($target === '') {
+            return false;
+        }
+        foreach (DoctorModel::all() as $d) {
+            if (self::isSameDoctor($d['name'] ?? '', $target)) {
+                if (($d['status'] ?? '') === 'off') {
+                    return true;
+                }
+                if (!empty($d['staff_id'])) {
+                    $st = self::getStaffById((int)$d['staff_id']);
+                    if ($st && ($st['status'] ?? 'active') !== 'active') {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    public static function resolveDoctorProfile($rawDoctorName, ?array $staffList = null, ?array $doctorsList = null): array
+    {
+        $raw = trim((string)$rawDoctorName);
+        $doctors = $doctorsList ?? DoctorModel::all();
+        foreach ($doctors as $d) {
+            if ($raw !== '' && self::isSameDoctor($d['name'] ?? '', $raw)) {
+                return [
+                    'id' => (int)$d['id'],
+                    'staff_id' => (int)($d['staff_id'] ?? 0),
+                    'name' => $d['name'],
+                    'room' => $d['current_room'] ?? 'PK101',
+                    'room_id' => (int)($d['room_id'] ?? 1),
+                    'status' => $d['status'] ?? 'available',
+                    'price' => (float)($d['price'] ?? 200000),
+                ];
+            }
+        }
+        $first = $doctors[0] ?? null;
+        if ($first && $raw === '') {
+            return [
+                'id' => (int)$first['id'],
+                'staff_id' => (int)($first['staff_id'] ?? 0),
+                'name' => $first['name'],
+                'room' => $first['current_room'] ?? 'PK101',
+                'room_id' => (int)($first['room_id'] ?? 1),
+                'status' => $first['status'] ?? 'available',
+                'price' => (float)($first['price'] ?? 200000),
+            ];
+        }
+        return [
+            'id' => (int)($first['id'] ?? 1),
+            'staff_id' => (int)($first['staff_id'] ?? 2),
+            'name' => $raw !== '' ? $raw : ($first['name'] ?? 'Bác sĩ Nhi khoa'),
+            'room' => $first['current_room'] ?? 'PK101',
+            'room_id' => (int)($first['room_id'] ?? 1),
+            'status' => 'available',
+            'price' => (float)($first['price'] ?? 200000),
+        ];
+    }
+
+    public static function getRoomIdByLabel(?string $roomLabel): int
+    {
+        $needle = mb_strtolower(trim((string)$roomLabel), 'UTF-8');
+        $rooms = self::getRooms();
+        if ($needle !== '') {
+            foreach ($rooms as $r) {
+                $code = mb_strtolower((string)$r['code'], 'UTF-8');
+                $name = mb_strtolower((string)$r['name'], 'UTF-8');
+                if ($needle === $code || $needle === $name || str_contains($name, $needle) || str_contains($needle, $code)) {
+                    return (int)$r['id'];
+                }
+            }
+        }
+        return (int)($rooms[0]['id'] ?? 1);
+    }
+
+    private static function mapDbRoleToApp(string $dbRoleCode, ?int $roleId = null): string
+    {
+        $code = strtoupper(trim($dbRoleCode));
+        return match ($code) {
+            'ADMIN' => 'admin',
+            'BAC_SI' => 'doctor',
+            'PHU_HUYNH' => 'customer',
+            default => match ($roleId) {
+                1 => 'admin',
+                2 => 'doctor',
+                5 => 'customer',
+                default => 'staff',
+            },
+        };
+    }
+
+    /* =========================================================================
+     * 2. PHÂN QUYỀN ĐỘNG (RBAC 4 NHÓM), ĐĂNG NHẬP & ĐĂNG KÝ TÀI KHOẢN
+     * ========================================================================= */
+
+    public static function getPermissionCatalog(): array
+    {
+        return [
+            'admin' => [
+                'label' => 'Phân hệ Chủ phòng khám (Admin)',
+                'color' => 'purple',
+                'items' => [
+                    'adm_dashboard' => ['label' => 'Dashboard Báo cáo & Doanh thu', 'desc' => 'Xem tổng quan 3 nguồn thu, biểu đồ, hiệu suất BS và xuất CSV'],
+                    'adm_staff' => ['label' => 'Quản trị Nhân sự & Phân quyền', 'desc' => 'Thêm/sửa/khóa nhân viên, phân quyền động 4 nhóm'],
+                    'adm_doctors' => ['label' => 'Quản lý Bác sĩ', 'desc' => 'Quản lý danh sách bác sĩ, chuyên khoa và trạng thái làm việc'],
+                    'adm_shifts' => ['label' => 'Ma trận Ca trực & Buồng khám', 'desc' => 'Sắp xếp ca sáng/chiều toàn tuần cho các buồng khám'],
+                    'adm_pharmacy' => ['label' => 'Kho Dược & Lô FEFO', 'desc' => 'Quản lý danh mục thuốc, nhập lô, sửa lô và xuất hủy cận date'],
+                    'adm_services' => ['label' => 'Dịch vụ kỹ thuật & Đơn mẫu', 'desc' => 'Bảng giá dịch vụ lâm sàng/CLS và phác đồ đơn thuốc mẫu'],
+                    'adm_supplies' => ['label' => 'Quản trị Vật tư y tế', 'desc' => 'Quản lý vật tư tiêu hao, đơn giá và định mức tồn kho'],
+                    'adm_customers' => ['label' => 'Khách hàng & Hồ sơ Bé', 'desc' => 'Quản lý tài khoản phụ huynh và hồ sơ bệnh nhi liên kết'],
+                    'adm_settings' => ['label' => 'Cấu hình Hệ thống & VietQR', 'desc' => 'Giờ mở cửa, thời lượng slot 15p, VietQR, Zalo ZNS'],
+                    'adm_feedback' => ['label' => 'Phản hồi, Khiếu nại & Duyệt hủy/hoàn', 'desc' => 'Kiểm duyệt sao, giải quyết khiếu nại và duyệt hủy/hoàn HĐ (DEC-06)'],
+                ],
+            ],
+            'doctor' => [
+                'label' => 'Phân hệ Bác sĩ Nhi khoa',
+                'color' => 'teal',
+                'items' => [
+                    'doc_queue' => ['label' => 'Danh sách Ca khám trong ngày', 'desc' => 'Xem bệnh nhi chờ khám, chờ CLS và đã hoàn tất'],
+                    'doc_patient_info' => ['label' => 'Màn 1: Hồ sơ & Tiền sử Bệnh nhi', 'desc' => 'Xem sinh hiệu, tiền sử dị ứng, lịch sử khám quá khứ'],
+                    'doc_exam' => ['label' => 'Màn 2: Khám lâm sàng & Chỉ định CLS', 'desc' => 'AI Scribe, chẩn đoán, chuyển phiếu XN/Thủ thuật PK202'],
+                    'doc_prescribe' => ['label' => 'Màn 3: Kê đơn Smart Dosing & Kết thúc', 'desc' => 'Tính liều theo cân nặng, kiểm tra dị ứng, hẹn tái khám'],
+                ],
+            ],
+            'staff' => [
+                'label' => 'Phân hệ Nhân viên Quầy & Kho Dược',
+                'color' => 'blue',
+                'items' => [
+                    'stf_dashboard' => ['label' => 'Dashboard Vận hành Quầy', 'desc' => 'Theo dõi hàng đợi, hóa đơn chờ thu, đơn thuốc chờ phát'],
+                    'stf_reception' => ['label' => 'Tiếp nhận & Tạo hồ sơ Bé', 'desc' => 'Tra cứu SĐT phụ huynh, cân đo sinh hiệu và phát STT'],
+                    'stf_queue' => ['label' => 'Điều phối Hàng đợi & Gọi số', 'desc' => 'Xác nhận có mặt, gọi số, ưu tiên triage, chuyển buồng/BS'],
+                    'stf_scheduling' => ['label' => 'Phân ca & Sơ đồ Buồng khám', 'desc' => 'Gán bác sĩ vào buồng trực và bật/tắt trạng thái bác sĩ'],
+                    'stf_appointments' => ['label' => 'Quản lý & Tạo Lịch hẹn', 'desc' => 'Tạo, dời lịch, check-in và điều phối thay thế BS nghỉ'],
+                    'stf_cashier' => ['label' => 'Thu ngân, Hóa đơn & VietQR', 'desc' => 'Tạo/sửa HĐ, thu tiền VietQR/tiền mặt, gửi yêu cầu hủy/hoàn'],
+                    'stf_dispense' => ['label' => 'Quầy Dược & Cấp phát Thuốc', 'desc' => 'Cấp phát theo lô FEFO sau thanh toán và cảnh báo hết thuốc'],
+                ],
+            ],
+            'customer' => [
+                'label' => 'Phân hệ Cổng Phụ huynh',
+                'color' => 'orange',
+                'items' => [
+                    'cus_booking' => ['label' => 'Đặt lịch khám trực tuyến', 'desc' => 'Chọn bé, bác sĩ, khung giờ trống và theo dõi lịch hẹn'],
+                    'cus_records' => ['label' => 'Sổ Y bạ điện tử & Tiêm chủng', 'desc' => 'Xem bệnh án, kết quả CLS, đơn thuốc và lịch tiêm'],
+                    'cus_payments' => ['label' => 'Thanh toán Viện phí & VietQR', 'desc' => 'Xem hóa đơn tách nguồn và thanh toán trực tuyến'],
+                    'cus_ai' => ['label' => 'Trợ lý Nhi khoa KiddieBot AI', 'desc' => 'Hỏi triệu chứng, tính liều hạ sốt và đặt lịch qua chat'],
+                ],
+            ],
+        ];
+    }
+
+    public static function getAllPermissionKeys(): array
+    {
+        $keys = [];
+        foreach (self::getPermissionCatalog() as $group) {
+            foreach (array_keys($group['items']) as $k) {
+                $keys[] = $k;
+            }
+        }
+        return $keys;
+    }
+
+    public static function getPermissionMeta(string $permKey): array
+    {
+        foreach (self::getPermissionCatalog() as $gk => $group) {
+            if (isset($group['items'][$permKey])) {
+                return array_merge($group['items'][$permKey], ['group' => $gk, 'group_label' => $group['label']]);
+            }
+        }
+        return ['label' => $permKey, 'desc' => '', 'group' => 'system', 'group_label' => 'Hệ thống'];
+    }
+
+    public static function getDefaultPermissionsForRole(string $role): array
+    {
+        $perms = [];
+        foreach (self::getAllPermissionKeys() as $k) {
+            $perms[$k] = false;
+        }
+        if ($role === 'admin') {
+            foreach (array_keys(self::getPermissionCatalog()['admin']['items']) as $k) {
+                $perms[$k] = true;
+            }
+        } elseif ($role === 'doctor') {
+            foreach (array_keys(self::getPermissionCatalog()['doctor']['items']) as $k) {
+                $perms[$k] = true;
+            }
+        } elseif ($role === 'customer') {
+            foreach (array_keys(self::getPermissionCatalog()['customer']['items']) as $k) {
+                $perms[$k] = true;
+            }
+        } else {
+            foreach (['stf_dashboard', 'stf_reception', 'stf_queue', 'stf_scheduling', 'stf_appointments', 'stf_cashier'] as $k) {
+                $perms[$k] = true;
+            }
+        }
+        return $perms;
+    }
+
+    public static function normalizeStaffPermissions(array $staffMember): array
+    {
+        $role = $staffMember['role'] ?? 'staff';
+        $defaults = self::getDefaultPermissionsForRole($role);
+        $raw = $staffMember['permissions'] ?? [];
+        if (is_string($raw)) {
+            $raw = json_decode($raw, true) ?: [];
+        }
+        $normalized = [];
+        foreach (self::getAllPermissionKeys() as $k) {
+            $normalized[$k] = array_key_exists($k, $raw) ? !empty($raw[$k]) : ($defaults[$k] ?? false);
+        }
+        if (!empty($staffMember['is_super_admin'])) {
+            foreach (array_keys(self::getPermissionCatalog()['admin']['items']) as $admKey) {
+                $normalized[$admKey] = true;
+            }
+        }
+        return $normalized;
+    }
+
+    public static function summarizeStaffPermissions(array $staffMember): array
+    {
+        $perms = self::normalizeStaffPermissions($staffMember);
+        $activeCount = 0;
+        $byGroup = ['admin' => 0, 'doctor' => 0, 'staff' => 0, 'customer' => 0];
+        foreach (self::getPermissionCatalog() as $gk => $group) {
+            foreach (array_keys($group['items']) as $k) {
+                if (!empty($perms[$k])) {
+                    $activeCount++;
+                    $byGroup[$gk]++;
+                }
+            }
+        }
+        return [
+            'active_count' => $activeCount,
+            'total_count' => count($perms),
+            'by_group' => $byGroup,
+        ];
+    }
+
+    private static function formatStaffRow(array $row): array
+    {
+        $role = self::mapDbRoleToApp($row['ten_ma_vai_tro'] ?? '', (int)($row['ma_vai_tro_id'] ?? 3));
+        $perms = json_decode((string)($row['quyen_han_json'] ?? ''), true);
+        $isSuper = ($row['ten_dang_nhap'] ?? '') === 'admin';
+        $staffArr = [
+            'id' => (int)$row['ma_nguoi_dung_id'],
+            'username' => $row['ten_dang_nhap'] ?? $row['so_dien_thoai'],
+            'full_name' => $row['ho_va_ten'],
+            'phone' => $row['so_dien_thoai'],
+            'email' => $row['email_lien_he'] ?? '',
+            'address' => $row['dia_chi'] ?? '',
+            'gender' => ($row['gioi_tinh'] ?? 'NAM') === 'NU' ? 'Nữ' : 'Nam',
+            'role' => $role,
+            'db_role_code' => $row['ten_ma_vai_tro'] ?? 'LE_TAN',
+            'role_label' => $row['chuc_danh_hien_thi'] ?: self::resolveRoleLabel($role),
+            'title' => $row['chuc_danh_hien_thi'] ?: self::resolveRoleLabel($role),
+            'specialty' => $row['ten_chuyen_khoa'] ?? ($row['chuc_danh_hien_thi'] ?? ''),
+            'default_room' => $row['buong_kham_mac_dinh'] ?? ($row['phong_mac_dinh'] ?? ''),
+            'status' => !empty($row['trang_thai_hoat_dong']) ? 'active' : 'off',
+            'avatar' => self::makeInitials((string)$row['ho_va_ten']),
+            'is_super_admin' => $isSuper,
+            'permissions' => is_array($perms) ? $perms : [],
+        ];
+        $staffArr['permissions'] = self::normalizeStaffPermissions($staffArr);
+        $staffArr['perm_summary'] = self::summarizeStaffPermissions($staffArr);
+        return $staffArr;
+    }
+
+    public static function getStaff(bool $includeCustomers = false): array
+    {
+        $where = $includeCustomers ? '1=1' : 'u.ma_vai_tro_id != 5';
+        $rows = Database::fetchAll(
+            "SELECT u.*, v.ten_ma_vai_tro, bs.buong_kham_mac_dinh, ck.ten_chuyen_khoa
+             FROM nguoi_dung u
+             JOIN vai_tro v ON v.ma_vai_tro_id = u.ma_vai_tro_id
+             LEFT JOIN ho_so_bac_si bs ON bs.ma_nguoi_dung_id = u.ma_nguoi_dung_id
+             LEFT JOIN chuyen_khoa ck ON ck.ma_chuyen_khoa_id = bs.ma_chuyen_khoa_id
+             WHERE {$where}
+             ORDER BY u.ma_vai_tro_id ASC, u.ma_nguoi_dung_id ASC"
+        );
+        return array_map([self::class, 'formatStaffRow'], $rows);
+    }
+
+    public static function getStaffById($id): ?array
+    {
+        $id = (int)$id;
+        if ($id <= 0) {
+            return null;
+        }
+        $row = Database::fetchOne(
+            "SELECT u.*, v.ten_ma_vai_tro, bs.buong_kham_mac_dinh, ck.ten_chuyen_khoa
+             FROM nguoi_dung u
+             JOIN vai_tro v ON v.ma_vai_tro_id = u.ma_vai_tro_id
+             LEFT JOIN ho_so_bac_si bs ON bs.ma_nguoi_dung_id = u.ma_nguoi_dung_id
+             LEFT JOIN chuyen_khoa ck ON ck.ma_chuyen_khoa_id = bs.ma_chuyen_khoa_id
+             WHERE u.ma_nguoi_dung_id = ?",
+            [$id]
+        );
+        return $row ? self::formatStaffRow($row) : null;
+    }
+
+    public static function getDefaultStaffIdForRole(?string $role = 'staff'): int
+    {
+        if ($role === null || $role === '') {
+            return 1;
+        }
+        if ($role === 'customer') {
+            return (int)(Database::fetchValue("SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE ma_vai_tro_id = 5 AND trang_thai_hoat_dong = 1 ORDER BY ma_nguoi_dung_id ASC LIMIT 1") ?: 8);
+        }
+        $roleIds = match ($role) {
+            'admin' => '1',
+            'doctor' => '2',
+            default => '3,4',
+        };
+        return (int)(Database::fetchValue("SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE ma_vai_tro_id IN ({$roleIds}) AND trang_thai_hoat_dong = 1 ORDER BY ma_nguoi_dung_id ASC LIMIT 1") ?: 1);
+    }
+
+    public static function findStaffByUsername(string $username): ?array
+    {
+        $needle = trim($username);
+        if ($needle === '') {
+            return null;
+        }
+        $row = Database::fetchOne(
+            "SELECT u.*, v.ten_ma_vai_tro, bs.buong_kham_mac_dinh, ck.ten_chuyen_khoa
+             FROM nguoi_dung u
+             JOIN vai_tro v ON v.ma_vai_tro_id = u.ma_vai_tro_id
+             LEFT JOIN ho_so_bac_si bs ON bs.ma_nguoi_dung_id = u.ma_nguoi_dung_id
+             LEFT JOIN chuyen_khoa ck ON ck.ma_chuyen_khoa_id = bs.ma_chuyen_khoa_id
+             WHERE LOWER(u.ten_dang_nhap) = LOWER(?) OR u.so_dien_thoai = ? OR LOWER(u.email_lien_he) = LOWER(?)
+             LIMIT 1",
+            [$needle, $needle, $needle]
+        );
+        return $row ? self::formatStaffRow($row) : null;
+    }
+
+    public static function authenticateUser(string $identifier, string $password): array
+    {
+        $ident = trim($identifier);
+        if ($ident === '' || $password === '') {
+            return ['ok' => false, 'err' => 'empty_credentials'];
+        }
+        $row = Database::fetchOne(
+            "SELECT u.*, v.ten_ma_vai_tro, bs.buong_kham_mac_dinh, ck.ten_chuyen_khoa
+             FROM nguoi_dung u
+             JOIN vai_tro v ON v.ma_vai_tro_id = u.ma_vai_tro_id
+             LEFT JOIN ho_so_bac_si bs ON bs.ma_nguoi_dung_id = u.ma_nguoi_dung_id
+             LEFT JOIN chuyen_khoa ck ON ck.ma_chuyen_khoa_id = bs.ma_chuyen_khoa_id
+             WHERE LOWER(u.ten_dang_nhap) = LOWER(?) OR u.so_dien_thoai = ? OR LOWER(u.email_lien_he) = LOWER(?)
+             LIMIT 1",
+            [$ident, $ident, $ident]
+        );
+        if (!$row) {
+            return ['ok' => false, 'err' => 'not_found'];
+        }
+        if (empty($row['trang_thai_hoat_dong'])) {
+            return ['ok' => false, 'err' => 'inactive', 'user' => self::formatStaffRow($row)];
+        }
+        $hash = (string)($row['mat_khau_ma_hoa'] ?? '');
+        if ($hash !== '' && !password_verify($password, $hash)) {
+            return ['ok' => false, 'err' => 'wrong_password'];
+        }
+        return ['ok' => true, 'user' => self::formatStaffRow($row)];
+    }
+
+    public static function registerCustomerAccount(array $post): array
+    {
+        $name = trim((string)($post['full_name'] ?? $post['name'] ?? ''));
+        $phone = preg_replace('/\s+/', '', trim((string)($post['phone'] ?? '')));
+        $email = trim((string)($post['email'] ?? ''));
+        $address = trim((string)($post['address'] ?? 'TP. Hồ Chí Minh'));
+        $password = (string)($post['password'] ?? '123456');
+
+        if ($name === '' || $phone === '') {
+            return ['ok' => false, 'err' => 'missing_fields'];
+        }
+        $exists = Database::fetchOne("SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE so_dien_thoai = ? LIMIT 1", [$phone]);
+        if ($exists) {
+            return ['ok' => false, 'err' => 'phone_exists'];
+        }
+        $uname = 'ph_' . preg_replace('/\D+/', '', $phone);
+        $permsJson = json_encode(self::getDefaultPermissionsForRole('customer'), JSON_UNESCAPED_UNICODE);
+        $newId = Database::insert(
+            "INSERT INTO nguoi_dung (ten_dang_nhap, so_dien_thoai, mat_khau_ma_hoa, ho_va_ten, email_lien_he, dia_chi, gioi_tinh, ma_vai_tro_id, chuc_danh_hien_thi, quyen_han_json, trang_thai_hoat_dong)
+             VALUES (?, ?, ?, ?, ?, ?, 'KHAC', 5, 'Phụ huynh', ?, 1)",
+            [$uname, $phone, password_hash($password ?: '123456', PASSWORD_BCRYPT), $name, $email, $address, $permsJson]
+        );
+        // Nếu form đăng ký có kèm thông tin bé đầu tiên
+        $childName = trim((string)($post['child_name'] ?? ''));
+        $childDob = trim((string)($post['child_dob'] ?? ''));
+        if ($childName !== '' && $childDob !== '') {
+            PatientModel::create([
+                'name' => $childName,
+                'dob' => $childDob,
+                'gender' => ($post['child_gender'] ?? 'Nam') === 'Nữ' ? 'Nữ' : 'Nam',
+                'guardian' => $name,
+                'guardian_phone' => $phone,
+            ]);
+        }
+        $user = self::getStaffById($newId);
+        return ['ok' => true, 'user' => $user];
+    }
+
+    public static function getCurrentStaff(): ?array
+    {
+        $role = getCurrentRole();
+        if (!empty($_SESSION['auth_staff_id'])) {
+            $found = self::getStaffById((int)$_SESSION['auth_staff_id']);
+            if ($found) {
+                return $found;
+            }
+        }
+        if (!empty($_SESSION['user']['id'])) {
+            $found = self::getStaffById((int)$_SESSION['user']['id']);
+            if ($found) {
+                return $found;
+            }
+        }
+        if (!$role) {
+            return null;
+        }
+        $defaultId = self::getDefaultStaffIdForRole($role);
+        return self::getStaffById($defaultId);
+    }
+
+    public static function getActiveActor(): ?array
+    {
+        return self::getCurrentStaff();
+    }
+
+    public static function shouldEnforceRbac(): bool
+    {
+        $actor = self::getCurrentStaff();
+        return $actor !== null;
+    }
+
+    public static function isImpersonating(): bool
+    {
+        return !empty($_SESSION['impersonator_staff_id'])
+            && (int)$_SESSION['impersonator_staff_id'] !== (int)($_SESSION['auth_staff_id'] ?? 0);
+    }
+
+    public static function hasPermission(string $permKey): bool
+    {
+        $actor = self::getCurrentStaff();
+        if (!$actor) {
+            return false;
+        }
+        if (!empty($actor['is_super_admin']) && str_starts_with($permKey, 'adm_')) {
+            return true;
+        }
+        $perms = self::normalizeStaffPermissions($actor);
+        return !empty($perms[$permKey]);
+    }
+
+    public static function getLandingUrlForActor(array $actor): string
+    {
+        $perms = self::normalizeStaffPermissions($actor);
+        $role = $actor['role'] ?? 'staff';
+        $priorityMap = [
+            'admin' => [
+                'adm_dashboard' => 'index.php?page=admin&action=dashboard',
+                'adm_staff' => 'index.php?page=admin&action=staff',
+                'adm_doctors' => 'index.php?page=admin&action=staff&role=doctor',
+                'adm_shifts' => 'index.php?page=admin&action=staff&tab=shifts',
+                'adm_pharmacy' => 'index.php?page=admin&action=pharmacy',
+                'adm_services' => 'index.php?page=admin&action=services',
+                'adm_supplies' => 'index.php?page=admin&action=supplies',
+                'adm_customers' => 'index.php?page=admin&action=customers',
+                'adm_settings' => 'index.php?page=admin&action=settings',
+                'adm_feedback' => 'index.php?page=admin&action=feedback',
+            ],
+            'doctor' => [
+                'doc_queue' => 'index.php?page=doctor&action=dashboard',
+                'doc_patient_info' => 'index.php?page=doctor&action=patientInfo',
+                'doc_exam' => 'index.php?page=doctor&action=examinationRecord',
+                'doc_prescribe' => 'index.php?page=doctor&action=prescription',
+            ],
+            'staff' => [
+                'stf_dashboard' => 'index.php?page=staff&action=dashboard',
+                'stf_queue' => 'index.php?page=staff&action=queue',
+                'stf_reception' => 'index.php?page=staff&action=reception',
+                'stf_appointments' => 'index.php?page=staff&action=appointments',
+                'stf_cashier' => 'index.php?page=staff&action=billing',
+                'stf_dispense' => 'index.php?page=staff&action=dispensing',
+                'stf_scheduling' => 'index.php?page=staff&action=scheduling',
+            ],
+            'customer' => [
+                'cus_booking' => 'index.php?page=customer&action=dashboard',
+                'cus_records' => 'index.php?page=customer&action=medical_records',
+                'cus_payments' => 'index.php?page=customer&action=payments',
+                'cus_ai' => 'index.php?page=customer&action=ai_assistant',
+            ],
+        ];
+        if ($role === 'customer') {
+            return 'index.php?page=customer&action=dashboard';
+        }
+        $order = array_merge($priorityMap[$role] ?? [], $priorityMap['staff'], $priorityMap['doctor'], $priorityMap['admin']);
+        foreach ($order as $key => $url) {
+            if (!empty($perms[$key])) {
+                return $url;
+            }
+        }
+        return 'index.php?page=admin&action=forbidden';
+    }
+
+    public static function getPermissionLogs(): array
+    {
+        $rows = Database::fetchAll("SELECT * FROM nhat_ky_phan_quyen ORDER BY ma_log_id DESC LIMIT 50");
+        return array_map(fn($r) => [
+            'id' => (int)$r['ma_log_id'],
+            'time' => self::formatVnDateTime($r['thoi_gian']),
+            'actor' => $r['nguoi_thuc_hien'],
+            'target_name' => $r['doi_tuong_nhan_su'],
+            'action_type' => 'Cập nhật quyền',
+            'summary' => $r['hanh_dong'],
+        ], $rows);
+    }
+
+    private static function appendPermissionLog(string $targetName, string $actionText): void
+    {
+        $actor = self::getActiveActor();
+        $actorName = $actor ? $actor['full_name'] : 'Quản trị viên (Admin)';
+        Database::insert(
+            "INSERT INTO nhat_ky_phan_quyen (nguoi_thuc_hien, doi_tuong_nhan_su, hanh_dong, thoi_gian) VALUES (?, ?, ?, ?)",
+            [$actorName, $targetName, $actionText, date('Y-m-d H:i:s')]
+        );
+    }
+
+    private static function resolveRoleLabel(string $role): string
+    {
+        return match ($role) {
+            'admin' => 'Chủ phòng khám / Quản lý',
+            'doctor' => 'Bác sĩ Nhi khoa',
+            'customer' => 'Phụ huynh / Khách hàng',
+            default => 'Nhân viên Quầy & Kho',
+        };
+    }
+
+    public static function addStaff(array $post): array
+    {
+        $fullName = trim((string)($post['full_name'] ?? ''));
+        $username = strtolower(preg_replace('/\s+/', '', trim((string)($post['username'] ?? ''))));
+        $phone = trim((string)($post['phone'] ?? ''));
+        $role = $post['role'] ?? 'staff';
+        $roomLabel = trim((string)($post['default_room'] ?? 'PK101'));
+        $specialty = trim((string)($post['specialty'] ?? 'Nhi Tổng Quát'));
+        $email = trim((string)($post['email'] ?? ($username . '@kiddiecare.vn')));
+
+        if ($fullName === '' || $phone === '') {
+            return ['ok' => false, 'msg' => 'staff_invalid'];
+        }
+        if ($username === '') {
+            $username = 'nv_' . substr(preg_replace('/\D+/', '', $phone), -6);
+        }
+        $dup = Database::fetchOne("SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE LOWER(ten_dang_nhap)=LOWER(?) OR so_dien_thoai=? LIMIT 1", [$username, $phone]);
+        if ($dup) {
+            return ['ok' => false, 'msg' => 'username_exists'];
+        }
+
+        $roleId = match ($role) {
+            'admin' => 1,
+            'doctor' => 2,
+            default => (str_contains(mb_strtolower($specialty, 'UTF-8'), 'dược') ? 4 : 3),
+        };
+        $perms = self::getDefaultPermissionsForRole($role);
+        $permsJson = json_encode($perms, JSON_UNESCAPED_UNICODE);
+        $newUid = Database::insert(
+            "INSERT INTO nguoi_dung (ten_dang_nhap, so_dien_thoai, mat_khau_ma_hoa, ho_va_ten, email_lien_he, ma_vai_tro_id, chuc_danh_hien_thi, phong_mac_dinh, quyen_han_json, trang_thai_hoat_dong)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
+            [$username, $phone, password_hash('123456', PASSWORD_BCRYPT), $fullName, $email, $roleId, $specialty ?: self::resolveRoleLabel($role), $roomLabel, $permsJson]
+        );
+
+        if ($role === 'doctor') {
+            $specId = (int)(Database::fetchValue("SELECT ma_chuyen_khoa_id FROM chuyen_khoa WHERE LOWER(ten_chuyen_khoa) LIKE LOWER(?) LIMIT 1", ['%' . $specialty . '%']) ?: 1);
+            $fee = (float)(self::getSettings()['exam_fee'] ?? 200000);
+            Database::insert(
+                "INSERT INTO ho_so_bac_si (ma_nguoi_dung_id, ma_chuyen_khoa_id, so_chung_chi_hanh_nghe, hoc_ham_hoc_vi, gia_kham_niem_yet, trang_thai_realtime, diem_danh_gia_sao, buong_kham_mac_dinh)
+                 VALUES (?, ?, ?, 'BS.CKI', ?, 'SAN_SANG', 5.00, ?)",
+                [$newUid, $specId, 'CCHN-' . date('Y') . '-' . sprintf('%03d', $newUid), $fee, $roomLabel ?: 'PK101']
+            );
+        }
+
+        self::appendPermissionLog($fullName, 'Tạo mới tài khoản vai trò ' . self::resolveRoleLabel($role));
+        return ['ok' => true, 'id' => $newUid, 'msg' => 'staff_added'];
+    }
+
+    public static function updateStaff(array $post): void
+    {
+        $id = (int)($post['id'] ?? 0);
+        $existing = self::getStaffById($id);
+        if (!$existing) {
+            return;
+        }
+        $fullName = trim((string)($post['full_name'] ?? $existing['full_name']));
+        $phone = trim((string)($post['phone'] ?? $existing['phone']));
+        $email = trim((string)($post['email'] ?? $existing['email']));
+        $specialty = trim((string)($post['specialty'] ?? $existing['specialty']));
+        $roomLabel = trim((string)($post['default_room'] ?? $existing['default_room']));
+        $role = $post['role'] ?? $existing['role'];
+        $roleId = match ($role) {
+            'admin' => 1,
+            'doctor' => 2,
+            default => (str_contains(mb_strtolower($specialty, 'UTF-8'), 'dược') ? 4 : 3),
+        };
+
+        Database::execute(
+            "UPDATE nguoi_dung SET ho_va_ten=?, so_dien_thoai=?, email_lien_he=?, ma_vai_tro_id=?, chuc_danh_hien_thi=?, phong_mac_dinh=? WHERE ma_nguoi_dung_id=?",
+            [$fullName, $phone, $email, $roleId, $specialty ?: self::resolveRoleLabel($role), $roomLabel, $id]
+        );
+
+        if ($role === 'doctor') {
+            $docRow = Database::fetchOne("SELECT ma_bac_si_id FROM ho_so_bac_si WHERE ma_nguoi_dung_id=?", [$id]);
+            $specId = (int)(Database::fetchValue("SELECT ma_chuyen_khoa_id FROM chuyen_khoa WHERE LOWER(ten_chuyen_khoa) LIKE LOWER(?) LIMIT 1", ['%' . $specialty . '%']) ?: 1);
+            if ($docRow) {
+                Database::execute(
+                    "UPDATE ho_so_bac_si SET ma_chuyen_khoa_id=?, buong_kham_mac_dinh=? WHERE ma_nguoi_dung_id=?",
+                    [$specId, $roomLabel ?: 'PK101', $id]
+                );
+            } else {
+                Database::insert(
+                    "INSERT INTO ho_so_bac_si (ma_nguoi_dung_id, ma_chuyen_khoa_id, so_chung_chi_hanh_nghe, hoc_ham_hoc_vi, gia_kham_niem_yet, trang_thai_realtime, buong_kham_mac_dinh)
+                     VALUES (?, ?, ?, 'BS.CKI', 200000, 'SAN_SANG', ?)",
+                    [$id, $specId, 'CCHN-' . date('Y') . '-' . sprintf('%03d', $id), $roomLabel ?: 'PK101']
+                );
+            }
+        }
+    }
+
+    public static function updateStaffPermissions(array $post): array
+    {
+        $id = (int)($post['id'] ?? 0);
+        $staff = self::getStaffById($id);
+        if (!$staff) {
+            return ['ok' => false, 'msg' => 'staff_not_found'];
+        }
+        $submitted = $post['perms'] ?? [];
+        $perms = [];
+        foreach (self::getAllPermissionKeys() as $k) {
+            $perms[$k] = !empty($submitted[$k]);
+        }
+        if (!empty($staff['is_super_admin'])) {
+            foreach (array_keys(self::getPermissionCatalog()['admin']['items']) as $admKey) {
+                $perms[$admKey] = true;
+            }
+        } elseif (!empty($perms['stf_cashier']) && !empty($perms['adm_feedback'])) {
+            return ['ok' => false, 'msg' => 'perm_conflict_dec06'];
+        }
+
+        $oldPerms = $staff['permissions'] ?? [];
+        $granted = [];
+        $revoked = [];
+        foreach ($perms as $k => $v) {
+            $was = !empty($oldPerms[$k]);
+            if ($v && !$was) {
+                $granted[] = self::getPermissionMeta($k)['label'];
+            } elseif (!$v && $was) {
+                $revoked[] = self::getPermissionMeta($k)['label'];
+            }
+        }
+
+        Database::execute("UPDATE nguoi_dung SET quyen_han_json = ? WHERE ma_nguoi_dung_id = ?", [json_encode($perms, JSON_UNESCAPED_UNICODE), $id]);
+        $summary = 'Cập nhật phân quyền' . (!empty($granted) ? (' · Cấp: ' . implode(', ', $granted)) : '') . (!empty($revoked) ? (' · Thu hồi: ' . implode(', ', $revoked)) : '');
+        self::appendPermissionLog($staff['full_name'], $summary);
+        return ['ok' => true, 'msg' => 'perm_saved'];
+    }
+
+    public static function getAffectedVisitsForDoctor(string $doctorName): array
+    {
+        $appts = [];
+        foreach (AppointmentModel::all() as $a) {
+            if (self::isSameDoctor($a['doctor'] ?? '', $doctorName) && in_array($a['status'] ?? '', ['waiting', 'checked_in'], true)) {
+                $appts[] = $a;
+            }
+        }
+        $queue = [];
+        foreach (QueueModel::all() as $q) {
+            if (self::isSameDoctor($q['doctor'] ?? '', $doctorName) && in_array($q['status'] ?? '', ['waiting', 'in-progress'], true)) {
+                $queue[] = $q;
+            }
+        }
+        return ['appointments' => $appts, 'queue' => $queue];
+    }
+
+    public static function getAllLockedDoctorAppointmentAlerts(): array
+    {
+        $alerts = [];
+        foreach (DoctorModel::all() as $doc) {
+            if (($doc['status'] ?? '') === 'off') {
+                $affected = self::getAffectedVisitsForDoctor($doc['name']);
+                $cntA = count($affected['appointments']);
+                $cntQ = count($affected['queue']);
+                if ($cntA > 0 || $cntQ > 0) {
+                    $alerts[] = [
+                        'doctor_id' => $doc['id'],
+                        'doctor_name' => $doc['name'],
+                        'room' => $doc['current_room'] ?? '',
+                        'appointment_count' => $cntA,
+                        'queue_count' => $cntQ,
+                        'appointments' => $affected['appointments'],
+                    ];
+                }
+            }
+        }
+        return $alerts;
+    }
+
+    public static function toggleStaffStatusDetailed(int $id): array
+    {
+        $staff = self::getStaffById($id);
+        if (!$staff) {
+            return ['msg' => 'staff_not_found', 'affected_appointments' => 0, 'affected_queue' => 0];
+        }
+        if (!empty($staff['is_super_admin'])) {
+            return ['msg' => 'cannot_lock_super_admin', 'affected_appointments' => 0, 'affected_queue' => 0];
+        }
+        $nextActive = ($staff['status'] === 'active') ? 0 : 1;
+        Database::execute("UPDATE nguoi_dung SET trang_thai_hoat_dong = ? WHERE ma_nguoi_dung_id = ?", [$nextActive, $id]);
+
+        $affAppts = 0;
+        $affQueue = 0;
+        if ($staff['role'] === 'doctor') {
+            Database::execute(
+                "UPDATE ho_so_bac_si SET trang_thai_realtime = ? WHERE ma_nguoi_dung_id = ?",
+                [$nextActive ? 'SAN_SANG' : 'NGHI_CA', $id]
+            );
+            if ($nextActive === 0) {
+                $aff = self::getAffectedVisitsForDoctor($staff['full_name']);
+                $affAppts = count($aff['appointments']);
+                $affQueue = count($aff['queue']);
+            }
+        }
+        return [
+            'msg' => $nextActive ? 'status_activated' : 'status_locked',
+            'affected_appointments' => $affAppts,
+            'affected_queue' => $affQueue,
+        ];
+    }
+
+    public static function toggleStaffStatus(int $id): string
+    {
+        return self::toggleStaffStatusDetailed($id)['msg'];
+    }
+
+    /* =========================================================================
+     * 3. BUỒNG KHÁM & MA TRẬN CA TRỰC (buong_kham, ca_truc_tuan_mau)
+     * ========================================================================= */
+
+    public static function getRooms(): array
+    {
+        $rows = Database::fetchAll("SELECT * FROM buong_kham ORDER BY ma_buong_kham_id ASC");
+        $queueWaitCounts = [];
+        foreach (Database::fetchAll("SELECT ma_buong_kham_id, COUNT(*) AS cnt FROM hang_doi_kham_benh WHERE trang_thai = 'waiting' GROUP BY ma_buong_kham_id") as $qc) {
+            $queueWaitCounts[(int)$qc['ma_buong_kham_id']] = (int)$qc['cnt'];
+        }
+        return array_map(function ($r) use ($queueWaitCounts) {
+            $stMap = [
+                'SAN_SANG' => ['status' => 'active', 'label' => 'Đang hoạt động'],
+                'DANG_KHAM' => ['status' => 'busy', 'label' => 'Đang có ca khám'],
+                'TAM_NGHI' => ['status' => 'paused', 'label' => 'Tạm nghỉ / Bảo trì'],
+            ];
+            $st = $stMap[$r['trang_thai_van_hanh'] ?? 'SAN_SANG'] ?? ['status' => 'active', 'label' => 'Đang hoạt động'];
+            return [
+                'id' => (int)$r['ma_buong_kham_id'],
+                'code' => $r['ma_dinh_danh_buong'],
+                'name' => $r['ten_buong_kham'],
+                'type' => $r['loai_buong'],
+                'doctor' => $r['bac_si_phu_trach'] ?: 'Chưa phân công',
+                'specialty' => $r['chuyen_khoa_hien_tai'] ?: 'Nhi khoa',
+                'status' => $st['status'],
+                'status_label' => $st['label'],
+                'current_patient' => $r['benh_nhi_hien_tai'] ?? null,
+                'waiting' => $queueWaitCounts[(int)$r['ma_buong_kham_id']] ?? 0,
+                'active' => !empty($r['trang_thai_buong']),
+            ];
+        }, $rows);
+    }
+
+    public static function getShifts(): array
+    {
+        $rooms = self::getRooms();
+        $docsById = [];
+        foreach (DoctorModel::all() as $d) {
+            $docsById[(int)$d['id']] = $d['name'];
+        }
+        $rows = Database::fetchAll("SELECT * FROM ca_truc_tuan_mau ORDER BY ma_buong_kham_id ASC, thu_trong_tuan ASC");
+        $matrix = [];
+        foreach ($rooms as $r) {
+            $matrix[$r['code']] = [
+                'room_id' => $r['id'],
+                'room_name' => $r['name'],
+                'days' => [],
+            ];
+            for ($thu = 2; $thu <= 8; $thu++) {
+                $matrix[$r['code']]['days'][$thu] = ['morning' => '', 'afternoon' => ''];
+            }
+        }
+        foreach ($rows as $row) {
+            foreach ($rooms as $r) {
+                if ((int)$r['id'] === (int)$row['ma_buong_kham_id']) {
+                    $thu = (int)$row['thu_trong_tuan'];
+                    $matrix[$r['code']]['days'][$thu] = [
+                        'morning' => $docsById[(int)($row['ca_sang_bac_si_id'] ?? 0)] ?? '',
+                        'afternoon' => $docsById[(int)($row['ca_chieu_bac_si_id'] ?? 0)] ?? '',
+                    ];
+                }
+            }
+        }
+        return $matrix;
+    }
+
+    public static function saveShiftMatrix(array $shiftsInput): void
+    {
+        $rooms = self::getRooms();
+        $roomCodeToId = [];
+        foreach ($rooms as $r) {
+            $roomCodeToId[$r['code']] = (int)$r['id'];
+            $roomCodeToId[(string)$r['id']] = (int)$r['id'];
+        }
+        $doctors = DoctorModel::all();
+        $findDocId = function ($name) use ($doctors) {
+            $name = trim((string)$name);
+            if ($name === '') {
+                return null;
+            }
+            if (ctype_digit($name)) {
+                return (int)$name;
+            }
+            foreach ($doctors as $d) {
+                if (self::isSameDoctor($d['name'], $name)) {
+                    return (int)$d['id'];
+                }
+            }
+            return null;
+        };
+
+        foreach ($shiftsInput as $roomKey => $days) {
+            $roomId = $roomCodeToId[(string)$roomKey] ?? null;
+            if (!$roomId || !is_array($days)) {
+                continue;
+            }
+            foreach ($days as $thu => $slots) {
+                $thuInt = (int)$thu;
+                if ($thuInt < 2 || $thuInt > 8) {
+                    continue;
+                }
+                $mId = $findDocId($slots['morning'] ?? '');
+                $aId = $findDocId($slots['afternoon'] ?? '');
+                $existing = Database::fetchOne("SELECT ma_ca_id FROM ca_truc_tuan_mau WHERE ma_buong_kham_id=? AND thu_trong_tuan=?", [$roomId, $thuInt]);
+                if ($existing) {
+                    Database::execute("UPDATE ca_truc_tuan_mau SET ca_sang_bac_si_id=?, ca_chieu_bac_si_id=? WHERE ma_ca_id=?", [$mId, $aId, $existing['ma_ca_id']]);
+                } else {
+                    Database::insert("INSERT INTO ca_truc_tuan_mau (ma_buong_kham_id, thu_trong_tuan, ca_sang_bac_si_id, ca_chieu_bac_si_id) VALUES (?, ?, ?, ?)", [$roomId, $thuInt, $mId, $aId]);
+                }
+            }
+        }
+    }
+
+    /* =========================================================================
+     * 4. DỊCH VỤ, VẬT TƯ & ĐƠN THUỐC MẪU
+     * ========================================================================= */
+
+    public static function getServices(bool $activeOnly = false): array
+    {
+        $where = $activeOnly ? "WHERE trang_thai_ap_dung = 1" : "";
+        $rows = Database::fetchAll("SELECT * FROM danh_muc_dich_vu {$where} ORDER BY ma_dich_vu_id ASC");
+        return array_map(fn($r) => [
+            'id' => (int)$r['ma_dich_vu_id'],
+            'code' => $r['ma_ky_hieu_dich_vu'],
+            'name' => $r['ten_dich_vu_ky_thuat'],
+            'category' => $r['nhom_dich_vu'],
+            'room' => $r['buong_mac_dinh'],
+            'price' => (float)$r['don_gia_niem_yet'],
+            'active' => !empty($r['trang_thai_ap_dung']),
+        ], $rows);
+    }
+
+    public static function addService(array $post): void
+    {
+        $name = trim((string)($post['name'] ?? ''));
+        if ($name === '') {
+            return;
+        }
+        $code = trim((string)($post['code'] ?? ('DV_' . date('His'))));
+        Database::insert(
+            "INSERT INTO danh_muc_dich_vu (ma_ky_hieu_dich_vu, ten_dich_vu_ky_thuat, nhom_dich_vu, buong_mac_dinh, don_gia_niem_yet, trang_thai_ap_dung) VALUES (?, ?, ?, ?, ?, 1)",
+            [$code, $name, trim((string)($post['category'] ?? 'Cận lâm sàng')), trim((string)($post['room'] ?? 'PK202')), (float)($post['price'] ?? 0)]
+        );
+    }
+
+    public static function updateService(array $post): void
+    {
+        $id = (int)($post['id'] ?? 0);
+        if ($id <= 0) {
+            return;
+        }
+        Database::execute(
+            "UPDATE danh_muc_dich_vu SET ten_dich_vu_ky_thuat=?, nhom_dich_vu=?, buong_mac_dinh=?, don_gia_niem_yet=? WHERE ma_dich_vu_id=?",
+            [trim((string)($post['name'] ?? '')), trim((string)($post['category'] ?? 'Cận lâm sàng')), trim((string)($post['room'] ?? 'PK202')), (float)($post['price'] ?? 0), $id]
+        );
+    }
+
+    public static function toggleService(int $id): void
+    {
+        $cur = (int)Database::fetchValue("SELECT trang_thai_ap_dung FROM danh_muc_dich_vu WHERE ma_dich_vu_id=?", [$id], 1);
+        Database::execute("UPDATE danh_muc_dich_vu SET trang_thai_ap_dung=? WHERE ma_dich_vu_id=?", [$cur ? 0 : 1, $id]);
+    }
+
+    public static function deleteService(int $id): void
+    {
+        try {
+            Database::execute("DELETE FROM danh_muc_dich_vu WHERE ma_dich_vu_id=?", [$id]);
+        } catch (Throwable $e) {
+            Database::execute("UPDATE danh_muc_dich_vu SET trang_thai_ap_dung=0 WHERE ma_dich_vu_id=?", [$id]);
+        }
+    }
+
+    public static function getSupplies(bool $activeOnly = false): array
+    {
+        $where = $activeOnly ? "WHERE v.trang_thai_ap_dung = 1" : "";
+        $rows = Database::fetchAll(
+            "SELECT v.*, COALESCE(SUM(c.so_luong), 0) AS used_qty
+             FROM vat_tu_y_te v
+             LEFT JOIN chi_tiet_vat_tu_emr c ON c.ma_vat_tu_id = v.ma_vat_tu_id
+             {$where}
+             GROUP BY v.ma_vat_tu_id
+             ORDER BY used_qty DESC, v.ma_vat_tu_id ASC"
+        );
+        return array_map(fn($r) => [
+            'id' => (int)$r['ma_vat_tu_id'],
+            'code' => $r['ma_ky_hieu_vat_tu'],
+            'name' => $r['ten_vat_tu'],
+            'category' => $r['nhom_vat_tu'],
+            'unit' => $r['don_vi_tinh'],
+            'default_qty' => (int)($r['so_luong_mac_dinh'] ?? 1),
+            'price' => (float)$r['don_gia'],
+            'stock' => (int)$r['ton_kho'],
+            'usage_count' => (int)$r['used_qty'],
+            'active' => !empty($r['trang_thai_ap_dung']),
+        ], $rows);
+    }
+
+    public static function addSupply(array $post): void
+    {
+        $name = trim((string)($post['name'] ?? ''));
+        if ($name === '') {
+            return;
+        }
+        $code = trim((string)($post['code'] ?? ('VT_' . date('His'))));
+        Database::insert(
+            "INSERT INTO vat_tu_y_te (ma_ky_hieu_vat_tu, ten_vat_tu, nhom_vat_tu, don_vi_tinh, so_luong_mac_dinh, don_gia, ton_kho, trang_thai_ap_dung) VALUES (?, ?, ?, ?, ?, ?, ?, 1)",
+            [$code, $name, trim((string)($post['category'] ?? 'Vật tư chung')), trim((string)($post['unit'] ?? 'Chiếc')), max(1, (int)($post['default_qty'] ?? 1)), (float)($post['price'] ?? 0), (int)($post['stock'] ?? 100)]
+        );
+    }
+
+    public static function updateSupply(array $post): void
+    {
+        $id = (int)($post['id'] ?? 0);
+        if ($id <= 0) {
+            return;
+        }
+        Database::execute(
+            "UPDATE vat_tu_y_te SET ten_vat_tu=?, nhom_vat_tu=?, don_vi_tinh=?, don_gia=?, ton_kho=? WHERE ma_vat_tu_id=?",
+            [trim((string)($post['name'] ?? '')), trim((string)($post['category'] ?? 'Vật tư chung')), trim((string)($post['unit'] ?? 'Chiếc')), (float)($post['price'] ?? 0), (int)($post['stock'] ?? 100), $id]
+        );
+    }
+
+    public static function toggleSupply(int $id): void
+    {
+        $cur = (int)Database::fetchValue("SELECT trang_thai_ap_dung FROM vat_tu_y_te WHERE ma_vat_tu_id=?", [$id], 1);
+        Database::execute("UPDATE vat_tu_y_te SET trang_thai_ap_dung=? WHERE ma_vat_tu_id=?", [$cur ? 0 : 1, $id]);
+    }
+
+    public static function deleteSupply(int $id): void
+    {
+        try {
+            Database::execute("DELETE FROM vat_tu_y_te WHERE ma_vat_tu_id=?", [$id]);
+        } catch (Throwable $e) {
+            Database::execute("UPDATE vat_tu_y_te SET trang_thai_ap_dung=0 WHERE ma_vat_tu_id=?", [$id]);
+        }
+    }
+
+    public static function getPrescriptionTemplates(): array
+    {
+        $rows = Database::fetchAll("SELECT * FROM don_thuoc_mau ORDER BY ma_mau_id ASC");
+        $medsById = [];
+        foreach (self::getMedications() as $m) {
+            $medsById[(int)$m['id']] = $m;
+        }
+        return array_map(function ($r) use ($medsById) {
+            $items = json_decode((string)$r['danh_sach_thuoc_json'], true) ?: [];
+            $enriched = [];
+            foreach ($items as $it) {
+                $mid = (int)($it['med_id'] ?? 0);
+                $m = $medsById[$mid] ?? null;
+                $enriched[] = [
+                    'med_id' => $mid,
+                    'name' => $it['name'] ?? ($m['name'] ?? ('Thuốc #' . $mid)),
+                    'qty' => max(1, (int)($it['qty'] ?? 1)),
+                    'unit' => $it['unit'] ?? ($m['default_unit'] ?? 'Gói'),
+                    'usage' => $it['usage'] ?? ($m['default_usage'] ?? 'Uống theo chỉ dẫn'),
+                ];
+            }
+            return [
+                'id' => (int)$r['ma_mau_id'],
+                'name' => $r['ten_phac_do'],
+                'disease_group' => $r['nhom_benh'],
+                'advice' => $r['loi_dan_mau'] ?? '',
+                'medications' => $enriched,
+            ];
+        }, $rows);
+    }
+
+    public static function addPrescriptionTemplate(array $post): bool
+    {
+        $name = trim((string)($post['name'] ?? ''));
+        if ($name === '') {
+            return false;
+        }
+        $items = [];
+        $medIds = (array)($post['med_ids'] ?? []);
+        $qtys = (array)($post['med_qtys'] ?? []);
+        $usages = (array)($post['med_usages'] ?? []);
+        foreach ($medIds as $idx => $mid) {
+            $midInt = (int)$mid;
+            if ($midInt > 0) {
+                $items[] = [
+                    'med_id' => $midInt,
+                    'qty' => max(1, (int)($qtys[$idx] ?? 1)),
+                    'usage' => trim((string)($usages[$idx] ?? 'Uống theo chỉ dẫn')),
+                ];
+            }
+        }
+        if (empty($items) && !empty($post['medications_json'])) {
+            $items = json_decode((string)$post['medications_json'], true) ?: [];
+        }
+        if (empty($items)) {
+            return false;
+        }
+        Database::insert(
+            "INSERT INTO don_thuoc_mau (ten_phac_do, nhom_benh, danh_sach_thuoc_json, loi_dan_mau) VALUES (?, ?, ?, ?)",
+            [$name, trim((string)($post['disease_group'] ?? 'Nhi tổng quát')), json_encode($items, JSON_UNESCAPED_UNICODE), trim((string)($post['advice'] ?? ''))]
+        );
+        return true;
+    }
+
+    public static function deletePrescriptionTemplate($id): void
+    {
+        Database::execute("DELETE FROM don_thuoc_mau WHERE ma_mau_id = ?", [(int)$id]);
+    }
+
+    /* =========================================================================
+     * 5. KHO DƯỢC FEFO (danh_muc_thuoc, kho_duoc_so_lo_han_dung, nhat_ky_xuat_huy_kho)
+     * ========================================================================= */
+
+    public static function normalizeMedication(array $medRow, array $lots = []): array
+    {
+        usort($lots, fn($a, $b) => strcmp($a['expiry'] ?? '9999-12-31', $b['expiry'] ?? '9999-12-31'));
+        $totalStock = 0;
+        foreach ($lots as $l) {
+            if (($l['status'] ?? 'KHA_DUNG') !== 'DA_HUY') {
+                $totalStock += max(0, (int)($l['qty'] ?? 0));
+            }
+        }
+        $minStock = (int)(self::getSettings()['low_stock_threshold'] ?? 20);
+        $priceSell = (int)round((float)($medRow['gia_ban_le_niem_yet'] ?? 0));
+        $nearestLot = $lots[0]['lot_no'] ?? 'CHƯA NHẬP';
+        $nearestExpiry = $lots[0]['expiry'] ?? '';
+
+        return [
+            'id' => (int)$medRow['ma_thuoc_id'],
+            'code' => $medRow['ma_dinh_danh_thuoc'],
+            'name' => $medRow['ten_biet_duoc_thuong_mai'],
+            'active_ingredient' => $medRow['ten_hoat_chat_chinh'],
+            'group' => $medRow['nhom_thuoc'],
+            'default_unit' => $medRow['don_vi_tinh'],
+            'unit' => $medRow['don_vi_tinh'],
+            'dosage_form' => $medRow['dang_bao_che_thuoc'],
+            'concentration_mg_ml' => (float)($medRow['nong_do_hoat_chat_mg_ml'] ?? 0),
+            'dose_mg_per_kg' => (float)($medRow['dinh_muc_lieu_chuan_mg_kg'] ?? 0),
+            'default_usage' => $medRow['huong_dan_mac_dinh'] ?? '',
+            'calc_text' => $medRow['huong_dan_mac_dinh'] ?? '',
+            'price_sell' => $priceSell,
+            'price_out' => $priceSell,
+            'price_in' => (int)round($priceSell * 0.65),
+            'min_stock' => $minStock,
+            'stock_qty' => $totalStock,
+            'stock' => $totalStock,
+            'nearest_lot' => $nearestLot,
+            'nearest_expiry' => $nearestExpiry,
+            'lot' => $nearestLot,
+            'expiry' => $nearestExpiry,
+            'lots' => $lots,
+            'active' => !empty($medRow['trang_thai_luu_hanh']),
+            'status' => $totalStock <= 0 ? 'out_of_stock' : ($totalStock < $minStock ? 'low_stock' : 'available'),
+        ];
+    }
+
+    public static function getMedications(): array
+    {
+        $medRows = Database::fetchAll("SELECT * FROM danh_muc_thuoc WHERE trang_thai_luu_hanh = 1 ORDER BY ma_thuoc_id ASC");
+        $lotRows = Database::fetchAll("SELECT * FROM kho_duoc_so_lo_han_dung WHERE trang_thai_lo_thuoc != 'DA_HUY' ORDER BY han_su_dung_fefo ASC, ma_lo_kho_id ASC");
+        $lotsByMed = [];
+        foreach ($lotRows as $l) {
+            $mid = (int)$l['ma_thuoc_id'];
+            $lotsByMed[$mid][] = [
+                'id' => (int)$l['ma_lo_kho_id'],
+                'lot_no' => $l['so_lo_san_xuat'],
+                'expiry' => $l['han_su_dung_fefo'],
+                'qty' => (int)$l['so_luong_ton_kho_thuc_te'],
+                'status' => $l['trang_thai_lo_thuoc'],
+            ];
+        }
+        $result = [];
+        foreach ($medRows as $m) {
+            $result[] = self::normalizeMedication($m, $lotsByMed[(int)$m['ma_thuoc_id']] ?? []);
+        }
+        return $result;
+    }
+
+    public static function getMedicationSummary(): array
+    {
+        $meds = self::getMedications();
+        $alertDays = max(1, (int)(self::getSettings()['fefo_alert_days'] ?? 60));
+        $todayTs = strtotime(date('Y-m-d'));
+
+        $nearExpiryCount = 0;
+        $expiredCount = 0;
+        $lowStockCount = 0;
+        $totalInventoryValue = 0;
+        $alerts = [];
+
+        foreach ($meds as $med) {
+            $stock = (int)$med['stock_qty'];
+            $minStock = (int)$med['min_stock'];
+            if ($stock <= $minStock) {
+                $lowStockCount++;
+                $alerts[] = [
+                    'type' => 'low_stock',
+                    'med_id' => $med['id'],
+                    'med_name' => $med['name'],
+                    'lot_no' => $med['nearest_lot'],
+                    'detail' => "Tồn {$stock} {$med['default_unit']} (Định mức tối thiểu: {$minStock})",
+                ];
+            }
+            foreach ($med['lots'] as $lot) {
+                $qty = (int)$lot['qty'];
+                if ($qty <= 0) {
+                    continue;
+                }
+                $totalInventoryValue += $qty * (int)$med['price_in'];
+                $expTs = strtotime((string)$lot['expiry']);
+                if ($expTs !== false) {
+                    $diffDays = (int)floor(($expTs - $todayTs) / 86400);
+                    if ($diffDays < 0) {
+                        $expiredCount++;
+                        $alerts[] = [
+                            'type' => 'expired',
+                            'med_id' => $med['id'],
+                            'med_name' => $med['name'],
+                            'lot_no' => $lot['lot_no'],
+                            'detail' => 'Đã hết hạn ' . abs($diffDays) . ' ngày (' . date('d/m/Y', $expTs) . ') · Còn ' . $qty . ' ' . $med['default_unit'],
+                        ];
+                    } elseif ($diffDays <= $alertDays) {
+                        $nearExpiryCount++;
+                        $alerts[] = [
+                            'type' => 'near_expiry',
+                            'med_id' => $med['id'],
+                            'med_name' => $med['name'],
+                            'lot_no' => $lot['lot_no'],
+                            'detail' => "Còn {$diffDays} ngày hết hạn (" . date('d/m/Y', $expTs) . ") · Tồn {$qty} {$med['default_unit']}",
+                        ];
+                    }
+                }
+            }
+        }
+
+        return [
+            'total_meds' => count($meds),
+            'near_expiry_count' => $nearExpiryCount,
+            'expired_count' => $expiredCount,
+            'low_stock_count' => $lowStockCount,
+            'total_value' => $totalInventoryValue,
+            'alert_days' => $alertDays,
+            'alerts' => $alerts,
+        ];
+    }
+
+    public static function getDisposalLogs(): array
+    {
+        $rows = Database::fetchAll("SELECT * FROM nhat_ky_xuat_huy_kho ORDER BY ma_huy_id DESC LIMIT 100");
+        return array_map(fn($r) => [
+            'id' => (int)$r['ma_huy_id'],
+            'med_name' => $r['ten_thuoc'],
+            'lot_no' => $r['so_lo'],
+            'qty' => (int)$r['so_luong_huy'],
+            'reason' => $r['ly_do_huy'],
+            'actor' => $r['nguoi_thuc_hien'],
+            'disposed_at' => self::formatVnDateTime($r['thoi_gian_huy']),
+        ], $rows);
+    }
+
+    public static function addMedication(array $post): void
+    {
+        $name = trim((string)($post['name'] ?? ''));
+        if ($name === '') {
+            return;
+        }
+        $code = trim((string)($post['code'] ?? ('MED' . date('His'))));
+        $medId = Database::insert(
+            "INSERT INTO danh_muc_thuoc (ma_dinh_danh_thuoc, ten_biet_duoc_thuong_mai, ten_hoat_chat_chinh, nhom_thuoc, don_vi_tinh, dang_bao_che_thuoc, nong_do_hoat_chat_mg_ml, dinh_muc_lieu_chuan_mg_kg, huong_dan_mac_dinh, gia_ban_le_niem_yet, trang_thai_luu_hanh)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
+            [
+                $code,
+                $name,
+                trim((string)($post['active_ingredient'] ?? $name)),
+                trim((string)($post['group'] ?? 'Nhi khoa')),
+                trim((string)($post['default_unit'] ?? 'Gói')),
+                trim((string)($post['dosage_form'] ?? 'BOT_PHA_HON_DICH')),
+                !empty($post['concentration_mg_ml']) ? (float)$post['concentration_mg_ml'] : null,
+                !empty($post['dose_mg_per_kg']) ? (float)$post['dose_mg_per_kg'] : null,
+                trim((string)($post['default_usage'] ?? 'Uống theo chỉ dẫn bác sĩ')),
+                (float)($post['price_sell'] ?? 0),
+            ]
+        );
+        if (!empty($post['lot_no']) && (int)($post['qty'] ?? 0) > 0) {
+            Database::insert(
+                "INSERT INTO kho_duoc_so_lo_han_dung (ma_thuoc_id, so_lo_san_xuat, han_su_dung_fefo, so_luong_ton_kho_thuc_te, trang_thai_lo_thuoc) VALUES (?, ?, ?, ?, 'KHA_DUNG')",
+                [$medId, trim((string)$post['lot_no']), self::toIsoDate($post['expiry'] ?? '') ?: date('Y-m-d', strtotime('+365 days')), (int)$post['qty']]
+            );
+        }
+    }
+
+    public static function updateMedication(array $post): void
+    {
+        $id = (int)($post['id'] ?? 0);
+        if ($id <= 0) {
+            return;
+        }
+        Database::execute(
+            "UPDATE danh_muc_thuoc SET ten_biet_duoc_thuong_mai=?, ten_hoat_chat_chinh=?, nhom_thuoc=?, don_vi_tinh=?, huong_dan_mac_dinh=?, gia_ban_le_niem_yet=? WHERE ma_thuoc_id=?",
+            [
+                trim((string)($post['name'] ?? '')),
+                trim((string)($post['active_ingredient'] ?? '')),
+                trim((string)($post['group'] ?? 'Nhi khoa')),
+                trim((string)($post['default_unit'] ?? 'Gói')),
+                trim((string)($post['default_usage'] ?? '')),
+                (float)($post['price_sell'] ?? 0),
+                $id,
+            ]
+        );
+    }
+
+    public static function importMedicationLot(array $post): void
+    {
+        $medId = (int)($post['med_id'] ?? 0);
+        $qty = max(1, (int)($post['qty'] ?? 0));
+        $lotNo = trim((string)($post['lot_no'] ?? ('LOT-' . date('ymdHis'))));
+        $expiry = self::toIsoDate($post['expiry'] ?? '') ?: date('Y-m-d', strtotime('+300 days'));
+        if ($medId <= 0) {
+            return;
+        }
+        Database::insert(
+            "INSERT INTO kho_duoc_so_lo_han_dung (ma_thuoc_id, so_lo_san_xuat, han_su_dung_fefo, so_luong_ton_kho_thuc_te, trang_thai_lo_thuoc) VALUES (?, ?, ?, ?, 'KHA_DUNG')",
+            [$medId, $lotNo, $expiry, $qty]
+        );
+    }
+
+    public static function updateMedicationLot(array $post): bool
+    {
+        $lotId = (int)($post['lot_id'] ?? 0);
+        $medId = (int)($post['med_id'] ?? 0);
+        $oldLot = trim((string)($post['old_lot_no'] ?? ''));
+        $newLot = trim((string)($post['lot_no'] ?? $oldLot));
+        $expiry = self::toIsoDate($post['expiry'] ?? '') ?: date('Y-m-d', strtotime('+180 days'));
+        $qty = max(0, (int)($post['qty'] ?? 0));
+
+        if ($lotId > 0) {
+            return Database::execute(
+                "UPDATE kho_duoc_so_lo_han_dung SET so_lo_san_xuat=?, han_su_dung_fefo=?, so_luong_ton_kho_thuc_te=? WHERE ma_lo_kho_id=?",
+                [$newLot, $expiry, $qty, $lotId]
+            ) > 0;
+        }
+        return Database::execute(
+            "UPDATE kho_duoc_so_lo_han_dung SET so_lo_san_xuat=?, han_su_dung_fefo=?, so_luong_ton_kho_thuc_te=? WHERE ma_thuoc_id=? AND so_lo_san_xuat=?",
+            [$newLot, $expiry, $qty, $medId, $oldLot]
+        ) > 0;
+    }
+
+    public static function deleteMedicationLot(array $post): bool
+    {
+        $lotId = (int)($post['lot_id'] ?? 0);
+        $medId = (int)($post['med_id'] ?? 0);
+        $lotNo = trim((string)($post['lot_no'] ?? ''));
+        if ($lotId > 0) {
+            return Database::execute("UPDATE kho_duoc_so_lo_han_dung SET trang_thai_lo_thuoc='DA_HUY', so_luong_ton_kho_thuc_te=0 WHERE ma_lo_kho_id=?", [$lotId]) > 0;
+        }
+        return Database::execute("UPDATE kho_duoc_so_lo_han_dung SET trang_thai_lo_thuoc='DA_HUY', so_luong_ton_kho_thuc_te=0 WHERE ma_thuoc_id=? AND so_lo_san_xuat=?", [$medId, $lotNo]) > 0;
+    }
+
+    public static function disposeMedicationLot(array $post): bool
+    {
+        $lotId = (int)($post['lot_id'] ?? 0);
+        $medId = (int)($post['med_id'] ?? 0);
+        $lotNo = trim((string)($post['lot_no'] ?? ''));
+        $qtyDispose = (int)($post['qty'] ?? 0);
+        $reason = trim((string)($post['reason'] ?? 'Xuất hủy lô thuốc hết hạn / cận date'));
+
+        $lotRow = $lotId > 0
+            ? Database::fetchOne("SELECT l.*, m.ten_biet_duoc_thuong_mai FROM kho_duoc_so_lo_han_dung l JOIN danh_muc_thuoc m ON m.ma_thuoc_id=l.ma_thuoc_id WHERE l.ma_lo_kho_id=?", [$lotId])
+            : Database::fetchOne("SELECT l.*, m.ten_biet_duoc_thuong_mai FROM kho_duoc_so_lo_han_dung l JOIN danh_muc_thuoc m ON m.ma_thuoc_id=l.ma_thuoc_id WHERE l.ma_thuoc_id=? AND l.so_lo_san_xuat=? AND l.trang_thai_lo_thuoc!='DA_HUY' LIMIT 1", [$medId, $lotNo]);
+
+        if (!$lotRow) {
+            return false;
+        }
+        $curQty = (int)$lotRow['so_luong_ton_kho_thuc_te'];
+        $actualDispose = ($qtyDispose > 0 && $qtyDispose < $curQty) ? $qtyDispose : $curQty;
+        $remain = max(0, $curQty - $actualDispose);
+        $newStatus = $remain === 0 ? 'DA_HUY' : 'KHA_DUNG';
+        Database::execute(
+            "UPDATE kho_duoc_so_lo_han_dung SET so_luong_ton_kho_thuc_te=?, trang_thai_lo_thuoc=? WHERE ma_lo_kho_id=?",
+            [$remain, $newStatus, $lotRow['ma_lo_kho_id']]
+        );
+        $actor = self::getActiveActor();
+        Database::insert(
+            "INSERT INTO nhat_ky_xuat_huy_kho (ma_lo_kho_id, ten_thuoc, so_lo, so_luong_huy, ly_do_huy, nguoi_thuc_hien, thoi_gian_huy) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [$lotRow['ma_lo_kho_id'], $lotRow['ten_biet_duoc_thuong_mai'], $lotRow['so_lo_san_xuat'], $actualDispose, $reason, $actor['full_name'] ?? 'Admin', date('Y-m-d H:i:s')]
+        );
+        return true;
+    }
+
+    /* =========================================================================
+     * 6. CẤU HÌNH PHÒNG KHÁM (cau_hinh_he_thong)
+     * ========================================================================= */
+
+    public static function defaultSettings(): array
+    {
+        return [
+            'clinic_name' => 'Phòng Khám Chuyên Khoa Nhi KiddieCare',
+            'license_no' => '08686/HCM-GPHĐ',
+            'phone' => '1900 8668',
+            'email' => 'cskh@kiddiecare.vn',
+            'address' => 'Số 86 Hoa Lan, Phường 2, Quận Phú Nhuận, TP. Hồ Chí Minh',
+            'exam_fee' => '200000',
+            'morning_hours' => '07:30 - 11:30',
+            'afternoon_hours' => '13:30 - 17:30',
+            'evening_hours' => '17:30 - 20:30',
+            'slot_minutes' => '15',
+            'max_per_slot' => '2',
+            'fefo_alert_days' => '60',
+            'low_stock_threshold' => '20',
+            'vietqr_enabled' => '1',
+            'vietqr_bank' => 'MB Bank (MB)',
+            'vietqr_account' => '888866669999',
+            'vietqr_owner' => 'PHONG KHAM CHUYEN KHOA NHI KIDDIECARE',
+            'vietqr_template' => 'compact2',
+            'zns_enabled' => '1',
+            'zns_oa_id' => 'KIDDIECARE-OA-8668',
+            'sms_brandname' => 'KIDDIECARE',
+        ];
+    }
+
+    public static function getSettings(): array
+    {
+        $res = self::defaultSettings();
+        foreach (Database::fetchAll("SELECT khoa_cau_hinh, gia_tri FROM cau_hinh_he_thong") as $r) {
+            $res[$r['khoa_cau_hinh']] = $r['gia_tri'];
+        }
+        return $res;
+    }
+
+    public static function saveSettings(array $post): void
+    {
+        $defaults = self::defaultSettings();
+        foreach ($defaults as $k => $v) {
+            if (array_key_exists($k, $post)) {
+                $val = is_bool($post[$k]) ? ($post[$k] ? '1' : '0') : trim((string)$post[$k]);
+                self::upsertSetting($k, $val);
+            }
+        }
+        foreach (['vietqr_enabled', 'zns_enabled'] as $cb) {
+            if (($post['return_tab'] ?? '') === 'payment' && $cb === 'vietqr_enabled' && !isset($post[$cb])) {
+                self::upsertSetting($cb, '0');
+            }
+            if (($post['return_tab'] ?? '') === 'notify' && $cb === 'zns_enabled' && !isset($post[$cb])) {
+                self::upsertSetting($cb, '0');
+            }
+        }
+    }
+
+    public static function resetSettings(): void
+    {
+        foreach (self::defaultSettings() as $k => $v) {
+            self::upsertSetting($k, (string)$v);
+        }
+    }
+
+    private static function upsertSetting(string $key, string $value): void
+    {
+        $exists = Database::fetchValue("SELECT COUNT(*) FROM cau_hinh_he_thong WHERE khoa_cau_hinh=?", [$key]);
+        if ((int)$exists > 0) {
+            Database::execute("UPDATE cau_hinh_he_thong SET gia_tri=? WHERE khoa_cau_hinh=?", [$value, $key]);
+        } else {
+            Database::insert("INSERT INTO cau_hinh_he_thong (khoa_cau_hinh, gia_tri) VALUES (?, ?)", [$key, $value]);
+        }
+    }
+
+    /* =========================================================================
+     * 7. KHÁM LÂM SÀNG, CHỈ ĐỊNH CLS & HỒ SƠ BỆNH ÁN (benh_an_dien_tu_emr)
+     * ========================================================================= */
+
+    private static function mapDbEmrStatus(string $dbStatus, bool $isDraft = false): array
+    {
+        if ($dbStatus === 'HOAN_TAT' && !$isDraft) {
+            return ['status' => 'completed', 'text' => 'Đã khám xong'];
+        }
+        return match ($dbStatus) {
+            'DANG_KHAM' => ['status' => 'in_progress', 'text' => 'Đang khám'],
+            'CHO_CLS' => ['status' => 'waiting_results', 'text' => 'Chờ kết quả CLS'],
+            'DA_CO_KQ_CLS' => ['status' => 'ready_results', 'text' => 'Đã có kết quả CLS'],
+            default => ['status' => 'waiting', 'text' => 'Chờ vào khám'],
+        };
+    }
+
+    public static function getAppointments(): array
+    {
+        $rows = Database::fetchAll(
+            "SELECT e.*, b.ma_dinh_danh_y_te_pid, b.ho_va_ten_cua_be, b.ngay_thang_nam_sinh, b.gioi_tinh_cua_be,
+                    b.ho_ten_nguoi_giam_ho, b.so_dien_thoai_tra_cuu, b.co_do_tien_su_di_ung, b.benh_nen,
+                    u.ho_va_ten AS doctor_name, pk.ten_buong_kham, pk.ma_dinh_danh_buong,
+                    ph.ma_dat_lich_checkin, ph.trieu_chung_ban_dau, ph.muc_do_uu_tien, ph.so_thu_tu_tiep_don, ph.khung_gio_hen, ph.ngay_hen_kham
+             FROM benh_an_dien_tu_emr e
+             JOIN ho_so_benh_nhi b ON b.ma_benh_nhi_id = e.ma_benh_nhi_id
+             JOIN ho_so_bac_si bs ON bs.ma_bac_si_id = e.ma_bac_si_id
+             JOIN nguoi_dung u ON u.ma_nguoi_dung_id = bs.ma_nguoi_dung_id
+             JOIN buong_kham pk ON pk.ma_buong_kham_id = e.ma_buong_kham_id
+             LEFT JOIN phieu_hen_kham ph ON ph.ma_phieu_hen_id = e.ma_phieu_hen_id
+             ORDER BY e.ma_benh_an_id DESC"
+        );
+
+        $seenPatients = [];
+        $list = [];
+        foreach ($rows as $r) {
+            $pid = (int)$r['ma_benh_nhi_id'];
+            if (isset($seenPatients[$pid])) {
+                continue;
+            }
+            $seenPatients[$pid] = true;
+            $st = self::mapDbEmrStatus((string)$r['trang_thai_ca'], !empty($r['la_du_thao_nhap']));
+            $sttNum = (int)($r['so_thu_tu_tiep_don'] ?? $r['ma_benh_an_id']);
+            $list[] = [
+                'id' => $pid,
+                'emr_id' => (int)$r['ma_benh_an_id'],
+                'emr_code' => $r['ma_dinh_danh_dot_kham'],
+                'patient_id' => $pid,
+                'patient_code' => $r['ma_dinh_danh_y_te_pid'],
+                'appointment_id' => $r['ma_dat_lich_checkin'] ?? '',
+                'stt' => sprintf('%02d', $sttNum),
+                'patient_name' => $r['ho_va_ten_cua_be'],
+                'gender' => ($r['gioi_tinh_cua_be'] ?? 'NAM') === 'NU' ? 'Nữ' : 'Nam',
+                'age_text' => self::calcAge($r['ngay_thang_nam_sinh']),
+                'dob' => self::toVnDate($r['ngay_thang_nam_sinh']),
+                'weight' => (string)(float)$r['can_nang_thuc_te_kg'],
+                'height' => (string)(float)($r['chieu_cao_cm'] ?? 85),
+                'temp' => (string)(float)$r['than_nhiet_do_c'],
+                'spo2' => (string)(int)($r['spo2'] ?? 98),
+                'nhip_tho' => (string)(int)($r['nhip_tho'] ?? 28),
+                'parent_name' => $r['ho_ten_nguoi_giam_ho'],
+                'phone' => $r['so_dien_thoai_tra_cuu'],
+                'allergy' => $r['co_do_tien_su_di_ung'] ?: 'Không ghi nhận',
+                'condition' => $r['benh_nen'] ?: 'Không có',
+                'doctor' => $r['doctor_name'],
+                'room' => $r['ma_dinh_danh_buong'],
+                'room_name' => $r['ten_buong_kham'],
+                'reason' => $r['trieu_chung_ban_dau'] ?: ($r['ghi_chu_kham'] ?: 'Khám bệnh chuyên khoa Nhi'),
+                'diagnosis' => $r['ket_luan_chan_doan'],
+                'time' => $r['khung_gio_hen'] ? substr((string)$r['khung_gio_hen'], 0, 5) : date('H:i', strtotime((string)$r['thoi_diem_kham'])),
+                'date' => self::toVnDate($r['ngay_hen_kham'] ?? substr((string)$r['thoi_diem_kham'], 0, 10)),
+                'priority' => !empty($r['muc_do_uu_tien']),
+                'status' => $st['status'],
+                'status_text' => $st['text'],
+            ];
+        }
+        return $list;
+    }
+
+    public static function getPatientById($id): array
+    {
+        $pid = (int)$id;
+        foreach (self::getAppointments() as $case) {
+            if ((int)$case['patient_id'] === $pid) {
+                return $case;
+            }
+        }
+        $pat = PatientModel::find($pid);
+        if ($pat) {
+            return [
+                'id' => (int)$pat['id'],
+                'patient_id' => (int)$pat['id'],
+                'patient_code' => $pat['code'],
+                'stt' => sprintf('%02d', (int)$pat['id']),
+                'patient_name' => $pat['name'],
+                'gender' => $pat['gender'],
+                'age_text' => $pat['age'],
+                'dob' => $pat['dob'],
+                'weight' => $pat['weight'] ?: '12.0',
+                'height' => $pat['height'] ?: '85.0',
+                'temp' => '37.5',
+                'spo2' => '98',
+                'nhip_tho' => '28',
+                'parent_name' => $pat['guardian'],
+                'phone' => $pat['phone'],
+                'allergy' => $pat['allergy'],
+                'condition' => $pat['condition'],
+                'doctor' => DoctorModel::all()[0]['name'] ?? 'Bác sĩ Nhi khoa',
+                'room' => 'PK101',
+                'reason' => $pat['condition'] !== 'Không có' ? $pat['condition'] : 'Thăm khám lâm sàng',
+                'time' => date('H:i'),
+                'status' => 'waiting',
+                'status_text' => 'Chờ vào khám',
+            ];
+        }
+        $all = self::getAppointments();
+        return $all[0] ?? [];
+    }
+
+    private static function getOrCreateActiveEmrRow(int $patientId, array $hint = []): ?array
+    {
+        $row = Database::fetchOne(
+            "SELECT * FROM benh_an_dien_tu_emr WHERE ma_benh_nhi_id = ? ORDER BY la_du_thao_nhap DESC, ma_benh_an_id DESC LIMIT 1",
+            [$patientId]
+        );
+        if ($row) {
+            return $row;
+        }
+        $pat = Database::fetchOne("SELECT * FROM ho_so_benh_nhi WHERE ma_benh_nhi_id = ?", [$patientId]);
+        if (!$pat) {
+            return null;
+        }
+        $docProf = self::resolveDoctorProfile($hint['doctor'] ?? '');
+        $roomId = self::getRoomIdByLabel($hint['room'] ?? $docProf['room']);
+        $code = 'EMR-' . date('Ymd') . '-' . sprintf('%03d', rand(100, 999)) . '-' . $patientId;
+        $emrId = Database::insert(
+            "INSERT INTO benh_an_dien_tu_emr (ma_dinh_danh_dot_kham, ma_phieu_hen_id, ma_benh_nhi_id, ma_bac_si_id, ma_buong_kham_id, can_nang_thuc_te_kg, chieu_cao_cm, than_nhiet_do_c, ket_luan_chan_doan, trang_thai_ca, la_du_thao_nhap, thoi_diem_kham)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 37.5, ?, 'CHO_KHAM', 1, ?)",
+            [$code, $hint['phieu_hen_id'] ?? null, $patientId, $docProf['id'], $roomId, (float)($pat['can_nang_kg'] ?? 12.0), (float)($pat['chieu_cao_cm'] ?? 85.0), $hint['reason'] ?? 'Đang chờ thăm khám', date('Y-m-d H:i:s')]
+        );
+        return Database::fetchOne("SELECT * FROM benh_an_dien_tu_emr WHERE ma_benh_an_id = ?", [$emrId]);
+    }
+
+    public static function ensureClinicalCaseForVisit(array $info): array
+    {
+        $pid = !empty($info['patient_id']) ? (int)$info['patient_id'] : 0;
+        $phone = trim((string)($info['phone'] ?? ''));
+        $name = trim((string)($info['patient_name'] ?? ''));
+
+        if ($pid <= 0 && $phone !== '') {
+            foreach (PatientModel::searchByPhone($phone) as $cand) {
+                if (mb_strtolower(trim($cand['name']), 'UTF-8') === mb_strtolower($name, 'UTF-8')) {
+                    $pid = (int)$cand['id'];
+                    break;
+                }
+            }
+        }
+        if ($pid <= 0 && $name !== '') {
+            $created = PatientModel::create([
+                'name' => $name,
+                'dob' => date('Y-m-d', strtotime('-2 years')),
+                'gender' => 'Nam',
+                'weight' => $info['weight'] ?: '12.0',
+                'guardian' => $info['parent_name'] ?: 'Phụ huynh',
+                'guardian_phone' => $phone ?: CUSTOMER_DEMO_PHONE,
+            ]);
+            $pid = (int)($created['id'] ?? 1);
+        }
+
+        $apptDbId = null;
+        if (!empty($info['appointment_id'])) {
+            $apptDbId = Database::fetchValue("SELECT ma_phieu_hen_id FROM phieu_hen_kham WHERE ma_dat_lich_checkin = ?", [$info['appointment_id']]);
+        }
+
+        $emr = Database::fetchOne("SELECT * FROM benh_an_dien_tu_emr WHERE ma_benh_nhi_id = ? AND trang_thai_ca != 'HOAN_TAT' ORDER BY ma_benh_an_id DESC LIMIT 1", [$pid]);
+        $docProf = self::resolveDoctorProfile($info['doctor'] ?? '');
+        $roomId = self::getRoomIdByLabel($info['room'] ?? $docProf['room']);
+
+        if (!$emr) {
+            self::getOrCreateActiveEmrRow($pid, [
+                'doctor' => $docProf['name'],
+                'room' => $info['room'] ?? $docProf['room'],
+                'phieu_hen_id' => $apptDbId,
+            ]);
+        } else {
+            Database::execute(
+                "UPDATE benh_an_dien_tu_emr SET ma_bac_si_id=?, ma_buong_kham_id=?, ma_phieu_hen_id=COALESCE(?, ma_phieu_hen_id) WHERE ma_benh_an_id=?",
+                [$docProf['id'], $roomId, $apptDbId, $emr['ma_benh_an_id']]
+            );
+        }
+        return self::getPatientById($pid);
+    }
+
+    public static function updateAppointmentStatus($patientId, $status, $diagnosis = null): void
+    {
+        $pid = (int)$patientId;
+        $emr = self::getOrCreateActiveEmrRow($pid);
+        if (!$emr) {
+            return;
+        }
+        $dbStatus = match ($status) {
+            'completed' => 'HOAN_TAT',
+            'in_progress' => 'DANG_KHAM',
+            'waiting_results' => 'CHO_CLS',
+            'ready_results' => 'DA_CO_KQ_CLS',
+            default => 'CHO_KHAM',
+        };
+        $sql = "UPDATE benh_an_dien_tu_emr SET trang_thai_ca = ?" . ($diagnosis !== null ? ", ket_luan_chan_doan = ?" : "") . ($status === 'completed' ? ", la_du_thao_nhap = 0, co_khoa_benh_an = 1" : "") . " WHERE ma_benh_an_id = ?";
+        $params = $diagnosis !== null ? [$dbStatus, $diagnosis, $emr['ma_benh_an_id']] : [$dbStatus, $emr['ma_benh_an_id']];
+        Database::execute($sql, $params);
+
+        // Đồng bộ trạng thái phiếu hẹn hôm nay & hàng đợi
+        if (!empty($emr['ma_phieu_hen_id'])) {
+            $apptStatus = match ($status) {
+                'completed' => 'HOAN_TAT',
+                'in_progress', 'waiting_results', 'ready_results' => 'DANG_KHAM',
+                default => 'DA_CHECK_IN',
+            };
+            Database::execute("UPDATE phieu_hen_kham SET trang_thai_lich_hen = ? WHERE ma_phieu_hen_id = ?", [$apptStatus, $emr['ma_phieu_hen_id']]);
+        }
+        $qStatus = match ($status) {
+            'completed' => 'completed',
+            'in_progress', 'waiting_results', 'ready_results' => 'in-progress',
+            default => 'waiting',
+        };
+        Database::execute("UPDATE hang_doi_kham_benh SET trang_thai = ? WHERE ma_benh_nhi_id = ? AND trang_thai != 'cancelled'", [$qStatus, $pid]);
+    }
+
+    public static function getActiveConsultation($patientId): ?array
+    {
+        $pid = (int)$patientId;
+        $emr = Database::fetchOne("SELECT * FROM benh_an_dien_tu_emr WHERE ma_benh_nhi_id = ? ORDER BY la_du_thao_nhap DESC, ma_benh_an_id DESC LIMIT 1", [$pid]);
+        if (!$emr) {
+            return null;
+        }
+        $draft = json_decode((string)($emr['du_thao_json'] ?? ''), true);
+        if (!is_array($draft)) {
+            $draft = [];
+        }
+        $emrId = (int)$emr['ma_benh_an_id'];
+
+        $clsRows = Database::fetchAll("SELECT * FROM chi_dinh_dich_vu WHERE ma_benh_an_id = ? AND trang_thai_thuc_hien != 'DA_HUY'", [$emrId]);
+        if (!empty($clsRows)) {
+            $services = [];
+            $serviceRooms = [];
+            $clsItems = [];
+            foreach ($clsRows as $cr) {
+                $sid = (int)$cr['ma_dich_vu_id'];
+                $services[] = $sid;
+                $serviceRooms[$sid] = $cr['ma_buong_thuc_hien'];
+                $clsItems[$sid] = [
+                    'status' => ($cr['trang_thai_thuc_hien'] === 'HOAN_TAT') ? 'done' : 'waiting',
+                    'result' => $cr['ket_qua_xet_nghiem_test'] ?? '',
+                    'updated_by' => $cr['nguoi_cap_nhat'] ?? '',
+                    'room' => $cr['ma_buong_thuc_hien'] ?? '',
+                ];
+            }
+            $draft['services'] = $draft['services'] ?? $services;
+            $draft['service_rooms'] = $draft['service_rooms'] ?? $serviceRooms;
+            $draft['cls_items'] = $draft['cls_items'] ?? $clsItems;
+        }
+
+        $supRows = Database::fetchAll("SELECT * FROM chi_tiet_vat_tu_emr WHERE ma_benh_an_id = ?", [$emrId]);
+        if (!empty($supRows) && !isset($draft['supplies'])) {
+            $draft['supplies'] = [];
+            foreach ($supRows as $sr) {
+                $draft['supplies'][(int)$sr['ma_vat_tu_id']] = (int)$sr['so_luong'];
+            }
+        }
+
+        $draft['diagnosis'] = $draft['diagnosis'] ?? ($emr['ket_luan_chan_doan'] ?? '');
+        $draft['advice'] = $draft['advice'] ?? ($emr['loi_dan_do_bac_si'] ?? '');
+        if (empty($draft['follow_up']) && !empty($emr['ngay_hen_tai_kham'])) {
+            $draft['follow_up'] = self::toVnDate($emr['ngay_hen_tai_kham']);
+        }
+        return $draft;
+    }
+
+    public static function saveActiveConsultation($patientId, array $draft): void
+    {
+        $pid = (int)$patientId;
+        $emr = self::getOrCreateActiveEmrRow($pid);
+        if (!$emr) {
+            return;
+        }
+        $emrId = (int)$emr['ma_benh_an_id'];
+        $diag = trim((string)($draft['diagnosis'] ?? $emr['ket_luan_chan_doan'] ?? 'Đang thăm khám'));
+        $advice = trim((string)($draft['advice'] ?? $emr['loi_dan_do_bac_si'] ?? ''));
+
+        Database::execute(
+            "UPDATE benh_an_dien_tu_emr SET ket_luan_chan_doan=?, loi_dan_do_bac_si=?, du_thao_json=? WHERE ma_benh_an_id=?",
+            [$diag !== '' ? $diag : 'Đang thăm khám', $advice, json_encode($draft, JSON_UNESCAPED_UNICODE), $emrId]
+        );
+
+        // Đồng bộ chi_dinh_dich_vu theo services + cls_items
+        $srvPriceMap = [];
+        foreach (self::getServices(false) as $s) {
+            $srvPriceMap[(int)$s['id']] = $s;
+        }
+        if (isset($draft['services'])) {
+            Database::execute("DELETE FROM chi_dinh_dich_vu WHERE ma_benh_an_id = ?", [$emrId]);
+            $clsItems = $draft['cls_items'] ?? [];
+            $srvRooms = $draft['service_rooms'] ?? [];
+            foreach ((array)$draft['services'] as $sid) {
+                $sid = (int)$sid;
+                if (!isset($srvPriceMap[$sid])) {
+                    continue;
+                }
+                $srv = $srvPriceMap[$sid];
+                $item = $clsItems[$sid] ?? [];
+                $room = $item['room'] ?? ($srvRooms[$sid] ?? ($srv['room'] ?? 'Tại chỗ'));
+                $st = (($item['status'] ?? '') === 'done') ? 'HOAN_TAT' : 'DA_CHI_DINH';
+                $price = (float)$srv['price'];
+                Database::insert(
+                    "INSERT INTO chi_dinh_dich_vu (ma_benh_an_id, ma_dich_vu_id, ma_buong_thuc_hien, so_luong_thuc_hien, don_gia_tai_thoi_diem_kham, thanh_tien_dich_vu, ket_qua_xet_nghiem_test, nguoi_cap_nhat, trang_thai_thuc_hien)
+                     VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?)",
+                    [$emrId, $sid, $room, $price, $price, $item['result'] ?? '', $item['updated_by'] ?? '', $st]
+                );
+            }
+        }
+
+        // Đồng bộ chi_tiet_vat_tu_emr
+        if (isset($draft['supplies'])) {
+            Database::execute("DELETE FROM chi_tiet_vat_tu_emr WHERE ma_benh_an_id = ?", [$emrId]);
+            $supPriceMap = [];
+            foreach (self::getSupplies(false) as $sp) {
+                $supPriceMap[(int)$sp['id']] = (float)$sp['price'];
+            }
+            $rawSups = (array)$draft['supplies'];
+            $isList = !empty($rawSups) && array_is_list($rawSups);
+            foreach ($rawSups as $k => $v) {
+                if ($isList && is_numeric($v)) {
+                    $supId = (int)$v;
+                    $qty = 1;
+                } elseif (is_array($v)) {
+                    if (empty($v['selected'])) continue;
+                    $supId = (int)$k;
+                    $qty = max(1, (int)($v['qty'] ?? 1));
+                } else {
+                    $supId = (int)$k;
+                    $qty = max(1, (int)$v);
+                }
+                if ($supId > 0 && isset($supPriceMap[$supId])) {
+                    $price = $supPriceMap[$supId];
+                    Database::insert(
+                        "INSERT INTO chi_tiet_vat_tu_emr (ma_benh_an_id, ma_vat_tu_id, so_luong, don_gia, thanh_tien) VALUES (?, ?, ?, ?, ?)",
+                        [$emrId, $supId, $qty, $price, $price * $qty]
+                    );
+                }
+            }
+        }
+    }
+
+    public static function clearActiveConsultation($patientId): void
+    {
+        unset($_SESSION['active_consultation'][(int)$patientId]);
+    }
+
+    public static function saveExaminationRecord($patientId, array $data): void
+    {
+        $pid = (int)$patientId;
+        $emr = self::getOrCreateActiveEmrRow($pid, ['doctor' => $data['doctor'] ?? '', 'room' => $data['room'] ?? '']);
+        if (!$emr) {
+            return;
+        }
+        $emrId = (int)$emr['ma_benh_an_id'];
+        $docProf = self::resolveDoctorProfile($data['doctor'] ?? '');
+        $roomId = self::getRoomIdByLabel($data['room'] ?? $docProf['room']);
+
+        $followDateIso = self::toIsoDate($data['follow_up_date'] ?? $data['follow_up'] ?? '');
+        $buoi = (($data['follow_up_period'] ?? 'morning') === 'afternoon') ? 'CHIEU' : ($followDateIso ? 'SANG' : 'KHONG');
+        $meta = $data;
+
+        self::saveActiveConsultation($pid, $data);
+
+        Database::execute(
+            "UPDATE benh_an_dien_tu_emr SET ma_bac_si_id=?, ma_buong_kham_id=?, than_nhiet_do_c=?, ket_luan_chan_doan=?, ghi_chu_kham=?, loi_dan_do_bac_si=?, ngay_hen_tai_kham=?, buoi_tai_kham=?, trang_thai_ca='HOAN_TAT', co_khoa_benh_an=1, la_du_thao_nhap=0, du_thao_json=? WHERE ma_benh_an_id=?",
+            [
+                $docProf['id'],
+                $roomId,
+                (float)($data['temp'] ?? $emr['than_nhiet_do_c'] ?? 37.5),
+                $data['diagnosis'] ?? 'Khám nhi khoa',
+                $data['symptoms'] ?? ($emr['ghi_chu_kham'] ?? ''),
+                $data['advice'] ?? '',
+                $followDateIso,
+                $buoi,
+                json_encode($meta, JSON_UNESCAPED_UNICODE),
+                $emrId,
+            ]
+        );
+
+        // Lưu đơn thuốc điện tử (don_thuoc_dien_tu + chi_tiet_don_thuoc) nếu có kê thuốc
+        $meds = (array)($data['medications'] ?? []);
+        if (!empty($meds)) {
+            $medCatalog = [];
+            foreach (self::getMedications() as $m) {
+                $medCatalog[(int)$m['id']] = $m;
+            }
+            $existingPresId = Database::fetchValue("SELECT ma_don_thuoc_id FROM don_thuoc_dien_tu WHERE ma_benh_an_id = ? LIMIT 1", [$emrId]);
+            if ($existingPresId) {
+                Database::execute("DELETE FROM chi_tiet_don_thuoc WHERE ma_don_thuoc_id = ?", [$existingPresId]);
+                $presId = (int)$existingPresId;
+            } else {
+                $presId = Database::insert(
+                    "INSERT INTO don_thuoc_dien_tu (ma_dinh_danh_don_thuoc, ma_benh_an_id, tong_tien_thuoc_trong_don, trang_thai_cap_phat, thoi_diem_ke_don) VALUES (?, ?, 0, 'CHO_THANH_TOAN', ?)",
+                    ['PRES-' . date('Ymd') . '-' . $emrId, $emrId, date('Y-m-d H:i:s')]
+                );
+            }
+            $totalMed = 0.0;
+            foreach ($meds as $m) {
+                $mid = (int)($m['med_id'] ?? 0);
+                if ($mid <= 0 || !isset($medCatalog[$mid])) {
+                    continue;
+                }
+                $qty = max(1, (int)($m['qty'] ?? 1));
+                $unitPrice = (float)($medCatalog[$mid]['price_sell'] ?? 0);
+                $lineTotal = $unitPrice * $qty;
+                $totalMed += $lineTotal;
+                $lotId = $medCatalog[$mid]['lots'][0]['id'] ?? null;
+                Database::insert(
+                    "INSERT INTO chi_tiet_don_thuoc (ma_don_thuoc_id, ma_thuoc_id, ma_lo_kho_id, so_luong_cap_phat, don_gia_tai_thoi_diem_ke, lieu_uong_mot_lan_tinh_ml, tan_suat_uong_trong_ngay, so_ngay_uong_thuoc, duoc_chon_mua, thanh_tien_dong_thuoc)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, 5, 1, ?)",
+                    [$presId, $mid, $lotId, $qty, $unitPrice, $m['usage'] ?? 'Theo hướng dẫn', $m['note'] ?? 'Sau ăn', $lineTotal]
+                );
+            }
+            Database::execute("UPDATE don_thuoc_dien_tu SET tong_tien_thuoc_trong_don = ? WHERE ma_don_thuoc_id = ?", [$totalMed, $presId]);
+        }
+
+        self::updateAppointmentStatus($pid, 'completed', $data['diagnosis'] ?? 'Đã hoàn tất');
+        PatientModel::recordVisit($pid);
+    }
+
+    public static function updateSavedExaminationFollowUp(int $patientId, string $followUpApptId, string $followUpTime): void
+    {
+        $rec = self::getExaminationRecord($patientId);
+        if (!$rec) {
+            return;
+        }
+        $rec['follow_up_appointment_id'] = $followUpApptId;
+        $rec['follow_up_time'] = $followUpTime;
+        Database::execute(
+            "UPDATE benh_an_dien_tu_emr SET du_thao_json = ? WHERE ma_benh_an_id = ?",
+            [json_encode($rec, JSON_UNESCAPED_UNICODE), $rec['emr_id']]
+        );
+    }
+
+    public static function reassignOpenClinicalCases(string $absentDoctor, string $replacementDoctor): void
+    {
+        $absProf = self::resolveDoctorProfile($absentDoctor);
+        $repProf = self::resolveDoctorProfile($replacementDoctor);
+        $roomId = self::getRoomIdByLabel($repProf['room']);
+        Database::execute(
+            "UPDATE benh_an_dien_tu_emr SET ma_bac_si_id = ?, ma_buong_kham_id = ? WHERE ma_bac_si_id = ? AND trang_thai_ca != 'HOAN_TAT'",
+            [$repProf['id'], $roomId, $absProf['id']]
+        );
+    }
+
+    public static function getExaminationRecord($patientId): ?array
+    {
+        $pid = (int)$patientId;
+        $row = Database::fetchOne(
+            "SELECT e.*, b.ho_va_ten_cua_be, b.so_dien_thoai_tra_cuu, u.ho_va_ten AS doctor_name, pk.ma_dinh_danh_buong
+             FROM benh_an_dien_tu_emr e
+             JOIN ho_so_benh_nhi b ON b.ma_benh_nhi_id = e.ma_benh_nhi_id
+             JOIN ho_so_bac_si bs ON bs.ma_bac_si_id = e.ma_bac_si_id
+             JOIN nguoi_dung u ON u.ma_nguoi_dung_id = bs.ma_nguoi_dung_id
+             JOIN buong_kham pk ON pk.ma_buong_kham_id = e.ma_buong_kham_id
+             WHERE e.ma_benh_nhi_id = ? AND e.la_du_thao_nhap = 0
+             ORDER BY e.ma_benh_an_id DESC LIMIT 1",
+            [$pid]
+        );
+        if (!$row) {
+            return null;
+        }
+        $meta = json_decode((string)($row['du_thao_json'] ?? ''), true) ?: [];
+        $emrId = (int)$row['ma_benh_an_id'];
+
+        $services = $meta['services'] ?? array_map(fn($c) => (int)$c['ma_dich_vu_id'], Database::fetchAll("SELECT ma_dich_vu_id FROM chi_dinh_dich_vu WHERE ma_benh_an_id=?", [$emrId]));
+        $supplies = $meta['supplies'] ?? [];
+        if (empty($supplies)) {
+            foreach (Database::fetchAll("SELECT ma_vat_tu_id, so_luong FROM chi_tiet_vat_tu_emr WHERE ma_benh_an_id=?", [$emrId]) as $sr) {
+                $supplies[(int)$sr['ma_vat_tu_id']] = (int)$sr['so_luong'];
+            }
+        }
+        $meds = $meta['medications'] ?? [];
+        if (empty($meds)) {
+            $presRows = Database::fetchAll(
+                "SELECT c.*, t.ten_biet_duoc_thuong_mai, t.don_vi_tinh FROM chi_tiet_don_thuoc c
+                 JOIN don_thuoc_dien_tu d ON d.ma_don_thuoc_id = c.ma_don_thuoc_id
+                 JOIN danh_muc_thuoc t ON t.ma_thuoc_id = c.ma_thuoc_id
+                 WHERE d.ma_benh_an_id = ?",
+                [$emrId]
+            );
+            foreach ($presRows as $pr) {
+                $meds[] = [
+                    'med_id' => (int)$pr['ma_thuoc_id'],
+                    'name' => $pr['ten_biet_duoc_thuong_mai'],
+                    'qty' => (int)$pr['so_luong_cap_phat'],
+                    'unit' => $pr['don_vi_tinh'],
+                    'usage' => $pr['lieu_uong_mot_lan_tinh_ml'] . ' · ' . $pr['tan_suat_uong_trong_ngay'],
+                    'note' => '',
+                ];
+            }
+        }
+
+        return array_merge($meta, [
+            'emr_id' => $emrId,
+            'patient_id' => $pid,
+            'patient_name' => $meta['patient_name'] ?? $row['ho_va_ten_cua_be'],
+            'phone' => $meta['phone'] ?? $row['so_dien_thoai_tra_cuu'],
+            'doctor' => $meta['doctor'] ?? $row['doctor_name'],
+            'room' => $meta['room'] ?? $row['ma_dinh_danh_buong'],
+            'temp' => (string)(float)$row['than_nhiet_do_c'],
+            'symptoms' => $meta['symptoms'] ?? ($row['ghi_chu_kham'] ?? ''),
+            'diagnosis' => $meta['diagnosis'] ?? $row['ket_luan_chan_doan'],
+            'services' => $services,
+            'supplies' => $supplies,
+            'medications' => $meds,
+            'follow_up' => $meta['follow_up'] ?? ($row['ngay_hen_tai_kham'] ? self::toVnDate($row['ngay_hen_tai_kham']) : 'Không hẹn tái khám'),
+            'advice' => $meta['advice'] ?? ($row['loi_dan_do_bac_si'] ?? ''),
+            'finished_at' => $meta['finished_at'] ?? self::formatVnDateTime($row['thoi_diem_kham']),
+        ]);
+    }
+
+    public static function getLabResult($patientId): array
+    {
+        $pid = (int)$patientId;
+        $emr = Database::fetchOne("SELECT * FROM benh_an_dien_tu_emr WHERE ma_benh_nhi_id = ? ORDER BY ma_benh_an_id DESC LIMIT 1", [$pid]);
+        $tests = [];
+        if ($emr) {
+            $clsRows = Database::fetchAll(
+                "SELECT c.*, d.ten_dich_vu_ky_thuat, d.nhom_dich_vu
+                 FROM chi_dinh_dich_vu c
+                 JOIN danh_muc_dich_vu d ON d.ma_dich_vu_id = c.ma_dich_vu_id
+                 WHERE c.ma_benh_an_id = ?",
+                [$emr['ma_benh_an_id']]
+            );
+            foreach ($clsRows as $cr) {
+                $resText = trim((string)($cr['ket_qua_xet_nghiem_test'] ?? ''));
+                $tests[] = [
+                    'name' => $cr['ten_dich_vu_ky_thuat'],
+                    'technique' => $cr['nhom_dich_vu'],
+                    'sample' => $cr['ma_buong_thuc_hien'],
+                    'result' => $resText !== '' ? $resText : 'Đang thực hiện',
+                    'result_type' => stripos($resText, 'dương tính') !== false ? 'positive' : ($cr['trang_thai_thuc_hien'] === 'HOAN_TAT' ? 'done' : 'pending'),
+                    'reference' => 'Bình thường / Âm tính (-)',
+                    'note' => $cr['nguoi_cap_nhat'] ? ('Cập nhật bởi: ' . $cr['nguoi_cap_nhat']) : '',
+                ];
+            }
+        }
+        return [
+            'patient_id' => $pid,
+            'test_code' => 'XN-' . date('Ymd') . '-' . sprintf('%03d', $pid),
+            'order_time' => $emr ? self::formatVnDateTime($emr['thoi_diem_kham']) : date('H:i d/m/Y'),
+            'result_time' => date('H:i d/m/Y'),
+            'room' => 'Phòng Xét Nghiệm & Thủ Thuật PK202',
+            'doctor_confirm' => 'BS.CKII Phạm Minh Thư',
+            'tests' => $tests,
+            'clinical_conclusion' => $emr['ket_luan_chan_doan'] ?? 'Chờ tổng hợp kết quả cận lâm sàng',
+        ];
+    }
+
+    public static function getPatientPastVisits($patientId): array
+    {
+        $rows = Database::fetchAll(
+            "SELECT e.ma_benh_an_id, e.ket_luan_chan_doan, e.thoi_diem_kham, u.ho_va_ten AS doctor_name
+             FROM benh_an_dien_tu_emr e
+             JOIN ho_so_bac_si bs ON bs.ma_bac_si_id = e.ma_bac_si_id
+             JOIN nguoi_dung u ON u.ma_nguoi_dung_id = bs.ma_nguoi_dung_id
+             WHERE e.ma_benh_nhi_id = ? AND e.la_du_thao_nhap = 0
+             ORDER BY e.thoi_diem_kham DESC",
+            [(int)$patientId]
+        );
+        $visits = [];
+        foreach ($rows as $r) {
+            $presItems = Database::fetchAll(
+                "SELECT t.ten_biet_duoc_thuong_mai, c.so_luong_cap_phat, t.don_vi_tinh
+                 FROM chi_tiet_don_thuoc c
+                 JOIN don_thuoc_dien_tu d ON d.ma_don_thuoc_id = c.ma_don_thuoc_id
+                 JOIN danh_muc_thuoc t ON t.ma_thuoc_id = c.ma_thuoc_id
+                 WHERE d.ma_benh_an_id = ?",
+                [$r['ma_benh_an_id']]
+            );
+            $medStrs = array_map(fn($m) => $m['ten_biet_duoc_thuong_mai'] . ' (' . $m['so_luong_cap_phat'] . ' ' . $m['don_vi_tinh'] . ')', $presItems);
+            $visits[] = [
+                'date' => self::toVnDate(substr((string)$r['thoi_diem_kham'], 0, 10)),
+                'doctor' => $r['doctor_name'],
+                'diagnosis' => $r['ket_luan_chan_doan'],
+                'prescription' => !empty($medStrs) ? implode(', ', $medStrs) : 'Không kê thuốc',
+            ];
+        }
+        return $visits;
+    }
+
+    /* =========================================================================
+     * 8. PHẢN HỒI, KHIẾU NẠI, DUYỆT HỦY / HOÀN HÓA ĐƠN
+     * ========================================================================= */
+
+    public static function getFeedbacks(): array
+    {
+        $rows = Database::fetchAll(
+            "SELECT f.*, u.ho_va_ten AS parent_name, u.so_dien_thoai AS parent_phone,
+                    du.ho_va_ten AS doctor_name, b.ho_va_ten_cua_be AS child_name
+             FROM danh_gia_va_phan_hoi f
+             JOIN nguoi_dung u ON u.ma_nguoi_dung_id = f.ma_phu_huynh_nguoi_dung_id
+             LEFT JOIN ho_so_bac_si bs ON bs.ma_bac_si_id = f.ma_bac_si_id
+             LEFT JOIN nguoi_dung du ON du.ma_nguoi_dung_id = bs.ma_nguoi_dung_id
+             LEFT JOIN benh_an_dien_tu_emr e ON e.ma_benh_an_id = f.ma_benh_an_id
+             LEFT JOIN ho_so_benh_nhi b ON b.ma_benh_nhi_id = e.ma_benh_nhi_id
+             WHERE f.loai_phan_hoi = 'DANH_GIA_SAO_CONG_KHAI'
+             ORDER BY f.ma_phan_hoi_id DESC"
+        );
+        return array_map(function ($r) {
+            $stMap = ['CHO_DUYET' => 'pending', 'DA_DUYET' => 'approved', 'TU_CHOI_AN' => 'hidden'];
+            $doctor = $r['doctor_name'] ?: 'Dịch vụ phòng khám';
+            return [
+                'id' => (int)$r['ma_phan_hoi_id'],
+                'patient' => $r['parent_name'],
+                'parent_name' => $r['parent_name'],
+                'patient_name' => $r['child_name'] ?? 'Bệnh nhi',
+                'phone' => $r['parent_phone'],
+                'doctor' => $doctor,
+                'doctor_name' => $doctor,
+                'target_type' => $r['doctor_name'] ? 'Bác sĩ' : 'Dịch vụ',
+                'rating' => (int)($r['so_sao_danh_gia'] ?? 5),
+                'comment' => $r['noi_dung_nhan_xet'],
+                'content' => $r['noi_dung_nhan_xet'],
+                'reply' => $r['phan_hoi_quan_tri'] ?? '',
+                'status' => $stMap[$r['trang_thai_kiem_duyet'] ?? 'CHO_DUYET'] ?? 'pending',
+                'date' => self::toVnDate(substr((string)$r['thoi_diem_gui_phan_hoi'], 0, 10)),
+                'created_at' => self::formatVnDateTime($r['thoi_diem_gui_phan_hoi']),
+            ];
+        }, $rows);
+    }
+
+    public static function moderateFeedback(int $id, string $status, ?string $reply = null): void
+    {
+        $dbStatus = match ($status) {
+            'approved' => 'DA_DUYET',
+            'hidden' => 'TU_CHOI_AN',
+            default => 'CHO_DUYET',
+        };
+        if ($reply !== null) {
+            Database::execute("UPDATE danh_gia_va_phan_hoi SET trang_thai_kiem_duyet=?, phan_hoi_quan_tri=? WHERE ma_phan_hoi_id=?", [$dbStatus, trim($reply), $id]);
+        } else {
+            Database::execute("UPDATE danh_gia_va_phan_hoi SET trang_thai_kiem_duyet=? WHERE ma_phan_hoi_id=?", [$dbStatus, $id]);
+        }
+        $fb = Database::fetchOne(
+            "SELECT f.*, u.so_dien_thoai, du.ho_va_ten AS doctor_name FROM danh_gia_va_phan_hoi f
+             JOIN nguoi_dung u ON u.ma_nguoi_dung_id = f.ma_phu_huynh_nguoi_dung_id
+             LEFT JOIN ho_so_bac_si bs ON bs.ma_bac_si_id = f.ma_bac_si_id
+             LEFT JOIN nguoi_dung du ON du.ma_nguoi_dung_id = bs.ma_nguoi_dung_id
+             WHERE f.ma_phan_hoi_id = ?",
+            [$id]
+        );
+        if ($fb && !empty($reply)) {
+            NotificationModel::create([
+                'title' => 'Phòng khám đã phản hồi đánh giá của bạn',
+                'content' => 'KiddieCare phản hồi: "' . trim($reply) . '"',
+                'channel' => 'Website',
+                'phone' => $fb['so_dien_thoai'] ?? CUSTOMER_DEMO_PHONE,
+            ]);
+        }
+    }
+
+    public static function getComplaints(): array
+    {
+        $rows = Database::fetchAll(
+            "SELECT f.*, u.ho_va_ten AS parent_name, u.so_dien_thoai
+             FROM danh_gia_va_phan_hoi f
+             JOIN nguoi_dung u ON u.ma_nguoi_dung_id = f.ma_phu_huynh_nguoi_dung_id
+             WHERE f.loai_phan_hoi = 'KHIEU_NAI_BAO_MAT'
+             ORDER BY f.ma_phan_hoi_id DESC"
+        );
+        return array_map(function ($r) {
+            $meta = json_decode((string)($r['ghi_chu_json'] ?? ''), true) ?: [];
+            $stMap = ['DANG_XU_LY' => 'processing', 'DA_GIAI_QUYET' => 'resolved', 'CHO_DUYET' => 'new'];
+            return [
+                'id' => (int)$r['ma_phan_hoi_id'],
+                'code' => 'KN-' . date('Y') . '-' . sprintf('%02d', (int)$r['ma_phan_hoi_id']),
+                'parent_name' => $r['parent_name'],
+                'phone' => $r['so_dien_thoai'],
+                'topic' => $r['chu_de_khieu_nai'] ?? 'Lĩnh vực khác',
+                'content' => $r['noi_dung_nhan_xet'],
+                'invoice_ref' => $meta['invoice_ref'] ?? '',
+                'invoice_amount' => (float)($meta['invoice_amount'] ?? 0),
+                'created_at' => self::formatVnDateTime($r['thoi_diem_gui_phan_hoi']),
+                'status' => $stMap[$r['trang_thai_kiem_duyet'] ?? 'CHO_DUYET'] ?? 'new',
+                'resolution_note' => $r['phan_hoi_quan_tri'] ?? '',
+            ];
+        }, $rows);
+    }
+
+    public static function updateComplaintStatus(int $id, string $status, string $note = ''): void
+    {
+        $dbStatus = match ($status) {
+            'processing' => 'DANG_XU_LY',
+            'resolved' => 'DA_GIAI_QUYET',
+            default => 'CHO_DUYET',
+        };
+        Database::execute(
+            "UPDATE danh_gia_va_phan_hoi SET trang_thai_kiem_duyet=?, phan_hoi_quan_tri=? WHERE ma_phan_hoi_id=?",
+            [$dbStatus, trim($note), $id]
+        );
+        $cp = Database::fetchOne(
+            "SELECT f.ma_phan_hoi_id, u.so_dien_thoai FROM danh_gia_va_phan_hoi f JOIN nguoi_dung u ON u.ma_nguoi_dung_id=f.ma_phu_huynh_nguoi_dung_id WHERE f.ma_phan_hoi_id=?",
+            [$id]
+        );
+        if ($cp) {
+            $stLabel = $status === 'resolved' ? 'đã giải quyết xong' : ($status === 'processing' ? 'đang xử lý' : 'đã tiếp nhận');
+            NotificationModel::create([
+                'title' => 'Cập nhật khiếu nại KN-' . date('Y') . '-' . sprintf('%02d', $id),
+                'content' => 'Phản ánh của gia đình hiện ' . $stLabel . (trim($note) !== '' ? ': ' . trim($note) : '.'),
+                'channel' => 'Zalo ZNS',
+                'phone' => $cp['so_dien_thoai'],
+            ]);
+        }
+    }
+
+    public static function createComplaint(array $data): array
+    {
+        $phone = trim((string)($data['phone'] ?? getActiveCustomerPhone()));
+        $userId = Database::fetchValue("SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE so_dien_thoai=? LIMIT 1", [$phone]);
+        if (!$userId) {
+            $userId = Database::fetchValue("SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE ma_vai_tro_id=5 ORDER BY ma_nguoi_dung_id ASC LIMIT 1", [], 8);
+        }
+        $metaJson = json_encode([
+            'invoice_ref' => trim((string)($data['invoice_ref'] ?? '')),
+            'invoice_amount' => (float)($data['invoice_amount'] ?? 0),
+        ], JSON_UNESCAPED_UNICODE);
+        $newId = Database::insert(
+            "INSERT INTO danh_gia_va_phan_hoi (ma_phu_huynh_nguoi_dung_id, loai_phan_hoi, chu_de_khieu_nai, noi_dung_nhan_xet, ghi_chu_json, trang_thai_kiem_duyet, thoi_diem_gui_phan_hoi)
+             VALUES (?, 'KHIEU_NAI_BAO_MAT', ?, ?, ?, 'CHO_DUYET', ?)",
+            [$userId, trim((string)($data['topic'] ?? 'Lĩnh vực khác')), trim((string)($data['content'] ?? '')), $metaJson, date('Y-m-d H:i:s')]
+        );
+        return [
+            'id' => $newId,
+            'code' => 'KN-' . date('Y') . '-' . sprintf('%02d', $newId),
+            'phone' => $phone,
+            'topic' => $data['topic'] ?? 'Lĩnh vực khác',
+            'content' => $data['content'] ?? '',
+            'status' => 'new',
+            'created_at' => date('H:i d/m/Y'),
+        ];
+    }
+
+    public static function getCancelRequests(): array
+    {
+        $rows = Database::fetchAll(
+            "SELECT h.*, b.ho_va_ten_cua_be, b.ho_ten_nguoi_giam_ho, b.so_dien_thoai_tra_cuu
+             FROM hoa_don_vien_phi h
+             JOIN benh_an_dien_tu_emr e ON e.ma_benh_an_id = h.ma_benh_an_id
+             JOIN ho_so_benh_nhi b ON b.ma_benh_nhi_id = e.ma_benh_nhi_id
+             WHERE h.trang_thai_thanh_toan IN ('CHO_DUYET_HUY', 'DA_HUY') OR h.chi_tiet_json LIKE '%cancel_request%'
+             ORDER BY h.ma_hoa_don_id DESC"
+        );
+        $reqs = [];
+        foreach ($rows as $r) {
+            $meta = json_decode((string)($r['chi_tiet_json'] ?? ''), true) ?: [];
+            $cr = $meta['cancel_request'] ?? [];
+            $st = $r['trang_thai_thanh_toan'] === 'CHO_DUYET_HUY' ? 'pending' : ($r['trang_thai_thanh_toan'] === 'DA_HUY' ? 'approved' : ($cr['status'] ?? 'rejected'));
+            $reqs[] = [
+                'id' => (int)$r['ma_hoa_don_id'],
+                'invoice_code' => $r['ma_dinh_danh_hoa_don'],
+                'patient_name' => $r['ho_va_ten_cua_be'],
+                'parent_name' => $r['ho_ten_nguoi_giam_ho'],
+                'amount' => (int)round((float)$r['tong_tien_phai_thanh_toan']),
+                'requested_by' => $cr['requested_by'] ?? 'Thu ngân quầy',
+                'reason' => $r['ly_do_huy_hoan'] ?: ($cr['reason'] ?? 'Thu ngân đề nghị hủy hóa đơn'),
+                'requested_at' => $cr['requested_at'] ?? date('H:i d/m/Y'),
+                'status' => $st,
+                'admin_note' => $r['ghi_chu_quan_tri'] ?? '',
+                'decided_at' => $cr['decided_at'] ?? '',
+            ];
+        }
+        return $reqs;
+    }
+
+    public static function decideCancelRequest(int $id, string $decision, string $note = ''): string
+    {
+        $invRow = Database::fetchOne("SELECT * FROM hoa_don_vien_phi WHERE ma_hoa_don_id = ?", [$id]);
+        if (!$invRow) {
+            return 'cancel_not_found';
+        }
+        $invCode = $invRow['ma_dinh_danh_hoa_don'];
+        $isApprove = ($decision === 'approved');
+        if ($isApprove && DispensingModel::hasDispensedByInvoice($invCode)) {
+            return 'cancel_failed_dispensed';
+        }
+        $meta = json_decode((string)($invRow['chi_tiet_json'] ?? ''), true) ?: [];
+        $meta['cancel_request']['status'] = $isApprove ? 'approved' : 'rejected';
+        $meta['cancel_request']['decided_at'] = date('H:i d/m/Y');
+
+        if ($isApprove) {
+            Database::execute(
+                "UPDATE hoa_don_vien_phi SET trang_thai_thanh_toan='DA_HUY', ghi_chu_quan_tri=?, chi_tiet_json=? WHERE ma_hoa_don_id=?",
+                [trim($note), json_encode($meta, JSON_UNESCAPED_UNICODE), $id]
+            );
+            DispensingModel::cancelByInvoice($invCode, 'Đã hủy theo hóa đơn (Admin duyệt)');
+            $inv = InvoiceModel::find($invCode);
+            if ($inv) {
+                NotificationModel::create([
+                    'title' => 'Đã hủy hóa đơn ' . $invCode,
+                    'content' => 'Yêu cầu hủy hóa đơn cho bé ' . ($inv['patient'] ?? '') . ' đã được Quản lý phê duyệt.',
+                    'channel' => 'Website',
+                    'phone' => $inv['phone'] ?? CUSTOMER_DEMO_PHONE,
+                ]);
+            }
+        } else {
+            Database::execute(
+                "UPDATE hoa_don_vien_phi SET trang_thai_thanh_toan='CHO_THANH_TOAN', ghi_chu_quan_tri=?, chi_tiet_json=? WHERE ma_hoa_don_id=?",
+                [trim($note) ?: 'Admin từ chối hủy', json_encode($meta, JSON_UNESCAPED_UNICODE), $id]
+            );
+        }
+        return 'cancel_decided';
+    }
+
+    public static function getRefundRequests(): array
+    {
+        $rows = Database::fetchAll(
+            "SELECT h.*, b.ho_va_ten_cua_be, b.ho_ten_nguoi_giam_ho
+             FROM hoa_don_vien_phi h
+             JOIN benh_an_dien_tu_emr e ON e.ma_benh_an_id = h.ma_benh_an_id
+             JOIN ho_so_benh_nhi b ON b.ma_benh_nhi_id = e.ma_benh_nhi_id
+             WHERE h.chi_tiet_json LIKE '%refund_request%' OR h.trang_thai_thanh_toan IN ('CHO_DUYET_HOAN', 'DA_HOAN_TIEN')
+             ORDER BY h.ma_hoa_don_id DESC"
+        );
+        $list = [];
+        foreach ($rows as $r) {
+            $meta = json_decode((string)($r['chi_tiet_json'] ?? ''), true) ?: [];
+            $rr = $meta['refund_request'] ?? null;
+            if (!$rr && !in_array($r['trang_thai_thanh_toan'], ['CHO_DUYET_HOAN', 'DA_HOAN_TIEN'], true)) {
+                continue;
+            }
+            $list[] = [
+                'id' => (int)$r['ma_hoa_don_id'],
+                'invoice_code' => $r['ma_dinh_danh_hoa_don'],
+                'patient_name' => $r['ho_va_ten_cua_be'],
+                'parent_name' => $r['ho_ten_nguoi_giam_ho'],
+                'invoice_total' => (int)round((float)$r['tong_tien_phai_thanh_toan']),
+                'refund_amount' => (int)($rr['refund_amount'] ?? $r['tien_hoan_tra']),
+                'refund_method_key' => $rr['refund_method_key'] ?? 'cash',
+                'refund_method' => $rr['refund_method'] ?? 'Tiền mặt',
+                'requested_by' => $rr['requested_by'] ?? 'Thu ngân quầy',
+                'reason' => $rr['reason'] ?? ($r['ly_do_huy_hoan'] ?? 'Hoàn tiền viện phí'),
+                'requested_at' => $rr['requested_at'] ?? date('H:i d/m/Y'),
+                'status' => $rr['status'] ?? ($r['trang_thai_thanh_toan'] === 'DA_HOAN_TIEN' ? 'approved' : 'pending'),
+                'admin_note' => $r['ghi_chu_quan_tri'] ?? '',
+                'decided_at' => $rr['decided_at'] ?? '',
+            ];
+        }
+        return $list;
+    }
+
+    public static function decideRefundRequest(int $id, string $decision, string $note = ''): string
+    {
+        $invRow = Database::fetchOne("SELECT * FROM hoa_don_vien_phi WHERE ma_hoa_don_id = ?", [$id]);
+        if (!$invRow) {
+            return 'refund_failed';
+        }
+        $meta = json_decode((string)($invRow['chi_tiet_json'] ?? ''), true) ?: [];
+        $rr = $meta['refund_request'] ?? [];
+        if (($rr['status'] ?? 'pending') !== 'pending') {
+            return 'refund_already_decided';
+        }
+        $isApprove = ($decision === 'approved');
+        $invCode = $invRow['ma_dinh_danh_hoa_don'];
+        $noteClean = trim($note);
+
+        if ($isApprove) {
+            $res = InvoiceModel::refund(
+                $invCode,
+                (float)($rr['refund_amount'] ?? 0),
+                $rr['refund_method_key'] ?? 'cash',
+                ($rr['reason'] ?? 'Hoàn tiền viện phí') . ($noteClean !== '' ? ' · Admin: ' . $noteClean : '')
+            );
+            if (isset($res['error'])) {
+                return 'refund_failed';
+            }
+            $invRow = Database::fetchOne("SELECT * FROM hoa_don_vien_phi WHERE ma_hoa_don_id = ?", [$id]);
+            $meta = json_decode((string)($invRow['chi_tiet_json'] ?? ''), true) ?: [];
+        } else {
+            $meta['refund_status'] = 'rejected';
+            $meta['refund_status_text'] = 'Admin từ chối hoàn tiền' . ($noteClean !== '' ? " ({$noteClean})" : '');
+            Database::execute(
+                "UPDATE hoa_don_vien_phi SET trang_thai_thanh_toan='DA_THANH_TOAN', ghi_chu_quan_tri=? WHERE ma_hoa_don_id=?",
+                [$noteClean, $id]
+            );
+        }
+
+        $meta['refund_request']['status'] = $isApprove ? 'approved' : 'rejected';
+        $meta['refund_request']['decided_at'] = date('H:i d/m/Y');
+        Database::execute(
+            "UPDATE hoa_don_vien_phi SET ghi_chu_quan_tri=?, chi_tiet_json=? WHERE ma_hoa_don_id=?",
+            [$noteClean, json_encode($meta, JSON_UNESCAPED_UNICODE), $id]
+        );
+
+        $inv = InvoiceModel::find($invCode);
+        if ($inv) {
+            NotificationModel::create([
+                'title' => $isApprove ? ('Đã duyệt hoàn tiền hóa đơn ' . $invCode) : ('Từ chối hoàn tiền hóa đơn ' . $invCode),
+                'content' => $isApprove
+                    ? ('Quản lý đã phê duyệt hoàn trả ' . formatMoney($rr['refund_amount'] ?? 0) . ' cho bé ' . ($inv['patient'] ?? '') . '.')
+                    : ('Yêu cầu hoàn tiền hóa đơn ' . $invCode . ' không được duyệt' . ($noteClean !== '' ? ": {$noteClean}." : '.')),
+                'channel' => 'Website',
+                'phone' => $inv['phone'] ?? CUSTOMER_DEMO_PHONE,
+            ]);
+        }
+        return 'refund_decided';
+    }
+
+    public static function getPendingFeedbackBadgeCount(): int
+    {
+        $cnt = 0;
+        foreach (self::getFeedbacks() as $fb) {
+            if ($fb['status'] === 'pending') $cnt++;
+        }
+        foreach (self::getComplaints() as $cp) {
+            if ($cp['status'] !== 'resolved') $cnt++;
+        }
+        foreach (self::getCancelRequests() as $cr) {
+            if ($cr['status'] === 'pending') $cnt++;
+        }
+        foreach (self::getRefundRequests() as $rr) {
+            if ($rr['status'] === 'pending') $cnt++;
+        }
+        return $cnt;
+    }
+
+    /* =========================================================================
+     * 9. KHÁCH HÀNG & HỒ SƠ BỆNH NHI LIÊN KẾT (CRUD)
+     * ========================================================================= */
+
+    public static function getCustomers(): array
+    {
+        $parents = Database::fetchAll("SELECT * FROM nguoi_dung WHERE ma_vai_tro_id = 5 ORDER BY ma_nguoi_dung_id ASC");
+        $childrenRows = Database::fetchAll("SELECT * FROM ho_so_benh_nhi ORDER BY ma_benh_nhi_id ASC");
+        $childrenByPhone = [];
+        foreach ($childrenRows as $c) {
+            $childrenByPhone[$c['so_dien_thoai_tra_cuu']][] = [
+                'id' => (int)$c['ma_benh_nhi_id'],
+                'code' => $c['ma_dinh_danh_y_te_pid'],
+                'name' => $c['ho_va_ten_cua_be'],
+                'dob' => self::toVnDate($c['ngay_thang_nam_sinh']),
+                'age' => self::calcAge($c['ngay_thang_nam_sinh']),
+                'gender' => ($c['gioi_tinh_cua_be'] ?? 'NAM') === 'NU' ? 'Nữ' : 'Nam',
+                'weight' => (string)(float)$c['can_nang_kg'],
+                'height' => (string)(float)($c['chieu_cao_cm'] ?? 85),
+                'allergy' => $c['co_do_tien_su_di_ung'] ?? 'Không ghi nhận',
+                'condition' => $c['benh_nen'] ?? 'Không có',
+            ];
+        }
+        return array_map(fn($p) => [
+            'id' => (int)$p['ma_nguoi_dung_id'],
+            'code' => 'KH' . sprintf('%03d', (int)$p['ma_nguoi_dung_id']),
+            'full_name' => $p['ho_va_ten'],
+            'phone' => $p['so_dien_thoai'],
+            'email' => $p['email_lien_he'] ?? '',
+            'address' => $p['dia_chi'] ?? '',
+            'gender' => ($p['gioi_tinh'] ?? 'NAM') === 'NU' ? 'Nữ' : 'Nam',
+            'status' => !empty($p['trang_thai_hoat_dong']) ? 'active' : 'locked',
+            'created_at' => self::formatVnDateTime($p['ngay_tao_tai_khoan']),
+            'children' => $childrenByPhone[$p['so_dien_thoai']] ?? [],
+        ], $parents);
+    }
+
+    public static function addCustomer(array $post): void
+    {
+        $name = trim((string)($post['full_name'] ?? ''));
+        $phone = trim((string)($post['phone'] ?? ''));
+        if ($name === '' || $phone === '') {
+            return;
+        }
+        $exists = Database::fetchOne("SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE so_dien_thoai=?", [$phone]);
+        if ($exists) {
+            return;
+        }
+        $perms = json_encode(self::getDefaultPermissionsForRole('customer'), JSON_UNESCAPED_UNICODE);
+        Database::insert(
+            "INSERT INTO nguoi_dung (ten_dang_nhap, so_dien_thoai, mat_khau_ma_hoa, ho_va_ten, email_lien_he, dia_chi, gioi_tinh, ma_vai_tro_id, chuc_danh_hien_thi, quyen_han_json, trang_thai_hoat_dong)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 5, 'Phụ huynh', ?, 1)",
+            ['ph_' . preg_replace('/\D+/', '', $phone), $phone, password_hash('123456', PASSWORD_BCRYPT), $name, trim((string)($post['email'] ?? '')), trim((string)($post['address'] ?? '')), ($post['gender'] ?? 'Nữ') === 'Nữ' ? 'NU' : 'NAM', $perms]
+        );
+    }
+
+    public static function updateCustomer(array $post): void
+    {
+        $id = (int)($post['id'] ?? 0);
+        if ($id <= 0) {
+            return;
+        }
+        $name = trim((string)($post['full_name'] ?? ''));
+        $phone = trim((string)($post['phone'] ?? ''));
+        Database::execute(
+            "UPDATE nguoi_dung SET ho_va_ten=?, so_dien_thoai=?, email_lien_he=?, dia_chi=? WHERE ma_nguoi_dung_id=?",
+            [$name, $phone, trim((string)($post['email'] ?? '')), trim((string)($post['address'] ?? '')), $id]
+        );
+        Database::execute(
+            "UPDATE ho_so_benh_nhi SET ho_ten_nguoi_giam_ho=?, so_dien_thoai_tra_cuu=? WHERE ma_phu_huynh_nguoi_dung_id=?",
+            [$name, $phone, $id]
+        );
+    }
+
+    public static function toggleCustomerStatus(int $id): void
+    {
+        $cur = (int)Database::fetchValue("SELECT trang_thai_hoat_dong FROM nguoi_dung WHERE ma_nguoi_dung_id=?", [$id], 1);
+        Database::execute("UPDATE nguoi_dung SET trang_thai_hoat_dong=? WHERE ma_nguoi_dung_id=?", [$cur ? 0 : 1, $id]);
+    }
+
+    public static function deleteCustomer(int $id): void
+    {
+        try {
+            Database::execute("DELETE FROM nguoi_dung WHERE ma_nguoi_dung_id=? AND ma_vai_tro_id=5", [$id]);
+        } catch (Throwable $e) {
+            Database::execute("UPDATE nguoi_dung SET trang_thai_hoat_dong=0 WHERE ma_nguoi_dung_id=?", [$id]);
+        }
+    }
+
+    public static function addCustomerChild(array $post): void
+    {
+        $cid = (int)($post['customer_id'] ?? 0);
+        $parent = Database::fetchOne("SELECT * FROM nguoi_dung WHERE ma_nguoi_dung_id=?", [$cid]);
+        PatientModel::create([
+            'name' => trim((string)($post['name'] ?? '')),
+            'dob' => trim((string)($post['dob'] ?? '')),
+            'gender' => trim((string)($post['gender'] ?? 'Nam')),
+            'weight' => trim((string)($post['weight'] ?? '12.0')),
+            'height' => trim((string)($post['height'] ?? '85.0')),
+            'allergy' => trim((string)($post['allergy'] ?? '')),
+            'condition' => trim((string)($post['condition'] ?? '')),
+            'guardian' => $parent['ho_va_ten'] ?? 'Phụ huynh',
+            'guardian_phone' => $parent['so_dien_thoai'] ?? CUSTOMER_DEMO_PHONE,
+        ]);
+    }
+
+    public static function updateCustomerChild(array $post): void
+    {
+        PatientModel::update((int)($post['child_id'] ?? 0), [
+            'name' => trim((string)($post['name'] ?? '')),
+            'dob' => trim((string)($post['dob'] ?? '')),
+            'gender' => trim((string)($post['gender'] ?? '')),
+            'weight' => trim((string)($post['weight'] ?? '')),
+            'height' => trim((string)($post['height'] ?? '')),
+            'allergy' => trim((string)($post['allergy'] ?? '')),
+            'condition' => trim((string)($post['condition'] ?? '')),
+        ]);
+    }
+
+    public static function deleteCustomerChild(int $customerId, int $childId): void
+    {
+        PatientModel::delete($childId);
+    }
+
+    public static function syncPatientToCustomers(array $patient, string $action = 'upsert'): void
+    {
+        // Dữ liệu ho_so_benh_nhi và nguoi_dung đã liên kết trực tiếp bằng khóa ngoại, không cần sync mảng dư thừa.
+    }
+
+    public static function getCustomerMedicalRecords(?string $phone = null): array
+    {
+        $phone = $phone ?: getActiveCustomerPhone();
+        $rows = Database::fetchAll(
+            "SELECT e.*, b.ho_va_ten_cua_be, b.can_nang_kg, b.chieu_cao_cm, u.ho_va_ten AS doctor_name,
+                    ck.ten_chuyen_khoa, pk.ten_buong_kham, pk.ma_dinh_danh_buong, ph.trieu_chung_ban_dau
+             FROM benh_an_dien_tu_emr e
+             JOIN ho_so_benh_nhi b ON b.ma_benh_nhi_id = e.ma_benh_nhi_id
+             JOIN ho_so_bac_si bs ON bs.ma_bac_si_id = e.ma_bac_si_id
+             JOIN nguoi_dung u ON u.ma_nguoi_dung_id = bs.ma_nguoi_dung_id
+             JOIN chuyen_khoa ck ON ck.ma_chuyen_khoa_id = bs.ma_chuyen_khoa_id
+             JOIN buong_kham pk ON pk.ma_buong_kham_id = e.ma_buong_kham_id
+             LEFT JOIN phieu_hen_kham ph ON ph.ma_phieu_hen_id = e.ma_phieu_hen_id
+             WHERE b.so_dien_thoai_tra_cuu = ? AND e.la_du_thao_nhap = 0
+             ORDER BY e.thoi_diem_kham DESC, e.ma_benh_an_id DESC",
+            [$phone]
+        );
+        $records = [];
+        foreach ($rows as $r) {
+            $emrId = (int)$r['ma_benh_an_id'];
+            $testsRows = Database::fetchAll(
+                "SELECT c.*, d.ten_dich_vu_ky_thuat, d.nhom_dich_vu FROM chi_dinh_dich_vu c JOIN danh_muc_dich_vu d ON d.ma_dich_vu_id=c.ma_dich_vu_id WHERE c.ma_benh_an_id=?",
+                [$emrId]
+            );
+            $tests = array_map(fn($t) => [
+                'name' => $t['ten_dich_vu_ky_thuat'],
+                'result' => $t['ket_qua_xet_nghiem_test'] ?: 'Đã thực hiện',
+                'status' => stripos((string)$t['ket_qua_xet_nghiem_test'], 'dương tính') !== false ? 'positive' : 'normal',
+                'normal' => $t['nhom_dich_vu'] === 'Cận lâm sàng' ? 'Âm tính / Bình thường' : 'Hoàn tất',
+            ], $testsRows);
+
+            $medRows = Database::fetchAll(
+                "SELECT c.*, t.ten_biet_duoc_thuong_mai, t.don_vi_tinh FROM chi_tiet_don_thuoc c
+                 JOIN don_thuoc_dien_tu d ON d.ma_don_thuoc_id=c.ma_don_thuoc_id
+                 JOIN danh_muc_thuoc t ON t.ma_thuoc_id=c.ma_thuoc_id
+                 WHERE d.ma_benh_an_id=?",
+                [$emrId]
+            );
+            $medList = array_map(fn($m) => [
+                'name' => $m['ten_biet_duoc_thuong_mai'],
+                'dosage' => $m['lieu_uong_mot_lan_tinh_ml'] . ' (theo cân nặng ' . (float)$r['can_nang_thuc_te_kg'] . ' kg)',
+                'usage' => $m['tan_suat_uong_trong_ngay'],
+                'qty' => $m['so_luong_cap_phat'] . ' ' . $m['don_vi_tinh'],
+            ], $medRows);
+
+            $records[] = [
+                'id' => $r['ma_dinh_danh_dot_kham'],
+                'date' => self::toVnDate(substr((string)$r['thoi_diem_kham'], 0, 10)),
+                'child_name' => $r['ho_va_ten_cua_be'],
+                'doctor' => $r['doctor_name'],
+                'specialty' => $r['ten_chuyen_khoa'],
+                'room' => $r['ten_buong_kham'],
+                'vitals' => [
+                    'weight' => (float)$r['can_nang_thuc_te_kg'],
+                    'height' => (float)($r['chieu_cao_cm'] ?? $r['chieu_cao_cm'] ?? 85),
+                    'temp' => (float)$r['than_nhiet_do_c'],
+                    'spo2' => (int)($r['spo2'] ?? 98),
+                ],
+                'symptoms' => $r['trieu_chung_ban_dau'] ?: ($r['ghi_chu_kham'] ?: 'Khám nhi chuyên khoa'),
+                'diagnosis' => $r['ket_luan_chan_doan'],
+                'tests' => $tests,
+                'medications' => $medList,
+                'advice' => $r['loi_dan_do_bac_si'] ?: 'Theo dõi nhiệt độ và uống đủ nước.',
+                're_visit' => $r['ngay_hen_tai_kham'] ? self::toVnDate($r['ngay_hen_tai_kham']) : 'Không hẹn tái khám',
+            ];
+        }
+        return $records;
+    }
+
+    /* =========================================================================
+     * 10. LỊCH SỬ CHAT AI (lich_su_chat_ai)
+     * ========================================================================= */
+
+    public static function getAiChatHistory(string $sessionKey): array
+    {
+        $rows = Database::fetchAll("SELECT vai_tro_gui, noi_dung, thoi_gian FROM lich_su_chat_ai WHERE session_key = ? ORDER BY ma_chat_id ASC", [$sessionKey]);
+        return array_map(fn($r) => [
+            'role' => $r['vai_tro_gui'] === 'user' ? 'user' : 'bot',
+            'message' => $r['noi_dung'],
+            'time' => self::formatVnDateTime($r['thoi_gian']),
+        ], $rows);
+    }
+
+    public static function appendAiChatMessage(string $sessionKey, string $role, string $content): void
+    {
+        Database::insert(
+            "INSERT INTO lich_su_chat_ai (session_key, vai_tro_gui, noi_dung, thoi_gian) VALUES (?, ?, ?, ?)",
+            [$sessionKey, $role === 'user' ? 'user' : 'assistant', $content, date('Y-m-d H:i:s')]
+        );
+    }
+
+    public static function clearAiChatHistory(string $sessionKey): void
+    {
+        Database::execute("DELETE FROM lich_su_chat_ai WHERE session_key = ?", [$sessionKey]);
+    }
+
+    /* =========================================================================
+     * 11. DASHBOARD BÁO CÁO QUẢN TRỊ (ADMIN DASHBOARD ANALYTICS 100% SQL)
+     * ========================================================================= */
+
+    public static function getDashboardReport(string $period = 'today', string $fromDate = '', string $toDate = ''): array
+    {
+        $todayStr = date('Y-m-d');
+        if ($period === 'week') {
+            $startStr = date('Y-m-d', strtotime('-6 days'));
+            $endStr = $todayStr;
+            $periodLabel = '7 ngày qua';
+        } elseif ($period === 'month') {
+            $startStr = date('Y-m-d', strtotime('-29 days'));
+            $endStr = $todayStr;
+            $periodLabel = '30 ngày qua';
+        } elseif ($period === 'all') {
+            $startStr = '2000-01-01';
+            $endStr = '2099-12-31';
+            $periodLabel = 'Toàn bộ dữ liệu SQL';
+        } elseif ($period === 'custom' && $fromDate !== '' && $toDate !== '') {
+            $t1 = strtotime($fromDate);
+            $t2 = strtotime($toDate);
+            if ($t1 !== false && $t2 !== false && $t2 >= $t1) {
+                $startStr = date('Y-m-d', $t1);
+                $endStr = date('Y-m-d', $t2);
+                $periodLabel = date('d/m/Y', $t1) . ' - ' . date('d/m/Y', $t2);
+            } else {
+                $period = 'today';
+                $startStr = $todayStr;
+                $endStr = $todayStr;
+                $periodLabel = 'Hôm nay';
+            }
+        } else {
+            $period = 'today';
+            $startStr = $todayStr;
+            $endStr = $todayStr;
+            $periodLabel = 'Hôm nay';
+        }
+
+        $allInvoices = InvoiceModel::all();
+        $paidInvoices = [];
+        $examRev = 0.0;
+        $srvOnlyRev = 0.0;
+        $supRev = 0.0;
+        $drugRev = 0.0;
+        $pendingRev = 0.0;
+        $pendingInvCount = 0;
+
+        $cashierSummary = ['paid_count' => 0, 'paid_total' => 0, 'vietqr_total' => 0, 'cash_total' => 0, 'pending_count' => 0, 'pending_total' => 0, 'cancel_pending_count' => 0, 'cancelled_count' => 0, 'refunded_count' => 0, 'refunded_total' => 0];
+        $doctorAgg = [];
+        $dailyBuckets = [];
+
+        foreach ($allInvoices as $inv) {
+            $isoDate = substr((string)($inv['created_at_iso'] ?? date('Y-m-d')), 0, 10);
+            $inRange = ($isoDate >= $startStr && $isoDate <= $endStr);
+            $st = $inv['status'] ?? 'pending';
+            $amt = (float)($inv['total'] ?? 0);
+            $refund = (float)($inv['refund_amount'] ?? 0);
+
+            if ($st === 'paid') {
+                $net = max(0, $amt - $refund);
+                $cashierSummary['paid_count']++;
+                $cashierSummary['paid_total'] += $net;
+                if (stripos((string)($inv['payment_method'] ?? ''), 'vietqr') !== false) {
+                    $cashierSummary['vietqr_total'] += $net;
+                } else {
+                    $cashierSummary['cash_total'] += $net;
+                }
+                if ($inRange) {
+                    $paidInvoices[] = $inv;
+                    $eR = (float)($inv['exam_fee'] ?? 0);
+                    $sR = (float)($inv['service_only_fee'] ?? ($inv['service_fee'] ?? 0));
+                    $spR = (float)($inv['supply_fee'] ?? 0);
+                    $dR = (float)($inv['med_fee'] ?? 0);
+                    $examRev += $eR;
+                    $srvOnlyRev += $sR;
+                    $supRev += $spR;
+                    $drugRev += $dR;
+
+                    $docName = $inv['doctor'] ?? 'Bác sĩ Nhi khoa';
+                    if (!isset($doctorAgg[$docName])) {
+                        $prof = self::resolveDoctorProfile($docName);
+                        $doctorAgg[$docName] = ['id' => $prof['id'], 'name' => $prof['name'], 'room' => $prof['room'], 'cases' => 0, 'exam_rev' => 0, 'service_rev' => 0, 'drug_rev' => 0, 'total' => 0];
+                    }
+                    $doctorAgg[$docName]['cases']++;
+                    $doctorAgg[$docName]['exam_rev'] += $eR;
+                    $doctorAgg[$docName]['service_rev'] += ($sR + $spR);
+                    $doctorAgg[$docName]['drug_rev'] += $dR;
+                    $doctorAgg[$docName]['total'] += $net;
+
+                    $lbl = date('d/m', strtotime($isoDate));
+                    if (!isset($dailyBuckets[$isoDate])) {
+                        $dailyBuckets[$isoDate] = ['key' => $isoDate, 'label' => $lbl, 'value' => 0, 'count' => 0];
+                    }
+                    $dailyBuckets[$isoDate]['value'] += $net;
+                    $dailyBuckets[$isoDate]['count']++;
+                }
+            } elseif ($st === 'pending' || $st === 'cancel_pending') {
+                $pendingRev += $amt;
+                $pendingInvCount++;
+                if ($st === 'pending') $cashierSummary['pending_count']++;
+                else $cashierSummary['cancel_pending_count']++;
+                $cashierSummary['pending_total'] += $amt;
+            } elseif ($st === 'refunded') {
+                $cashierSummary['refunded_count']++;
+                $cashierSummary['refunded_total'] += ($refund ?: $amt);
+            } else {
+                $cashierSummary['cancelled_count']++;
+            }
+        }
+
+        // Thống kê dịch vụ, vật tư & thuốc từ DB thực tế
+        $srvUsageRows = Database::fetchAll(
+            "SELECT d.ten_dich_vu_ky_thuat AS name, COUNT(*) AS cnt, COALESCE(SUM(c.thanh_tien_dich_vu),0) AS rev
+             FROM chi_dinh_dich_vu c JOIN danh_muc_dich_vu d ON d.ma_dich_vu_id=c.ma_dich_vu_id
+             WHERE c.trang_thai_thuc_hien != 'DA_HUY' GROUP BY c.ma_dich_vu_id ORDER BY cnt DESC"
+        );
+        $servicesUsage = array_map(fn($r) => ['name' => $r['name'], 'count' => (int)$r['cnt'], 'revenue' => (float)$r['rev']], $srvUsageRows);
+
+        $supUsageRows = Database::fetchAll(
+            "SELECT v.ten_vat_tu AS name, v.don_vi_tinh AS unit, COUNT(DISTINCT c.ma_benh_an_id) AS cases, COALESCE(SUM(c.so_luong),0) AS qty, COALESCE(SUM(c.thanh_tien),0) AS rev
+             FROM chi_tiet_vat_tu_emr c JOIN vat_tu_y_te v ON v.ma_vat_tu_id=c.ma_vat_tu_id
+             GROUP BY c.ma_vat_tu_id ORDER BY qty DESC"
+        );
+        $suppliesUsage = array_map(fn($r) => ['name' => $r['name'], 'unit' => $r['unit'], 'cases' => (int)$r['cases'], 'qty' => (int)$r['qty'], 'revenue' => (float)$r['rev']], $supUsageRows);
+
+        $medUsageRows = Database::fetchAll(
+            "SELECT t.ma_thuoc_id AS id, t.ma_dinh_danh_thuoc AS code, t.ten_biet_duoc_thuong_mai AS name, t.don_vi_tinh AS unit,
+                    COUNT(DISTINCT c.ma_don_thuoc_id) AS cases, COALESCE(SUM(c.so_luong_cap_phat),0) AS qty, COALESCE(SUM(c.thanh_tien_dong_thuoc),0) AS rev
+             FROM chi_tiet_don_thuoc c JOIN danh_muc_thuoc t ON t.ma_thuoc_id=c.ma_thuoc_id
+             WHERE c.duoc_chon_mua = 1 GROUP BY t.ma_thuoc_id ORDER BY qty DESC"
+        );
+        $medsUsage = array_map(fn($r) => ['id' => (int)$r['id'], 'code' => $r['code'], 'name' => $r['name'], 'unit' => $r['unit'], 'cases' => (int)$r['cases'], 'qty' => (int)$r['qty'], 'revenue' => (float)$r['rev']], $medUsageRows);
+
+        $todayQueue = self::getAppointments();
+        $queueCounts = ['waiting' => 0, 'in_progress' => 0, 'waiting_results' => 0, 'ready_results' => 0, 'completed' => 0];
+        foreach ($todayQueue as $q) {
+            $k = $q['status'] ?? 'waiting';
+            if (isset($queueCounts[$k])) $queueCounts[$k]++;
+        }
+
+        $doctorRecords = [];
+        $emrDone = Database::fetchAll(
+            "SELECT e.*, b.ho_va_ten_cua_be, b.so_dien_thoai_tra_cuu, u.ho_va_ten AS doctor_name, pk.ma_dinh_danh_buong
+             FROM benh_an_dien_tu_emr e
+             JOIN ho_so_benh_nhi b ON b.ma_benh_nhi_id=e.ma_benh_nhi_id
+             JOIN ho_so_bac_si bs ON bs.ma_bac_si_id=e.ma_bac_si_id
+             JOIN nguoi_dung u ON u.ma_nguoi_dung_id=bs.ma_nguoi_dung_id
+             JOIN buong_kham pk ON pk.ma_buong_kham_id=e.ma_buong_kham_id
+             WHERE e.la_du_thao_nhap = 0 ORDER BY e.ma_benh_an_id DESC LIMIT 20"
+        );
+        foreach ($emrDone as $er) {
+            $rec = self::getExaminationRecord((int)$er['ma_benh_nhi_id']) ?? [];
+            $doctorRecords[] = [
+                'patient_id' => (int)$er['ma_benh_nhi_id'],
+                'patient_name' => $er['ho_va_ten_cua_be'],
+                'phone' => $er['so_dien_thoai_tra_cuu'],
+                'doctor_name' => $er['doctor_name'],
+                'room_code' => $er['ma_dinh_danh_buong'],
+                'diagnosis' => $er['ket_luan_chan_doan'],
+                'services' => array_map('strval', (array)($rec['services'] ?? [])),
+                'supplies' => [],
+                'medications' => (array)($rec['medications'] ?? []),
+                'follow_up' => $er['ngay_hen_tai_kham'] ? self::toVnDate($er['ngay_hen_tai_kham']) : 'Không hẹn',
+                'advice' => $er['loi_dan_do_bac_si'] ?? '',
+                'finished_at' => self::formatVnDateTime($er['thoi_diem_kham']),
+                'invoice_status_text' => 'Đã lưu EMR SQL',
+            ];
+        }
+
+        $appts = AppointmentModel::all();
+        $onlineList = [];
+        $offlineList = [];
+        $cancelList = [];
+        foreach ($appts as $a) {
+            if (($a['status'] ?? '') === 'cancelled') $cancelList[] = $a;
+            elseif (stripos((string)($a['type'] ?? ''), 'online') !== false || stripos((string)($a['type'] ?? ''), 'AI') !== false) $onlineList[] = $a;
+            else $offlineList[] = $a;
+        }
+        $totAppt = max(1, count($appts));
+
+        $allQueue = QueueModel::all();
+        $staffQSum = ['waiting' => 0, 'in_progress' => 0, 'done' => 0, 'cancelled' => 0];
+        foreach ($allQueue as $qr) {
+            if ($qr['status'] === 'in-progress') $staffQSum['in_progress']++;
+            elseif (isset($staffQSum[$qr['status']])) $staffQSum[$qr['status']]++;
+        }
+
+        $allDisp = DispensingModel::all();
+        $dispSum = ['waiting_payment' => 0, 'pending' => 0, 'dispensed' => 0, 'cancelled' => 0];
+        foreach ($allDisp as $dp) {
+            if (isset($dispSum[$dp['status']])) $dispSum[$dp['status']]++;
+        }
+
+        if (empty($dailyBuckets)) {
+            $dailyBuckets[$todayStr] = ['key' => $todayStr, 'label' => date('d/m'), 'value' => 0, 'count' => 0];
+        }
+        ksort($dailyBuckets);
+
+        $pendingFb = count(array_filter(self::getFeedbacks(), fn($f) => $f['status'] === 'pending'));
+        $openCp = count(array_filter(self::getComplaints(), fn($c) => $c['status'] !== 'resolved'));
+        $pendCancels = count(array_filter(self::getCancelRequests(), fn($r) => $r['status'] === 'pending'));
+        $pendRefunds = count(array_filter(self::getRefundRequests(), fn($r) => $r['status'] === 'pending'));
+
+        return [
+            'period' => $period,
+            'period_label' => $periodLabel,
+            'from_date' => $startStr === '2000-01-01' ? date('Y-m-d') : $startStr,
+            'to_date' => $endStr === '2099-12-31' ? date('Y-m-d') : $endStr,
+            'total_revenue' => $examRev + $srvOnlyRev + $supRev + $drugRev,
+            'exam_revenue' => $examRev,
+            'exam_count' => count($paidInvoices),
+            'service_only_revenue' => $srvOnlyRev,
+            'supply_revenue' => $supRev,
+            'service_revenue' => $srvOnlyRev + $supRev,
+            'drug_revenue' => $drugRev,
+            'prev_total_revenue' => 0,
+            'revenue_growth_pct' => 0,
+            'visits_growth_pct' => 0,
+            'pending_revenue' => $pendingRev,
+            'pending_invoice_count' => $pendingInvCount,
+            'total_visits' => count($paidInvoices),
+            'inv_cancelled_count' => $cashierSummary['cancelled_count'],
+            'daily_chart' => array_values($dailyBuckets),
+            'services_usage' => $servicesUsage,
+            'supplies_usage' => $suppliesUsage,
+            'medications_usage' => $medsUsage,
+            'doctor_stats' => array_values($doctorAgg),
+            'invoices' => $paidInvoices,
+            'today_queue' => $todayQueue,
+            'queue_counts' => $queueCounts,
+            'doctor_records' => $doctorRecords,
+            'staff_operations' => [
+                'invoices' => $allInvoices,
+                'cashier_summary' => $cashierSummary,
+                'dispensing' => $allDisp,
+                'dispensing_summary' => $dispSum,
+                'queue' => $allQueue,
+                'queue_summary' => $staffQSum,
+                'disposal_count' => count(self::getDisposalLogs()),
+            ],
+            'online_count' => count($onlineList),
+            'offline_count' => count($offlineList),
+            'cancel_count' => count($cancelList),
+            'noshow_count' => 0,
+            'online_pct' => round((count($onlineList) / $totAppt) * 100),
+            'offline_pct' => round((count($offlineList) / $totAppt) * 100),
+            'cancel_pct' => round((count($cancelList) / $totAppt) * 100, 1),
+            'noshow_pct' => 0,
+            'channel_lists' => ['online' => $onlineList, 'offline' => $offlineList, 'cancel' => $cancelList, 'noshow' => []],
+            'med_summary' => self::getMedicationSummary(),
+            'action_counts' => [
+                'pending_reviews' => $pendingFb,
+                'open_complaints' => $openCp,
+                'pending_cancels' => $pendCancels,
+                'pending_refunds' => $pendRefunds,
+                'total_pending' => $pendingFb + $openCp + $pendCancels + $pendRefunds,
+            ],
+        ];
+    }
+
+    /* =========================================================================
+     * 12. LEGACY / HOME COMPATIBILITY HELPERS
+     * ========================================================================= */
+
+    public static function getDoctors(): array { return DoctorModel::all(); }
+    public static function getPatients(): array { return PatientModel::all(); }
+    public static function getInvoices(): array { return InvoiceModel::all(); }
+    public static function getNotifications(): array { return NotificationModel::all(getActiveCustomerPhone()); }
+    public static function getParentInfo(): array { return ProfileModel::customer(); }
+    public static function getChildren(): array { return PatientModel::childrenOf(getActiveCustomerPhone()); }
+    public static function getRoomStatus(): array { return RoomModel::all(); }
+    public static function getQueueList(array $filter = []): array { return QueueModel::all($filter); }
+    public static function getBillingList(array $filter = []): array { return InvoiceModel::all($filter); }
+    public static function getDispensingList(array $filter = []): array { return DispensingModel::all($filter); }
+    public static function getRecentCheckins(int $limit = 5): array { return array_slice(array_reverse(QueueModel::all()), 0, $limit); }
+    public static function searchPatientByPhone(string $phone): array { return PatientModel::searchByPhone($phone); }
+
+    public static function getDashboardStats(): array
+    {
+        return [
+            'today_appointments' => count(AppointmentModel::all(['date' => date('d/m/Y')])),
+            'waiting_queue' => count(QueueModel::all(['status' => 'waiting'])),
+            'completed_today' => count(QueueModel::all(['status' => 'done'])),
+            'total_doctors' => count(DoctorModel::all()),
+            'total_patients' => count(PatientModel::all()),
+            'low_stock_meds' => count(MedicationModel::lowStockList()),
+            'pending_invoices' => count(InvoiceModel::all(['status' => 'pending'])),
+        ];
+    }
+
+    public static function getTimeSlots($doctorId = 1, $date = 'today'): array
+    {
+        $doc = DoctorModel::find($doctorId);
+        $vnDate = ($date === 'today') ? date('d/m/Y') : self::toVnDate($date, date('d/m/Y'));
+        $slotMinutes = max(5, min(60, (int)(self::getSettings()['slot_minutes'] ?? 15)));
+        $slots = [];
+        for ($t = strtotime('08:00'); $t < strtotime('17:30'); $t += ($slotMinutes * 60)) {
+            $slot = date('H:i', $t);
+            $slots[] = ['time' => $slot, 'available' => !$doc || !AppointmentModel::isSlotTaken($doc['name'], $vnDate, $slot)];
+        }
+        return $slots;
+    }
+
+    public static function getAuditLogs(): array { return self::getPermissionLogs(); }
+    public static function getAccounts(): array { return self::getStaff(true); }
+    public static function getRecentDoctors(): array { return array_slice(DoctorModel::all(), 0, 3); }
+    public static function getUpcomingAppointments(int $limit = 3): array
+    {
+        return array_slice(array_values(array_filter(AppointmentModel::byPhone(getActiveCustomerPhone()), fn($a) => !in_array($a['status'], ['cancelled', 'completed'], true))), 0, $limit);
+    }
+    public static function getUnreadNotifications(int $limit = 3): array { return array_slice(NotificationModel::unread(getActiveCustomerPhone()), 0, $limit); }
+    public static function getCustomerStats(): array
+    {
+        $phone = getActiveCustomerPhone();
+        $appts = AppointmentModel::byPhone($phone);
+        $invs = InvoiceModel::byPhone($phone);
+        return [
+            'children_count' => count(PatientModel::childrenOf($phone)),
+            'upcoming_appointments' => count(array_filter($appts, fn($a) => !in_array($a['status'], ['cancelled', 'completed'], true))),
+            'pending_invoices' => count(array_filter($invs, fn($i) => $i['status'] === 'pending')),
+            'unread_notifications' => count(NotificationModel::unread($phone)),
+        ];
+    }
+}

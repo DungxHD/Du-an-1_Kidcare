@@ -1,0 +1,111 @@
+/* KiddieCare Custom Stylesheet — Complementing Tailwind CSS Design System */
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: #F4F9FC;
+    color: #0F172A;
+}
+
+h1, h2, h3, h4, .font-display {
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+.d-none {
+    display: none !important;
+}
+
+.tabular-nums {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+::-webkit-scrollbar-track {
+    background: #EFF6FB;
+}
+::-webkit-scrollbar-thumb {
+    background: #CBD5E1;
+    border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #94A3B8;
+}
+
+/* Pulse notification animation */
+@keyframes kc-pulse-ring {
+    0% { transform: scale(0.9); opacity: 0.9; }
+    100% { transform: scale(1.8); opacity: 0; }
+}
+.pulse-dot::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    background-color: inherit;
+    animation: kc-pulse-ring 1.6s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+}
+
+/* Compatibility classes for ai_scribe.js & fuzzy_search.js */
+.btn-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+.btn-group .btn,
+.kc-page-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.35rem 0.7rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    border-radius: 0.65rem;
+    border: 1px solid #DCE8F2;
+    background: #FFFFFF;
+    color: #334155;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.kc-page-btn:hover:not(:disabled) {
+    background: #E6F1F8;
+    border-color: #1E6091;
+    color: #1E6091;
+}
+.kc-page-btn:disabled,
+.btn.disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+.btn-teal {
+    background: #0D9488 !important;
+    border-color: #0D9488 !important;
+    color: #FFFFFF !important;
+}
+.btn-outline-teal {
+    border: 1px solid #0D9488;
+    background: #FFFFFF;
+    color: #0D9488;
+}
+.btn-danger {
+    background: #EF4444;
+    border-color: #EF4444;
+    color: #FFFFFF;
+}
+
+/* Print Styles */
+@media print {
+    aside, nav, header, .no-print, #ai-widget-container, #toast-container {
+        display: none !important;
+    }
+    main, body {
+        background: #FFFFFF !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+}

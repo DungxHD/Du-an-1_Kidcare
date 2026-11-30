@@ -1,0 +1,17 @@
+# Local secrets & API credentials
+app/config/env.local.php
+.env
+*.key
+
+# Runtime SQLite fallback database (canonical schema & seed live in database.sql)
+app/data/*.sqlite
+app/data/*.sqlite-journal
+app/data/*.db
+
+# Logs & local tooling
+*.log
+.claude/
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

@@ -1,0 +1,453 @@
+<?php
+/**
+ * InvoiceModel - Hóa đơn viện phí bóc tách 3 nguồn & Duyệt hủy/hoàn trên SQL PDO.
+ */
+class InvoiceModel
+{
+    private static function mapDbStatus(string $dbSt): array
+    {
+        return match ($dbSt) {
+            'DA_THANH_TOAN' => ['status' => 'paid', 'text' => 'Đã thanh toán'],
+            'CHO_DUYET_HUY' => ['status' => 'cancel_pending', 'text' => 'Chờ Admin duyệt hủy'],
+            'DA_HUY' => ['status' => 'cancelled', 'text' => 'Đã hủy hóa đơn'],
+            'DA_HOAN_TIEN' => ['status' => 'refunded', 'text' => 'Đã hoàn tiền'],
+            default => ['status' => 'pending', 'text' => 'Chờ thanh toán tại quầy'],
+        };
+    }
+
+    private static function formatRow(array $r): array
+    {
+        $meta = json_decode((string)($r['chi_tiet_json'] ?? ''), true) ?: [];
+        $emrId = (int)$r['ma_benh_an_id'];
+        $dbSt = (string)($r['trang_thai_thanh_toan'] ?? 'CHO_THANH_TOAN');
+        $mapped = self::mapDbStatus($dbSt);
+        $payLabel = match ($r['hinh_thuc_thanh_toan'] ?? 'VIETQR_CHUYEN_KHOAN') {
+            'TIEN_MAT_TAI_QUAY' => 'Tiền mặt',
+            'THE_NGAN_HANG' => 'Thẻ ngân hàng',
+            default => 'VietQR (Chuyển khoản)',
+        };
+        if ($mapped['status'] === 'pending') {
+            $payLabel = 'Chờ phụ huynh chọn hình thức';
+        } elseif ($mapped['status'] === 'paid') {
+            $mapped['text'] = 'Đã thanh toán ' . ($payLabel === 'Tiền mặt' ? 'tiền mặt' : 'VietQR');
+        }
+
+        // Tải danh sách dịch vụ + vật tư (ưu tiên meta JSON, fallback sang bảng SQL)
+        $services = $meta['services'] ?? [];
+        if (empty($services)) {
+            foreach (Database::fetchAll("SELECT c.*, d.ten_dich_vu_ky_thuat FROM chi_dinh_dich_vu c JOIN danh_muc_dich_vu d ON d.ma_dich_vu_id=c.ma_dich_vu_id WHERE c.ma_benh_an_id=?", [$emrId]) as $sr) {
+                $services[] = [
+                    'name' => $sr['ten_dich_vu_ky_thuat'],
+                    'price' => (float)$sr['thanh_tien_dich_vu'],
+                    'result' => $sr['ket_qua_xet_nghiem_test'] ?: 'Đã thực hiện',
+                ];
+            }
+            foreach (Database::fetchAll("SELECT c.*, v.ten_vat_tu FROM chi_tiet_vat_tu_emr c JOIN vat_tu_y_te v ON v.ma_vat_tu_id=c.ma_vat_tu_id WHERE c.ma_benh_an_id=?", [$emrId]) as $vr) {
+                $services[] = [
+                    'name' => $vr['ten_vat_tu'] . ((int)$vr['so_luong'] > 1 ? ' (x' . $vr['so_luong'] . ')' : ''),
+                    'price' => (float)$vr['thanh_tien'],
+                    'result' => 'Vật tư tiêu hao',
+                ];
+            }
+        }
+
+        $medications = $meta['medications'] ?? [];
+        if (empty($medications)) {
+            $medRows = Database::fetchAll(
+                "SELECT c.*, t.ten_biet_duoc_thuong_mai, t.don_vi_tinh FROM chi_tiet_don_thuoc c JOIN don_thuoc_dien_tu d ON d.ma_don_thuoc_id=c.ma_don_thuoc_id JOIN danh_muc_thuoc t ON t.ma_thuoc_id=c.ma_thuoc_id WHERE d.ma_benh_an_id=?",
+                [$emrId]
+            );
+            foreach ($medRows as $mr) {
+                $medications[] = [
+                    'med_id' => (int)$mr['ma_thuoc_id'],
+                    'name' => $mr['ten_biet_duoc_thuong_mai'],
+                    'qty' => (int)$mr['so_luong_cap_phat'],
+                    'unit' => $mr['don_vi_tinh'],
+                    'price' => (float)$mr['thanh_tien_dong_thuoc'],
+                    'selected' => !empty($mr['duoc_chon_mua']),
+                ];
+            }
+        }
+
+        $refundAmt = (float)($r['tien_hoan_tra'] ?? 0);
+        $refundStatus = ($dbSt === 'CHO_DUYET_HOAN') ? 'refund_pending' : ($meta['refund_status'] ?? ($refundAmt > 0 ? 'approved' : ''));
+        if ($dbSt === 'CHO_DUYET_HOAN') {
+            $mapped['status'] = 'paid';
+            $mapped['text'] = 'Đã thanh toán (Chờ duyệt hoàn)';
+        }
+
+        return [
+            'db_id' => (int)$r['ma_hoa_don_id'],
+            'id' => $r['ma_dinh_danh_hoa_don'],
+            'emr_id' => $emrId,
+            'source_exam_pid' => (int)$r['ma_benh_nhi_id'],
+            'patient' => $r['ho_va_ten_cua_be'],
+            'phone' => $r['so_dien_thoai_tra_cuu'],
+            'doctor' => $r['doctor_name'] ?? 'Bác sĩ Nhi khoa',
+            'date' => ClinicService::formatVnDateTime($r['thoi_diem_xac_nhan_thu_tien'] ?: $r['thoi_diem_kham']),
+            'created_at_iso' => substr((string)($r['thoi_diem_xac_nhan_thu_tien'] ?: $r['thoi_diem_kham']), 0, 10),
+            'exam_fee' => (float)$r['tien_kham_bac_si'],
+            'services' => $services,
+            'service_only_fee' => (float)$r['tien_dich_vu_ky_thuat'],
+            'supply_fee' => (float)$r['tien_vat_tu_tieu_hao'],
+            'service_fee' => (float)$r['tien_dich_vu_ky_thuat'] + (float)$r['tien_vat_tu_tieu_hao'],
+            'medications' => $medications,
+            'med_choice' => $meta['med_choice'] ?? (!empty($medications) ? self::deriveMedChoice($medications) : 'none'),
+            'med_fee' => (float)$r['tien_thuoc_phong_kham'],
+            'total' => (float)$r['tong_tien_phai_thanh_toan'],
+            'refund_amount' => $refundAmt,
+            'refund_status' => $refundStatus,
+            'refund_status_text' => $meta['refund_status_text'] ?? '',
+            'payment_method' => $payLabel,
+            'status' => $mapped['status'],
+            'status_text' => $mapped['text'],
+            'cancel_reason' => $r['ly_do_huy_hoan'] ?? '',
+            'paid_at' => $r['thoi_diem_xac_nhan_thu_tien'] ? ClinicService::formatVnDateTime($r['thoi_diem_xac_nhan_thu_tien']) : '',
+            'edit_history' => $meta['edit_history'] ?? [],
+        ];
+    }
+
+    public static function all(array $filters = []): array
+    {
+        $rows = Database::fetchAll(
+            "SELECT h.*, e.ma_benh_nhi_id, e.thoi_diem_kham, b.ho_va_ten_cua_be, b.so_dien_thoai_tra_cuu, u.ho_va_ten AS doctor_name
+             FROM hoa_don_vien_phi h
+             JOIN benh_an_dien_tu_emr e ON e.ma_benh_an_id = h.ma_benh_an_id
+             JOIN ho_so_benh_nhi b ON b.ma_benh_nhi_id = e.ma_benh_nhi_id
+             JOIN ho_so_bac_si bs ON bs.ma_bac_si_id = e.ma_bac_si_id
+             JOIN nguoi_dung u ON u.ma_nguoi_dung_id = bs.ma_nguoi_dung_id
+             ORDER BY h.ma_hoa_don_id DESC"
+        );
+        $list = array_map([self::class, 'formatRow'], $rows);
+        if (isset($filters['phone'])) {
+            $list = array_values(array_filter($list, fn($r) => $r['phone'] === $filters['phone']));
+        }
+        if (isset($filters['status'])) {
+            $list = array_values(array_filter($list, fn($r) => $r['status'] === $filters['status']));
+        }
+        return $list;
+    }
+
+    public static function find($id): ?array
+    {
+        $raw = trim((string)$id);
+        foreach (self::all() as $inv) {
+            if ($inv['id'] === $raw || (string)$inv['db_id'] === $raw) {
+                return $inv;
+            }
+        }
+        return null;
+    }
+
+    public static function byPhone($phone): array
+    {
+        return self::all(['phone' => trim((string)$phone)]);
+    }
+
+    public static function create(array $data): array
+    {
+        if (empty($data['patient']) || empty($data['phone'])) {
+            return ['error' => 'Vui lòng chọn bệnh nhi để tạo hóa đơn.'];
+        }
+        $pid = (int)($data['source_exam_pid'] ?? 0);
+        if ($pid <= 0) {
+            foreach (PatientModel::searchByPhone($data['phone']) as $c) {
+                if (mb_strtolower(trim($c['name']), 'UTF-8') === mb_strtolower(trim($data['patient']), 'UTF-8')) {
+                    $pid = (int)$c['id'];
+                    break;
+                }
+            }
+        }
+        if ($pid <= 0) {
+            $newPat = PatientModel::create(['name' => $data['patient'], 'dob' => date('Y-m-d', strtotime('-2 years')), 'guardian_phone' => $data['phone']]);
+            $pid = (int)($newPat['id'] ?? 1);
+        }
+        $case = ClinicService::ensureClinicalCaseForVisit([
+            'patient_id' => $pid,
+            'patient_name' => $data['patient'],
+            'phone' => $data['phone'],
+            'doctor' => $data['doctor'] ?? '',
+        ]);
+        $emrId = (int)$case['emr_id'];
+
+        $settings = ClinicService::getSettings();
+        $examFee = isset($data['exam_fee']) ? (float)$data['exam_fee'] : (float)($settings['exam_fee'] ?? 200000);
+        $services = (array)($data['services'] ?? []);
+        $serviceFee = 0.0;
+        $supplyFee = 0.0;
+        foreach ($services as $s) {
+            if (stripos((string)($s['result'] ?? ''), 'Vật tư') !== false) $supplyFee += (float)($s['price'] ?? 0);
+            else $serviceFee += (float)($s['price'] ?? 0);
+        }
+        $meds = self::normalizeMedications($data['medications'] ?? []);
+        $medFee = !empty($meds) ? self::sumSelected($meds) : (float)($data['med_fee'] ?? 0);
+        $total = $examFee + $serviceFee + $supplyFee + $medFee;
+        $code = 'INV-' . date('Ymd') . '-' . sprintf('%03d', ((int)Database::fetchValue("SELECT COUNT(*) FROM hoa_don_vien_phi")) + 1);
+        while (Database::fetchValue("SELECT COUNT(*) FROM hoa_don_vien_phi WHERE ma_dinh_danh_hoa_don=?", [$code]) > 0) {
+            $code = 'INV-' . date('Ymd') . '-' . rand(100, 999);
+        }
+        $metaJson = json_encode([
+            'services' => $services,
+            'medications' => $meds,
+            'med_choice' => $data['med_choice'] ?? self::deriveMedChoice($meds),
+        ], JSON_UNESCAPED_UNICODE);
+
+        Database::insert(
+            "INSERT INTO hoa_don_vien_phi (ma_dinh_danh_hoa_don, ma_benh_an_id, tien_kham_bac_si, tien_dich_vu_ky_thuat, tien_vat_tu_tieu_hao, tien_thuoc_phong_kham, tong_tien_phai_thanh_toan, trang_thai_thanh_toan, chi_tiet_json)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 'CHO_THANH_TOAN', ?)",
+            [$code, $emrId, $examFee, $serviceFee, $supplyFee, $medFee, $total, $metaJson]
+        );
+        return self::find($code) ?? ['id' => $code, 'total' => $total];
+    }
+
+    private static function normalizeMedications(array $medications): array
+    {
+        $out = [];
+        foreach ($medications as $m) {
+            if (!is_array($m) || empty($m['name'])) continue;
+            $out[] = [
+                'med_id' => (int)($m['med_id'] ?? 0),
+                'name' => $m['name'],
+                'qty' => max(1, (int)($m['qty'] ?? 1)),
+                'unit' => (string)($m['unit'] ?? 'Gói'),
+                'price' => (float)($m['price'] ?? 0),
+                'selected' => !isset($m['selected']) || filter_var($m['selected'], FILTER_VALIDATE_BOOLEAN),
+            ];
+        }
+        return $out;
+    }
+
+    private static function sumSelected(array $meds): float
+    {
+        return array_sum(array_map(fn($m) => !empty($m['selected']) ? (float)$m['price'] : 0, $meds));
+    }
+
+    private static function deriveMedChoice(array $meds): string
+    {
+        if (empty($meds)) return 'none';
+        $sel = count(array_filter($meds, fn($m) => !empty($m['selected'])));
+        return $sel === 0 ? 'none' : ($sel === count($meds) ? 'full' : 'partial');
+    }
+
+    public static function setMedications($id, array $medications): array
+    {
+        $inv = self::find($id);
+        if (!$inv) return ['error' => 'Không tìm thấy hóa đơn.'];
+        if (in_array($inv['status'], ['paid', 'cancelled', 'cancel_pending', 'refunded'], true)) {
+            return ['error' => 'Hóa đơn đã khóa/thanh toán, không thể sửa thuốc.'];
+        }
+        $meds = self::normalizeMedications($medications);
+        $medFee = self::sumSelected($meds);
+        $rawRow = Database::fetchOne("SELECT chi_tiet_json FROM hoa_don_vien_phi WHERE ma_hoa_don_id=?", [$inv['db_id']]);
+        $meta = json_decode((string)($rawRow['chi_tiet_json'] ?? ''), true) ?: [];
+        $meta['medications'] = $meds;
+        $meta['med_choice'] = self::deriveMedChoice($meds);
+        $total = $inv['exam_fee'] + $inv['service_fee'] + $medFee;
+        Database::execute(
+            "UPDATE hoa_don_vien_phi SET tien_thuoc_phong_kham=?, tong_tien_phai_thanh_toan=?, chi_tiet_json=? WHERE ma_hoa_don_id=?",
+            [$medFee, $total, json_encode($meta, JSON_UNESCAPED_UNICODE), $inv['db_id']]
+        );
+        DispensingModel::syncSelectedByInvoice($inv['id'], $meds);
+        return self::find($inv['id']) ?? $inv;
+    }
+
+    public static function updatePaidMedications($id, array $medications, string $reason = ''): array
+    {
+        $inv = self::find($id);
+        if (!$inv) return ['error' => 'Không tìm thấy hóa đơn.'];
+        if ($inv['status'] !== 'paid') return ['error' => 'Chỉ điều chỉnh được hóa đơn đã thanh toán.'];
+        if ($inv['refund_status'] === 'refund_pending') return ['error' => 'Hóa đơn đang chờ duyệt hoàn tiền.'];
+
+        $meds = self::normalizeMedications($medications);
+        $medFee = self::sumSelected($meds);
+        $newTotal = $inv['exam_fee'] + $inv['service_fee'] + $medFee;
+        $rawRow = Database::fetchOne("SELECT chi_tiet_json FROM hoa_don_vien_phi WHERE ma_hoa_don_id=?", [$inv['db_id']]);
+        $meta = json_decode((string)($rawRow['chi_tiet_json'] ?? ''), true) ?: [];
+        $meta['medications'] = $meds;
+        $meta['med_choice'] = self::deriveMedChoice($meds);
+        $meta['edit_history'][] = [
+            'edited_at' => date('d/m/Y H:i'),
+            'old_total' => $inv['total'],
+            'new_total' => $newTotal,
+            'diff' => $newTotal - $inv['total'],
+            'reason' => $reason ?: 'Điều chỉnh / đổi trả thuốc tại quầy',
+        ];
+        Database::execute(
+            "UPDATE hoa_don_vien_phi SET tien_thuoc_phong_kham=?, tong_tien_phai_thanh_toan=?, chi_tiet_json=? WHERE ma_hoa_don_id=?",
+            [$medFee, $newTotal, json_encode($meta, JSON_UNESCAPED_UNICODE), $inv['db_id']]
+        );
+        DispensingModel::syncSelectedByInvoice($inv['id'], $meds);
+        if ($medFee <= 0) DispensingModel::cancelByInvoice($inv['id']);
+        else DispensingModel::activateByInvoice($inv['id']);
+
+        NotificationModel::create([
+            'title' => 'Điều chỉnh hóa đơn ' . $inv['id'],
+            'content' => 'Hóa đơn của bé ' . $inv['patient'] . ' cập nhật thành ' . formatMoney($newTotal) . '.',
+            'channel' => 'Website',
+            'phone' => $inv['phone'],
+        ]);
+        return self::find($inv['id']) ?? $inv;
+    }
+
+    public static function addService($id, array $service): array
+    {
+        $inv = self::find($id);
+        if (!$inv) return ['error' => 'Không tìm thấy hóa đơn.'];
+        if (in_array($inv['status'], ['paid', 'cancelled', 'cancel_pending', 'refunded'], true)) {
+            return ['error' => 'Hóa đơn đã khóa, không thể thêm dịch vụ.'];
+        }
+        $rawRow = Database::fetchOne("SELECT chi_tiet_json FROM hoa_don_vien_phi WHERE ma_hoa_don_id=?", [$inv['db_id']]);
+        $meta = json_decode((string)($rawRow['chi_tiet_json'] ?? ''), true) ?: [];
+        $services = $inv['services'];
+        $services[] = ['name' => $service['name'], 'price' => (float)$service['price'], 'result' => $service['result'] ?? 'Đã thực hiện'];
+        $meta['services'] = $services;
+        $srvFee = $inv['service_only_fee'] + (float)$service['price'];
+        $total = $inv['exam_fee'] + $srvFee + $inv['supply_fee'] + $inv['med_fee'];
+        Database::execute(
+            "UPDATE hoa_don_vien_phi SET tien_dich_vu_ky_thuat=?, tong_tien_phai_thanh_toan=?, chi_tiet_json=? WHERE ma_hoa_don_id=?",
+            [$srvFee, $total, json_encode($meta, JSON_UNESCAPED_UNICODE), $inv['db_id']]
+        );
+        return self::find($inv['id']) ?? $inv;
+    }
+
+    public static function setMedChoice($id, string $choice, float $fee): array
+    {
+        $inv = self::find($id);
+        if (!$inv) return ['error' => 'Không tìm thấy hóa đơn.'];
+        if (in_array($inv['status'], ['paid', 'cancelled', 'cancel_pending', 'refunded'], true)) {
+            return ['error' => 'Hóa đơn đã khóa, không thể cập nhật.'];
+        }
+        $medFee = ($choice === 'none') ? 0.0 : $fee;
+        if ($choice === 'none') {
+            DispensingModel::cancelByInvoice($inv['id']);
+        }
+        $rawRow = Database::fetchOne("SELECT chi_tiet_json FROM hoa_don_vien_phi WHERE ma_hoa_don_id=?", [$inv['db_id']]);
+        $meta = json_decode((string)($rawRow['chi_tiet_json'] ?? ''), true) ?: [];
+        $meta['med_choice'] = $choice;
+        $total = $inv['exam_fee'] + $inv['service_fee'] + $medFee;
+        Database::execute(
+            "UPDATE hoa_don_vien_phi SET tien_thuoc_phong_kham=?, tong_tien_phai_thanh_toan=?, chi_tiet_json=? WHERE ma_hoa_don_id=?",
+            [$medFee, $total, json_encode($meta, JSON_UNESCAPED_UNICODE), $inv['db_id']]
+        );
+        return self::find($inv['id']) ?? $inv;
+    }
+
+    public static function pay($id, $method): array
+    {
+        $inv = self::find($id);
+        if (!$inv) return ['error' => 'Không tìm thấy hóa đơn.'];
+        if ($inv['status'] === 'paid') return ['error' => 'Hóa đơn này đã được thanh toán trước đó.'];
+        if ($inv['status'] === 'cancel_pending' || $inv['status'] === 'cancelled') return ['error' => 'Hóa đơn đang chờ hủy hoặc đã hủy.'];
+        if (empty($method)) return ['error' => 'Vui lòng chọn hình thức thanh toán.'];
+
+        $dbMethod = $method === 'cash' ? 'TIEN_MAT_TAI_QUAY' : ($method === 'card' ? 'THE_NGAN_HANG' : 'VIETQR_CHUYEN_KHOAN');
+        $staff = ClinicService::getCurrentStaff();
+        $cashierId = ($staff && $staff['role'] !== 'customer') ? $staff['id'] : null;
+
+        Database::execute(
+            "UPDATE hoa_don_vien_phi SET trang_thai_thanh_toan='DA_THANH_TOAN', hinh_thuc_thanh_toan=?, ma_thu_ngan_nguoi_dung_id=?, thoi_diem_xac_nhan_thu_tien=? WHERE ma_hoa_don_id=?",
+            [$dbMethod, $cashierId, date('Y-m-d H:i:s'), $inv['db_id']]
+        );
+        DispensingModel::activateByInvoice($inv['id']);
+        NotificationModel::create([
+            'title' => 'Thanh toán hóa đơn ' . $inv['id'] . ' thành công',
+            'content' => 'Đã ghi nhận thanh toán ' . formatMoney($inv['total']) . ' cho bé ' . $inv['patient'] . '.',
+            'channel' => 'Website',
+            'phone' => $inv['phone'],
+        ]);
+        return self::find($inv['id']) ?? $inv;
+    }
+
+    public static function totalPendingAmount(): float
+    {
+        return array_sum(array_column(self::all(['status' => 'pending']), 'total'));
+    }
+
+    public static function cancel($id, ?string $reason = null): array
+    {
+        $inv = self::find($id);
+        if (!$inv) return ['error' => 'Không tìm thấy hóa đơn.'];
+        if (in_array($inv['status'], ['paid', 'refunded'], true)) {
+            return ['error' => 'Hóa đơn đã thanh toán, không thể hủy. Vui lòng yêu cầu hoàn tiền.'];
+        }
+        if ($inv['status'] === 'cancel_pending') {
+            return ['error' => 'Hóa đơn này đã có yêu cầu hủy đang chờ Admin duyệt.'];
+        }
+        if (DispensingModel::hasDispensedByInvoice($inv['id'])) {
+            return ['error' => 'Đơn thuốc đã cấp phát, không thể hủy hóa đơn.'];
+        }
+        $staff = ClinicService::getCurrentStaff();
+        $reasonText = $reason ?: 'Thu ngân đề nghị hủy hóa đơn';
+        $rawRow = Database::fetchOne("SELECT chi_tiet_json FROM hoa_don_vien_phi WHERE ma_hoa_don_id=?", [$inv['db_id']]);
+        $meta = json_decode((string)($rawRow['chi_tiet_json'] ?? ''), true) ?: [];
+        $meta['cancel_request'] = [
+            'requested_by' => $staff['full_name'] ?? 'Thu ngân',
+            'reason' => $reasonText,
+            'requested_at' => date('H:i d/m/Y'),
+            'status' => 'pending',
+        ];
+        Database::execute(
+            "UPDATE hoa_don_vien_phi SET trang_thai_thanh_toan='CHO_DUYET_HUY', ly_do_huy_hoan=?, chi_tiet_json=? WHERE ma_hoa_don_id=?",
+            [$reasonText, json_encode($meta, JSON_UNESCAPED_UNICODE), $inv['db_id']]
+        );
+        return self::find($inv['id']) ?? $inv;
+    }
+
+    public static function requestRefund($id, $amount, $method, ?string $reason = null, ?string $requestedBy = null): array
+    {
+        $inv = self::find($id);
+        if (!$inv) return ['error' => 'Không tìm thấy hóa đơn.'];
+        if ($inv['status'] !== 'paid') return ['error' => 'Chỉ yêu cầu hoàn tiền cho hóa đơn đã thanh toán.'];
+        if ($inv['refund_status'] === 'refund_pending') return ['error' => 'Hóa đơn đang chờ duyệt hoàn tiền.'];
+
+        $remain = max(0.0, $inv['total'] - $inv['refund_amount']);
+        $amt = (float)$amount;
+        if ($amt <= 0 || $amt > $remain) {
+            return ['error' => 'Số tiền hoàn trả không hợp lệ (tối đa ' . formatMoney($remain) . ').'];
+        }
+        $staff = ClinicService::getCurrentStaff();
+        $rawRow = Database::fetchOne("SELECT chi_tiet_json FROM hoa_don_vien_phi WHERE ma_hoa_don_id=?", [$inv['db_id']]);
+        $meta = json_decode((string)($rawRow['chi_tiet_json'] ?? ''), true) ?: [];
+        $methodKey = ($method === 'bank') ? 'bank' : 'cash';
+        $meta['refund_status'] = 'refund_pending';
+        $meta['refund_status_text'] = 'Chờ Admin duyệt hoàn ' . formatMoney($amt);
+        $meta['refund_request'] = [
+            'refund_amount' => $amt,
+            'refund_method_key' => $methodKey,
+            'refund_method' => $methodKey === 'bank' ? 'Chuyển khoản' : 'Tiền mặt',
+            'requested_by' => $requestedBy ?: ($staff['full_name'] ?? 'Thu ngân'),
+            'reason' => trim((string)$reason) ?: 'Thu ngân đề nghị hoàn tiền',
+            'requested_at' => date('H:i d/m/Y'),
+            'status' => 'pending',
+        ];
+        Database::execute(
+            "UPDATE hoa_don_vien_phi SET trang_thai_thanh_toan='CHO_DUYET_HOAN', ly_do_huy_hoan=?, chi_tiet_json=? WHERE ma_hoa_don_id=?",
+            [$meta['refund_request']['reason'], json_encode($meta, JSON_UNESCAPED_UNICODE), $inv['db_id']]
+        );
+        return self::find($inv['id']) ?? $inv;
+    }
+
+    public static function refund($id, $amount, $method, ?string $reason = null): array
+    {
+        $inv = self::find($id);
+        if (!$inv) return ['error' => 'Không tìm thấy hóa đơn.'];
+        if ($inv['status'] !== 'paid') return ['error' => 'Chỉ hoàn tiền cho hóa đơn đã thanh toán.'];
+
+        $amt = (float)$amount;
+        $newTotalRefund = $inv['refund_amount'] + $amt;
+        if ($amt <= 0 || $newTotalRefund > $inv['total']) {
+            return ['error' => 'Số tiền hoàn trả không hợp lệ.'];
+        }
+        $isFull = $newTotalRefund >= $inv['total'];
+        $rawRow = Database::fetchOne("SELECT chi_tiet_json FROM hoa_don_vien_phi WHERE ma_hoa_don_id=?", [$inv['db_id']]);
+        $meta = json_decode((string)($rawRow['chi_tiet_json'] ?? ''), true) ?: [];
+        $meta['refund_status'] = 'approved';
+        $meta['refund_status_text'] = $isFull ? 'Admin đã duyệt hoàn toàn bộ' : 'Admin đã duyệt hoàn một phần';
+
+        Database::execute(
+            "UPDATE hoa_don_vien_phi SET tien_hoan_tra=?, trang_thai_thanh_toan=?, ly_do_huy_hoan=?, chi_tiet_json=? WHERE ma_hoa_don_id=?",
+            [$newTotalRefund, $isFull ? 'DA_HOAN_TIEN' : 'DA_THANH_TOAN', $reason ?: 'Hoàn tiền viện phí', json_encode($meta, JSON_UNESCAPED_UNICODE), $inv['db_id']]
+        );
+        return self::find($inv['id']) ?? $inv;
+    }
+}
