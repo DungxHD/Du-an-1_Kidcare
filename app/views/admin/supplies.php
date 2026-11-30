@@ -13,23 +13,23 @@
             <table class="w-full text-left text-xs sm:text-sm">
                 <thead class="bg-dominant-bg text-slate-500 uppercase text-[11px] font-bold">
                     <tr>
-                        <th class="px-5 py-3.5">Mã &amp; Tên Vật Tư</th>
-                        <th class="px-5 py-3.5">Nhóm</th>
-                        <th class="px-5 py-3.5">Đơn vị / Tồn kho</th>
-                        <th class="px-5 py-3.5">Đơn giá</th>
-                        <th class="px-5 py-3.5">Trạng thái</th>
-                        <th class="px-5 py-3.5 text-right">Thao tác</th>
+                        <th class="px-4 py-3">Mã &amp; Tên Vật Tư</th>
+                        <th class="px-3.5 py-3">Nhóm</th>
+                        <th class="px-3.5 py-3 whitespace-nowrap">Kho / ĐVT</th>
+                        <th class="px-3.5 py-3 whitespace-nowrap">Đơn giá</th>
+                        <th class="px-3.5 py-3 whitespace-nowrap">Trạng thái</th>
+                        <th class="px-4 py-3 text-right">Thao tác</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-dominant-border">
                     <?php foreach ($supplies as $sp): ?>
                         <tr class="hover:bg-dominant-bg/40 transition">
-                            <td class="px-5 py-4"><div class="font-bold text-slate-900"><?= htmlspecialchars($sp['name']) ?></div><div class="text-xs text-slate-400"><?= htmlspecialchars($sp['code']) ?></div></td>
-                            <td class="px-5 py-4 text-xs font-semibold text-secondary"><?= htmlspecialchars($sp['category']) ?></td>
-                            <td class="px-5 py-4 text-xs"><strong><?= (int)$sp['stock'] ?></strong> <?= htmlspecialchars($sp['unit']) ?></td>
-                            <td class="px-5 py-4 font-bold text-accent"><?= formatMoney($sp['price']) ?></td>
-                            <td class="px-5 py-4"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold <?= $sp['active'] ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500' ?>"><?= $sp['active'] ? 'Đang dùng' : 'Ngưng dùng' ?></span></td>
-                            <td class="px-5 py-4 text-right whitespace-nowrap space-x-1">
+                            <td class="px-4 py-3.5"><div class="font-bold text-slate-900"><?= htmlspecialchars($sp['name']) ?></div><div class="text-xs text-slate-400"><?= htmlspecialchars($sp['code']) ?></div></td>
+                            <td class="px-3.5 py-3.5 text-xs font-semibold text-secondary whitespace-nowrap"><?= htmlspecialchars($sp['category']) ?></td>
+                            <td class="px-3.5 py-3.5 text-xs whitespace-nowrap"><strong><?= (int)$sp['stock'] ?></strong> <?= htmlspecialchars($sp['unit']) ?></td>
+                            <td class="px-3.5 py-3.5 font-bold text-accent whitespace-nowrap"><?= formatMoney($sp['price']) ?></td>
+                            <td class="px-3.5 py-3.5 whitespace-nowrap"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold whitespace-nowrap <?= $sp['active'] ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500' ?>"><?= $sp['active'] ? 'Đang dùng' : 'Ngưng dùng' ?></span></td>
+                            <td class="px-4 py-3.5 text-right whitespace-nowrap space-x-1">
                                 <button type="button" onclick='kcEditSupply(<?= json_encode($sp, JSON_UNESCAPED_UNICODE) ?>)' class="px-2.5 py-1 rounded-xl border border-dominant-border text-xs font-semibold">Sửa</button>
                                 <form method="POST" action="index.php?page=admin&action=supplies" class="inline">
                                     <input type="hidden" name="catalog_action" value="toggle_supply"><input type="hidden" name="id" value="<?= (int)$sp['id'] ?>">

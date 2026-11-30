@@ -201,7 +201,7 @@ function kcFilterCatalog(q, sel) {
 }
 document.addEventListener('DOMContentLoaded', function () {
     const servicesData = <?= json_encode(array_values(array_map(fn($s) => ['id' => (int)$s['id'], 'name' => $s['name']], $services)), JSON_UNESCAPED_UNICODE) ?>;
-    const medsData = <?= json_encode(array_values(array_map(fn($m) => ['id' => (int)$m['id'], 'name' => $m['name']], $medications ?? [])), JSON_UNESCAPED_UNICODE) ?>;
+    const medsData = <?= json_encode(array_values(array_map(fn($m) => ['id' => (int)$m['id'], 'name' => $m['name'], 'active_ingredient' => $m['active_ingredient'] ?? ''], $medications ?? [])), JSON_UNESCAPED_UNICODE) ?>;
     if (window.KidCareAiScribe) {
         KidCareAiScribe.init({
             step: 2,

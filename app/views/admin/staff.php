@@ -222,7 +222,7 @@ $filteredStaff = array_values(array_filter($staffList, fn($s) => $roleFilterCur 
     <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-dominant-border overflow-hidden">
         <div class="px-6 py-4 border-b border-dominant-border flex items-center justify-between bg-dominant-bg">
             <h3 class="font-display font-bold text-base text-secondary">Phân Quyền Động: <span id="pm-name"></span></h3>
-            <button type="button" data-modal-close="modal-perm-staff" class="p-1 rounded-xl hover:bg-slate-200"><i data-lucide="x" class="w-5 h-5"></i></button>
+            <button type="button" data-modal-close="modal-perm-staff" aria-label="Đóng" class="p-1 rounded-xl hover:bg-slate-200"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
         <form method="POST" action="index.php?page=admin&action=staff" class="flex-1 overflow-y-auto p-6 space-y-5 text-xs">
             <input type="hidden" name="staff_action" value="permissions">

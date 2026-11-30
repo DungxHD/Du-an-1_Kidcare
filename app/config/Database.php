@@ -18,42 +18,62 @@ class Database
 
         $cfg = require __DIR__ . '/db_config.php';
 
-        // 1. Thử kết nối MySQL thật trước
-        if (($cfg['driver'] ?? 'mysql') === 'mysql' && extension_loaded('pdo_mysql')) {
+        // 1. Thử kết nối MySQL thật trước (kèm thăm dò TCP 150ms & cache 30s tránh trễ 2s/request khi MySQL tắt)
+        $mysqlRetryBlocked = (session_status() === PHP_SESSION_ACTIVE)
+            && !empty($_SESSION['__kc_mysql_down_until'])
+            && time() < (int)$_SESSION['__kc_mysql_down_until'];
+        if (($cfg['driver'] ?? 'mysql') === 'mysql' && extension_loaded('pdo_mysql') && !$mysqlRetryBlocked) {
             $m = $cfg['mysql'];
-            try {
-                $dsn = sprintf(
-                    'mysql:host=%s;port=%d;dbname=%s;charset=%s',
-                    $m['host'],
-                    $m['port'],
-                    $m['dbname'],
-                    $m['charset']
-                );
-                $pdo = new PDO($dsn, $m['username'], $m['password'], [
-                    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-                    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                    PDO::ATTR_TIMEOUT => 2,
-                ]);
-                self::$pdo = $pdo;
-                self::$activeDriver = 'mysql';
-                self::ensureMysqlSchemaIfEmpty($pdo);
-                return self::$pdo;
-            } catch (Throwable $e) {
-                // Thử tạo database từ database.sql nếu chỉ thiếu schema trên MySQL đang chạy
-                if (str_contains($e->getMessage(), 'Unknown database') || str_contains($e->getMessage(), '1049')) {
-                    try {
-                        $rootDsn = sprintf('mysql:host=%s;port=%d;charset=%s', $m['host'], $m['port'], $m['charset']);
-                        $rootPdo = new PDO($rootDsn, $m['username'], $m['password'], [
-                            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-                            PDO::ATTR_TIMEOUT => 2,
-                        ]);
-                        self::importSqlFile($rootPdo, ROOT_PATH . '/database.sql');
-                        return self::pdo();
-                    } catch (Throwable $inner) {
-                        self::$connectionError = $inner->getMessage();
+            $errno = 0;
+            $errstr = '';
+            $sock = @fsockopen((string)$m['host'], (int)$m['port'], $errno, $errstr, 0.15);
+            if ($sock) {
+                @fclose($sock);
+                if (session_status() === PHP_SESSION_ACTIVE) {
+                    unset($_SESSION['__kc_mysql_down_until']);
+                }
+            } else {
+                self::$connectionError = $errstr ?: 'MySQL port unreachable';
+                if (session_status() === PHP_SESSION_ACTIVE) {
+                    $_SESSION['__kc_mysql_down_until'] = time() + 30;
+                }
+                $m = null;
+            }
+            if ($m !== null) {
+                try {
+                    $dsn = sprintf(
+                        'mysql:host=%s;port=%d;dbname=%s;charset=%s',
+                        $m['host'],
+                        $m['port'],
+                        $m['dbname'],
+                        $m['charset']
+                    );
+                    $pdo = new PDO($dsn, $m['username'], $m['password'], [
+                        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                        PDO::ATTR_TIMEOUT => 2,
+                    ]);
+                    self::$pdo = $pdo;
+                    self::$activeDriver = 'mysql';
+                    self::ensureMysqlSchemaIfEmpty($pdo);
+                    return self::$pdo;
+                } catch (Throwable $e) {
+                    // Thử tạo database từ database.sql nếu chỉ thiếu schema trên MySQL đang chạy
+                    if (str_contains($e->getMessage(), 'Unknown database') || str_contains($e->getMessage(), '1049')) {
+                        try {
+                            $rootDsn = sprintf('mysql:host=%s;port=%d;charset=%s', $m['host'], $m['port'], $m['charset']);
+                            $rootPdo = new PDO($rootDsn, $m['username'], $m['password'], [
+                                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                                PDO::ATTR_TIMEOUT => 2,
+                            ]);
+                            self::importSqlFile($rootPdo, ROOT_PATH . '/database.sql');
+                            return self::pdo();
+                        } catch (Throwable $inner) {
+                            self::$connectionError = $inner->getMessage();
+                        }
+                    } else {
+                        self::$connectionError = $e->getMessage();
                     }
-                } else {
-                    self::$connectionError = $e->getMessage();
                 }
             }
         }

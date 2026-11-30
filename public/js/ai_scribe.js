@@ -19,47 +19,32 @@
         { diag: 'Không phát hiện bệnh lý (Bình thường)', keys: ['khong phat hien benh ly', 'khong co benh', 'kham binh thuong'] }
     ];
 
-    const SERVICE_SYNONYMS = {
-        1: ['khi dung salbutamol', 'khi dung', 'xong khi dung'],
-        2: ['test nhanh cum', 'test cum', 'xet nghiem cum', 'dich ty hau'],
-        3: ['test nhanh rsv', 'test rsv', 'hop bao ho hap'],
-        4: ['hut dom', 'hut mui', 'ap luc am'],
-        5: ['strep a', 'lien cau khuan'],
-        6: ['noi soi tai mui hong', 'soi tai mui hong'],
-        7: ['cong thuc mau', 'te bao mau', 'xet nghiem mau'],
-        8: ['dinh luong crp', 'xet nghiem crp', 'chi so crp'],
-        9: ['sot xuat huyet', 'dengue', 'ns1'],
-        10: ['rotavirus', 'adenovirus', 'xet nghiem phan'],
-        11: ['nuoc tieu', 'tong phan tich nuoc tieu'],
-        12: ['pulmicort', 'budesonide'],
-        13: ['rua mui xoang', 've sinh mui xoang'],
-        14: ['x quang', 'x-quang', 'chup phoi'],
-        15: ['sieu am o bung', 'sieu am bung'],
-        16: ['soi tuoi dich tai'],
-        17: ['covid', 'covid 19'],
-        18: ['men gan', 'ast alt'],
-        19: ['spo2', 'do bao hoa oxy'],
-        20: ['combivent', 'ipratropium']
-    };
+    const SERVICE_SYNONYMS = [
+        { match: ['noi soi', 'tai mui hong'], keys: ['noi soi tai mui hong', 'soi tai mui hong', 'noi soi'] },
+        { match: ['cum'], keys: ['test nhanh cum', 'test cum', 'xet nghiem cum', 'nhiem cum', 'cum a', 'cum b', 'dich ty hau'] },
+        { match: ['rsv', 'hop bao'], keys: ['test nhanh rsv', 'test rsv', 'hop bao ho hap', 'rsv'] },
+        { match: ['khi dung', 'gian phe quan'], keys: ['khi dung salbutamol', 'khi dung', 'xong khi dung', 'pulmicort', 'ventolin'] },
+        { match: ['hut', 'rua mui'], keys: ['hut dom', 'hut mui', 'ap luc am', 'rua mui xoang', 've sinh mui'] },
+        { match: ['kham chuyen khoa', 'kham nhi'], keys: ['kham tong quat', 'kham lam sang', 'kham dinh ky'] },
+        { match: ['strep'], keys: ['strep a', 'lien cau khuan'] },
+        { match: ['cong thuc mau', 'crp'], keys: ['cong thuc mau', 'xet nghiem mau', 'dinh luong crp', 'chi so crp'] },
+        { match: ['x-quang', 'x quang', 'sieu am'], keys: ['x quang', 'x-quang', 'chup phoi', 'sieu am bung'] }
+    ];
 
-    const MED_SYNONYMS = {
-        1: ['hapacol 250', 'hapacol', 'paracetamol 250'],
-        2: ['hapacol 150', 'paracetamol 150'],
-        3: ['efferalgan', 'vien dat hau mon'],
-        4: ['ibuprofen'],
-        5: ['augmentin', 'amox clav'],
-        6: ['clamoxyl', 'amoxicillin'],
-        7: ['zithromax', 'azithromycin'],
-        8: ['cefaclor'],
-        9: ['ventolin', 'salbutamol'],
-        10: ['pulmicort', 'ong khi dung budesonide'],
-        11: ['prospan', 'la thuong xuan'],
-        12: ['aerius', 'desloratadine'],
-        13: ['zyrtec', 'cetirizine'],
-        14: ['oresol'],
-        15: ['enterogermina', 'men vi sinh', 'bacillus'],
-        16: ['smecta', 'diosmectite']
-    };
+    const MED_SYNONYMS = [
+        { match: ['hapacol 150'], keys: ['hapacol 150', 'paracetamol 150'] },
+        { match: ['hapacol 250'], keys: ['hapacol 250', 'paracetamol 250'] },
+        { match: ['doliprane'], keys: ['doliprane', 'siro ha sot'] },
+        { match: ['augmentin'], keys: ['augmentin', 'amox clav', 'amoxicillin'] },
+        { match: ['enterogermina', 'bacillus'], keys: ['enterogermina', 'men vi sinh', 'bacillus'] },
+        { match: ['fysoline', 'nacl'], keys: ['fysoline', 'nuoc muoi sinh ly', 'nho mui'] },
+        { match: ['prospan', 'thuong xuan'], keys: ['prospan', 'siro ho', 'la thuong xuan'] },
+        { match: ['ibuprofen'], keys: ['ibuprofen'] },
+        { match: ['zithromax', 'azithromycin'], keys: ['zithromax', 'azithromycin'] },
+        { match: ['ventolin', 'salbutamol'], keys: ['ventolin', 'salbutamol'] },
+        { match: ['oresol'], keys: ['oresol'] },
+        { match: ['smecta'], keys: ['smecta', 'diosmectite'] }
+    ];
 
     let recognition = null;
     let isRecognizing = false;
@@ -157,28 +142,38 @@
             ? diags.filter(d => d !== 'Không phát hiện bệnh lý (Bình thường)')
             : diags;
 
-        // 2. Dịch vụ kỹ thuật & Xét nghiệm
+        // 2. Dịch vụ kỹ thuật & Xét nghiệm (khớp theo tên ngữ nghĩa trên SQL catalog)
         const srvIds = [];
         const services = (currentConfig && Array.isArray(currentConfig.services)) ? currentConfig.services : [];
         services.forEach(srv => {
             const sid = Number(srv.id);
             const srvNorm = norm(srv.name || '');
-            const syns = SERVICE_SYNONYMS[sid] || [];
-            const hit = syns.some(k => textNorm.includes(k)) || (srvNorm && textNorm.includes(srvNorm));
+            let synHit = false;
+            SERVICE_SYNONYMS.forEach(rule => {
+                if (rule.keys.some(k => textNorm.includes(k)) && rule.match.some(m => srvNorm.includes(m))) {
+                    synHit = true;
+                }
+            });
+            const hit = synHit || (srvNorm && textNorm.includes(srvNorm));
             if (hit && !srvIds.includes(sid)) {
                 srvIds.push(sid);
             }
         });
         state.serviceIds = srvIds;
 
-        // 3. Thuốc kê đơn
+        // 3. Thuốc kê đơn (khớp theo tên biệt dược & hoạt chất trên SQL catalog)
         const mIds = [];
         const meds = (currentConfig && Array.isArray(currentConfig.medications)) ? currentConfig.medications : [];
         meds.forEach(med => {
             const mid = Number(med.id);
-            const medNorm = norm(med.name || '');
-            const syns = MED_SYNONYMS[mid] || [];
-            const hit = syns.some(k => textNorm.includes(k)) || (medNorm && textNorm.includes(medNorm));
+            const medNorm = norm((med.name || '') + ' ' + (med.active_ingredient || ''));
+            let synHit = false;
+            MED_SYNONYMS.forEach(rule => {
+                if (rule.keys.some(k => textNorm.includes(k)) && rule.match.some(m => medNorm.includes(m))) {
+                    synHit = true;
+                }
+            });
+            const hit = synHit || (norm(med.name || '') && textNorm.includes(norm(med.name || '')));
             if (hit && !mIds.includes(mid)) {
                 mIds.push(mid);
             }

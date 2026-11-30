@@ -307,7 +307,7 @@ class ClinicService
         return ['label' => $permKey, 'desc' => '', 'group' => 'system', 'group_label' => 'Hệ thống'];
     }
 
-    public static function getDefaultPermissionsForRole(string $role): array
+    public static function getDefaultPermissionsForRole(string $role, string $dbRoleCode = ''): array
     {
         $perms = [];
         foreach (self::getAllPermissionKeys() as $k) {
@@ -325,6 +325,10 @@ class ClinicService
             foreach (array_keys(self::getPermissionCatalog()['customer']['items']) as $k) {
                 $perms[$k] = true;
             }
+        } elseif ($dbRoleCode === 'DUOC_SI') {
+            foreach (['stf_dashboard', 'stf_dispense'] as $k) {
+                $perms[$k] = true;
+            }
         } else {
             foreach (['stf_dashboard', 'stf_reception', 'stf_queue', 'stf_scheduling', 'stf_appointments', 'stf_cashier'] as $k) {
                 $perms[$k] = true;
@@ -336,14 +340,16 @@ class ClinicService
     public static function normalizeStaffPermissions(array $staffMember): array
     {
         $role = $staffMember['role'] ?? 'staff';
-        $defaults = self::getDefaultPermissionsForRole($role);
+        $dbRoleCode = (string)($staffMember['db_role_code'] ?? '');
+        $defaults = self::getDefaultPermissionsForRole($role, $dbRoleCode);
         $raw = $staffMember['permissions'] ?? [];
         if (is_string($raw)) {
             $raw = json_decode($raw, true) ?: [];
         }
+        $hasExplicitMap = is_array($raw) && count($raw) > 0;
         $normalized = [];
         foreach (self::getAllPermissionKeys() as $k) {
-            $normalized[$k] = array_key_exists($k, $raw) ? !empty($raw[$k]) : ($defaults[$k] ?? false);
+            $normalized[$k] = $hasExplicitMap ? !empty($raw[$k]) : ($defaults[$k] ?? false);
         }
         if (!empty($staffMember['is_super_admin'])) {
             foreach (array_keys(self::getPermissionCatalog()['admin']['items']) as $admKey) {
@@ -699,7 +705,7 @@ class ClinicService
             'doctor' => 2,
             default => (str_contains(mb_strtolower($specialty, 'UTF-8'), 'dược') ? 4 : 3),
         };
-        $perms = self::getDefaultPermissionsForRole($role);
+        $perms = self::getDefaultPermissionsForRole($role, $roleId === 4 ? 'DUOC_SI' : '');
         $permsJson = json_encode($perms, JSON_UNESCAPED_UNICODE);
         $newUid = Database::insert(
             "INSERT INTO nguoi_dung (ten_dang_nhap, so_dien_thoai, mat_khau_ma_hoa, ho_va_ten, email_lien_he, ma_vai_tro_id, chuc_danh_hien_thi, phong_mac_dinh, quyen_han_json, trang_thai_hoat_dong)
@@ -1639,8 +1645,8 @@ class ClinicService
                 'gender' => $pat['gender'],
                 'age_text' => $pat['age'],
                 'dob' => $pat['dob'],
-                'weight' => $pat['weight'] ?: '12.0',
-                'height' => $pat['height'] ?: '85.0',
+                'weight' => !empty($pat['weight']) ? $pat['weight'] : '12.0',
+                'height' => !empty($pat['height']) ? $pat['height'] : '85.0',
                 'temp' => '37.5',
                 'spo2' => '98',
                 'nhip_tho' => '28',
@@ -1703,8 +1709,8 @@ class ClinicService
                 'name' => $name,
                 'dob' => date('Y-m-d', strtotime('-2 years')),
                 'gender' => 'Nam',
-                'weight' => $info['weight'] ?: '12.0',
-                'guardian' => $info['parent_name'] ?: 'Phụ huynh',
+                'weight' => !empty($info['weight']) ? $info['weight'] : '12.0',
+                'guardian' => !empty($info['parent_name']) ? $info['parent_name'] : 'Phụ huynh',
                 'guardian_phone' => $phone ?: CUSTOMER_DEMO_PHONE,
             ]);
             $pid = (int)($created['id'] ?? 1);

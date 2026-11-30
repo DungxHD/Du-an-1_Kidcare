@@ -29,7 +29,7 @@
                             <div>
                                 <div class="flex items-center gap-2">
                                     <h2 class="font-display font-bold text-lg text-slate-900"><?= htmlspecialchars($c['name']) ?></h2>
-                                    <span class="px-2 py-0.5 rounded-full bg-secondary-light text-secondary text-[11px] font-bold"><?= htmlspecialchars($c['code']) ?></span>
+                                    <span class="px-2 py-0.5 rounded-full bg-secondary-light text-secondary text-[11px] font-bold whitespace-nowrap shrink-0"><?= htmlspecialchars($c['code']) ?></span>
                                 </div>
                                 <div class="text-xs text-slate-500 mt-0.5"><?= htmlspecialchars($c['gender']) ?> · Sinh <?= htmlspecialchars($c['dob']) ?> (<?= htmlspecialchars($c['age']) ?>)</div>
                             </div>

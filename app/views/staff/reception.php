@@ -61,11 +61,11 @@
                 <h2 class="font-display font-bold text-base text-secondary flex items-center gap-2"><i data-lucide="user-plus" class="w-4 h-4 text-accent"></i> Tạo Hồ Sơ Bệnh Nhi Mới</h2>
                 <div class="grid sm:grid-cols-2 gap-3">
                     <div><label class="font-bold block mb-1">Họ tên Bé *</label><input type="text" name="patient_name" required class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm"></div>
-                    <div><label class="font-bold block mb-1">Ngày sinh *</label><input type="date" name="dob" required class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm"></div>
+                    <div><label class="font-bold block mb-1">Ngày sinh *</label><input type="date" name="dob" required class="w-full px-2.5 py-2 rounded-xl border border-dominant-border text-xs"></div>
                     <div><label class="font-bold block mb-1">Giới tính</label><select name="gender" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm bg-white"><option value="male">Nam</option><option value="female">Nữ</option></select></div>
                     <div><label class="font-bold block mb-1">Cân nặng (kg)</label><input type="number" step="0.1" name="weight" value="12" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm"></div>
-                    <div><label class="font-bold block mb-1">Họ tên Phụ huynh *</label><input type="text" name="parent_name" required class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm"></div>
-                    <div><label class="font-bold block mb-1">SĐT liên hệ *</label><input type="tel" name="phone" required class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm"></div>
+                    <div><label class="font-bold block mb-1 whitespace-nowrap">Phụ huynh *</label><input type="text" name="parent_name" required class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm"></div>
+                    <div><label class="font-bold block mb-1 whitespace-nowrap">SĐT liên hệ *</label><input type="tel" name="phone" required class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm"></div>
                 </div>
                 <div><label class="font-bold block mb-1">Tiền sử dị ứng</label><input type="text" name="allergies" placeholder="Không ghi nhận / Penicillin..." class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm"></div>
                 <div><label class="font-bold block mb-1">Triệu chứng ban đầu</label><input type="text" name="reason" placeholder="Ho, sốt, sổ mũi..." class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm"></div>
