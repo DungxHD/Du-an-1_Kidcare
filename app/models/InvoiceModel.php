@@ -211,6 +211,8 @@ class InvoiceModel
                 'qty' => max(1, (int)($m['qty'] ?? 1)),
                 'unit' => (string)($m['unit'] ?? 'Gói'),
                 'price' => (float)($m['price'] ?? 0),
+                'usage' => (string)($m['usage'] ?? ($m['dose_guide'] ?? '')),
+                'note' => (string)($m['note'] ?? ''),
                 'selected' => !isset($m['selected']) || filter_var($m['selected'], FILTER_VALIDATE_BOOLEAN),
             ];
         }
@@ -242,12 +244,43 @@ class InvoiceModel
         $meta = json_decode((string)($rawRow['chi_tiet_json'] ?? ''), true) ?: [];
         $meta['medications'] = $meds;
         $meta['med_choice'] = self::deriveMedChoice($meds);
-        $total = $inv['exam_fee'] + $inv['service_fee'] + $medFee;
+        $total = $inv['exam_fee'] + $inv['service_fee'] + $inv['supply_fee'] + $medFee;
         Database::execute(
             "UPDATE hoa_don_vien_phi SET tien_thuoc_phong_kham=?, tong_tien_phai_thanh_toan=?, chi_tiet_json=? WHERE ma_hoa_don_id=?",
             [$medFee, $total, json_encode($meta, JSON_UNESCAPED_UNICODE), $inv['db_id']]
         );
         DispensingModel::syncSelectedByInvoice($inv['id'], $meds);
+        return self::find($inv['id']) ?? $inv;
+    }
+
+    public static function syncFromExamination($id, array $data): array
+    {
+        $inv = self::find($id);
+        if (!$inv || $inv['status'] !== 'pending') {
+            return ['error' => 'Hóa đơn không ở trạng thái chờ thanh toán để đồng bộ từ bác sĩ.'];
+        }
+        $examFee = isset($data['exam_fee']) ? (float)$data['exam_fee'] : $inv['exam_fee'];
+        $services = (array)($data['services'] ?? []);
+        $serviceFee = 0.0;
+        $supplyFee = 0.0;
+        foreach ($services as $s) {
+            if (stripos((string)($s['result'] ?? ''), 'Vật tư') !== false) $supplyFee += (float)($s['price'] ?? 0);
+            else $serviceFee += (float)($s['price'] ?? 0);
+        }
+        $meds = self::normalizeMedications($data['medications'] ?? []);
+        $medFee = !empty($meds) ? self::sumSelected($meds) : (float)($data['med_fee'] ?? 0);
+        $total = $examFee + $serviceFee + $supplyFee + $medFee;
+
+        $metaJson = json_encode([
+            'services' => $services,
+            'medications' => $meds,
+            'med_choice' => $data['med_choice'] ?? self::deriveMedChoice($meds),
+        ], JSON_UNESCAPED_UNICODE);
+
+        Database::execute(
+            "UPDATE hoa_don_vien_phi SET tien_kham_bac_si=?, tien_dich_vu_ky_thuat=?, tien_vat_tu_tieu_hao=?, tien_thuoc_phong_kham=?, tong_tien_phai_thanh_toan=?, chi_tiet_json=? WHERE ma_hoa_don_id=?",
+            [$examFee, $serviceFee, $supplyFee, $medFee, $total, $metaJson, $inv['db_id']]
+        );
         return self::find($inv['id']) ?? $inv;
     }
 
@@ -260,7 +293,7 @@ class InvoiceModel
 
         $meds = self::normalizeMedications($medications);
         $medFee = self::sumSelected($meds);
-        $newTotal = $inv['exam_fee'] + $inv['service_fee'] + $medFee;
+        $newTotal = $inv['exam_fee'] + $inv['service_fee'] + $inv['supply_fee'] + $medFee;
         $rawRow = Database::fetchOne("SELECT chi_tiet_json FROM hoa_don_vien_phi WHERE ma_hoa_don_id=?", [$inv['db_id']]);
         $meta = json_decode((string)($rawRow['chi_tiet_json'] ?? ''), true) ?: [];
         $meta['medications'] = $meds;

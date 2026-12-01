@@ -348,7 +348,7 @@ class StaffController
             }
         }
 
-        $type = $priorityReason !== '' ? 'Ưu tiên triage' : ($matchedAppointment ? 'Đặt lịch online' : 'Khách vãng lai');
+        $type = ($priorityReason !== '' || !empty($_POST['priority'])) ? 'Ưu tiên triage' : ($matchedAppointment ? 'Đặt lịch online' : 'Khách vãng lai');
         $chosenDoctor = $doctor !== '' ? $doctor : ($matchedAppointment['doctor'] ?? '');
         if ($chosenDoctor !== '' && ClinicService::isDoctorOff($chosenDoctor)) {
             jsonResponse([
@@ -368,9 +368,15 @@ class StaffController
             'patient_name' => $patientName,
             'phone' => $phone,
             'age' => $age,
+            'weight' => trim($_POST['weight'] ?? ''),
+            'height' => trim($_POST['height'] ?? ''),
+            'temp' => trim($_POST['temp'] ?? ''),
+            'symptoms' => trim($_POST['symptoms'] ?? $_POST['reason'] ?? ($matchedAppointment['reason'] ?? '')),
+            'customer_note' => trim($_POST['customer_note'] ?? ($matchedAppointment['customer_note'] ?? '')),
             'parent_name' => $parentName,
             'type' => $type,
-            'priority_reason' => $priorityReason !== '' ? $priorityReason : null,
+            'priority' => !empty($_POST['priority']) || $priorityReason !== '',
+            'priority_reason' => $priorityReason !== '' ? $priorityReason : (!empty($_POST['priority']) ? 'Ưu tiên tiếp đón tại quầy' : null),
             'doctor' => $doctor !== '' ? $doctor : ($matchedAppointment['doctor'] ?? ''),
             'room' => $room !== '' ? $room : ($matchedAppointment['room'] ?? ''),
         ];

@@ -130,6 +130,7 @@
                     <?php endforeach; ?>
                 </select>
             </div>
+            <div><label class="font-bold block mb-1">Triệu chứng lâm sàng ban đầu</label><input type="text" name="symptoms" placeholder="VD: Sốt 38.5°C, ho khan, bỏ bú..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <div><label class="font-bold block mb-1">Ưu tiên Triage (nếu có)</label><input type="text" name="priority_reason" placeholder="VD: Sốt cao > 39°C" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <button type="submit" class="w-full py-3 rounded-2xl bg-accent text-white font-bold text-sm">Cấp Số Thứ Tự</button>
         </form>

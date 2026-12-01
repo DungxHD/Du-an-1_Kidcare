@@ -120,6 +120,7 @@ class HomeController
             'time' => $time,
             'type' => 'Đặt lịch online',
             'reason' => $reason,
+            'notes' => trim((string)($_POST['notes'] ?? '')),
         ]);
 
         if (isset($appt['error'])) {

@@ -136,6 +136,7 @@ CREATE TABLE `phieu_hen_kham` (
     `ngay_hen_kham` DATE NOT NULL,
     `khung_gio_hen` TIME NOT NULL,
     `trieu_chung_ban_dau` VARCHAR(255) NULL,
+    `ghi_chu_khach_hang` TEXT NULL,
     `muc_do_uu_tien` BOOLEAN DEFAULT FALSE,
     `ly_do_uu_tien` VARCHAR(100) NULL,
     `so_thu_tu_tiep_don` INT NULL,
@@ -167,6 +168,9 @@ CREATE TABLE `benh_an_dien_tu_emr` (
     `spo2` INT NULL DEFAULT 98,
     `ma_benh_quoc_te_icd10` VARCHAR(50) NULL,
     `ket_luan_chan_doan` VARCHAR(255) NOT NULL,
+    `trieu_chung_lam_sang` TEXT NULL,
+    `ghi_chu_tiep_don` VARCHAR(255) NULL,
+    `ghi_chu_khach_hang` TEXT NULL,
     `ghi_chu_kham` TEXT NULL,
     `loi_dan_do_bac_si` TEXT NULL,
     `ngay_hen_tai_kham` DATE NULL,
@@ -337,6 +341,18 @@ CREATE TABLE `vat_tu_y_te` (
     `don_gia` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
     `ton_kho` INT NOT NULL DEFAULT 100,
     `trang_thai_ap_dung` BOOLEAN DEFAULT TRUE
+) ENGINE=InnoDB;
+
+-- Bang 18b: Dinh muc Vat tu tieu hao gan lien voi tung Dich vu (bat buoc / goi y)
+CREATE TABLE `dich_vu_vat_tu` (
+    `ma_lien_ket_id` BIGINT AUTO_INCREMENT PRIMARY KEY,
+    `ma_dich_vu_id` INT NOT NULL,
+    `ma_vat_tu_id` INT NOT NULL,
+    `so_luong_mac_dinh` INT NOT NULL DEFAULT 1,
+    `bat_buoc` BOOLEAN NOT NULL DEFAULT TRUE,
+    UNIQUE KEY `uk_dv_vt` (`ma_dich_vu_id`, `ma_vat_tu_id`),
+    CONSTRAINT `fk_dvvt_dichvu` FOREIGN KEY (`ma_dich_vu_id`) REFERENCES `danh_muc_dich_vu` (`ma_dich_vu_id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_dvvt_vattu` FOREIGN KEY (`ma_vat_tu_id`) REFERENCES `vat_tu_y_te` (`ma_vat_tu_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- Bang 19: Chi tiet vat tu su dung trong ca kham
@@ -519,7 +535,21 @@ INSERT INTO `danh_muc_dich_vu` (`ma_dich_vu_id`, `ma_ky_hieu_dich_vu`, `ten_dich
 INSERT INTO `vat_tu_y_te` (`ma_vat_tu_id`, `ma_ky_hieu_vat_tu`, `ten_vat_tu`, `nhom_vat_tu`, `don_vi_tinh`, `so_luong_mac_dinh`, `don_gia`, `ton_kho`, `trang_thai_ap_dung`) VALUES
 (1, 'VT_MATNA', 'Bộ dây thở & Mặt nạ khí dung trẻ em', 'Thủ thuật', 'Bộ', 1, 35000.00, 85, 1),
 (2, 'VT_QUETEST', 'Que lấy mẫu dịch tỵ hầu vô trùng', 'Xét nghiệm', 'Que', 1, 0.00, 190, 1),
-(3, 'VT_DELUOI', 'Que đè lưỡi gỗ tiệt trùng & Bông gạc', 'Vật tư chung', 'Bộ', 1, 15000.00, 320, 1);
+(3, 'VT_DELUOI', 'Que đè lưỡi gỗ tiệt trùng & Bông gạc', 'Vật tư chung', 'Bộ', 1, 15000.00, 320, 1),
+(4, 'VT_ONGHUT', 'Ống hút mũi silicon vô trùng một lần', 'Thủ thuật', 'Cái', 1, 20000.00, 150, 1),
+(5, 'VT_GANGTAY', 'Găng tay y tế khám bệnh vô trùng', 'Vật tư chung', 'Đôi', 1, 5000.00, 500, 1);
+
+INSERT INTO `dich_vu_vat_tu` (`ma_dich_vu_id`, `ma_vat_tu_id`, `so_luong_mac_dinh`, `bat_buoc`) VALUES
+(1, 3, 1, 0),
+(2, 3, 1, 1),
+(2, 5, 1, 0),
+(3, 2, 1, 1),
+(3, 3, 1, 0),
+(4, 2, 1, 1),
+(4, 3, 1, 0),
+(5, 1, 1, 1),
+(6, 4, 1, 1),
+(6, 3, 1, 0);
 
 INSERT INTO `danh_muc_thuoc` (`ma_thuoc_id`, `ma_dinh_danh_thuoc`, `ten_biet_duoc_thuong_mai`, `ten_hoat_chat_chinh`, `nhom_thuoc`, `don_vi_tinh`, `dang_bao_che_thuoc`, `nong_do_hoat_chat_mg_ml`, `dinh_muc_lieu_chuan_mg_kg`, `huong_dan_mac_dinh`, `gia_ban_le_niem_yet`, `trang_thai_luu_hanh`) VALUES
 (1, 'MED01', 'Hapacol 150mg (Gói sủi vị cam)', 'Paracetamol', 'Hạ sốt - Giảm đau', 'Gói', 'BOT_PHA_HON_DICH', NULL, 15.00, 'Pha nước ấm uống khi sốt >= 38.5°C, cách 4-6 giờ', 5000.00, 1),
@@ -542,32 +572,38 @@ INSERT INTO `don_thuoc_mau` (`ten_phac_do`, `nhom_benh`, `danh_sach_thuoc_json`,
 ('Viêm phế quản co thắt nhẹ', 'Hô hấp dưới', '[{"med_id":6,"qty":1,"usage":"Uống 2.5ml x 3 lần/ngày"},{"med_id":2,"qty":1,"usage":"Hạ sốt theo cân nặng"}]', 'Tái khám ngay nếu thở nhanh, rút lõm lồng ngực.'),
 ('Rối loạn tiêu hóa cấp', 'Tiêu hóa', '[{"med_id":4,"qty":10,"usage":"Uống 1 ống x 2 lần/ngày"}]', 'Ăn thức ăn mềm dễ tiêu, bù Oresol.');
 
-INSERT INTO `phieu_hen_kham` (`ma_phieu_hen_id`, `ma_dat_lich_checkin`, `ma_benh_nhi_id`, `ma_bac_si_id`, `ma_buong_kham_id`, `kenh_dat_lich`, `hinh_thuc_kham`, `ngay_hen_kham`, `khung_gio_hen`, `trieu_chung_ban_dau`, `muc_do_uu_tien`, `ly_do_uu_tien`, `so_thu_tu_tiep_don`, `trang_thai_lich_hen`) VALUES
-(1, 'BOOK-9012', 1, 1, 1, 'WEB_ONLINE', 'DICH_DANH_BAC_SI', CURRENT_DATE, '09:00:00', 'Bé sốt 38.6°C từ chiều, ho khan về đêm', 1, 'Sốt cao >= 38.5°C', 1, 'DA_CHECK_IN'),
-(2, 'BOOK-9015', 3, 3, 3, 'TAI_QUAY_OFFLINE', 'DICH_DANH_BAC_SI', CURRENT_DATE, '09:30:00', 'Đau tai phải, ho có đờm về đêm', 0, NULL, 2, 'DA_XAC_NHAN'),
-(3, 'BOOK-9008', 4, 2, 2, 'WEB_ONLINE', 'DICH_DANH_BAC_SI', CURRENT_DATE, '08:30:00', 'Khò khè nhẹ, sổ mũi 2 ngày', 0, NULL, 3, 'HOAN_TAT'),
-(4, 'BOOK-8995', 2, 1, 1, 'WEB_ONLINE', 'DICH_DANH_BAC_SI', DATE_SUB(CURRENT_DATE, INTERVAL 7 DAY), '09:00:00', 'Rối loạn tiêu hóa nhẹ sau ăn', 0, NULL, 1, 'HOAN_TAT');
+INSERT INTO `phieu_hen_kham` (`ma_phieu_hen_id`, `ma_dat_lich_checkin`, `ma_benh_nhi_id`, `ma_bac_si_id`, `ma_buong_kham_id`, `kenh_dat_lich`, `hinh_thuc_kham`, `ngay_hen_kham`, `khung_gio_hen`, `trieu_chung_ban_dau`, `ghi_chu_khach_hang`, `muc_do_uu_tien`, `ly_do_uu_tien`, `so_thu_tu_tiep_don`, `trang_thai_lich_hen`) VALUES
+(1, 'BOOK-9012', 1, 1, 1, 'WEB_ONLINE', 'DICH_DANH_BAC_SI', CURRENT_DATE, '09:00:00', 'Bé sốt 38.6°C từ chiều, ho khan về đêm', 'Bé hay nôn trớ khi uống thuốc gói, nhờ bác sĩ ưu tiên tư vấn siro.', 1, 'Sốt cao >= 38.5°C', 1, 'DA_CHECK_IN'),
+(2, 'BOOK-9015', 3, 3, 3, 'TAI_QUAY_OFFLINE', 'DICH_DANH_BAC_SI', CURRENT_DATE, '09:30:00', 'Đau tai phải, ho có đờm về đêm', 'Bé có tiền sử dị ứng Penicillin, phụ huynh đã nhắc quầy.', 0, NULL, 2, 'DA_XAC_NHAN'),
+(3, 'BOOK-9008', 4, 2, 2, 'WEB_ONLINE', 'DICH_DANH_BAC_SI', CURRENT_DATE, '08:30:00', 'Khò khè nhẹ, sổ mũi 2 ngày', NULL, 0, NULL, 3, 'HOAN_TAT'),
+(4, 'BOOK-8995', 2, 1, 1, 'WEB_ONLINE', 'DICH_DANH_BAC_SI', DATE_SUB(CURRENT_DATE, INTERVAL 7 DAY), '09:00:00', 'Rối loạn tiêu hóa nhẹ sau ăn', NULL, 0, NULL, 1, 'HOAN_TAT');
 
-INSERT INTO `benh_an_dien_tu_emr` (`ma_benh_an_id`, `ma_dinh_danh_dot_kham`, `ma_phieu_hen_id`, `ma_benh_nhi_id`, `ma_bac_si_id`, `ma_buong_kham_id`, `can_nang_thuc_te_kg`, `chieu_cao_cm`, `than_nhiet_do_c`, `nhip_tho`, `spo2`, `ma_benh_quoc_te_icd10`, `ket_luan_chan_doan`, `ghi_chu_kham`, `loi_dan_do_bac_si`, `ngay_hen_tai_kham`, `buoi_tai_kham`, `trang_thai_ca`, `co_khoa_benh_an`, `la_du_thao_nhap`) VALUES
-(1, 'EMR-2026-001', 1, 1, 1, 1, 11.40, 82.5, 38.6, 32, 98, 'J00 - Viêm mũi họng cấp', 'Viêm mũi họng cấp / Theo dõi Cúm A', 'Họng đỏ nhẹ, phổi chưa có ran ẩm', 'Theo dõi sốt mỗi 4 giờ, cho uống đủ nước ấm.', DATE_ADD(CURRENT_DATE, INTERVAL 3 DAY), 'SANG', 'DA_CO_KQ_CLS', 0, 1),
-(2, 'EMR-2026-002', 3, 4, 2, 2, 9.10, 72.0, 37.2, 36, 98, 'J21 - Viêm tiểu phế quản cấp', 'Viêm tiểu phế quản cấp mức độ nhẹ', 'Phổi ran rít rải rác nhẹ', 'Rửa mũi nước muối sinh lý trước khi bú.', DATE_ADD(CURRENT_DATE, INTERVAL 5 DAY), 'SANG', 'HOAN_TAT', 1, 0),
-(3, 'EMR-2026-003', 4, 2, 1, 1, 16.20, 103.0, 36.9, 24, 99, 'A09 - Rối loạn tiêu hóa', 'Rối loạn tiêu hóa cấp ở trẻ em', 'Bụng mềm, không chướng', 'Bù nước Oresol từng ngụm nhỏ, ăn cháo loãng.', NULL, 'KHONG', 'HOAN_TAT', 1, 0);
+INSERT INTO `benh_an_dien_tu_emr` (`ma_benh_an_id`, `ma_dinh_danh_dot_kham`, `ma_phieu_hen_id`, `ma_benh_nhi_id`, `ma_bac_si_id`, `ma_buong_kham_id`, `can_nang_thuc_te_kg`, `chieu_cao_cm`, `than_nhiet_do_c`, `nhip_tho`, `spo2`, `ma_benh_quoc_te_icd10`, `ket_luan_chan_doan`, `trieu_chung_lam_sang`, `ghi_chu_tiep_don`, `ghi_chu_khach_hang`, `ghi_chu_kham`, `loi_dan_do_bac_si`, `ngay_hen_tai_kham`, `buoi_tai_kham`, `trang_thai_ca`, `co_khoa_benh_an`, `la_du_thao_nhap`, `thoi_diem_kham`) VALUES
+(1, 'EMR-2026-001', 1, 1, 1, 1, 11.40, 82.5, 38.6, 32, 98, 'J00 - Viêm mũi họng cấp', 'Viêm mũi họng cấp / Theo dõi Cúm A', 'Sốt 38.6°C, ho khan về đêm, họng xung huyết đỏ nhẹ', 'Triage ưu tiên sốt >= 38.5°C tại quầy lúc 08:55', 'Bé hay nôn trớ khi uống thuốc gói, nhờ bác sĩ ưu tiên tư vấn siro.', 'Họng đỏ nhẹ, phổi chưa có ran ẩm, đã test nhanh Cúm A', 'Theo dõi sốt mỗi 4 giờ, cho uống đủ nước ấm.', DATE_ADD(CURRENT_DATE, INTERVAL 3 DAY), 'SANG', 'DA_CO_KQ_CLS', 0, 1, CURRENT_TIMESTAMP),
+(2, 'EMR-2026-002', 3, 4, 2, 2, 9.10, 72.0, 37.2, 36, 98, 'J21 - Viêm tiểu phế quản cấp', 'Viêm tiểu phế quản cấp mức độ nhẹ', 'Khò khè nhẹ, sổ mũi 2 ngày', 'Tiếp đón đặt lịch online', NULL, 'Phổi ran rít rải rác nhẹ', 'Rửa mũi nước muối sinh lý trước khi bú.', DATE_ADD(CURRENT_DATE, INTERVAL 5 DAY), 'SANG', 'HOAN_TAT', 1, 0, CURRENT_TIMESTAMP),
+(3, 'EMR-2026-003', 4, 2, 1, 1, 16.20, 103.0, 36.9, 24, 99, 'A09 - Rối loạn tiêu hóa', 'Rối loạn tiêu hóa cấp ở trẻ em', 'Đi ngoài phân lỏng 3 lần sau ăn', NULL, NULL, 'Bụng mềm, không chướng', 'Bù nước Oresol từng ngụm nhỏ, ăn cháo loãng.', NULL, 'KHONG', 'HOAN_TAT', 1, 0, DATE_SUB(CURRENT_DATE, INTERVAL 7 DAY)),
+(4, 'EMR-2026-000', NULL, 1, 1, 1, 11.10, 81.5, 37.4, 28, 99, 'J06 - Nhiễm khuẩn hô hấp trên cấp', 'Viêm mũi họng xuất tiết nhẹ', 'Sổ mũi trong 3 ngày, ho nhẹ buổi sáng', 'Khám tái kiểm định kỳ', 'Phụ huynh xin kiểm tra thêm cân nặng & lịch tiêm Cúm.', 'Amidan không sưng mủ, phổi thông khí đều hai bên.', 'Rửa mũi bằng Fysoline trước khi ngủ, uống đủ nước.', NULL, 'KHONG', 'HOAN_TAT', 1, 0, DATE_SUB(CURRENT_DATE, INTERVAL 14 DAY));
 
 INSERT INTO `chi_dinh_dich_vu` (`ma_benh_an_id`, `ma_dich_vu_id`, `ma_buong_thuc_hien`, `bac_si_thuc_hien`, `so_luong_thuc_hien`, `don_gia_tai_thoi_diem_kham`, `thanh_tien_dich_vu`, `ket_qua_xet_nghiem_test`, `nguoi_cap_nhat`, `trang_thai_thuc_hien`) VALUES
 (1, 3, 'PK202', 'BS.CKII Phạm Minh Thư', 1, 150000.00, 150000.00, 'Dương tính Cúm A (+) · Ct: 21.4', 'BS.CKII Phạm Minh Thư', 'HOAN_TAT'),
-(2, 5, 'PK202', 'BS.CKII Phạm Minh Thư', 1, 120000.00, 120000.00, 'Bé hợp tác tốt, thở êm hơn sau khí dung', 'BS.CKII Phạm Minh Thư', 'HOAN_TAT');
+(2, 5, 'PK202', 'BS.CKII Phạm Minh Thư', 1, 120000.00, 120000.00, 'Bé hợp tác tốt, thở êm hơn sau khí dung', 'BS.CKII Phạm Minh Thư', 'HOAN_TAT'),
+(4, 2, 'PK202', 'BS.CKII Phạm Minh Thư', 1, 250000.00, 250000.00, 'Niêm mạc mũi phù nề nhẹ, tai sạch', 'BS.CKII Phạm Minh Thư', 'HOAN_TAT');
 
 INSERT INTO `chi_tiet_vat_tu_emr` (`ma_benh_an_id`, `ma_vat_tu_id`, `so_luong`, `don_gia`, `thanh_tien`) VALUES
-(2, 1, 1, 35000.00, 35000.00);
+(2, 1, 1, 35000.00, 35000.00),
+(4, 3, 1, 15000.00, 15000.00);
 
 INSERT INTO `don_thuoc_dien_tu` (`ma_don_thuoc_id`, `ma_dinh_danh_don_thuoc`, `ma_benh_an_id`, `tong_tien_thuoc_trong_don`, `trang_thai_cap_phat`, `nguoi_cap_thuoc`) VALUES
 (1, 'PRES-2026-002', 2, 315000.00, 'CHO_CAP_PHAT', NULL),
-(2, 'PRES-2026-003', 3, 90000.00, 'DA_CAP_PHAT', 'DS. Lê Thị Hoa');
+(2, 'PRES-2026-003', 3, 90000.00, 'DA_CAP_PHAT', 'DS. Lê Thị Hoa'),
+(3, 'PRES-2026-000', 4, 315000.00, 'DA_CAP_PHAT', 'DS. Lê Thị Hoa');
 
 INSERT INTO `chi_tiet_don_thuoc` (`ma_don_thuoc_id`, `ma_thuoc_id`, `ma_lo_kho_id`, `so_luong_cap_phat`, `don_gia_tai_thoi_diem_ke`, `lieu_uong_mot_lan_tinh_ml`, `tan_suat_uong_trong_ngay`, `so_ngay_uong_thuoc`, `duoc_chon_mua`, `thanh_tien_dong_thuoc`) VALUES
 (1, 5, 5, 1, 130000.00, '1 tép/lần', 'Sáng, Trưa, Tối trước ăn', 5, 1, 130000.00),
 (1, 6, 6, 1, 185000.00, '2.5 ml/lần', 'Sáng & Tối sau ăn', 5, 1, 185000.00),
-(2, 4, 4, 10, 9000.00, '1 ống/lần', 'Sáng 1 ống - Chiều 1 ống', 5, 1, 90000.00);
+(2, 4, 4, 10, 9000.00, '1 ống/lần', 'Sáng 1 ống - Chiều 1 ống', 5, 1, 90000.00),
+(3, 5, 5, 1, 130000.00, 'Nhỏ mũi 2-3 giọt/bên', 'Sáng, Trưa, Tối trước ăn', 5, 1, 130000.00),
+(3, 6, 6, 1, 185000.00, '2.5 ml/lần', 'Uống sau ăn sáng - tối', 5, 1, 185000.00);
 
 INSERT INTO `hoa_don_vien_phi` (`ma_hoa_don_id`, `ma_dinh_danh_hoa_don`, `ma_benh_an_id`, `ma_thu_ngan_nguoi_dung_id`, `tien_kham_bac_si`, `tien_dich_vu_ky_thuat`, `tien_vat_tu_tieu_hao`, `tien_thuoc_phong_kham`, `tong_tien_phai_thanh_toan`, `hinh_thuc_thanh_toan`, `trang_thai_thanh_toan`, `thoi_diem_xac_nhan_thu_tien`) VALUES
 (1, 'INV-2026-002', 2, NULL, 220000.00, 120000.00, 35000.00, 315000.00, 690000.00, 'VIETQR_CHUYEN_KHOAN', 'CHO_THANH_TOAN', NULL),

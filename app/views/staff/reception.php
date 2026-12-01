@@ -36,7 +36,7 @@
                     <div><label class="font-bold block mb-1">Họ tên Bé *</label><input type="text" name="patient_name" id="ci-patient-name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
                     <div><label class="font-bold block mb-1">Số điện thoại *</label><input type="tel" name="phone" id="ci-phone" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
                     <div><label class="font-bold block mb-1">Phụ huynh</label><input type="text" name="parent_name" id="ci-parent" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                    <div><label class="font-bold block mb-1">Tuổi / Cân nặng</label><input type="text" name="age" id="ci-age" placeholder="VD: 2 tuổi" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                    <div><label class="font-bold block mb-1">Cân nặng (kg) / Thân nhiệt (°C)</label><div class="grid grid-cols-2 gap-2"><input type="number" step="0.1" name="weight" placeholder="kg" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"><input type="number" step="0.1" name="temp" placeholder="37.5°C" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div></div>
                     <div>
                         <label class="font-bold block mb-1">Bác sĩ phụ trách</label>
                         <select name="doctor" id="ci-doctor" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
@@ -49,6 +49,10 @@
                     <div>
                         <label class="font-bold block mb-1">Lý do ưu tiên Triage (nếu sốt cao / khẩn)</label>
                         <input type="text" name="priority_reason" placeholder="VD: Sốt cao ≥ 38.5°C" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="font-bold block mb-1">Triệu chứng lâm sàng ban đầu (hiển thị ngay cho Bác sĩ)</label>
+                        <input type="text" name="symptoms" id="ci-symptoms" placeholder="VD: Bé sốt 38.6°C, ho khan về đêm, sổ mũi..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm">
                     </div>
                 </div>
                 <button type="submit" class="w-full py-3 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm transition">Phát Số Thứ Tự Ngay</button>
@@ -126,8 +130,13 @@ function kcFillCheckin(p) {
     document.getElementById('ci-patient-name').value = p.name;
     document.getElementById('ci-phone').value = p.phone;
     document.getElementById('ci-parent').value = p.guardian || '';
-    document.getElementById('ci-age').value = p.age || '';
+    const ciWeight = document.querySelector('#rec-checkin-form input[name="weight"]');
+    if (ciWeight && p.weight) ciWeight.value = p.weight;
     document.getElementById('ci-appt-id').value = p.pending_appointment ? p.pending_appointment.id : '';
+    const ciSym = document.getElementById('ci-symptoms');
+    if (ciSym && p.pending_appointment && p.pending_appointment.reason) {
+        ciSym.value = p.pending_appointment.reason;
+    }
     if (p.pending_appointment && p.pending_appointment.doctor) {
         document.getElementById('ci-doctor').value = p.pending_appointment.doctor;
     }

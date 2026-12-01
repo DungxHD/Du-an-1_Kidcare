@@ -7,11 +7,11 @@ class DoctorController
     public function __construct()
     {
         $action = $_GET['action'] ?? 'index';
-        $examActions = ['examinationRecord', 'orderServices', 'transferToLab', 'resetClsOrder', 'cancelClsItem', 'simulateRoomAction', 'saveClsResult', 'releaseRoom', 'simulateLabResult'];
+        $examActions = ['examinationRecord', 'orderServices', 'transferToLab', 'resetClsOrder', 'cancelClsItem', 'simulateRoomAction', 'saveClsResult', 'releaseRoom', 'simulateLabResult', 'clsQueue', 'completeClsOrder'];
         $permKey = null;
         if (in_array($action, ['index', 'dashboard'], true)) {
             $permKey = 'doc_queue';
-        } elseif (in_array($action, ['patientInfo', 'examination'], true)) {
+        } elseif (in_array($action, ['patientInfo', 'examination', 'savePatientProfile'], true)) {
             $permKey = 'doc_patient_info';
         } elseif (in_array($action, $examActions, true)) {
             $permKey = 'doc_exam';
@@ -86,7 +86,7 @@ class DoctorController
             }
         }
 
-        usort($filtered, fn($a, $b) => strcmp((string)($a['stt'] ?? ''), (string)($b['stt'] ?? '')));
+        usort($filtered, fn($a, $b) => (!empty($b['priority']) <=> !empty($a['priority'])) ?: strcmp((string)($a['stt'] ?? ''), (string)($b['stt'] ?? '')));
 
         renderDashboard('doctor', 'dashboard', [
             'pageTitle' => 'Danh sách Ca khám hôm nay',
@@ -99,6 +99,83 @@ class DoctorController
             'totalCount' => $totalCount,
             'msg' => $_GET['msg'] ?? null,
         ]);
+    }
+
+    public function savePatientProfile()
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: index.php?page=doctor&action=dashboard');
+            exit;
+        }
+        $patientId = (int)($_POST['patient_id'] ?? 1);
+        ClinicService::saveDoctorPatientProfile($patientId, $_POST);
+        header("Location: index.php?page=doctor&action=patientInfo&patient_id={$patientId}&msg=profile_saved");
+        exit;
+    }
+
+    public function clsQueue()
+    {
+        $roomFilter = trim((string)($_GET['room'] ?? ''));
+        $orders = ClinicService::getExternalClsQueue();
+        if ($roomFilter !== '') {
+            $orders = array_values(array_filter($orders, fn($o) => stripos((string)$o['target_room'], $roomFilter) !== false));
+        }
+        renderDashboard('doctor', 'cls_queue', [
+            'pageTitle' => 'Hàng Đợi Phòng CLS & Thủ Thuật',
+            'clsOrders' => $orders,
+            'rooms' => ClinicService::getRooms(),
+            'roomFilter' => $roomFilter,
+            'msg' => $_GET['msg'] ?? null,
+        ]);
+    }
+
+    public function completeClsOrder()
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: index.php?page=doctor&action=clsQueue');
+            exit;
+        }
+        $patientId = (int)($_POST['patient_id'] ?? 0);
+        $srvId = (int)($_POST['service_id'] ?? 0);
+        $resultText = trim((string)($_POST['result'] ?? ''));
+        $staff = ClinicService::getCurrentStaff();
+        $updater = $staff ? $staff['full_name'] : 'BS Phòng chức năng';
+
+        if ($patientId > 0 && $srvId > 0) {
+            $draft = ClinicService::getActiveConsultation($patientId) ?? [];
+            $selectedServices = array_map('intval', (array)($draft['services'] ?? []));
+            if (!in_array($srvId, $selectedServices, true)) {
+                $selectedServices[] = $srvId;
+            }
+            $clsItems = (array)($draft['cls_items'] ?? []);
+            $prevRoom = $clsItems[$srvId]['room'] ?? ($draft['service_rooms'][$srvId] ?? 'PK202');
+            $clsItems[$srvId] = [
+                'status' => 'done',
+                'result' => $resultText !== '' ? $resultText : 'Đã hoàn thành thực hiện.',
+                'updated_by' => $updater,
+                'room' => $prevRoom,
+            ];
+            $draft['services'] = $selectedServices;
+            $draft['cls_items'] = $clsItems;
+            $allDone = true;
+            foreach ($clsItems as $item) {
+                if (($item['status'] ?? '') === 'waiting') $allDone = false;
+            }
+            if ($allDone) {
+                $draft['cls_status'] = ['lab' => 'done', 'procedure' => 'done'];
+                ClinicService::updateAppointmentStatus($patientId, 'ready_results');
+                $pat = ClinicService::getPatientById($patientId);
+                NotificationModel::create([
+                    'title' => 'Đã có kết quả CLS cho bé ' . ($pat['patient_name'] ?? ''),
+                    'content' => 'Phòng thực hiện (' . $updater . ') vừa trả kết quả xét nghiệm/thủ thuật về phòng khám.',
+                    'channel' => 'Website',
+                    'phone' => $pat['phone'] ?? getActiveCustomerPhone(),
+                ]);
+            }
+            ClinicService::saveActiveConsultation($patientId, $draft);
+        }
+        header('Location: index.php?page=doctor&action=clsQueue&msg=cls_completed');
+        exit;
     }
 
     public function patientInfo()
@@ -202,9 +279,44 @@ class DoctorController
                         $savedSupplies[(int)$supVal] = 1;
                     }
                 }
-                $draft['supplies'] = $savedSupplies;
+                $draft['supplies'] = ClinicService::enforceSuppliesForServices(array_map('intval', (array)($draft['services'] ?? [])), $savedSupplies);
             } elseif (isset($_POST['has_supplies_flag'])) {
-                $draft['supplies'] = [];
+                $draft['supplies'] = ClinicService::enforceSuppliesForServices(array_map('intval', (array)($draft['services'] ?? [])), []);
+            }
+            if (isset($_POST['services']) || isset($_POST['has_services_flag'])) {
+                $currentStaff = ClinicService::getCurrentStaff();
+                $docRoomCode = trim((string)($currentStaff['default_room'] ?? 'PK101')) ?: 'PK101';
+                $isLocal = fn($r) => trim((string)$r) === '' || stripos((string)$r, 'Tại chỗ') !== false || stripos((string)$r, $docRoomCode) !== false;
+                $selIds = array_map('intval', (array)($draft['services'] ?? []));
+                $prevCls = (array)($draft['cls_items'] ?? []);
+                $newCls = [];
+                $hasWaitingTransfer = false;
+                foreach ($selIds as $sid) {
+                    $rm = $draft['service_rooms'][$sid] ?? 'Tại chỗ (' . $docRoomCode . ')';
+                    if (isset($prevCls[$sid]) && ($prevCls[$sid]['status'] ?? '') === 'done') {
+                        $newCls[$sid] = $prevCls[$sid];
+                        $newCls[$sid]['room'] = $rm;
+                    } elseif ($isLocal($rm)) {
+                        $newCls[$sid] = [
+                            'status' => 'done',
+                            'result' => $prevCls[$sid]['result'] ?? ('Thực hiện tại chỗ (' . $docRoomCode . ').'),
+                            'updated_by' => $currentStaff['full_name'] ?? 'Bác sĩ khám',
+                            'room' => $rm,
+                        ];
+                    } else {
+                        $hasWaitingTransfer = true;
+                        $newCls[$sid] = [
+                            'status' => 'waiting',
+                            'result' => '',
+                            'updated_by' => '',
+                            'room' => $rm,
+                        ];
+                    }
+                }
+                $draft['cls_items'] = $newCls;
+                if ($hasWaitingTransfer) {
+                    ClinicService::updateAppointmentStatus($patientId, 'waiting_results');
+                }
             }
             if (isset($_POST['medications'])) {
                 $draft['medications'] = $_POST['medications'];
@@ -284,6 +396,7 @@ class DoctorController
         $diagnosis = trim($_POST['diagnosis'] ?? $draft['diagnosis'] ?? 'Viêm đường hô hấp trên');
         $services = $_POST['services'] ?? $draft['services'] ?? [];
         $supplies = $_POST['supplies'] ?? $draft['supplies'] ?? [];
+        $supplies = ClinicService::enforceSuppliesForServices(array_map('intval', (array)$services), (array)$supplies);
         $medications = $_POST['medications'] ?? $draft['medications'] ?? [];
         $followUp = trim($_POST['follow_up'] ?? $draft['follow_up'] ?? 'Không hẹn tái khám');
         $followUpDateRaw = trim($_POST['follow_up_date'] ?? '');
@@ -390,13 +503,17 @@ class DoctorController
         $followUpTime = $prevRecord['follow_up_time'] ?? '';
         $docProfile = ClinicService::resolveDoctorProfile($doctorName);
 
+        $docNoteVal = trim((string)($_POST['doctor_note'] ?? ($draft['doctor_note'] ?? ($patient['doctor_note'] ?? ''))));
+        $symVal = trim((string)($_POST['clinical_symptoms'] ?? ($draft['clinical_symptoms'] ?? ($patient['clinical_symptoms'] ?? ($patient['reason'] ?? 'Thăm khám lâm sàng')))));
+
         ClinicService::saveExaminationRecord($patientId, [
             'patient_name' => $patient['patient_name'] ?? 'Bệnh nhi',
             'phone' => $patientPhone,
             'doctor' => $docProfile['name'],
             'room' => $roomName,
             'temp' => $patient['temp'] ?? '37.5',
-            'symptoms' => $patient['reason'] ?? 'Thăm khám lâm sàng',
+            'symptoms' => $symVal,
+            'doctor_note' => $docNoteVal,
             'diagnosis' => $diagnosis,
             'services' => $services,
             'supplies' => $supplies,
@@ -496,23 +613,32 @@ class DoctorController
                 'med_fee' => $medFee,
                 'source_exam_pid' => $patientId,
             ]);
-            if (!empty($dispItems) && !empty($invoice['id'])) {
-                DispensingModel::create([
-                    'invoice_id' => $invoice['id'],
-                    'patient_id' => $patientId,
-                    'patient_name' => $patient['patient_name'] ?? 'Bệnh nhi',
-                    'phone' => $patientPhone,
-                    'status' => 'waiting_payment',
-                    'items' => $dispItems,
-                ]);
-            }
-            NotificationModel::create([
-                'title' => 'Hóa đơn viện phí mới (' . ($invoice['id'] ?? 'Mới') . ')',
-                'content' => 'Ca khám bé ' . ($patient['patient_name'] ?? '') . ' tổng chi phí ' . formatMoney($invoice['total'] ?? 0) . '.',
-                'channel' => 'Website',
-                'phone' => $patientPhone,
+        } else {
+            $invoice = InvoiceModel::syncFromExamination($existingPendingInv['id'], [
+                'exam_fee' => $docProfile['price'],
+                'services' => $srvEntries,
+                'medications' => $invoiceMedications,
+                'med_choice' => !empty($dispItems) ? 'full' : 'none',
+                'med_fee' => $medFee,
             ]);
         }
+
+        if (!empty($dispItems) && !empty($invoice['id'])) {
+            DispensingModel::create([
+                'invoice_id' => $invoice['id'],
+                'patient_id' => $patientId,
+                'patient_name' => $patient['patient_name'] ?? 'Bệnh nhi',
+                'phone' => $patientPhone,
+                'status' => 'waiting_payment',
+                'items' => $dispItems,
+            ]);
+        }
+        NotificationModel::create([
+            'title' => 'Hóa đơn viện phí mới (' . ($invoice['id'] ?? 'Mới') . ')',
+            'content' => 'Ca khám bé ' . ($patient['patient_name'] ?? '') . ' tổng chi phí ' . formatMoney($invoice['total'] ?? 0) . '.',
+            'channel' => 'Website',
+            'phone' => $patientPhone,
+        ]);
 
         NotificationModel::create([
             'title' => 'Có kết quả khám & đơn thuốc mới cho bé ' . ($patient['patient_name'] ?? ''),
@@ -542,7 +668,7 @@ class DoctorController
                 if (is_array($sv) && !empty($sv['selected'])) $savedSupplies[(int)$sk] = max(1, (int)($sv['qty'] ?? 1));
                 elseif (is_numeric($sv) && !is_array($sv)) $savedSupplies[(int)$sv] = 1;
             }
-            $draft['supplies'] = $savedSupplies;
+            $draft['supplies'] = ClinicService::enforceSuppliesForServices($selectedServices, $savedSupplies);
             if (isset($_POST['service_rooms']) && is_array($_POST['service_rooms'])) {
                 foreach ($_POST['service_rooms'] as $sidK => $rm) {
                     $draft['service_rooms'][(int)$sidK] = trim((string)$rm);

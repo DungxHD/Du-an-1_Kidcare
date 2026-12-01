@@ -483,6 +483,19 @@ class CustomerController
         jsonResponse(['success' => true, 'appointment' => $result]);
     }
 
+    public function update_booking_note()
+    {
+        $id = trim($_POST['id'] ?? '');
+        $note = trim($_POST['notes'] ?? '');
+        $appt = AppointmentModel::find($id);
+        if (!$appt || $appt['phone'] !== $this->phone()) {
+            jsonResponse(['error' => 'Không tìm thấy lịch hẹn.'], 404);
+        }
+        Database::execute("UPDATE phieu_hen_kham SET ghi_chu_khach_hang=? WHERE ma_phieu_hen_id=?", [$note !== '' ? $note : null, $appt['db_id']]);
+        Database::execute("UPDATE benh_an_dien_tu_emr SET ghi_chu_khach_hang=? WHERE ma_phieu_hen_id=? AND trang_thai_ca!='HOAN_TAT'", [$note !== '' ? $note : null, $appt['db_id']]);
+        jsonResponse(['success' => true, 'message' => 'Đã lưu ghi chú gửi bác sĩ.', 'notes' => $note]);
+    }
+
     public function account()
     {
         $data = ['pageTitle' => $this->getPageTitle('account'), 'parent' => ProfileModel::customer()];

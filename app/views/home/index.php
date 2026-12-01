@@ -283,9 +283,15 @@
                             </select>
                         </div>
                     </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">Triệu chứng ban đầu</label>
-                        <input type="text" name="reason" placeholder="VD: Bé sốt nhẹ, ho khan về đêm..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
+                    <div class="grid sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Triệu chứng ban đầu</label>
+                            <input type="text" name="reason" placeholder="VD: Bé sốt nhẹ, ho khan về đêm..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Ghi chú gửi Bác sĩ (tùy chọn)</label>
+                            <input type="text" name="notes" placeholder="VD: Bé sợ uống gói, ưu tiên siro..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
+                        </div>
                     </div>
 
                     <div id="kc-guest-booking-result" class="hidden p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs leading-relaxed"></div>

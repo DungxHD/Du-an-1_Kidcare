@@ -111,9 +111,16 @@ class QueueModel
             'parent_name' => $data['parent_name'] ?? '',
             'doctor' => $docProf['name'],
             'room' => $roomCode,
+            'weight' => $data['weight'] ?? null,
+            'height' => $data['height'] ?? null,
+            'temp' => $data['temp'] ?? null,
+            'symptoms' => $data['symptoms'] ?? ($data['reason'] ?? ''),
+            'customer_note' => $data['customer_note'] ?? ($data['notes'] ?? ''),
+            'priority_reason' => $data['priority_reason'] ?? '',
         ]);
         $pid = (int)($case['patient_id'] ?? 1);
         $emrId = $case['emr_id'] ?? null;
+        $isPrio = ($type === 'Ưu tiên triage' || !empty($data['priority']) || !empty($data['priority_reason'])) ? 1 : 0;
 
         Database::insert(
             "INSERT INTO hang_doi_kham_benh (so_thu_tu, ma_benh_nhi_id, ma_benh_an_id, ma_bac_si_id, ma_buong_kham_id, loai_tiep_nhan, gio_tiep_nhan, muc_do_uu_tien, ly_do_uu_tien, da_xac_nhan, trang_thai, ngay_hang_doi)
@@ -126,7 +133,7 @@ class QueueModel
                 $roomId,
                 $type,
                 date('H:i:s'),
-                $type === 'Ưu tiên triage' ? 1 : 0,
+                $isPrio,
                 $data['priority_reason'] ?? null,
                 isset($data['confirmed']) ? ($data['confirmed'] ? 1 : 0) : 1,
                 date('Y-m-d'),
@@ -198,7 +205,13 @@ class QueueModel
         if (!$row) {
             return ['error' => 'Không tìm thấy số thứ tự này.'];
         }
-        Database::execute("UPDATE hang_doi_kham_benh SET muc_do_uu_tien=?, ly_do_uu_tien=? WHERE so_thu_tu=?", [$flag ? 1 : 0, $reason, $row['number']]);
+        $prioVal = $flag ? 1 : 0;
+        $reasonVal = $flag ? ($reason ?: 'Ưu tiên Triage điều phối tại quầy') : null;
+        Database::execute("UPDATE hang_doi_kham_benh SET muc_do_uu_tien=?, ly_do_uu_tien=? WHERE so_thu_tu=?", [$prioVal, $reasonVal, $row['number']]);
+        if (!empty($row['patient_id'])) {
+            Database::execute("UPDATE phieu_hen_kham SET muc_do_uu_tien=?, ly_do_uu_tien=? WHERE ma_benh_nhi_id=? AND trang_thai_lich_hen NOT IN ('HOAN_TAT','DA_HUY')", [$prioVal, $reasonVal, $row['patient_id']]);
+            Database::execute("UPDATE benh_an_dien_tu_emr SET ghi_chu_tiep_don=? WHERE ma_benh_nhi_id=? AND trang_thai_ca!='HOAN_TAT'", [$flag ? ('Ưu tiên Triage: ' . $reasonVal) : null, $row['patient_id']]);
+        }
         return self::find($row['number']) ?? $row;
     }
 

@@ -46,6 +46,7 @@ if ($role === 'admin') {
             ['url' => 'index.php?page=doctor&action=patientInfo&patient_id=' . $pidCur, 'key' => 'patientinfo', 'perm' => 'doc_patient_info', 'icon' => 'user-round', 'text' => 'Bước 1: Hồ sơ Bệnh nhi'],
             ['url' => 'index.php?page=doctor&action=examinationRecord&patient_id=' . $pidCur, 'key' => 'examinationrecord', 'perm' => 'doc_exam', 'icon' => 'activity', 'text' => 'Bước 2: Khám & Chỉ định CLS'],
             ['url' => 'index.php?page=doctor&action=prescription&patient_id=' . $pidCur, 'key' => 'prescription', 'perm' => 'doc_prescribe', 'icon' => 'file-pen-line', 'text' => 'Bước 3: Kê đơn Smart Dosing'],
+            ['url' => 'index.php?page=doctor&action=clsQueue', 'key' => 'clsqueue', 'perm' => 'doc_exam', 'icon' => 'microscope', 'text' => 'Phòng CLS & Thủ thuật', 'badge' => count(ClinicService::getExternalClsQueue())],
         ]],
     ];
 } else {

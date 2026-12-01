@@ -28,6 +28,11 @@ class DispensingModel
         $items = [];
         $original = [];
         foreach ($itemsRows as $it) {
+            $doseGuide = trim((string)$it['lieu_uong_mot_lan_tinh_ml']);
+            $noteTxt = trim((string)$it['tan_suat_uong_trong_ngay']);
+            if ($noteTxt !== '' && !str_contains($doseGuide, $noteTxt)) {
+                $doseGuide .= ($doseGuide !== '' ? ' · ' : '') . $noteTxt;
+            }
             $entry = [
                 'med_id' => (int)$it['ma_thuoc_id'],
                 'name' => $it['ten_biet_duoc_thuong_mai'],
@@ -35,7 +40,7 @@ class DispensingModel
                 'unit' => $it['don_vi_tinh'],
                 'lot' => $it['so_lo_san_xuat'] ?? 'FEFO-AUTO',
                 'expiry' => $it['han_su_dung_fefo'] ? date('m/Y', strtotime((string)$it['han_su_dung_fefo'])) : '—',
-                'dose_guide' => $it['lieu_uong_mot_lan_tinh_ml'] . ' · ' . $it['tan_suat_uong_trong_ngay'],
+                'dose_guide' => $doseGuide ?: 'Theo chỉ dẫn bác sĩ',
                 'selected' => !empty($it['duoc_chon_mua']),
             ];
             $original[] = $entry;

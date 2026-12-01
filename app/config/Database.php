@@ -9,6 +9,7 @@ class Database
     private static ?PDO $pdo = null;
     private static string $activeDriver = 'mysql';
     private static ?string $connectionError = null;
+    private static bool $schemaChecked = false;
 
     public static function pdo(): PDO
     {
@@ -56,6 +57,7 @@ class Database
                     self::$pdo = $pdo;
                     self::$activeDriver = 'mysql';
                     self::ensureMysqlSchemaIfEmpty($pdo);
+                    self::ensureUpgradedSchema($pdo, 'mysql');
                     return self::$pdo;
                 } catch (Throwable $e) {
                     // Thử tạo database từ database.sql nếu chỉ thiếu schema trên MySQL đang chạy
@@ -102,6 +104,7 @@ class Database
                 self::bootstrapSqliteSchema($pdo);
             }
         }
+        self::ensureUpgradedSchema($pdo, 'sqlite');
 
         return self::$pdo;
     }
@@ -195,6 +198,57 @@ class Database
         $exists = $pdo->query("SHOW TABLES LIKE 'nguoi_dung'")->fetchColumn();
         if (!$exists) {
             self::importSqlFile($pdo, ROOT_PATH . '/database.sql');
+        }
+    }
+
+    private static function ensureUpgradedSchema(PDO $pdo, string $driver): void
+    {
+        if (self::$schemaChecked) {
+            return;
+        }
+        self::$schemaChecked = true;
+        try {
+            $hasCol = function (string $tbl, string $col) use ($pdo, $driver): bool {
+                if ($driver === 'mysql') {
+                    return (bool)$pdo->query("SHOW COLUMNS FROM `{$tbl}` LIKE '{$col}'")->fetchColumn();
+                }
+                $cols = $pdo->query("PRAGMA table_info(\"{$tbl}\")")->fetchAll();
+                foreach ($cols as $c) {
+                    if (($c['name'] ?? '') === $col) return true;
+                }
+                return false;
+            };
+            if (!$hasCol('phieu_hen_kham', 'ghi_chu_khach_hang')) {
+                $pdo->exec("ALTER TABLE phieu_hen_kham ADD COLUMN ghi_chu_khach_hang TEXT NULL");
+            }
+            if (!$hasCol('benh_an_dien_tu_emr', 'trieu_chung_lam_sang')) {
+                $pdo->exec("ALTER TABLE benh_an_dien_tu_emr ADD COLUMN trieu_chung_lam_sang TEXT NULL");
+            }
+            if (!$hasCol('benh_an_dien_tu_emr', 'ghi_chu_tiep_don')) {
+                $pdo->exec("ALTER TABLE benh_an_dien_tu_emr ADD COLUMN ghi_chu_tiep_don TEXT NULL");
+            }
+            if (!$hasCol('benh_an_dien_tu_emr', 'ghi_chu_khach_hang')) {
+                $pdo->exec("ALTER TABLE benh_an_dien_tu_emr ADD COLUMN ghi_chu_khach_hang TEXT NULL");
+            }
+            $hasLinkTable = $driver === 'mysql'
+                ? (bool)$pdo->query("SHOW TABLES LIKE 'dich_vu_vat_tu'")->fetchColumn()
+                : ((int)$pdo->query("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='dich_vu_vat_tu'")->fetchColumn() > 0);
+            if (!$hasLinkTable) {
+                $ddl = $driver === 'mysql'
+                    ? "CREATE TABLE IF NOT EXISTS dich_vu_vat_tu (ma_lien_ket_id BIGINT AUTO_INCREMENT PRIMARY KEY, ma_dich_vu_id INT NOT NULL, ma_vat_tu_id INT NOT NULL, so_luong_mac_dinh INT NOT NULL DEFAULT 1, bat_buoc BOOLEAN NOT NULL DEFAULT TRUE, UNIQUE KEY uk_dv_vt (ma_dich_vu_id, ma_vat_tu_id)) ENGINE=InnoDB"
+                    : "CREATE TABLE IF NOT EXISTS dich_vu_vat_tu (ma_lien_ket_id INTEGER PRIMARY KEY AUTOINCREMENT, ma_dich_vu_id INTEGER NOT NULL, ma_vat_tu_id INTEGER NOT NULL, so_luong_mac_dinh INTEGER NOT NULL DEFAULT 1, bat_buoc INTEGER NOT NULL DEFAULT 1, UNIQUE(ma_dich_vu_id, ma_vat_tu_id))";
+                $pdo->exec($ddl);
+                $links = [[1,3,1,0],[2,3,1,1],[2,5,1,0],[3,2,1,1],[3,3,1,0],[4,2,1,1],[4,3,1,0],[5,1,1,1],[6,4,1,1],[6,3,1,0]];
+                $stmt = $pdo->prepare("INSERT IGNORE INTO dich_vu_vat_tu (ma_dich_vu_id, ma_vat_tu_id, so_luong_mac_dinh, bat_buoc) VALUES (?, ?, ?, ?)");
+                if ($driver !== 'mysql') {
+                    $stmt = $pdo->prepare("INSERT OR IGNORE INTO dich_vu_vat_tu (ma_dich_vu_id, ma_vat_tu_id, so_luong_mac_dinh, bat_buoc) VALUES (?, ?, ?, ?)");
+                }
+                foreach ($links as $lk) {
+                    try { $stmt->execute($lk); } catch (Throwable $e) {}
+                }
+            }
+        } catch (Throwable $e) {
+            // Silent upgrade guard
         }
     }
 

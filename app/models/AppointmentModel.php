@@ -62,7 +62,9 @@ class AppointmentModel
             'status' => $st,
             'status_text' => self::STATUS_TEXT[$st] ?? 'Chờ vào khám',
             'reason' => $r['trieu_chung_ban_dau'] ?? '',
-            'notes' => $r['ly_do_uu_tien'] ?? '',
+            'notes' => $r['ghi_chu_khach_hang'] ?? ($r['ly_do_uu_tien'] ?? ''),
+            'customer_note' => $r['ghi_chu_khach_hang'] ?? '',
+            'priority_reason' => $r['ly_do_uu_tien'] ?? '',
             'cancel_reason' => $r['ly_do_huy'] ?? '',
             'priority' => !empty($r['muc_do_uu_tien']),
             'created_at' => ClinicService::formatVnDateTime($r['thoi_diem_dat_lich']),
@@ -235,10 +237,14 @@ class AppointmentModel
         }
         $stt = ((int)Database::fetchValue("SELECT COUNT(*) FROM phieu_hen_kham WHERE ngay_hen_kham=?", [$dateIso])) + 1;
 
+        $custNote = trim((string)($data['notes'] ?? ($data['customer_note'] ?? '')));
+        $prioFlag = !empty($data['priority']) ? 1 : 0;
+        $prioReason = trim((string)($data['priority_reason'] ?? ''));
+
         $id = Database::insert(
-            "INSERT INTO phieu_hen_kham (ma_dat_lich_checkin, ma_benh_nhi_id, ma_bac_si_id, ma_buong_kham_id, kenh_dat_lich, hinh_thuc_kham, ngay_hen_kham, khung_gio_hen, trieu_chung_ban_dau, so_thu_tu_tiep_don, trang_thai_lich_hen, thoi_diem_dat_lich)
-             VALUES (?, ?, ?, ?, ?, 'DICH_DANH_BAC_SI', ?, ?, ?, ?, 'DA_XAC_NHAN', ?)",
-            [$code, $pid, $docProf['id'], $roomId, $kenh, $dateIso, $timeDb, trim((string)($data['reason'] ?? '')), $stt, date('Y-m-d H:i:s')]
+            "INSERT INTO phieu_hen_kham (ma_dat_lich_checkin, ma_benh_nhi_id, ma_bac_si_id, ma_buong_kham_id, kenh_dat_lich, hinh_thuc_kham, ngay_hen_kham, khung_gio_hen, trieu_chung_ban_dau, ghi_chu_khach_hang, muc_do_uu_tien, ly_do_uu_tien, so_thu_tu_tiep_don, trang_thai_lich_hen, thoi_diem_dat_lich)
+             VALUES (?, ?, ?, ?, ?, 'DICH_DANH_BAC_SI', ?, ?, ?, ?, ?, ?, ?, 'DA_XAC_NHAN', ?)",
+            [$code, $pid, $docProf['id'], $roomId, $kenh, $dateIso, $timeDb, trim((string)($data['reason'] ?? '')), $custNote !== '' ? $custNote : null, $prioFlag, $prioReason !== '' ? $prioReason : null, $stt, date('Y-m-d H:i:s')]
         );
         $created = self::find($id);
 
@@ -250,6 +256,9 @@ class AppointmentModel
                 'phone' => $data['phone'],
                 'doctor' => $docProf['name'],
                 'room' => $roomCode,
+                'symptoms' => trim((string)($data['reason'] ?? '')),
+                'customer_note' => $custNote,
+                'priority_reason' => $prioReason,
             ]);
         }
 
@@ -362,6 +371,9 @@ class AppointmentModel
             'phone' => $appt['phone'],
             'doctor' => $appt['doctor'],
             'room' => $appt['room'],
+            'symptoms' => $appt['reason'] ?? '',
+            'customer_note' => $appt['customer_note'] ?? '',
+            'priority_reason' => $appt['priority_reason'] ?? '',
         ]);
         return self::find($appt['db_id']);
     }

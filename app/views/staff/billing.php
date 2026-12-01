@@ -62,7 +62,7 @@
                                 <div class="text-[11px] text-slate-400"><?= htmlspecialchars($inv['doctor']) ?></div>
                             </td>
                             <td class="px-3.5 py-3.5 text-xs text-slate-600">
-                                <div>Khám: <strong><?= formatMoney($inv['exam_fee']) ?></strong></div>
+                                <div>Khám: <strong><?= formatMoney($inv['exam_fee']) ?></strong> · VT: <strong><?= formatMoney($inv['supply_fee'] ?? 0) ?></strong></div>
                                 <div>CLS: <strong><?= formatMoney($inv['service_fee']) ?></strong> · Thuốc: <strong><?= formatMoney($inv['med_fee']) ?></strong></div>
                             </td>
                             <td class="px-3.5 py-3.5 font-display font-extrabold text-slate-900 whitespace-nowrap">
@@ -81,6 +81,9 @@
                                 <div class="flex flex-wrap justify-end gap-1.5">
                                 <button type="button" onclick='kcInspectInvoice(<?= json_encode($inv, JSON_UNESCAPED_UNICODE) ?>)' class="px-2.5 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold hover:bg-secondary-light">Chi tiết</button>
                                 <?php if ($st === 'pending'): ?>
+                                    <?php if (!empty($inv['medications'])): ?>
+                                        <button type="button" onclick='kcOpenMedSelectModal(<?= json_encode($inv, JSON_UNESCAPED_UNICODE) ?>)' class="px-2.5 py-1.5 rounded-xl border border-teal-200 bg-teal-50/70 text-accent-teal text-xs font-bold">Chọn thuốc</button>
+                                    <?php endif; ?>
                                     <button type="button" onclick="kcPayInvoice('<?= htmlspecialchars($inv['id']) ?>','vietqr')" class="px-2.5 py-1.5 rounded-xl bg-secondary text-white text-xs font-bold">VietQR</button>
                                     <button type="button" onclick="kcPayInvoice('<?= htmlspecialchars($inv['id']) ?>','cash')" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">Tiền mặt</button>
                                     <button type="button" onclick="kcReqCancelInv('<?= htmlspecialchars($inv['id']) ?>')" class="px-2.5 py-1.5 rounded-xl border border-red-200 text-red-600 text-xs font-semibold">Yêu cầu Hủy</button>
@@ -110,6 +113,23 @@
             <div><label class="font-bold block mb-1">Tiền khám (VNĐ)</label><input type="number" name="exam_fee" value="<?= (int)($settings['exam_fee'] ?? 200000) ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <button type="submit" class="w-full py-3 rounded-2xl bg-secondary text-white font-bold text-sm">Tạo Hóa Đơn</button>
         </form>
+    </div>
+</div>
+
+<!-- Select Prescribed Medications to Purchase Modal -->
+<div id="modal-bill-meds" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-dominant-border">
+        <div class="flex items-center justify-between">
+            <h3 class="font-display font-bold text-lg text-secondary">Đồng Bộ Đơn Thuốc Bác Sĩ — <span id="bm-inv-lbl"></span></h3>
+            <button type="button" data-modal-close="modal-bill-meds" aria-label="Đóng" class="p-1 rounded-xl hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <p class="text-xs text-slate-500">Tích chọn các thuốc phụ huynh mua tại Quầy Dược phòng khám (hệ thống tự cập nhật tiền thuốc &amp; đồng bộ Quầy Dược FEFO):</p>
+        <div id="bm-meds-list" class="space-y-2 max-h-72 overflow-y-auto text-xs"></div>
+        <div class="flex items-center justify-between pt-2 border-t border-dominant-border text-xs">
+            <span class="font-semibold text-slate-600">Tiền thuốc dự kiến tại quầy:</span>
+            <strong id="bm-med-total" class="font-display text-base text-accent">0 đ</strong>
+        </div>
+        <button type="button" onclick="kcSaveBillMeds()" class="w-full py-3 rounded-2xl bg-accent-teal hover:bg-teal-700 text-white font-bold text-sm">Lưu &amp; Đồng Bộ Quầy Thuốc</button>
     </div>
 </div>
 
@@ -175,16 +195,56 @@ document.getElementById('form-new-invoice')?.addEventListener('submit', async (e
     } catch (err) { showToast('Lỗi', err.message, 'error'); }
 });
 function kcInspectInvoice(inv) {
-    const srvs = (inv.services || []).map(s => `<div class="flex justify-between py-1 border-b border-dominant-border"><span>${escapeHtml(s.name)}</span><strong>${formatMoney(s.price)}</strong></div>`).join('') || '<div class="text-slate-400">Không có dịch vụ CLS/Vật tư</div>';
-    const meds = (inv.medications || []).map(m => `<div class="flex justify-between py-1 border-b border-dominant-border"><span>${escapeHtml(m.name)} (x${m.qty || 1})</span><strong>${formatMoney(m.price)}</strong></div>`).join('') || '<div class="text-slate-400">Không kèm thuốc</div>';
+    const srvs = (inv.services || []).map(s => `<div class="flex justify-between py-1 border-b border-dominant-border"><span>${escapeHtml(s.name)} <span class="text-slate-400">(${escapeHtml(s.result || '')})</span></span><strong>${formatMoney(s.price)}</strong></div>`).join('') || '<div class="text-slate-400">Không có dịch vụ CLS/Vật tư</div>';
+    const meds = (inv.medications || []).map(m => `<div class="flex justify-between py-1 border-b border-dominant-border ${m.selected === false ? 'opacity-50 line-through' : ''}"><span>${escapeHtml(m.name)} (x${m.qty || 1} ${escapeHtml(m.unit || '')})${m.selected === false ? ' [Mua ngoài]' : ''}</span><strong>${formatMoney(m.price)}</strong></div>`).join('') || '<div class="text-slate-400">Không kèm thuốc</div>';
     openModal('Chi tiết Hóa đơn ' + inv.id, `<div class="space-y-4 text-xs">
         <div class="p-4 rounded-2xl bg-dominant-bg flex justify-between items-center">
             <div><div class="font-bold text-sm">${escapeHtml(inv.patient)} (${escapeHtml(inv.phone)})</div><div>Bác sĩ: ${escapeHtml(inv.doctor)}</div></div>
             <div class="font-display font-extrabold text-xl text-accent">${formatMoney(inv.total)}</div>
         </div>
         <div><div class="font-bold text-secondary mb-1">1. Tiền khám</div><div class="flex justify-between"><span>Khám lâm sàng</span><strong>${formatMoney(inv.exam_fee)}</strong></div></div>
-        <div><div class="font-bold text-secondary mb-1">2. Dịch vụ &amp; Vật tư</div>${srvs}</div>
-        <div><div class="font-bold text-secondary mb-1">3. Đơn thuốc</div>${meds}</div>
+        <div><div class="font-bold text-secondary mb-1">2. Dịch vụ CLS &amp; Vật tư (VT: ${formatMoney(inv.supply_fee || 0)})</div>${srvs}</div>
+        <div><div class="font-bold text-secondary mb-1">3. Đơn thuốc Bác sĩ</div>${meds}</div>
     </div>`);
+}
+let kcBmActiveId = '';
+let kcBmActiveMeds = [];
+function kcOpenMedSelectModal(inv) {
+    kcBmActiveId = inv.id;
+    kcBmActiveMeds = JSON.parse(JSON.stringify(inv.medications || []));
+    document.getElementById('bm-inv-lbl').textContent = inv.id;
+    const list = document.getElementById('bm-meds-list');
+    list.innerHTML = kcBmActiveMeds.map((m, idx) => `
+        <label class="p-3 rounded-2xl border border-dominant-border bg-dominant-bg/40 flex items-center justify-between gap-2 cursor-pointer">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <input type="checkbox" ${m.selected !== false ? 'checked' : ''} onchange="kcToggleBmMed(${idx}, this.checked)" class="w-4 h-4 accent-accent-teal rounded">
+                <div class="min-w-0">
+                    <div class="font-bold text-slate-900 truncate">${escapeHtml(m.name)} (x${m.qty || 1} ${escapeHtml(m.unit || '')})</div>
+                    <div class="text-[11px] text-slate-500">${escapeHtml(m.usage || 'Theo đơn bác sĩ')}</div>
+                </div>
+            </div>
+            <strong class="text-secondary whitespace-nowrap">${formatMoney(m.price || 0)}</strong>
+        </label>
+    `).join('');
+    kcRecalcBmTotal();
+    openModal('modal-bill-meds');
+}
+function kcToggleBmMed(idx, chk) {
+    if (kcBmActiveMeds[idx]) kcBmActiveMeds[idx].selected = !!chk;
+    kcRecalcBmTotal();
+}
+function kcRecalcBmTotal() {
+    const sum = kcBmActiveMeds.reduce((acc, m) => acc + (m.selected !== false ? Number(m.price || 0) : 0), 0);
+    document.getElementById('bm-med-total').textContent = formatMoney(sum);
+}
+async function kcSaveBillMeds() {
+    try {
+        const res = await kcPost('index.php?page=staff&action=invoice_set_medications', {
+            id: kcBmActiveId,
+            medications: JSON.stringify(kcBmActiveMeds)
+        });
+        showToast('Đã đồng bộ', res.message, 'success');
+        setTimeout(() => location.reload(), 700);
+    } catch (err) { showToast('Lỗi', err.message, 'error'); }
 }
 </script>
