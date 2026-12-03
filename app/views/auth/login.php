@@ -13,7 +13,7 @@ $activeTab = ($_GET['tab'] ?? 'login') === 'register' ? 'register' : 'login';
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-    <?php include VIEW_PATH . '/partials/kiddiecare_head.php'; ?>
+    <?php include VIEW_PATH . '/partials/kidcare_head.php'; ?>
     <title>Đăng nhập &amp; Đăng ký — KidCare</title>
 </head>
 <body class="bg-dominant-bg text-slate-900 min-h-screen flex flex-col">

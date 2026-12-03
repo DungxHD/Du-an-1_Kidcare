@@ -20,7 +20,7 @@ $tabsConfig = [
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-    <?php include VIEW_PATH . '/partials/kiddiecare_head.php'; ?>
+    <?php include VIEW_PATH . '/partials/kidcare_head.php'; ?>
     <title><?= htmlspecialchars($pageTitle ?? 'Hồ sơ Khách hàng — KidCare') ?></title>
 </head>
 <body class="bg-dominant-bg text-slate-900 min-h-screen flex flex-col">

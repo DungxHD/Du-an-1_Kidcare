@@ -1431,7 +1431,10 @@ class ClinicService
         if ($name === '') {
             return;
         }
-        $code = trim((string)($post['code'] ?? ('MED' . date('His'))));
+        $code = trim((string)($post['code'] ?? ''));
+        if ($code === '') {
+            $code = 'MED-' . date('His');
+        }
         $medId = Database::insert(
             "INSERT INTO danh_muc_thuoc (ma_dinh_danh_thuoc, ten_biet_duoc_thuong_mai, ten_hoat_chat_chinh, nhom_thuoc, don_vi_tinh, dang_bao_che_thuoc, nong_do_hoat_chat_mg_ml, dinh_muc_lieu_chuan_mg_kg, huong_dan_mac_dinh, gia_ban_le_niem_yet, trang_thai_luu_hanh)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
@@ -1448,10 +1451,13 @@ class ClinicService
                 (float)($post['price_sell'] ?? 0),
             ]
         );
-        if (!empty($post['lot_no']) && (int)($post['qty'] ?? 0) > 0) {
+        $importDate = self::toIsoDate($post['import_date'] ?? '') ?: date('Y-m-d');
+        $rawLot = trim((string)($post['lot_no'] ?? ''));
+        $lotNo = $rawLot !== '' ? $rawLot : ('Nhập ' . date('d/m/Y', strtotime($importDate)));
+        if (!empty($post['lot_no']) || (int)($post['qty'] ?? 0) > 0) {
             Database::insert(
                 "INSERT INTO kho_duoc_so_lo_han_dung (ma_thuoc_id, so_lo_san_xuat, han_su_dung_fefo, so_luong_ton_kho_thuc_te, trang_thai_lo_thuoc) VALUES (?, ?, ?, ?, 'KHA_DUNG')",
-                [$medId, trim((string)$post['lot_no']), self::toIsoDate($post['expiry'] ?? '') ?: date('Y-m-d', strtotime('+365 days')), (int)$post['qty']]
+                [$medId, $lotNo, self::toIsoDate($post['expiry'] ?? '') ?: date('Y-m-d', strtotime('+365 days')), max(0, (int)($post['qty'] ?? 0))]
             );
         }
     }
@@ -1480,7 +1486,9 @@ class ClinicService
     {
         $medId = (int)($post['med_id'] ?? 0);
         $qty = max(1, (int)($post['qty'] ?? 0));
-        $lotNo = trim((string)($post['lot_no'] ?? ('LOT-' . date('ymdHis'))));
+        $importDate = self::toIsoDate($post['import_date'] ?? '') ?: date('Y-m-d');
+        $rawLot = trim((string)($post['lot_no'] ?? ''));
+        $lotNo = $rawLot !== '' ? $rawLot : ('Nhập ' . date('d/m/Y', strtotime($importDate)) . ' #' . date('Hi'));
         $expiry = self::toIsoDate($post['expiry'] ?? '') ?: date('Y-m-d', strtotime('+300 days'));
         if ($medId <= 0) {
             return;
