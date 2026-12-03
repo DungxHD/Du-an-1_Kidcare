@@ -28,16 +28,15 @@ flowchart LR
     G1 --> F1["Xem Trang chủ phòng khám"]
     G1 --> F2["Xem Giới thiệu phòng khám"]
     G1 --> F3["Xem Dịch vụ & Bảng giá"]
-    G1 --> F4["Xem Đội ngũ Bác sĩ & trạng thái rảnh/bận"]
-    G1 --> F5["Xem Liên hệ & Gửi biểu mẫu tư vấn"]
+    G1 --> F4["Xem Đội ngũ Bác sĩ"]
+    G1 --> F5["Xem Liên hệ"]
 
     G2 --> F6["Lọc danh sách dịch vụ theo nhóm chuyên môn"]
     G2 --> F7["Tự làm sạch biểu mẫu sau khi gửi liên hệ/đặt lịch"]
-    G2 --> F8["Hỏi nhanh gợi ý triệu chứng với KidBot AI"]
+    G2 --> F8["Chat KidBot AI"]
 
-    G3 --> F9["Đặt lịch khám nhanh & tự tìm khung giờ trống gần nhất"]
-    G3 --> F10["Tính liều thuốc hạ sốt theo cân nặng"]
-    G3 --> F11["Chuyển tab Đăng nhập/Đăng ký, chọn nhanh tài khoản, đăng xuất"]
+    G3 --> F9["Đặt lịch khám"]
+    G3 --> F11["Đăng nhập/Đăng ký, đăng xuất"]
 ```
 
 ---
@@ -77,7 +76,7 @@ flowchart LR
 ```mermaid
 flowchart LR
     R2["Lễ Tân & Thu Ngân"] --> G1["Tổng quan & Cảnh báo"]
-    R2 --> G2["Tìm kiếm, Lọc & In ấn"]
+    R2 --> G2["Tìm kiếm"]
     R2 --> G3["Tiếp nhận & Hàng đợi"]
     R2 --> G4["Phân ca & Lịch hẹn"]
     R2 --> G5["Thu ngân & Hóa đơn"]
@@ -102,21 +101,12 @@ flowchart LR
 
     G5 --> F15["Tạo hóa đơn, thêm dịch vụ & bật/tắt thuốc trong hóa đơn"]
     G5 --> F16["Chỉnh thuốc hóa đơn đã thu, thu tiền & gửi yêu cầu hủy/hoàn"]
-```
-
----
-
-### 💊 Vai trò 3: Dược Sĩ Quầy Thuốc
-
-```mermaid
-flowchart LR
-    R3["Dược Sĩ Quầy Thuốc"] --> G1["Tổng quan & Cảnh báo"]
+   - 
     R3 --> G2["Phân loại & Cấp phát"]
     R3 --> G3["Kho thuốc tại quầy"]
 
-    G1 --> F1["Theo dõi số đơn chờ phát & cảnh báo thuốc sắp hết/hết kho"]
+    G1 --> F1["Theo dõi số đơn chờ phát & thông báo thuốc sắp hết/hết kho"]
 
-    G2 --> F2["Phân nhóm đơn chờ thanh toán, chờ phát & lịch sử đã phát"]
     G2 --> F3["Cấp phát thuốc & tự trừ tồn kho theo lô gần hạn nhất"]
 
     G3 --> F4["Theo dõi trạng thái đủ hàng/sắp hết & nhập bổ sung nhanh"]
