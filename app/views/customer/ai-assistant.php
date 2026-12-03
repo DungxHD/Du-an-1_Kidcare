@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
     <?php include VIEW_PATH . '/partials/kiddiecare_head.php'; ?>
-    <title>Trợ lý Nhi khoa KiddieBot AI — KiddieCare</title>
+    <title>Trợ lý Nhi khoa KidBot AI — KidCare</title>
 </head>
 <body class="bg-dominant-bg text-slate-900 min-h-screen flex flex-col">
     <?php include VIEW_PATH . '/partials/customer_navbar.php'; ?>
@@ -14,7 +14,7 @@
                 <div class="flex items-center gap-3">
                     <div class="w-10 h-10 rounded-2xl bg-accent flex items-center justify-center"><i data-lucide="bot" class="w-5 h-5"></i></div>
                     <div>
-                        <h1 class="font-display font-bold text-base">KiddieBot AI — Trợ Lý Sức Khỏe Nhi Khoa</h1>
+                        <h1 class="font-display font-bold text-base">KidBot AI — Trợ Lý Sức Khỏe Nhi Khoa</h1>
                         <div class="text-xs text-sky-200">Hội thoại được lưu đồng bộ vào CSDL &amp; hỗ trợ Đặt lịch thông minh</div>
                     </div>
                 </div>
@@ -24,7 +24,7 @@
             <div id="full-ai-messages" class="flex-1 p-5 space-y-3 overflow-y-auto bg-dominant-bg/50">
                 <div class="bg-white border border-dominant-border rounded-2xl rounded-tl-none p-4 text-xs sm:text-sm text-slate-700 leading-relaxed shadow-sm max-w-[85%]">
                     <div class="font-bold text-secondary mb-1">Chào ba mẹ <?= htmlspecialchars($parent['name'] ?? '') ?>!</div>
-                    Em là Trợ lý AI của KiddieCare. Ba mẹ có thể hỏi về triệu chứng của bé, giờ khám, hoặc nhấn nút <strong>"Để AI đặt lịch giúp"</strong> để em hướng dẫn đặt lịch từng bước nhé.
+                    Em là Trợ lý AI của KidCare. Ba mẹ có thể hỏi về triệu chứng của bé, giờ khám, hoặc nhấn nút <strong>"Để AI đặt lịch giúp"</strong> để em hướng dẫn đặt lịch từng bước nhé.
                 </div>
                 <?php foreach ($chatHistory ?? [] as $h): ?>
                     <?php if (($h['role'] ?? '') === 'user'): ?>

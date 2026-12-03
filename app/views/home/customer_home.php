@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
     <?php include VIEW_PATH . '/partials/kiddiecare_head.php'; ?>
-    <title><?= htmlspecialchars($pageTitle ?? 'Cổng Phụ Huynh — KiddieCare') ?></title>
+    <title><?= htmlspecialchars($pageTitle ?? 'Cổng Phụ Huynh — KidCare') ?></title>
 </head>
 <body class="bg-dominant-bg text-slate-900 min-h-screen flex flex-col">
     <?php include VIEW_PATH . '/partials/customer_navbar.php'; ?>
@@ -11,7 +11,7 @@
         <!-- Welcome Banner -->
         <section class="bg-gradient-to-r from-secondary to-secondary-soft rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-secondary/15 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div class="space-y-2">
-                <span class="px-3 py-1 rounded-full bg-white/15 text-xs font-semibold">Cổng Phụ Huynh KiddieCare · <?= htmlspecialchars($parent['phone'] ?? '') ?></span>
+                <span class="px-3 py-1 rounded-full bg-white/15 text-xs font-semibold">Cổng Phụ Huynh KidCare · <?= htmlspecialchars($parent['phone'] ?? '') ?></span>
                 <h1 class="font-display font-extrabold text-2xl sm:text-3xl">Xin chào, <?= htmlspecialchars($parent['name'] ?? 'Phụ huynh') ?>!</h1>
                 <p class="text-sm text-sky-100 max-w-xl">Theo dõi lịch hẹn, hồ sơ tiêm chủng, bệnh án điện tử và thanh toán viện phí VietQR chỉ trên một màn hình.</p>
             </div>
@@ -20,7 +20,7 @@
                     <i data-lucide="calendar-plus" class="w-4 h-4"></i> Đặt lịch khám mới
                 </a>
                 <a href="index.php?page=customer&action=ai_assistant" class="px-5 py-3 rounded-2xl bg-white/15 hover:bg-white/25 text-white font-bold text-sm border border-white/25 transition flex items-center gap-2">
-                    <i data-lucide="bot" class="w-4 h-4"></i> Hỏi KiddieBot AI
+                    <i data-lucide="bot" class="w-4 h-4"></i> Hỏi KidBot AI
                 </a>
             </div>
         </section>

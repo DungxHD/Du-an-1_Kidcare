@@ -1,9 +1,9 @@
 @echo off
-title KiddieCare - Dang chay Web Server
+title KidCare - Dang chay Web Server
 chcp 65001 >nul
 cls
 echo ================================================================
-echo       HE THONG PHONG KHAM CHUYEN KHOA NHI THONG MINH (KIDDIECARE)
+echo       HE THONG PHONG KHAM CHUYEN KHOA NHI THONG MINH (KidCare)
 echo ================================================================
 echo.
 echo [*] Dang khoi dong Web Server tai http://127.0.0.1:8080 ...

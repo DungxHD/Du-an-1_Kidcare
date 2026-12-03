@@ -1,6 +1,6 @@
 <?php
 /**
- * AdminController - KiddieCare (Hợp nhất KidCare + cập nhật Duan1 29/11, SQL PDO 100%)
+ * AdminController - KidCare (Hợp nhất KidCare + cập nhật Duan1 29/11, SQL PDO 100%)
  */
 class AdminController
 {
@@ -20,6 +20,8 @@ class AdminController
         $permMap = [
             'index' => 'adm_dashboard',
             'dashboard' => 'adm_dashboard',
+            'schedules' => 'adm_dashboard',
+            'rbac' => 'adm_settings',
             'impersonate' => 'adm_staff',
             'resetDemo' => 'adm_staff',
             'pharmacy' => 'adm_pharmacy',
@@ -135,20 +137,107 @@ class AdminController
         renderDashboard('admin', 'dashboard', [
             'pageTitle' => 'Tổng quan hoạt động & Kết quả phòng khám',
             'report' => $report,
+            'extras' => $this->buildOverviewExtras(),
             'msg' => $_GET['msg'] ?? null,
         ]);
     }
 
+    private function buildOverviewExtras(): array
+    {
+        $allInvoices = InvoiceModel::all();
+        $paidInvoices = array_values(array_filter($allInvoices, fn($i) => ($i['status'] ?? '') === 'paid'));
+
+        $todayStr = date('Y-m-d');
+        $weekStart = date('Y-m-d', strtotime('monday this week'));
+        $monthStart = date('Y-m-01');
+        $yearStart = date('Y-01-01');
+
+        $revDay = $revWeek = $revMonth = $revYear = 0.0;
+        foreach ($paidInvoices as $inv) {
+            $amt = max(0.0, (float)($inv['total'] ?? 0) - (float)($inv['refund_amount'] ?? 0));
+            $iso = substr((string)($inv['created_at'] ?? $todayStr), 0, 10);
+            if ($iso === $todayStr) $revDay += $amt;
+            if ($iso >= $weekStart) $revWeek += $amt;
+            if ($iso >= $monthStart) $revMonth += $amt;
+            if ($iso >= $yearStart) $revYear += $amt;
+        }
+
+        $patDay = (int)Database::fetchValue("SELECT COUNT(*) FROM benh_an_dien_tu_emr WHERE DATE(thoi_diem_kham) = ?", [$todayStr], 0);
+        $patWeek = (int)Database::fetchValue("SELECT COUNT(*) FROM benh_an_dien_tu_emr WHERE DATE(thoi_diem_kham) >= ?", [$weekStart], 0);
+        $patMonth = (int)Database::fetchValue("SELECT COUNT(*) FROM benh_an_dien_tu_emr WHERE DATE(thoi_diem_kham) >= ?", [$monthStart], 0);
+        $patYear = (int)Database::fetchValue("SELECT COUNT(*) FROM benh_an_dien_tu_emr WHERE DATE(thoi_diem_kham) >= ?", [$yearStart], 0);
+
+        $topServices = Database::fetchAll(
+            "SELECT d.ten_dich_vu_ky_thuat AS name, d.nhom_dich_vu AS category, COUNT(c.ma_chi_dinh_id) AS use_count, COALESCE(SUM(c.thanh_tien_dich_vu), 0) AS total_rev
+             FROM chi_dinh_dich_vu c
+             JOIN danh_muc_dich_vu d ON d.ma_dich_vu_id = c.ma_dich_vu_id
+             WHERE c.trang_thai_thuc_hien <> 'DA_HUY'
+             GROUP BY d.ma_dich_vu_id, d.ten_dich_vu_ky_thuat, d.nhom_dich_vu
+             ORDER BY use_count DESC, total_rev DESC
+             LIMIT 5"
+        );
+
+        $reexams = Database::fetchAll(
+            "SELECT e.ma_dinh_danh_dot_kham AS code, e.ngay_hen_tai_kham AS re_date, e.ket_luan_chan_doan AS diagnosis,
+                    b.ho_va_ten_cua_be AS child_name, b.so_dien_thoai_tra_cuu AS phone, u.ho_va_ten AS doctor_name
+             FROM benh_an_dien_tu_emr e
+             JOIN ho_so_benh_nhi b ON b.ma_benh_nhi_id = e.ma_benh_nhi_id
+             JOIN ho_so_bac_si bs ON bs.ma_bac_si_id = e.ma_bac_si_id
+             JOIN nguoi_dung u ON u.ma_nguoi_dung_id = bs.ma_nguoi_dung_id
+             WHERE e.ngay_hen_tai_kham IS NOT NULL AND e.la_du_thao_nhap = 0
+             ORDER BY e.ngay_hen_tai_kham ASC
+             LIMIT 8"
+        );
+
+        $lowSupplies = Database::fetchAll(
+            "SELECT ten_vat_tu AS name, don_vi_tinh AS unit, ton_kho AS stock FROM vat_tu_y_te WHERE ton_kho <= 25 ORDER BY ton_kho ASC LIMIT 6"
+        );
+
+        $doctors = DoctorModel::all();
+        $queueAll = QueueModel::all();
+        $workingDoctors = [];
+        foreach ($doctors as $doc) {
+            if (($doc['status'] ?? 'available') === 'off') continue;
+            $dName = $doc['name'] ?? '';
+            $docQueueCount = count(array_filter($queueAll, fn($q) => ClinicService::isSameDoctor($q['doctor'] ?? '', $dName)));
+            $docDoneCount = count(array_filter($queueAll, fn($q) => ClinicService::isSameDoctor($q['doctor'] ?? '', $dName) && ($q['status'] ?? '') === 'completed'));
+            $workingDoctors[] = [
+                'name' => $dName,
+                'specialty' => $doc['specialty'] ?? '',
+                'room' => $doc['current_room'] ?? 'PK101',
+                'status' => $doc['status'] ?? 'available',
+                'total_today' => $docQueueCount,
+                'done_today' => $docDoneCount,
+            ];
+        }
+
+        return [
+            'period_stats' => [
+                'day' => ['label' => 'Hôm nay', 'revenue' => $revDay, 'patients' => $patDay],
+                'week' => ['label' => 'Tuần này', 'revenue' => $revWeek, 'patients' => $patWeek],
+                'month' => ['label' => 'Tháng này', 'revenue' => $revMonth, 'patients' => $patMonth],
+                'year' => ['label' => 'Năm nay', 'revenue' => $revYear, 'patients' => $patYear],
+            ],
+            'recent_paid_invoices' => array_slice($paidInvoices, 0, 6),
+            'today_queues' => array_slice($queueAll, 0, 8),
+            'reexams' => $reexams,
+            'med_alerts' => ClinicService::getMedicationSummary()['alerts'] ?? [],
+            'low_supplies' => $lowSupplies,
+            'top_services' => $topServices,
+            'working_doctors' => $workingDoctors,
+        ];
+    }
+
     private function exportDashboardCsv($report)
     {
-        $filename = 'kiddiecare_bao_cao_tong_quan_' . date('Ymd_His') . '.csv';
+        $filename = 'KidCare_bao_cao_tong_quan_' . date('Ymd_His') . '.csv';
         header('Content-Type: text/csv; charset=utf-8');
         header('Content-Disposition: attachment; filename="' . $filename . '"');
 
         $out = fopen('php://output', 'w');
         fwrite($out, "\xEF\xBB\xBF");
 
-        fputcsv($out, ['BÁO CÁO TỔNG QUAN HOẠT ĐỘNG & DOANH THU - KIDDIECARE']);
+        fputcsv($out, ['BÁO CÁO TỔNG QUAN HOẠT ĐỘNG & DOANH THU - KidCare']);
         fputcsv($out, ['Kỳ báo cáo', $report['period_label'] ?? $report['period'], 'Từ ngày', $report['from_date'], 'Đến ngày', $report['to_date']]);
         fputcsv($out, []);
         fputcsv($out, ['TỔNG HỢP DOANH THU THỰC THU (ĐÃ THANH TOÁN)', 'Số tiền (VNĐ)']);
@@ -456,6 +545,69 @@ class AdminController
         renderDashboard('admin', 'customers', [
             'pageTitle' => 'Quản lý Khách hàng & Hồ sơ Bệnh nhi',
             'customers' => ClinicService::getCustomers(),
+            'msg' => $_GET['msg'] ?? null,
+        ]);
+    }
+
+    public function schedules()
+    {
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $act = $_POST['schedule_action'] ?? '';
+            $id = trim((string)($_POST['id'] ?? ''));
+            if ($act === 'confirm_appt' && $id !== '') {
+                AppointmentModel::updateStatus($id, 'confirmed');
+                $this->redirect('schedules', ['tab' => 'appt', 'msg' => 'appt_confirmed']);
+            } elseif ($act === 'cancel_appt' && $id !== '') {
+                AppointmentModel::updateStatus($id, 'cancelled');
+                $this->redirect('schedules', ['tab' => 'appt', 'msg' => 'appt_cancelled']);
+            }
+        }
+
+        $reexams = Database::fetchAll(
+            "SELECT e.ma_dinh_danh_dot_kham AS code, e.ngay_hen_tai_kham AS re_date, e.ket_luan_chan_doan AS diagnosis,
+                    e.loi_dan_do_bac_si AS advice, b.ho_va_ten_cua_be AS child_name, b.so_dien_thoai_tra_cuu AS phone, u.ho_va_ten AS doctor_name
+             FROM benh_an_dien_tu_emr e
+             JOIN ho_so_benh_nhi b ON b.ma_benh_nhi_id = e.ma_benh_nhi_id
+             JOIN ho_so_bac_si bs ON bs.ma_bac_si_id = e.ma_bac_si_id
+             JOIN nguoi_dung u ON u.ma_nguoi_dung_id = bs.ma_nguoi_dung_id
+             WHERE e.ngay_hen_tai_kham IS NOT NULL AND e.la_du_thao_nhap = 0
+             ORDER BY e.ngay_hen_tai_kham ASC"
+        );
+
+        renderDashboard('admin', 'schedules', [
+            'pageTitle' => 'Quản lý Lịch khám',
+            'appointments' => AppointmentModel::all(),
+            'queueList' => QueueModel::all(),
+            'reexams' => $reexams,
+            'doctors' => DoctorModel::all(),
+            'msg' => $_GET['msg'] ?? null,
+        ]);
+    }
+
+    public function rbac()
+    {
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['rbac_action'] ?? '') === 'toggle_enforce') {
+            $cur = ClinicService::shouldEnforceRbac();
+            $next = $cur ? '0' : '1';
+            Database::execute(
+                "INSERT INTO cau_hinh_he_thong (khoa_cau_hinh, gia_tri_cau_hinh) VALUES ('enforce_rbac', ?) ON DUPLICATE KEY UPDATE gia_tri_cau_hinh = VALUES(gia_tri_cau_hinh)",
+                [$next]
+            );
+            $actor = ClinicService::getActiveActor();
+            Database::insert(
+                "INSERT INTO nhat_ky_phan_quyen (nguoi_thuc_hien, doi_tuong_nhan_su, hanh_dong, thoi_gian) VALUES (?, 'Hệ thống', ?, ?)",
+                [$actor['full_name'] ?? 'Admin', ($next === '1' ? 'Bật' : 'Tắt') . ' kiểm tra phân quyền RBAC nghiêm ngặt', date('Y-m-d H:i:s')]
+            );
+            $this->redirect('rbac', ['msg' => 'rbac_updated']);
+        }
+
+        $roles = Database::fetchAll("SELECT * FROM vai_tro ORDER BY ma_vai_tro_id ASC");
+        $logs = Database::fetchAll("SELECT * FROM nhat_ky_phan_quyen ORDER BY ma_log_id DESC LIMIT 20");
+        renderDashboard('admin', 'rbac', [
+            'pageTitle' => 'Phân quyền Hệ thống',
+            'roles' => $roles,
+            'logs' => $logs,
+            'enforceRbac' => ClinicService::shouldEnforceRbac(),
             'msg' => $_GET['msg'] ?? null,
         ]);
     }

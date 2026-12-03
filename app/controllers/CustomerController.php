@@ -1,6 +1,6 @@
 <?php
 /**
- * CustomerController - Cổng Phụ Huynh KiddieCare (100% SQL PDO, hỗ trợ đa tài khoản khách hàng).
+ * CustomerController - Cổng Phụ Huynh KidCare (100% SQL PDO, hỗ trợ đa tài khoản khách hàng).
  */
 class CustomerController
 {
@@ -21,10 +21,10 @@ class CustomerController
             'children' => 'Hồ sơ Bệnh nhi & Sổ tiêm chủng',
             'medical_records' => 'Bệnh án Điện tử & Đơn thuốc',
             'payments' => 'Hóa đơn & Thanh toán VietQR',
-            'ai_assistant' => 'Trợ lý Nhi khoa KiddieBot AI',
+            'ai_assistant' => 'Trợ lý Nhi khoa KidBot AI',
             'feedback' => 'Đánh giá & Hòm thư Khiếu nại',
         ];
-        return $titles[$action] ?? 'Cổng Phụ huynh KiddieCare';
+        return $titles[$action] ?? 'Cổng Phụ huynh KidCare';
     }
 
     private function toVnDate($date): string
@@ -67,7 +67,7 @@ class CustomerController
             return $ruleResult;
         }
         if (defined('OPENAI_API_KEY') && OPENAI_API_KEY !== '' && function_exists('openAIChatCompletion')) {
-            $systemPrompt = 'Bạn là Trợ lý ảo của phòng khám Nhi khoa KiddieCare. Giúp phụ huynh tìm hiểu triệu chứng của bé, '
+            $systemPrompt = 'Bạn là Trợ lý ảo của phòng khám Nhi khoa KidCare. Giúp phụ huynh tìm hiểu triệu chứng của bé, '
                 . 'gợi ý chuyên khoa/bác sĩ phù hợp và hướng dẫn quy trình đặt lịch khám. Trả lời ngắn gọn, thân thiện, xưng "em", gọi "anh/chị". '
                 . 'Luôn nhắc rõ bạn không thay thế chẩn đoán của bác sĩ và cảnh báo dấu hiệu nặng cần đi khám ngay.';
             $messages = [['role' => 'system', 'content' => $systemPrompt]];
@@ -94,7 +94,7 @@ class CustomerController
             return ['reply' => 'Dạ anh/chị vui lòng nhập triệu chứng hoặc câu hỏi để em hỗ trợ nhé.', 'actions' => null, 'matched' => true];
         }
         if (str_contains($text, 'mở cửa') || str_contains($text, 'giờ làm việc') || str_contains($text, 'mấy giờ')) {
-            return ['reply' => 'Dạ phòng khám KiddieCare làm việc từ 07:30 đến 20:30 tất cả các ngày trong tuần, kể cả Thứ Bảy & Chủ Nhật. Anh/chị nên đặt lịch trước để được ưu tiên vào khám ngay không phải chờ lâu ạ.', 'actions' => $bookingActions, 'matched' => true];
+            return ['reply' => 'Dạ phòng khám KidCare làm việc từ 07:30 đến 20:30 tất cả các ngày trong tuần, kể cả Thứ Bảy & Chủ Nhật. Anh/chị nên đặt lịch trước để được ưu tiên vào khám ngay không phải chờ lâu ạ.', 'actions' => $bookingActions, 'matched' => true];
         }
         if (str_contains($text, 'sốt')) {
             return ['reply' => 'Dạ khi bé sốt ≥ 38.5°C, anh/chị có thể cho bé uống Paracetamol liều chuẩn 10-15 mg/kg/lần (cách 4-6 giờ), chườm ấm và bù nước. Nếu sốt cao liên tục > 48h, li bì, thở nhanh hoặc co giật cần đưa bé khám ngay với PGS.TS.BS Nguyễn Thị Thanh Hà (Nhi Tổng Quát).', 'actions' => $bookingActions, 'matched' => true];
@@ -242,28 +242,11 @@ class CustomerController
         return ['reply' => 'Dạ có lỗi phiên đặt lịch, anh/chị gõ "đặt lịch" để bắt đầu lại nhé.'];
     }
 
-    public function index() { $this->dashboard(); }
+    public function index() { $this->account(); }
 
     public function dashboard()
     {
-        $phone = $this->phone();
-        $allAppts = AppointmentModel::byPhone($phone);
-        $upcomingAppts = array_values(array_filter($allAppts, fn($a) => !in_array($a['status'], ['cancelled', 'completed'], true)));
-        $invoices = InvoiceModel::byPhone($phone);
-        $pendingInvoices = array_values(array_filter($invoices, fn($i) => $i['status'] === 'pending'));
-
-        $data = [
-            'pageTitle' => 'Tổng quan Cổng Phụ Huynh',
-            'parent' => ProfileModel::customer(),
-            'children' => PatientModel::childrenOf($phone),
-            'upcomingAppts' => $upcomingAppts,
-            'pendingInvoices' => $pendingInvoices,
-            'unreadNotifs' => NotificationModel::unread($phone),
-            'medicalRecords' => ClinicService::getCustomerMedicalRecords($phone),
-            'doctors' => DoctorModel::all(),
-        ];
-        extract($data);
-        require VIEW_PATH . '/customer/dashboard.php';
+        $this->account();
     }
 
     public function cancel_appointment()
@@ -444,7 +427,7 @@ class CustomerController
     public function home_doctors()
     {
         $data = [
-            'pageTitle' => 'Đội ngũ Bác sĩ KiddieCare',
+            'pageTitle' => 'Đội ngũ Bác sĩ KidCare',
             'parent' => ProfileModel::customer(),
             'doctors' => DoctorModel::all(),
         ];
@@ -498,7 +481,46 @@ class CustomerController
 
     public function account()
     {
-        $data = ['pageTitle' => $this->getPageTitle('account'), 'parent' => ProfileModel::customer()];
+        $phone = $this->phone();
+        $allAppts = AppointmentModel::byPhone($phone);
+        $upcomingAppts = array_values(array_filter($allAppts, fn($a) => !in_array($a['status'] ?? '', ['cancelled', 'completed'], true)));
+        $records = ClinicService::getCustomerMedicalRecords($phone);
+        $reexams = [];
+        foreach ($records as $rec) {
+            if (!empty($rec['re_visit']) && $rec['re_visit'] !== 'Không hẹn tái khám') {
+                $reexams[] = [
+                    'id' => $rec['id'],
+                    'child_name' => $rec['child_name'],
+                    'doctor' => $rec['doctor'],
+                    'room' => $rec['room'],
+                    'date' => $rec['re_visit'],
+                    'diagnosis' => $rec['diagnosis'],
+                    'advice' => $rec['advice'],
+                ];
+            }
+        }
+        $invoices = InvoiceModel::byPhone($phone);
+        $paidInvoices = array_values(array_filter($invoices, fn($i) => ($i['status'] ?? '') === 'paid'));
+        $pendingInvoices = array_values(array_filter($invoices, fn($i) => ($i['status'] ?? '') === 'pending'));
+        $totalSpent = array_sum(array_map(fn($i) => max(0.0, (float)($i['total'] ?? 0) - (float)($i['refund_amount'] ?? 0)), $paidInvoices));
+
+        $data = [
+            'pageTitle' => 'Hồ sơ Khách hàng — KidCare',
+            'parent' => ProfileModel::customer(),
+            'children' => PatientModel::childrenOf($phone),
+            'appointments' => $allAppts,
+            'upcomingAppts' => $upcomingAppts,
+            'reexams' => $reexams,
+            'medicalRecords' => $records,
+            'invoices' => $invoices,
+            'paidInvoices' => $paidInvoices,
+            'pendingInvoices' => $pendingInvoices,
+            'totalSpent' => $totalSpent,
+            'doctors' => DoctorModel::all(),
+            'aiHistory' => ClinicService::getAiChatHistory($phone),
+            'feedbacks' => FeedbackModel::publicReviews(),
+            'settings' => ClinicService::getSettings(),
+        ];
         extract($data);
         require VIEW_PATH . '/customer/account.php';
     }

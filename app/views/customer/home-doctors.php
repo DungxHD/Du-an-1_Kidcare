@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
     <?php include VIEW_PATH . '/partials/kiddiecare_head.php'; ?>
-    <title>Đội ngũ Bác sĩ — KiddieCare</title>
+    <title>Đội ngũ Bác sĩ — KidCare</title>
 </head>
 <body class="bg-dominant-bg text-slate-900 min-h-screen flex flex-col">
     <?php include VIEW_PATH . '/partials/customer_navbar.php'; ?>

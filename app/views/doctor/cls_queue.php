@@ -9,6 +9,11 @@
     <!-- Top Room Filter -->
     <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div>
+            <div class="mb-2">
+                <a href="index.php?page=doctor&action=dashboard" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-dominant-bg border border-dominant-border hover:border-secondary text-secondary text-xs font-bold transition">
+                    <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Quay lại Danh sách ca khám
+                </a>
+            </div>
             <h2 class="font-display font-bold text-lg text-secondary flex items-center gap-2">
                 <i data-lucide="microscope" class="w-5 h-5 text-accent"></i> Hàng Đợi Thực Hiện Cận Lâm Sàng &amp; Thủ Thuật Chuyển Phòng
             </h2>

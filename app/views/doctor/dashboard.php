@@ -102,6 +102,16 @@
                                 <strong>Ghi chú bác sĩ:</strong> <?= htmlspecialchars($app['doctor_note']) ?>
                             </div>
                         <?php endif; ?>
+                        <?php if (!empty($app['ordered_services'])): ?>
+                            <div class="flex flex-wrap items-center gap-1.5 pt-1">
+                                <span class="text-[11px] font-bold text-slate-600">Dịch vụ đã dùng:</span>
+                                <?php foreach ($app['ordered_services'] as $os): ?>
+                                    <span class="px-2 py-0.5 rounded-full bg-white border border-dominant-border text-[10px] font-bold text-secondary">
+                                        <?= htmlspecialchars($os['name']) ?> (<?= htmlspecialchars($os['room']) ?>)
+                                    </span>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
                         <?php if (!in_array(mb_strtolower($app['allergy'], 'UTF-8'), ['không ghi nhận', 'khong ghi nhan', ''], true)): ?>
                             <div class="text-red-600 font-bold flex items-center gap-1"><i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i> Dị ứng: <?= htmlspecialchars($app['allergy']) ?></div>
                         <?php endif; ?>
@@ -109,12 +119,9 @@
                 </div>
 
                 <div class="flex flex-wrap gap-2 pt-2 border-t border-dominant-border">
-                    <a href="index.php?page=doctor&action=patientInfo&patient_id=<?= (int)$app['patient_id'] ?>" class="flex-1 text-center py-2.5 rounded-xl bg-secondary hover:bg-secondary-dark text-white text-xs font-bold transition">
-                        Bước 1: Hồ sơ &amp; Khám
-                    </a>
-                    <a href="index.php?page=doctor&action=examinationRecord&patient_id=<?= (int)$app['patient_id'] ?>" class="px-3.5 py-2.5 rounded-xl border border-dominant-border text-xs font-bold text-secondary hover:bg-secondary-light">
-                        Bước 2: CLS
-                    </a>
+                    <button type="button" onclick="kcStartExamModal(<?= (int)$app['patient_id'] ?>, '<?= htmlspecialchars($app['patient_name'], ENT_QUOTES) ?>', '<?= htmlspecialchars($app['stt'], ENT_QUOTES) ?>')" class="flex-1 text-center py-2.5 rounded-xl bg-secondary hover:bg-secondary-dark text-white text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5">
+                        <i data-lucide="play" class="w-3.5 h-3.5"></i> Bắt đầu khám
+                    </button>
                     <?php if ($st === 'waiting_results'): ?>
                         <a href="index.php?page=doctor&action=simulateRoomAction&patient_id=<?= (int)$app['patient_id'] ?>&redirect=dashboard" class="px-3.5 py-2.5 rounded-xl bg-accent text-white text-xs font-bold">
                             Trả KQ Phòng XN
@@ -125,3 +132,25 @@
         <?php endforeach; endif; ?>
     </div>
 </div>
+
+<script>
+function kcStartExamModal(pid, name, stt) {
+    openModal('Quy trình Khám Bệnh — ' + name + ' (STT ' + stt + ')', `
+        <div class="space-y-3 text-xs">
+            <p class="text-slate-600">Chọn bước trong quy trình khám lâm sàng để thực hiện cho bệnh nhi:</p>
+            <a href="index.php?page=doctor&action=patientInfo&patient_id=${pid}" class="flex items-center justify-between p-4 rounded-2xl bg-secondary text-white font-bold hover:bg-secondary-dark transition">
+                <span>1. Hồ sơ Bệnh nhi, Sinh hiệu &amp; Tiền sử</span>
+                <span>Mở →</span>
+            </a>
+            <a href="index.php?page=doctor&action=examinationRecord&patient_id=${pid}" class="flex items-center justify-between p-4 rounded-2xl bg-dominant-bg border border-dominant-border text-secondary font-bold hover:bg-secondary-light transition">
+                <span>2. Khám Lâm sàng &amp; Chỉ định Cận lâm sàng (CLS)</span>
+                <span>Mở →</span>
+            </a>
+            <a href="index.php?page=doctor&action=prescription&patient_id=${pid}" class="flex items-center justify-between p-4 rounded-2xl bg-dominant-bg border border-dominant-border text-secondary font-bold hover:bg-secondary-light transition">
+                <span>3. Kê đơn Smart Dosing &amp; Hoàn tất ca khám</span>
+                <span>Mở →</span>
+            </a>
+        </div>
+    `);
+}
+</script>

@@ -5,6 +5,25 @@ $parent = $parent ?? ($isCustLogged ? ProfileModel::customer() : null);
 $unreadCount = $isCustLogged ? count(NotificationModel::unread(getActiveCustomerPhone())) : 0;
 $currentPage = $_GET['page'] ?? 'home';
 $currentAction = $_GET['action'] ?? 'index';
+
+$publicNav = [
+    ['index.php', 'index', 'Trang chủ', 'home'],
+    ['index.php?page=home&action=about', 'about', 'Giới thiệu', 'info'],
+    ['index.php?page=home&action=services', 'services', 'Dịch vụ', 'stethoscope'],
+    ['index.php?page=home&action=doctors', 'doctors', 'Bác sĩ', 'users'],
+    ['index.php?page=home&action=contact', 'contact', 'Liên hệ', 'phone'],
+];
+
+$profileNav = [
+    ['index.php?page=customer&action=account&tab=overview', 'overview', 'Hồ sơ của tôi', 'user-circle'],
+    ['index.php?page=customer&action=account&tab=booking', 'booking', 'Đặt lịch', 'calendar-plus'],
+    ['index.php?page=customer&action=account&tab=appointments', 'appointments', 'Lịch hẹn', 'calendar-check'],
+    ['index.php?page=customer&action=account&tab=children', 'children', 'Hồ sơ Bé', 'baby'],
+    ['index.php?page=customer&action=account&tab=records', 'records', 'Sổ Y bạ', 'file-text'],
+    ['index.php?page=customer&action=account&tab=invoices', 'invoices', 'Viện phí', 'credit-card'],
+    ['index.php?page=customer&action=account&tab=kidbot', 'kidbot', 'KidBot', 'bot'],
+    ['index.php?page=customer&action=account&tab=feedback', 'feedback', 'Đánh giá', 'star'],
+];
 ?>
 <!-- Top Utility Bar -->
 <div class="bg-secondary text-white text-xs py-2 hidden sm:block">
@@ -32,48 +51,28 @@ $currentAction = $_GET['action'] ?? 'index';
 
 <!-- Sticky Navigation -->
 <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-dominant-border">
-    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between gap-2 sm:gap-3">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between gap-2 sm:gap-4">
         <a href="index.php" class="flex items-center gap-2.5 group shrink-0">
-            <div class="w-9 h-9 sm:w-10 sm:h-10 bg-secondary rounded-2xl flex items-center justify-center text-white shadow-md shadow-secondary/20 group-hover:scale-105 transition">
+            <div class="w-9 h-9 sm:w-10 sm:h-10 bg-secondary rounded-2xl flex items-center justify-center text-white shadow-md shadow-secondary/20 group-hover:scale-105 transition duration-200">
                 <i data-lucide="heart-pulse" class="w-5 h-5"></i>
             </div>
             <div>
-                <div class="font-display font-extrabold text-lg sm:text-xl text-secondary leading-none tracking-tight">KiddieCare</div>
+                <div class="font-display font-extrabold text-lg sm:text-xl text-secondary leading-none tracking-tight">KidCare</div>
                 <div class="text-[10px] sm:text-[11px] font-medium text-slate-500 mt-0.5">Nhi khoa Thông minh</div>
             </div>
         </a>
 
-        <?php if ($isCustLogged): ?>
-            <nav class="hidden lg:flex items-center gap-0.5 xl:gap-1 text-[11px] xl:text-xs font-semibold whitespace-nowrap">
-                <?php
-                $navItems = [
-                    ['index.php', 'home', 'Trang chủ', 'home'],
-                    ['index.php?page=customer&action=booking', 'booking', 'Đặt lịch', 'calendar-plus'],
-                    ['index.php?page=customer&action=home_appointments', 'home_appointments', 'Lịch hẹn', 'calendar-check'],
-                    ['index.php?page=customer&action=children', 'children', 'Hồ sơ Bé', 'baby'],
-                    ['index.php?page=customer&action=medical_records', 'medical_records', 'Sổ Y bạ', 'file-text'],
-                    ['index.php?page=customer&action=payments', 'payments', 'Viện phí', 'credit-card'],
-                    ['index.php?page=customer&action=ai_assistant', 'ai_assistant', 'KiddieBot', 'bot'],
-                    ['index.php?page=customer&action=feedback', 'feedback', 'Đánh giá', 'star'],
-                ];
-                foreach ($navItems as [$href, $key, $lbl, $ico]):
-                    $isActive = ($currentPage === 'home' && $key === 'home') || ($currentPage === 'customer' && $currentAction === $key);
-                ?>
-                    <a href="<?= $href ?>" class="px-1.5 xl:px-2.5 py-2 rounded-xl flex items-center gap-1.5 whitespace-nowrap shrink-0 transition <?= $isActive ? 'bg-secondary text-white shadow-sm' : 'text-slate-600 hover:bg-secondary-light hover:text-secondary' ?>">
-                        <i data-lucide="<?= $ico ?>" class="hidden xl:block w-3.5 h-3.5 shrink-0"></i>
-                        <span><?= $lbl ?></span>
-                    </a>
-                <?php endforeach; ?>
-            </nav>
-        <?php else: ?>
-            <nav class="hidden lg:flex items-center gap-3 xl:gap-5 text-[13px] font-medium text-slate-600 whitespace-nowrap">
-                <a href="index.php#about" class="hover:text-secondary transition whitespace-nowrap">Về KiddieCare</a>
-                <a href="index.php#services" class="hover:text-secondary transition whitespace-nowrap">Bảng giá</a>
-                <a href="index.php#doctors" class="hover:text-secondary transition whitespace-nowrap">Đội ngũ Bác sĩ</a>
-                <a href="index.php#reviews" class="hover:text-secondary transition whitespace-nowrap">Đánh giá</a>
-                <a href="index.php#booking" class="hover:text-secondary transition whitespace-nowrap">Đặt lịch</a>
-            </nav>
-        <?php endif; ?>
+        <!-- Unified Navigation (Khớp 100% giữa Khách vãng lai và Khách hàng đã đăng nhập) -->
+        <nav class="hidden lg:flex items-center gap-1 xl:gap-2 text-[13px] font-semibold whitespace-nowrap">
+            <?php foreach ($publicNav as [$href, $key, $lbl, $ico]):
+                $isActive = ($currentPage === 'home' && $currentAction === $key);
+            ?>
+                <a href="<?= $href ?>" class="px-3.5 py-2 rounded-xl flex items-center gap-1.5 whitespace-nowrap shrink-0 transition duration-200 <?= $isActive ? 'bg-secondary text-white shadow-sm' : 'text-slate-600 hover:bg-secondary-light hover:text-secondary' ?>">
+                    <i data-lucide="<?= $ico ?>" class="w-4 h-4 shrink-0"></i>
+                    <span><?= $lbl ?></span>
+                </a>
+            <?php endforeach; ?>
+        </nav>
 
         <div class="flex items-center gap-2 shrink-0">
             <?php if ($isCustLogged): ?>
@@ -83,14 +82,41 @@ $currentAction = $_GET['action'] ?? 'index';
                         <span class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-accent text-white text-[10px] font-bold rounded-full flex items-center justify-center"><?= $unreadCount ?></span>
                     <?php endif; ?>
                 </a>
-                <a href="index.php?page=customer&action=account" class="hidden sm:flex items-center gap-1.5 px-1.5 xl:pl-1.5 xl:pr-2.5 py-1.5 rounded-2xl border border-dominant-border hover:border-secondary bg-dominant-bg transition" title="<?= htmlspecialchars($parent['name'] ?? 'Phụ huynh') ?>">
-                    <span class="w-7 h-7 rounded-xl bg-secondary text-white text-xs font-bold flex items-center justify-center shrink-0"><?= htmlspecialchars($parent['avatar'] ?? 'PH') ?></span>
-                    <span class="hidden xl:inline text-xs font-semibold text-slate-800 max-w-[120px] truncate"><?= htmlspecialchars($parent['name'] ?? 'Phụ huynh') ?></span>
-                </a>
-                <a href="index.php?page=auth&action=logout" class="px-2.5 sm:px-3 py-2 rounded-xl border border-dominant-border hover:bg-red-50 hover:text-red-600 hover:border-red-200 text-xs font-semibold text-slate-600 transition flex items-center gap-1" title="Đăng xuất">
-                    <i data-lucide="log-out" class="w-4 h-4"></i>
-                    <span class="hidden sm:inline">Thoát</span>
-                </a>
+
+                <!-- Account Dropdown (Ảnh 4 -> bấm vào hiện Hồ sơ & các chức năng Ảnh 3) -->
+                <div class="relative" id="kc-account-dropdown-wrap">
+                    <button type="button" id="kc-account-btn" onclick="kcToggleAccountMenu(event)" class="flex items-center gap-2 pl-1.5 pr-2.5 py-1.5 rounded-2xl border border-dominant-border hover:border-secondary bg-dominant-bg transition cursor-pointer" title="<?= htmlspecialchars($parent['name'] ?? 'Phụ huynh') ?>">
+                        <span class="w-7 h-7 rounded-xl bg-secondary text-white text-xs font-bold flex items-center justify-center shrink-0"><?= htmlspecialchars($parent['avatar'] ?? 'PH') ?></span>
+                        <span class="hidden sm:inline text-xs font-semibold text-slate-800 max-w-[140px] truncate"><?= htmlspecialchars($parent['name'] ?? 'Phụ huynh') ?></span>
+                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-500"></i>
+                    </button>
+
+                    <div id="kc-account-menu" class="hidden absolute right-0 mt-2 w-64 bg-white rounded-2xl border border-dominant-border shadow-xl py-2 z-50">
+                        <div class="px-4 py-2.5 border-b border-dominant-border">
+                            <div class="text-xs font-bold text-slate-900 truncate"><?= htmlspecialchars($parent['name'] ?? 'Phụ huynh') ?></div>
+                            <div class="text-[11px] text-slate-500"><?= htmlspecialchars($parent['phone'] ?? '') ?></div>
+                        </div>
+                        <div class="py-1.5">
+                            <?php
+                            $isProfileHost = ($currentPage === 'customer' && in_array($currentAction, ['account', 'dashboard', 'index'], true));
+                            foreach ($profileNav as $idx => [$href, $key, $lbl, $ico]):
+                                $isProfActive = $isProfileHost && (($_GET['tab'] ?? 'overview') === $key);
+                                $onClickAttr = $isProfileHost ? "onclick=\"switchProfileTab('{$key}'); kcToggleAccountMenu(); return false;\"" : '';
+                            ?>
+                                <a href="<?= $href ?>" <?= $onClickAttr ?> class="px-4 py-2 text-xs font-semibold flex items-center gap-2.5 transition <?= $isProfActive ? 'bg-secondary-light text-secondary' : 'text-slate-700 hover:bg-dominant-bg hover:text-secondary' ?> <?= $idx === 0 ? 'border-b border-dominant-border mb-1 pb-2.5 text-secondary' : '' ?>">
+                                    <i data-lucide="<?= $ico ?>" class="w-4 h-4 shrink-0"></i>
+                                    <span><?= $lbl ?></span>
+                                </a>
+                            <?php endforeach; ?>
+                        </div>
+                        <div class="border-t border-dominant-border pt-1.5">
+                            <a href="index.php?page=auth&action=logout" class="px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2.5 transition">
+                                <i data-lucide="log-out" class="w-4 h-4"></i>
+                                <span>Đăng xuất</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
             <?php else: ?>
                 <a href="index.php?page=auth&action=login" class="px-3 py-2 rounded-xl border border-dominant-border hover:border-secondary text-secondary text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 whitespace-nowrap">
                     <i data-lucide="log-in" class="w-4 h-4"></i>
@@ -110,20 +136,36 @@ $currentAction = $_GET['action'] ?? 'index';
 
     <!-- Mobile Navigation Drawer -->
     <div id="kc-mobile-nav" class="hidden lg:hidden border-t border-dominant-border bg-white px-4 py-3 space-y-1">
+        <?php foreach ($publicNav as [$href, $key, $lbl, $ico]): ?>
+            <a href="<?= $href ?>" class="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-semibold text-slate-700 hover:bg-secondary-light hover:text-secondary transition">
+                <i data-lucide="<?= $ico ?>" class="w-4 h-4"></i>
+                <span><?= $lbl ?></span>
+            </a>
+        <?php endforeach; ?>
         <?php if ($isCustLogged): ?>
-            <a href="index.php" class="block px-3 py-2 rounded-xl text-sm font-medium hover:bg-secondary-light">Trang chủ Phụ huynh</a>
-            <a href="index.php?page=customer&action=booking" class="block px-3 py-2 rounded-xl text-sm font-medium hover:bg-secondary-light">Đặt lịch khám</a>
-            <a href="index.php?page=customer&action=home_appointments" class="block px-3 py-2 rounded-xl text-sm font-medium hover:bg-secondary-light">Lịch hẹn của bé</a>
-            <a href="index.php?page=customer&action=children" class="block px-3 py-2 rounded-xl text-sm font-medium hover:bg-secondary-light">Hồ sơ &amp; Tiêm chủng</a>
-            <a href="index.php?page=customer&action=medical_records" class="block px-3 py-2 rounded-xl text-sm font-medium hover:bg-secondary-light">Bệnh án &amp; Đơn thuốc</a>
-            <a href="index.php?page=customer&action=payments" class="block px-3 py-2 rounded-xl text-sm font-medium hover:bg-secondary-light">Hóa đơn &amp; VietQR</a>
-            <a href="index.php?page=customer&action=ai_assistant" class="block px-3 py-2 rounded-xl text-sm font-medium hover:bg-secondary-light">Trợ lý KiddieBot AI</a>
-            <a href="index.php?page=customer&action=feedback" class="block px-3 py-2 rounded-xl text-sm font-medium hover:bg-secondary-light">Đánh giá &amp; Khiếu nại</a>
-        <?php else: ?>
-            <a href="index.php#about" class="block px-3 py-2 rounded-xl text-sm font-medium hover:bg-secondary-light">Về KiddieCare</a>
-            <a href="index.php#services" class="block px-3 py-2 rounded-xl text-sm font-medium hover:bg-secondary-light">Chuyên khoa &amp; Bảng giá</a>
-            <a href="index.php#doctors" class="block px-3 py-2 rounded-xl text-sm font-medium hover:bg-secondary-light">Đội ngũ Bác sĩ</a>
-            <a href="index.php#booking" class="block px-3 py-2 rounded-xl text-sm font-medium hover:bg-secondary-light">Đặt lịch khám nhanh</a>
+            <div class="border-t border-dominant-border pt-2 mt-2 space-y-1">
+                <div class="px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">Hồ sơ &amp; Tiện ích</div>
+                <?php foreach ($profileNav as [$href, $key, $lbl, $ico]): ?>
+                    <a href="<?= $href ?>" class="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium text-slate-700 hover:bg-secondary-light hover:text-secondary transition">
+                        <i data-lucide="<?= $ico ?>" class="w-4 h-4"></i>
+                        <span><?= $lbl ?></span>
+                    </a>
+                <?php endforeach; ?>
+            </div>
         <?php endif; ?>
     </div>
 </header>
+<script>
+function kcToggleAccountMenu(e) {
+    if (e) e.stopPropagation();
+    const menu = document.getElementById('kc-account-menu');
+    if (menu) menu.classList.toggle('hidden');
+}
+document.addEventListener('click', function (e) {
+    const wrap = document.getElementById('kc-account-dropdown-wrap');
+    const menu = document.getElementById('kc-account-menu');
+    if (wrap && menu && !wrap.contains(e.target)) {
+        menu.classList.add('hidden');
+    }
+});
+</script>

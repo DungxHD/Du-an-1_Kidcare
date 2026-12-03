@@ -102,30 +102,32 @@
                     <h3 class="font-display font-bold text-base text-secondary flex items-center gap-2">
                         <i data-lucide="file-edit" class="w-4 h-4 text-accent"></i> Chỉnh Sửa Hồ Sơ Bệnh Nhi &amp; Ghi Chú Ca Bệnh
                     </h3>
-                    <span class="text-[11px] text-slate-400">Lưu vĩnh viễn vào Hồ sơ bé &amp; Đợt khám hiện tại</span>
+                    <button type="button" onclick="kcShowFullChildModal()" class="px-3 py-1.5 rounded-xl bg-secondary-light hover:bg-secondary text-secondary hover:text-white text-xs font-bold transition cursor-pointer">
+                        👁️ Xem chi tiết bệnh nhi
+                    </button>
                 </div>
 
                 <!-- Compact Editable Vitals Row -->
-                <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                <div class="grid grid-cols-3 sm:grid-cols-5 gap-2">
                     <div>
-                        <label class="font-bold block mb-1 text-slate-600">Cân nặng (kg)</label>
-                        <input type="number" step="0.1" name="weight" value="<?= htmlspecialchars($patient['weight']) ?>" class="w-full px-3 py-2 rounded-xl border border-dominant-border font-bold">
+                        <label class="font-bold block mb-0.5 text-[11px] text-slate-500">Cân nặng (kg)</label>
+                        <input type="number" step="0.1" name="weight" value="<?= htmlspecialchars($patient['weight']) ?>" class="w-full px-2.5 py-1.5 rounded-lg border border-dominant-border text-xs font-bold">
                     </div>
                     <div>
-                        <label class="font-bold block mb-1 text-slate-600">Chiều cao (cm)</label>
-                        <input type="number" step="0.5" name="height" value="<?= htmlspecialchars($patient['height']) ?>" class="w-full px-3 py-2 rounded-xl border border-dominant-border font-bold">
+                        <label class="font-bold block mb-0.5 text-[11px] text-slate-500">Chiều cao (cm)</label>
+                        <input type="number" step="0.5" name="height" value="<?= htmlspecialchars($patient['height']) ?>" class="w-full px-2.5 py-1.5 rounded-lg border border-dominant-border text-xs font-bold">
                     </div>
                     <div>
-                        <label class="font-bold block mb-1 text-slate-600">Thân nhiệt (°C)</label>
-                        <input type="number" step="0.1" name="temp" value="<?= htmlspecialchars($patient['temp']) ?>" class="w-full px-3 py-2 rounded-xl border border-dominant-border font-bold">
+                        <label class="font-bold block mb-0.5 text-[11px] text-slate-500">Thân nhiệt (°C)</label>
+                        <input type="number" step="0.1" name="temp" value="<?= htmlspecialchars($patient['temp']) ?>" class="w-full px-2.5 py-1.5 rounded-lg border border-dominant-border text-xs font-bold">
                     </div>
                     <div>
-                        <label class="font-bold block mb-1 text-slate-600">SpO2 (%)</label>
-                        <input type="number" name="spo2" value="<?= htmlspecialchars($patient['spo2'] ?? '98') ?>" class="w-full px-3 py-2 rounded-xl border border-dominant-border font-bold">
+                        <label class="font-bold block mb-0.5 text-[11px] text-slate-500">SpO2 (%)</label>
+                        <input type="number" name="spo2" value="<?= htmlspecialchars($patient['spo2'] ?? '98') ?>" class="w-full px-2.5 py-1.5 rounded-lg border border-dominant-border text-xs font-bold">
                     </div>
                     <div>
-                        <label class="font-bold block mb-1 text-slate-600">Nhóm máu</label>
-                        <select name="blood_type" class="w-full px-2.5 py-2 rounded-xl border border-dominant-border bg-white font-bold">
+                        <label class="font-bold block mb-0.5 text-[11px] text-slate-500">Nhóm máu</label>
+                        <select name="blood_type" class="w-full px-2 py-1.5 rounded-lg border border-dominant-border bg-white text-xs font-bold">
                             <?php $btCur = $patient['blood_type'] ?? ($patientFull['blood_type'] ?? 'O+'); foreach (['O+','O-','A+','A-','B+','B-','AB+','AB-'] as $bt): ?>
                                 <option value="<?= $bt ?>" <?= $btCur === $bt ? 'selected' : '' ?>><?= $bt ?></option>
                             <?php endforeach; ?>
@@ -258,3 +260,20 @@
         </div>
     </div>
 </div>
+
+<script>
+function kcShowFullChildModal() {
+    openModal('Thông tin Chi tiết Bệnh nhi', `
+        <div class="grid grid-cols-2 gap-3 text-xs bg-dominant-bg p-4 rounded-2xl border border-dominant-border">
+            <div><span class="text-slate-500">Họ tên Bé:</span><br><strong class="text-slate-900"><?= htmlspecialchars($patient['patient_name'] ?? '', ENT_QUOTES) ?></strong></div>
+            <div><span class="text-slate-500">Mã BN:</span><br><strong class="text-secondary"><?= htmlspecialchars($patientFull['code'] ?? ('BN-' . $pid), ENT_QUOTES) ?></strong></div>
+            <div><span class="text-slate-500">Tuổi / Giới tính:</span><br><strong><?= htmlspecialchars(($patient['age_text'] ?? '') . ' · ' . ($patient['gender'] ?? ''), ENT_QUOTES) ?></strong></div>
+            <div><span class="text-slate-500">Nhóm máu:</span><br><strong><?= htmlspecialchars($patient['blood_type'] ?? 'O+', ENT_QUOTES) ?></strong></div>
+            <div><span class="text-slate-500">Phụ huynh:</span><br><strong><?= htmlspecialchars($patient['parent_name'] ?? ($patientFull['guardian'] ?? ''), ENT_QUOTES) ?></strong></div>
+            <div><span class="text-slate-500">SĐT liên hệ:</span><br><strong><?= htmlspecialchars($patient['phone'] ?? '', ENT_QUOTES) ?></strong></div>
+            <div class="col-span-2"><span class="text-slate-500">Dị ứng:</span> <strong class="text-red-600"><?= htmlspecialchars($patient['allergy'] ?? 'Không ghi nhận', ENT_QUOTES) ?></strong></div>
+            <div class="col-span-2"><span class="text-slate-500">Bệnh nền / Tiền sử:</span> <strong><?= htmlspecialchars($patient['condition'] ?? 'Không có', ENT_QUOTES) ?></strong></div>
+        </div>
+    `);
+}
+</script>

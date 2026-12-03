@@ -1,16 +1,41 @@
-/* KiddieCare Custom Stylesheet — Complementing Tailwind CSS Design System */
+/* KidCare Custom Stylesheet — Complementing Tailwind CSS Design System */
 html {
     scroll-behavior: smooth;
 }
 
 body {
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
-    background-color: #F4F9FC;
+    font-family: 'Be Vietnam Pro', 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: #F0FDFA;
     color: #0F172A;
+    -webkit-font-smoothing: antialiased;
 }
 
 h1, h2, h3, h4, .font-display {
-    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    font-family: 'Be Vietnam Pro', 'Inter', system-ui, sans-serif;
+    line-height: 1.32;
+}
+
+/* Smooth page & card transitions */
+@keyframes kcFadeUp {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+main {
+    animation: kcFadeUp 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kc-smooth-card {
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.25s ease;
+}
+.kc-smooth-card:hover {
+    transform: translateY(-2px);
 }
 
 .d-none {
@@ -27,14 +52,14 @@ h1, h2, h3, h4, .font-display {
     height: 6px;
 }
 ::-webkit-scrollbar-track {
-    background: #EFF6FB;
+    background: #CCFBF1;
 }
 ::-webkit-scrollbar-thumb {
-    background: #CBD5E1;
+    background: #5EEAD4;
     border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-    background: #94A3B8;
+    background: #0D9488;
 }
 
 /* Pulse notification animation */
@@ -66,16 +91,16 @@ h1, h2, h3, h4, .font-display {
     font-size: 0.75rem;
     font-weight: 600;
     border-radius: 0.65rem;
-    border: 1px solid #DCE8F2;
+    border: 1px solid #99F6E4;
     background: #FFFFFF;
     color: #334155;
     cursor: pointer;
     transition: all 0.15s ease;
 }
 .kc-page-btn:hover:not(:disabled) {
-    background: #E6F1F8;
-    border-color: #1E6091;
-    color: #1E6091;
+    background: #CCFBF1;
+    border-color: #0D9488;
+    color: #0D9488;
 }
 .kc-page-btn:disabled,
 .btn.disabled {

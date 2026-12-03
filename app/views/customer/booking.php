@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
     <?php include VIEW_PATH . '/partials/kiddiecare_head.php'; ?>
-    <title><?= htmlspecialchars($pageTitle ?? 'Đặt lịch khám') ?> — KiddieCare</title>
+    <title><?= htmlspecialchars($pageTitle ?? 'Đặt lịch khám') ?> — KidCare</title>
 </head>
 <body class="bg-dominant-bg text-slate-900 min-h-screen flex flex-col">
     <?php include VIEW_PATH . '/partials/customer_navbar.php'; ?>

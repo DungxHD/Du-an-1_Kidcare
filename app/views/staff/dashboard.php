@@ -104,6 +104,72 @@
             </div>
         </div>
     </div>
+
+    <!-- Bổ sung Tổng quan Quầy: Doanh thu trong ca, Lịch hẹn chưa Check-in & Cảnh báo Kho/Vật tư -->
+    <div class="grid lg:grid-cols-3 gap-6">
+        <div class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-3">
+            <h2 class="font-display font-bold text-base text-secondary">Doanh Thu Thu Ngân Trong Ca</h2>
+            <div class="p-4 rounded-2xl bg-secondary-light/60 border border-dominant-border">
+                <div class="text-xs text-slate-600 font-semibold">Tổng tiền đã thu</div>
+                <div class="font-display font-extrabold text-2xl text-secondary mt-1 tabular-nums"><?= formatMoney($cashierSummary['total'] ?? 0) ?></div>
+            </div>
+            <div class="grid grid-cols-2 gap-3 text-xs">
+                <div class="p-3 rounded-2xl bg-dominant-bg border border-dominant-border">
+                    <span class="text-slate-500">Tiền mặt</span>
+                    <strong class="block text-sm text-emerald-700 mt-0.5 tabular-nums"><?= formatMoney($cashierSummary['cash'] ?? 0) ?></strong>
+                </div>
+                <div class="p-3 rounded-2xl bg-dominant-bg border border-dominant-border">
+                    <span class="text-slate-500">VietQR</span>
+                    <strong class="block text-sm text-secondary mt-0.5 tabular-nums"><?= formatMoney($cashierSummary['vietqr'] ?? 0) ?></strong>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+                <h2 class="font-display font-bold text-base text-secondary">Lịch Hẹn Chưa Check-in</h2>
+                <a href="index.php?page=staff&action=appointments" class="text-xs font-bold text-accent hover:underline">Lịch hẹn →</a>
+            </div>
+            <div class="space-y-2">
+                <?php if (empty($pendingCheckinAppts)): ?>
+                    <div class="text-xs text-slate-400 py-4 text-center">Không có lịch hẹn chờ check-in.</div>
+                <?php else: foreach ($pendingCheckinAppts as $ap): ?>
+                    <div class="p-3 rounded-2xl bg-dominant-bg/60 border border-dominant-border flex items-center justify-between text-xs">
+                        <div>
+                            <div class="font-bold text-slate-900"><?= htmlspecialchars($ap['patient']) ?></div>
+                            <div class="text-slate-500"><?= htmlspecialchars($ap['time']) ?> · <?= htmlspecialchars($ap['doctor']) ?></div>
+                        </div>
+                        <a href="index.php?page=staff&action=reception&phone=<?= urlencode($ap['phone']) ?>" class="px-2.5 py-1 rounded-xl bg-secondary text-white font-bold">Check-in</a>
+                    </div>
+                <?php endforeach; endif; ?>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+                <h2 class="font-display font-bold text-base text-secondary">Cảnh Báo Thuốc &amp; Vật Tư</h2>
+                <a href="index.php?page=staff&action=dispensing" class="text-xs font-bold text-accent hover:underline">Quầy Dược →</a>
+            </div>
+            <div class="space-y-2 text-xs">
+                <?php if (empty($lowStockMeds) && empty($lowSupplies)): ?>
+                    <div class="p-3 rounded-2xl bg-emerald-50 text-emerald-700 font-semibold">Thuốc và vật tư đều đủ tồn kho.</div>
+                <?php else: ?>
+                    <?php foreach ($lowStockMeds as $m): ?>
+                        <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 flex justify-between">
+                            <span class="font-bold text-amber-900">💊 <?= htmlspecialchars($m['name']) ?></span>
+                            <span class="font-semibold text-amber-700">Còn <?= (int)$m['stock'] ?></span>
+                        </div>
+                    <?php endforeach; ?>
+                    <?php foreach ($lowSupplies as $ls): ?>
+                        <div class="p-2.5 rounded-xl bg-orange-50 border border-orange-200 flex justify-between">
+                            <span class="font-bold text-orange-900">📦 <?= htmlspecialchars($ls['name']) ?></span>
+                            <span class="font-semibold text-orange-700">Còn <?= (int)$ls['stock'] ?> <?= htmlspecialchars($ls['unit']) ?></span>
+                        </div>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
 </div>
 
 <script>

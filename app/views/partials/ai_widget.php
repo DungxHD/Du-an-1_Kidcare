@@ -12,7 +12,7 @@ $aiEndpoint = $isCustomerSession
             <i data-lucide="bot" class="w-4 h-4 text-white"></i>
             <span class="pulse-dot absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
         </span>
-        <span class="text-xs sm:text-sm font-bold tracking-tight">Hỏi KiddieBot AI</span>
+        <span class="text-xs sm:text-sm font-bold tracking-tight">Hỏi KidBot AI</span>
     </button>
 
     <!-- Chat & Dose Calculator Panel -->
@@ -23,7 +23,7 @@ $aiEndpoint = $isCustomerSession
                     <i data-lucide="sparkles" class="w-5 h-5 text-orange-300"></i>
                 </div>
                 <div>
-                    <div class="font-display font-bold text-sm">KiddieBot AI Nhi khoa</div>
+                    <div class="font-display font-bold text-sm">KidBot AI Nhi khoa</div>
                     <div class="text-[11px] text-sky-100">Tư vấn triệu chứng &amp; Tính liều hạ sốt</div>
                 </div>
             </div>
@@ -42,7 +42,7 @@ $aiEndpoint = $isCustomerSession
         <div id="kc-ai-body-chat" class="flex flex-col flex-1 min-h-0">
             <div id="kc-ai-messages" class="p-4 space-y-3 overflow-y-auto flex-1 bg-dominant-bg/50" style="max-height: 295px;">
                 <div class="bg-white border border-dominant-border rounded-2xl rounded-tl-none p-3 text-xs text-slate-700 leading-relaxed shadow-sm">
-                    <div class="font-bold text-secondary mb-1">KiddieBot AI xin chào!</div>
+                    <div class="font-bold text-secondary mb-1">KidBot AI xin chào!</div>
                     Ba mẹ cần tư vấn triệu chứng của bé (sốt, ho, tiêu hóa), giờ khám hoặc tính liều thuốc hạ sốt? Hãy nhắn tin ngay bên dưới nhé.
                 </div>
             </div>
@@ -52,7 +52,7 @@ $aiEndpoint = $isCustomerSession
                 <button type="button" onclick="kcQuickAi('Giờ mở cửa của phòng khám?')" class="px-2.5 py-1 rounded-full bg-secondary-light text-secondary text-[11px] font-medium hover:bg-secondary hover:text-white transition">Giờ khám</button>
             </div>
             <form id="kc-ai-form" class="p-3 border-t border-dominant-border bg-white flex gap-2">
-                <input type="text" id="kc-ai-input" placeholder="Nhập câu hỏi cho KiddieBot..." class="flex-1 text-xs px-3.5 py-2.5 rounded-xl border border-dominant-border focus:outline-none focus:border-secondary">
+                <input type="text" id="kc-ai-input" placeholder="Nhập câu hỏi cho KidBot..." class="flex-1 text-xs px-3.5 py-2.5 rounded-xl border border-dominant-border focus:outline-none focus:border-secondary">
                 <button type="submit" class="px-3.5 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-white transition flex items-center justify-center">
                     <i data-lucide="send" class="w-4 h-4"></i>
                 </button>

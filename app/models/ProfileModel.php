@@ -17,7 +17,7 @@ class ProfileModel
         if (!$row) {
             return [
                 'id' => 0,
-                'name' => 'Phụ huynh KiddieCare',
+                'name' => 'Phụ huynh KidCare',
                 'phone' => $phone,
                 'email' => '',
                 'address' => '',
@@ -66,10 +66,10 @@ class ProfileModel
         $st = ClinicService::getCurrentStaff();
         return $st ?: [
             'id' => 6,
-            'name' => 'Nhân viên KiddieCare',
-            'full_name' => 'Nhân viên KiddieCare',
+            'name' => 'Nhân viên KidCare',
+            'full_name' => 'Nhân viên KidCare',
             'phone' => '0909777888',
-            'email' => 'cskh@kiddiecare.vn',
+            'email' => 'cskh@KidCare.vn',
         ];
     }
 

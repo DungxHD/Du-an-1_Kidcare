@@ -2,12 +2,17 @@
 <html lang="vi">
 <head>
     <?php include VIEW_PATH . '/partials/kiddiecare_head.php'; ?>
-    <title>Hóa đơn &amp; Thanh toán VietQR — KiddieCare</title>
+    <title>Hóa đơn &amp; Thanh toán VietQR — KidCare</title>
 </head>
 <body class="bg-dominant-bg text-slate-900 min-h-screen flex flex-col">
     <?php include VIEW_PATH . '/partials/customer_navbar.php'; ?>
 
     <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        <div>
+            <a href="index.php?page=customer&action=account&tab=invoices" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-dominant-border hover:border-secondary text-secondary text-xs font-bold shadow-sm transition">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i> Quay lại Hồ sơ
+            </a>
+        </div>
         <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
                 <h1 class="font-display font-extrabold text-2xl text-secondary">Hóa Đơn &amp; Thanh Toán Viện Phí</h1>
@@ -95,7 +100,7 @@
                 <div class="text-xs text-slate-600">
                     <div>Ngân hàng: <strong><?= htmlspecialchars($settings['vietqr_bank'] ?? 'MB Bank') ?></strong></div>
                     <div>Số TK: <strong class="text-secondary"><?= htmlspecialchars($settings['vietqr_account'] ?? '888866669999') ?></strong></div>
-                    <div>Chủ TK: <strong><?= htmlspecialchars($settings['vietqr_owner'] ?? 'KIDDIECARE') ?></strong></div>
+                    <div>Chủ TK: <strong><?= htmlspecialchars($settings['vietqr_owner'] ?? 'KidCare') ?></strong></div>
                 </div>
             </div>
             <button type="button" id="qr-confirm-btn" class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-lg transition">
@@ -115,7 +120,7 @@
         document.getElementById('qr-inv-amount').textContent = formatMoney(inv.total);
         const acc = '<?= preg_replace('/\D+/', '', $settings['vietqr_account'] ?? '888866669999') ?>';
         const amt = Math.round(Number(inv.total) || 0);
-        document.getElementById('qr-img-preview').src = `https://img.vietqr.io/image/MB-${acc}-compact2.png?amount=${amt}&addInfo=${encodeURIComponent('KIDDIECARE ' + inv.id)}`;
+        document.getElementById('qr-img-preview').src = `https://img.vietqr.io/image/MB-${acc}-compact2.png?amount=${amt}&addInfo=${encodeURIComponent('KidCare ' + inv.id)}`;
         openModal('modal-vietqr');
     }
     document.getElementById('qr-confirm-btn')?.addEventListener('click', async () => {

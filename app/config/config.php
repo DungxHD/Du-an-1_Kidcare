@@ -3,7 +3,7 @@
  * KidCare - Unified System Configuration
  */
 
-define('APP_NAME', 'KiddieCare');
+define('APP_NAME', 'KidCare');
 define('APP_TAGLINE', 'Phòng khám Chuyên khoa Nhi Thông minh');
 define('APP_VERSION', '2.0 Unified');
 define('BASE_URL', '');

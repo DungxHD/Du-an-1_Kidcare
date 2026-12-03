@@ -101,7 +101,9 @@
                                     <button type="button" onclick='kcOpenQueueSwap(<?= json_encode($q, JSON_UNESCAPED_UNICODE) ?>)' class="px-2.5 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold hover:bg-secondary-light">Đổi BS</button>
                                     <button type="button" onclick="kcQueueAction('queue_cancel', {number:'<?= htmlspecialchars($q['number']) ?>'})" class="px-2.5 py-1.5 rounded-xl border border-red-200 text-red-600 text-xs font-semibold">Vắng</button>
                                 <?php endif; ?>
-                                <button type="button" onclick='kcQueueBill(<?= json_encode($q, JSON_UNESCAPED_UNICODE) ?>)' class="px-2.5 py-1.5 rounded-xl bg-accent text-white text-xs font-bold">Thu ngân</button>
+                                <?php if ($q['status'] !== 'cancelled'): ?>
+                                    <button type="button" onclick='kcQueueBill(<?= json_encode($q, JSON_UNESCAPED_UNICODE) ?>)' class="px-2.5 py-1.5 rounded-xl bg-accent text-white text-xs font-bold">Thu ngân</button>
+                                <?php endif; ?>
                                 </div>
                             </td>
                         </tr>

@@ -1,6 +1,6 @@
 <?php
 /**
- * ClinicService - Tầng dịch vụ nghiệp vụ & truy vấn SQL PDO trung tâm cho KiddieCare.
+ * ClinicService - Tầng dịch vụ nghiệp vụ & truy vấn SQL PDO trung tâm cho KidCare.
  * Thay thế hoàn toàn DemoData & Store JSON cũ: 100% dữ liệu đọc/ghi trên DB quan hệ (28 bảng).
  */
 class ClinicService
@@ -280,7 +280,7 @@ class ClinicService
                     'cus_booking' => ['label' => 'Đặt lịch khám trực tuyến', 'desc' => 'Chọn bé, bác sĩ, khung giờ trống và theo dõi lịch hẹn'],
                     'cus_records' => ['label' => 'Sổ Y bạ điện tử & Tiêm chủng', 'desc' => 'Xem bệnh án, kết quả CLS, đơn thuốc và lịch tiêm'],
                     'cus_payments' => ['label' => 'Thanh toán Viện phí & VietQR', 'desc' => 'Xem hóa đơn tách nguồn và thanh toán trực tuyến'],
-                    'cus_ai' => ['label' => 'Trợ lý Nhi khoa KiddieBot AI', 'desc' => 'Hỏi triệu chứng, tính liều hạ sốt và đặt lịch qua chat'],
+                    'cus_ai' => ['label' => 'Trợ lý Nhi khoa KidBot AI', 'desc' => 'Hỏi triệu chứng, tính liều hạ sốt và đặt lịch qua chat'],
                 ],
             ],
         ];
@@ -687,7 +687,7 @@ class ClinicService
         $role = $post['role'] ?? 'staff';
         $roomLabel = trim((string)($post['default_room'] ?? 'PK101'));
         $specialty = trim((string)($post['specialty'] ?? 'Nhi Tổng Quát'));
-        $email = trim((string)($post['email'] ?? ($username . '@kiddiecare.vn')));
+        $email = trim((string)($post['email'] ?? ($username . '@KidCare.vn')));
 
         if ($fullName === '' || $phone === '') {
             return ['ok' => false, 'msg' => 'staff_invalid'];
@@ -1561,10 +1561,10 @@ class ClinicService
     public static function defaultSettings(): array
     {
         return [
-            'clinic_name' => 'Phòng Khám Chuyên Khoa Nhi KiddieCare',
+            'clinic_name' => 'Phòng Khám Chuyên Khoa Nhi KidCare',
             'license_no' => '08686/HCM-GPHĐ',
             'phone' => '1900 8668',
-            'email' => 'cskh@kiddiecare.vn',
+            'email' => 'cskh@KidCare.vn',
             'address' => 'Số 86 Hoa Lan, Phường 2, Quận Phú Nhuận, TP. Hồ Chí Minh',
             'exam_fee' => '200000',
             'morning_hours' => '07:30 - 11:30',
@@ -1577,11 +1577,11 @@ class ClinicService
             'vietqr_enabled' => '1',
             'vietqr_bank' => 'MB Bank (MB)',
             'vietqr_account' => '888866669999',
-            'vietqr_owner' => 'PHONG KHAM CHUYEN KHOA NHI KIDDIECARE',
+            'vietqr_owner' => 'PHONG KHAM CHUYEN KHOA NHI KidCare',
             'vietqr_template' => 'compact2',
             'zns_enabled' => '1',
-            'zns_oa_id' => 'KIDDIECARE-OA-8668',
-            'sms_brandname' => 'KIDDIECARE',
+            'zns_oa_id' => 'KidCare-OA-8668',
+            'sms_brandname' => 'KidCare',
         ];
     }
 
@@ -2489,7 +2489,7 @@ class ClinicService
         if ($fb && !empty($reply)) {
             NotificationModel::create([
                 'title' => 'Phòng khám đã phản hồi đánh giá của bạn',
-                'content' => 'KiddieCare phản hồi: "' . trim($reply) . '"',
+                'content' => 'KidCare phản hồi: "' . trim($reply) . '"',
                 'channel' => 'Website',
                 'phone' => $fb['so_dien_thoai'] ?? CUSTOMER_DEMO_PHONE,
             ]);

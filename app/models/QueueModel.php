@@ -18,9 +18,16 @@ class QueueModel
             'cancelled' => 'Đã hủy',
             default => 'Chờ khám',
         };
+        $rawNum = (string)($r['so_thu_tu'] ?? '');
+        if (preg_match('/(\d+)$/', $rawNum, $m)) {
+            $displayStt = sprintf('%02d', (int)$m[1]);
+        } else {
+            $displayStt = sprintf('%02d', (int)($r['ma_hang_doi_id'] ?? 1));
+        }
         return [
             'id' => (int)$r['ma_hang_doi_id'],
             'stt' => (int)$r['ma_hang_doi_id'],
+            'display_stt' => $displayStt,
             'number' => $r['so_thu_tu'],
             'date' => $r['ngay_hang_doi'],
             'patient_id' => (int)$r['ma_benh_nhi_id'],
@@ -55,6 +62,28 @@ class QueueModel
              ORDER BY h.muc_do_uu_tien DESC, h.ma_hang_doi_id ASC"
         );
         $list = array_map([self::class, 'formatRow'], $rows);
+        // Tự động tính lại thời gian dự kiến (estimated_time) theo từng buồng/bác sĩ:
+        // nếu ca trước hoàn tất sớm, các ca chờ phía sau tự động được đẩy giờ dự kiến lên sớm theo thời gian thực.
+        $slotCursorByRoom = [];
+        $nowTs = time();
+        foreach ($list as &$item) {
+            if ($item['status'] !== 'waiting') {
+                $item['estimated_time'] = $item['time'];
+                continue;
+            }
+            $rk = $item['room'] ?: $item['doctor'];
+            if (!isset($slotCursorByRoom[$rk])) {
+                $checkinTs = strtotime(date('Y-m-d') . ' ' . ($item['time'] ?: date('H:i')));
+                $baseTs = max($nowTs, $checkinTs ?: $nowTs);
+                $slotCursorByRoom[$rk] = $baseTs;
+            } else {
+                $slotCursorByRoom[$rk] += 600; // +10 phút mỗi ca chờ
+            }
+            $item['estimated_time'] = date('H:i', $slotCursorByRoom[$rk]);
+            $diffMin = max(0, (int)round(($slotCursorByRoom[$rk] - $nowTs) / 60));
+            $item['wait_time'] = $diffMin <= 2 ? 'Sắp tới lượt' : ('~' . $diffMin . ' phút');
+        }
+        unset($item);
         if (isset($filters['status'])) {
             $list = array_values(array_filter($list, fn($r) => $r['status'] === $filters['status']));
         }

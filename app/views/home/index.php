@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
     <?php include VIEW_PATH . '/partials/kiddiecare_head.php'; ?>
-    <title><?= htmlspecialchars($pageTitle ?? 'KiddieCare — Phòng Khám Chuyên Khoa Nhi Thông Minh') ?></title>
+    <title><?= htmlspecialchars($pageTitle ?? 'KidCare — Phòng Khám Chuyên Khoa Nhi Thông Minh') ?></title>
 </head>
 <body class="bg-dominant-bg text-slate-900 min-h-screen flex flex-col">
     <?php include VIEW_PATH . '/partials/customer_navbar.php'; ?>
@@ -10,13 +10,13 @@
     <main class="flex-1">
         <!-- Hero Section -->
         <section class="relative overflow-hidden bg-gradient-to-br from-dominant-bg via-white to-secondary-light border-b border-dominant-border">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-20 grid lg:grid-cols-12 gap-10 items-center">
-                <div class="lg:col-span-7 space-y-6">
-                    <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-accent-light text-accent font-bold text-xs border border-orange-200">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
+                <div class="max-w-4xl space-y-6">
+                    <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-accent-light text-accent-teal font-bold text-xs border border-dominant-border">
                         <i data-lucide="sparkles" class="w-4 h-4"></i>
                         <span>Phòng Khám Nhi Khoa Thông Minh 4.0 · Chuẩn Y Khoa</span>
                     </div>
-                    <h1 class="font-display font-extrabold text-3xl sm:text-5xl text-secondary leading-[1.15] tracking-tight">
+                    <h1 class="font-display font-extrabold text-3xl sm:text-5xl text-secondary leading-[1.35] tracking-tight">
                         Chăm Sóc Trọn Vẹn <span class="text-accent">Sức Khỏe Bé Yêu</span> Với Công Nghệ Y Tế Hiện Đại
                     </h1>
                     <p class="text-slate-600 text-base sm:text-lg leading-relaxed max-w-2xl">
@@ -24,7 +24,7 @@
                     </p>
 
                     <div class="flex flex-wrap gap-3">
-                        <a href="#booking" class="px-6 py-3.5 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm shadow-xl shadow-orange-500/25 transition flex items-center gap-2">
+                        <a href="#booking" class="px-6 py-3.5 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm shadow-xl shadow-emerald-500/25 transition flex items-center gap-2">
                             <i data-lucide="calendar-plus" class="w-4 h-4"></i> Đặt lịch khám ngay
                         </a>
                         <a href="index.php?page=auth&action=login" class="px-6 py-3.5 rounded-2xl bg-white hover:bg-secondary-light text-secondary font-bold text-sm border border-dominant-border shadow-sm transition flex items-center gap-2">
@@ -32,7 +32,7 @@
                         </a>
                     </div>
 
-                    <div class="grid grid-cols-3 gap-4 pt-4 max-w-lg">
+                    <div class="grid grid-cols-3 gap-4 pt-4 max-w-xl">
                         <div class="bg-white/90 rounded-2xl p-3.5 border border-dominant-border shadow-sm">
                             <div class="font-display font-extrabold text-xl text-secondary"><?= (int)($stats['total_doctors'] ?? 4) ?>+ BS</div>
                             <div class="text-xs text-slate-500 mt-0.5">Chuyên khoa đầu ngành</div>
@@ -47,61 +47,6 @@
                         </div>
                     </div>
                 </div>
-
-                <!-- Interactive Pediatric Clinical Showcase Card -->
-                <div class="lg:col-span-5">
-                    <div class="bg-white rounded-3xl p-6 border border-dominant-border shadow-xl shadow-secondary/10 space-y-5">
-                        <div class="flex items-center justify-between border-b border-dominant-border pb-4">
-                            <div class="flex items-center gap-3">
-                                <div class="w-11 h-11 rounded-2xl bg-secondary text-white flex items-center justify-center font-bold">
-                                    <i data-lucide="activity" class="w-5 h-5"></i>
-                                </div>
-                                <div>
-                                    <div class="font-display font-bold text-slate-900">Hồ Sơ Y Bạ &amp; Smart Dosing</div>
-                                    <div class="text-xs text-slate-500">Theo dõi tăng trưởng &amp; an toàn thuốc</div>
-                                </div>
-                            </div>
-                            <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-200">Hoạt động 24/7</span>
-                        </div>
-
-                        <div class="grid grid-cols-2 gap-3 text-xs">
-                            <div class="p-3.5 rounded-2xl bg-dominant-bg border border-dominant-border">
-                                <div class="text-slate-500">Phòng chờ hôm nay</div>
-                                <div class="font-display font-extrabold text-2xl text-secondary mt-1"><?= (int)($stats['waiting_queue'] ?? 0) ?> bé</div>
-                                <div class="text-emerald-600 font-medium mt-1">Ưu tiên Sốt cao &amp; Hẹn trước</div>
-                            </div>
-                            <div class="p-3.5 rounded-2xl bg-accent-light/50 border border-orange-200">
-                                <div class="text-slate-500">Đã khám hoàn tất</div>
-                                <div class="font-display font-extrabold text-2xl text-accent mt-1"><?= (int)($stats['completed_today'] ?? 0) ?> ca</div>
-                                <div class="text-orange-700 font-medium mt-1">Liên thông VietQR &amp; Dược</div>
-                            </div>
-                        </div>
-
-                        <div class="p-4 rounded-2xl bg-secondary-light/60 border border-secondary/15 space-y-2.5">
-                            <div class="flex items-center justify-between text-xs font-bold text-secondary">
-                                <span>QUY TRÌNH 4 BƯỚC KHÔNG CHỜ ĐỢI</span>
-                                <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i>
-                            </div>
-                            <div class="grid grid-cols-2 gap-2 text-xs text-slate-700">
-                                <div class="flex items-center gap-1.5"><span class="w-5 h-5 rounded-full bg-secondary text-white text-[10px] font-bold flex items-center justify-center">1</span> Đặt lịch bằng SĐT</div>
-                                <div class="flex items-center gap-1.5"><span class="w-5 h-5 rounded-full bg-secondary text-white text-[10px] font-bold flex items-center justify-center">2</span> Cân đo nhận STT</div>
-                                <div class="flex items-center gap-1.5"><span class="w-5 h-5 rounded-full bg-secondary text-white text-[10px] font-bold flex items-center justify-center">3</span> Khám BS + CLS PK202</div>
-                                <div class="flex items-center gap-1.5"><span class="w-5 h-5 rounded-full bg-accent text-white text-[10px] font-bold flex items-center justify-center">4</span> VietQR &amp; Dược FEFO</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Partner & Insurance Strip -->
-        <section id="about" class="bg-white border-b border-dominant-border py-5">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-4 text-xs sm:text-sm font-semibold text-slate-500">
-                <div class="flex items-center gap-2 text-secondary"><i data-lucide="shield-plus" class="w-4 h-4"></i> Đối tác Bảo lãnh &amp; Thanh toán Y tế:</div>
-                <span class="px-3.5 py-1.5 rounded-xl bg-dominant-bg border border-dominant-border text-slate-700">Bảo Việt Care</span>
-                <span class="px-3.5 py-1.5 rounded-xl bg-dominant-bg border border-dominant-border text-slate-700">PVI Insurance</span>
-                <span class="px-3.5 py-1.5 rounded-xl bg-dominant-bg border border-dominant-border text-slate-700">Vắc-xin Tiêu chuẩn WHO</span>
-                <span class="px-3.5 py-1.5 rounded-xl bg-dominant-bg border border-dominant-border text-slate-700">VietQR MB Bank 0đ phí</span>
             </div>
         </section>
 
@@ -193,7 +138,7 @@
         <section id="reviews" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
             <div class="mb-8">
                 <span class="text-xs font-bold uppercase tracking-wider text-accent">Phản hồi thực tế đã kiểm duyệt</span>
-                <h2 class="font-display font-extrabold text-2xl text-secondary mt-1">Phụ Huynh Nói Gì Về KiddieCare?</h2>
+                <h2 class="font-display font-extrabold text-2xl text-secondary mt-1">Phụ Huynh Nói Gì Về KidCare?</h2>
             </div>
             <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
                 <?php if (empty($reviews)): ?>
@@ -211,7 +156,7 @@
                         </div>
                         <?php if (!empty($rv['reply'])): ?>
                             <div class="p-3 rounded-2xl bg-secondary-light/60 text-xs text-secondary font-medium">
-                                <strong>KiddieCare phản hồi:</strong> <?= htmlspecialchars($rv['reply']) ?>
+                                <strong>KidCare phản hồi:</strong> <?= htmlspecialchars($rv['reply']) ?>
                             </div>
                         <?php endif; ?>
                     </div>

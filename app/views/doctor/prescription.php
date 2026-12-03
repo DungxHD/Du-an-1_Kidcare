@@ -15,7 +15,9 @@ $draftMeds = array_values((array)($draft['medications'] ?? []));
             <span class="text-slate-300">→</span>
             <span class="px-4 py-2 rounded-xl bg-secondary text-white font-bold shadow-sm">3. Kê đơn Smart Dosing &amp; Hoàn tất</span>
         </div>
-        <div class="text-xs font-bold text-secondary">
+        <div class="flex flex-wrap items-center gap-2 text-xs font-bold text-secondary">
+            <a href="index.php?page=doctor&action=examinationRecord&patient_id=<?= $pid ?>" class="px-3 py-1.5 rounded-xl border border-dominant-border bg-white text-slate-600 hover:text-secondary">← Quay lại Bước 2</a>
+            <a href="index.php?page=doctor&action=dashboard" class="px-3 py-1.5 rounded-xl border border-dominant-border bg-white text-slate-600 hover:text-secondary">Danh sách ca</a>
             <?php $pDisplay = preg_match('/^Bé\s+/iu', (string)$patient['patient_name']) ? $patient['patient_name'] : ('Bé ' . $patient['patient_name']); ?>
             <?= htmlspecialchars($pDisplay) ?> · <strong><?= $weightKg ?> kg</strong>
             <?php if ($hasPenicillinAllergy): ?>

@@ -18,7 +18,9 @@ $docDefaultRoom = trim((string)($patient['room'] ?? 'PK101')) ?: 'PK101';
             <span class="text-slate-300">→</span>
             <a href="index.php?page=doctor&action=prescription&patient_id=<?= $pid ?>" class="px-4 py-2 rounded-xl bg-dominant-bg text-slate-600 font-semibold hover:bg-secondary-light">3. Kê đơn Smart Dosing</a>
         </div>
-        <div class="flex flex-wrap gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="index.php?page=doctor&action=patientInfo&patient_id=<?= $pid ?>" class="px-3.5 py-2 rounded-xl border border-dominant-border bg-white text-slate-600 hover:text-secondary text-xs font-bold">← Quay lại Bước 1</a>
+            <a href="index.php?page=doctor&action=dashboard" class="px-3.5 py-2 rounded-xl border border-dominant-border bg-white text-slate-600 hover:text-secondary text-xs font-bold">Danh sách ca</a>
             <a href="index.php?page=doctor&action=clsQueue" class="px-3.5 py-2 rounded-xl border border-teal-200 bg-teal-50/70 text-accent-teal text-xs font-bold hover:bg-teal-100 flex items-center gap-1.5">
                 <i data-lucide="microscope" class="w-4 h-4"></i> Hàng đợi Phòng CLS (<?= count(ClinicService::getExternalClsQueue()) ?>)
             </a>

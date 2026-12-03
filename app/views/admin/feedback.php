@@ -27,7 +27,7 @@
                             <option value="pending" <?= $fb['status'] === 'pending' ? 'selected' : '' ?>>Chờ duyệt</option>
                             <option value="hidden" <?= $fb['status'] === 'hidden' ? 'selected' : '' ?>>Ẩn đánh giá</option>
                         </select>
-                        <input type="text" name="reply" value="<?= htmlspecialchars($fb['reply']) ?>" placeholder="Nhập phản hồi chính thức của KiddieCare..." class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl border border-dominant-border">
+                        <input type="text" name="reply" value="<?= htmlspecialchars($fb['reply']) ?>" placeholder="Nhập phản hồi chính thức của KidCare..." class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl border border-dominant-border">
                         <button type="submit" class="px-4 py-2 rounded-xl bg-secondary text-white font-bold">Lưu &amp; Phản hồi</button>
                     </form>
                 </div>

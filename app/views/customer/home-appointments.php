@@ -2,12 +2,17 @@
 <html lang="vi">
 <head>
     <?php include VIEW_PATH . '/partials/kiddiecare_head.php'; ?>
-    <title>Lịch Hẹn Của Tôi — KiddieCare</title>
+    <title>Lịch Hẹn Của Tôi — KidCare</title>
 </head>
 <body class="bg-dominant-bg text-slate-900 min-h-screen flex flex-col">
     <?php include VIEW_PATH . '/partials/customer_navbar.php'; ?>
 
     <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        <div>
+            <a href="index.php?page=customer&action=account&tab=appointments" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-dominant-border hover:border-secondary text-secondary text-xs font-bold shadow-sm transition">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i> Quay lại Hồ sơ
+            </a>
+        </div>
         <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
                 <h1 class="font-display font-extrabold text-2xl text-secondary">Lịch Hẹn Khám Bệnh Của Bé</h1>

@@ -36,7 +36,7 @@ class DoctorModel
             'email' => $r['email_lien_he'] ?? '',
             'work_days' => $r['lich_kham_tuan'] ?: 'Thứ 2 - Thứ 7 (08:00 - 17:30)',
             'price' => (float)($r['gia_kham_niem_yet'] ?? 200000),
-            'bio' => $r['mo_ta_chuyen_khoa'] ?: ('Bác sĩ chuyên khoa ' . $r['ten_chuyen_khoa'] . ' tại KiddieCare.'),
+            'bio' => $r['mo_ta_chuyen_khoa'] ?: ('Bác sĩ chuyên khoa ' . $r['ten_chuyen_khoa'] . ' tại KidCare.'),
         ];
     }
 

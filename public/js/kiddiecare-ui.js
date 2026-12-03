@@ -1,5 +1,5 @@
 /**
- * KiddieCare UI Core Helpers (Toast, Modal Manager, Fetch API, Lucide refresh)
+ * KidCare UI Core Helpers (Toast, Modal Manager, Fetch API, Lucide refresh)
  */
 (function (global) {
     'use strict';

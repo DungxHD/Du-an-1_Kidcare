@@ -484,13 +484,13 @@ INSERT INTO `chuyen_khoa` (`ma_chuyen_khoa_id`, `ten_chuyen_khoa`, `mo_ta_chuyen
 (4, 'Cận Lâm Sàng & Thủ Thuật', 'Test nhanh Cúm A/B, RSV, khí dung và hút đờm mũi trẻ em');
 
 INSERT INTO `nguoi_dung` (`ma_nguoi_dung_id`, `ten_dang_nhap`, `so_dien_thoai`, `mat_khau_ma_hoa`, `ho_va_ten`, `email_lien_he`, `dia_chi`, `gioi_tinh`, `ma_vai_tro_id`, `chuc_danh_hien_thi`, `phong_mac_dinh`, `quyen_han_json`, `trang_thai_hoat_dong`) VALUES
-(1, 'admin', '0909999000', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'Trần Hoàng Phúc (Admin)', 'admin@kiddiecare.vn', '86 Hoa Lan, Q. Phú Nhuận, TP.HCM', 'NAM', 1, 'Quản trị viên Hệ thống', 'Ban Điều Hành', '{"adm_dashboard":true,"adm_staff":true,"adm_doctors":true,"adm_shifts":true,"adm_pharmacy":true,"adm_services":true,"adm_supplies":true,"adm_customers":true,"adm_settings":true,"adm_feedback":true,"doc_queue":true,"doc_patient_info":true,"doc_exam":true,"doc_prescribe":true,"stf_dashboard":true,"stf_reception":true,"stf_queue":true,"stf_scheduling":true,"stf_appointments":true,"stf_cashier":true,"stf_dispense":true,"cus_booking":true,"cus_records":true,"cus_payments":true,"cus_ai":true}', 1),
-(2, 'maihuong', '0909111222', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'PGS.TS.BS Nguyễn Thị Thanh Hà', 'thanhha.bs@kiddiecare.vn', 'TP.HCM', 'NU', 2, 'Giám đốc Chuyên môn - Nhi Tổng Quát', 'PK101', '{"doc_queue":true,"doc_patient_info":true,"doc_exam":true,"doc_prescribe":true}', 1),
-(3, 'quocbao', '0909555666', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'ThS.BS Trần Quốc Bảo', 'quocbao.bs@kiddiecare.vn', 'TP.HCM', 'NAM', 2, 'Bác sĩ Hô hấp & Dinh dưỡng', 'PK102', '{"doc_queue":true,"doc_patient_info":true,"doc_exam":true,"doc_prescribe":true}', 1),
-(4, 'maianh', '0909333444', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'BS.CKII Phạm Minh Thư', 'minhthu.bs@kiddiecare.vn', 'TP.HCM', 'NU', 2, 'Bác sĩ Tai Mũi Họng & CLS', 'PK202', '{"doc_queue":true,"doc_patient_info":true,"doc_exam":true,"doc_prescribe":true}', 1),
-(5, 'thutrang', '0909444555', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'ThS.BS Lê Thu Trang', 'thutrang.bs@kiddiecare.vn', 'TP.HCM', 'NU', 2, 'Bác sĩ Dị ứng & Miễn dịch Nhi', 'PK103', '{"doc_queue":true,"doc_patient_info":true,"doc_exam":true,"doc_prescribe":true}', 0),
-(6, 'lannguyen', '0909777888', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'ĐD. Lê Thị Mai Hương', 'maihuong.dd@kiddiecare.vn', 'TP.HCM', 'NU', 3, 'Điều dưỡng Tiếp đón & Thu ngân', 'Quầy Lễ Tân', '{"stf_dashboard":true,"stf_reception":true,"stf_queue":true,"stf_scheduling":true,"stf_appointments":true,"stf_cashier":true}', 1),
-(7, 'hoale', '0909888999', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'DS. Lê Thị Hoa', 'hoale.ds@kiddiecare.vn', 'TP.HCM', 'NU', 4, 'Dược sĩ Quầy thuốc FEFO', 'Quầy Dược', '{"stf_dashboard":true,"stf_dispense":true}', 1),
+(1, 'admin', '0909999000', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'Trần Hoàng Phúc (Admin)', 'admin@KidCare.vn', '86 Hoa Lan, Q. Phú Nhuận, TP.HCM', 'NAM', 1, 'Quản trị viên Hệ thống', 'Ban Điều Hành', '{"adm_dashboard":true,"adm_staff":true,"adm_doctors":true,"adm_shifts":true,"adm_pharmacy":true,"adm_services":true,"adm_supplies":true,"adm_customers":true,"adm_settings":true,"adm_feedback":true,"doc_queue":true,"doc_patient_info":true,"doc_exam":true,"doc_prescribe":true,"stf_dashboard":true,"stf_reception":true,"stf_queue":true,"stf_scheduling":true,"stf_appointments":true,"stf_cashier":true,"stf_dispense":true,"cus_booking":true,"cus_records":true,"cus_payments":true,"cus_ai":true}', 1),
+(2, 'maihuong', '0909111222', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'PGS.TS.BS Nguyễn Thị Thanh Hà', 'thanhha.bs@KidCare.vn', 'TP.HCM', 'NU', 2, 'Giám đốc Chuyên môn - Nhi Tổng Quát', 'PK101', '{"doc_queue":true,"doc_patient_info":true,"doc_exam":true,"doc_prescribe":true}', 1),
+(3, 'quocbao', '0909555666', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'ThS.BS Trần Quốc Bảo', 'quocbao.bs@KidCare.vn', 'TP.HCM', 'NAM', 2, 'Bác sĩ Hô hấp & Dinh dưỡng', 'PK102', '{"doc_queue":true,"doc_patient_info":true,"doc_exam":true,"doc_prescribe":true}', 1),
+(4, 'maianh', '0909333444', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'BS.CKII Phạm Minh Thư', 'minhthu.bs@KidCare.vn', 'TP.HCM', 'NU', 2, 'Bác sĩ Tai Mũi Họng & CLS', 'PK202', '{"doc_queue":true,"doc_patient_info":true,"doc_exam":true,"doc_prescribe":true}', 1),
+(5, 'thutrang', '0909444555', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'ThS.BS Lê Thu Trang', 'thutrang.bs@KidCare.vn', 'TP.HCM', 'NU', 2, 'Bác sĩ Dị ứng & Miễn dịch Nhi', 'PK103', '{"doc_queue":true,"doc_patient_info":true,"doc_exam":true,"doc_prescribe":true}', 0),
+(6, 'lannguyen', '0909777888', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'ĐD. Lê Thị Mai Hương', 'maihuong.dd@KidCare.vn', 'TP.HCM', 'NU', 3, 'Điều dưỡng Tiếp đón & Thu ngân', 'Quầy Lễ Tân', '{"stf_dashboard":true,"stf_reception":true,"stf_queue":true,"stf_scheduling":true,"stf_appointments":true,"stf_cashier":true}', 1),
+(7, 'hoale', '0909888999', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'DS. Lê Thị Hoa', 'hoale.ds@KidCare.vn', 'TP.HCM', 'NU', 4, 'Dược sĩ Quầy thuốc FEFO', 'Quầy Dược', '{"stf_dashboard":true,"stf_dispense":true}', 1),
 (8, 'phuhuynh1', '0987654001', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'Chị Trần Lan Anh', 'lananh.tran@gmail.com', '245 Lê Văn Sỹ, Q.3, TP.HCM', 'NU', 5, 'Phụ huynh', NULL, '{"cus_booking":true,"cus_records":true,"cus_payments":true,"cus_ai":true}', 1),
 (9, 'phuhuynh2', '0912345678', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'Anh Lê Hoàng Tuấn', 'hoangtuan.le@gmail.com', '18 Phan Xích Long, Phú Nhuận, TP.HCM', 'NAM', 5, 'Phụ huynh', NULL, '{"cus_booking":true,"cus_records":true,"cus_payments":true,"cus_ai":true}', 1),
 (10, 'phuhuynh3', '0988777666', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'Chị Phạm Thu Thảo', 'thuthao.pham@gmail.com', '52 Nguyễn Văn Trỗi, Phú Nhuận, TP.HCM', 'NU', 5, 'Phụ huynh', NULL, '{"cus_booking":true,"cus_records":true,"cus_payments":true,"cus_ai":true}', 1);
@@ -519,10 +519,10 @@ INSERT INTO `ho_so_benh_nhi` (`ma_benh_nhi_id`, `ma_dinh_danh_y_te_pid`, `ma_phu
 (4, 'PID-2026-004', 10, 'Chị Phạm Thu Thảo', '0988777666', 'Bé Phạm Gia Huy', '2026-02-10', 'NAM', 9.10, 72.0, 'B+', 'Không ghi nhận', 'Không có', 1, '2026-11-29');
 
 INSERT INTO `so_tiem_chung` (`ma_benh_nhi_id`, `ten_vac_xin`, `mui_thu`, `ngay_tiem`, `noi_tiem`, `trang_thai`) VALUES
-(1, '6 trong 1 (Hexaxim)', 'Mũi 3', '2026-03-15', 'Phòng khám KiddieCare', 'DA_TIEM'),
-(1, 'Phế cầu Synflorix', 'Mũi 2', '2026-06-20', 'Phòng khám KiddieCare', 'DA_TIEM'),
-(1, 'Cúm mùa tứ giá Vaxigrip', 'Mũi nhắc 2026', '2026-12-10', 'Phòng khám KiddieCare', 'SAP_DEN_HAN'),
-(2, 'Sởi - Quai bị - Rubella (MMR)', 'Mũi 2', '2026-08-25', 'Phòng khám KiddieCare', 'DA_TIEM');
+(1, '6 trong 1 (Hexaxim)', 'Mũi 3', '2026-03-15', 'Phòng khám KidCare', 'DA_TIEM'),
+(1, 'Phế cầu Synflorix', 'Mũi 2', '2026-06-20', 'Phòng khám KidCare', 'DA_TIEM'),
+(1, 'Cúm mùa tứ giá Vaxigrip', 'Mũi nhắc 2026', '2026-12-10', 'Phòng khám KidCare', 'SAP_DEN_HAN'),
+(2, 'Sởi - Quai bị - Rubella (MMR)', 'Mũi 2', '2026-08-25', 'Phòng khám KidCare', 'DA_TIEM');
 
 INSERT INTO `danh_muc_dich_vu` (`ma_dich_vu_id`, `ma_ky_hieu_dich_vu`, `ten_dich_vu_ky_thuat`, `nhom_dich_vu`, `buong_mac_dinh`, `don_gia_niem_yet`, `trang_thai_ap_dung`) VALUES
 (1, 'DV_KHAMNHI', 'Khám Chuyên khoa Nhi Tiêu chuẩn', 'Khám lâm sàng', 'Tại chỗ', 200000.00, 1),
@@ -614,7 +614,7 @@ INSERT INTO `hang_doi_kham_benh` (`so_thu_tu`, `ma_benh_nhi_id`, `ma_phieu_hen_i
 ('STT-02', 3, 2, NULL, 3, 3, 'Đặt lịch quầy', '09:30:00', 0, NULL, 0, 'waiting', CURRENT_DATE);
 
 INSERT INTO `danh_gia_va_phan_hoi` (`ma_benh_an_id`, `ma_phu_huynh_nguoi_dung_id`, `ma_bac_si_id`, `loai_phan_hoi`, `so_sao_danh_gia`, `tieu_chi_json`, `noi_dung_nhan_xet`, `phan_hoi_quan_tri`, `trang_thai_kiem_duyet`) VALUES
-(3, 8, 1, 'DANH_GIA_SAO_CONG_KHAI', 5, '{"bac_si":5,"tiep_don":5,"cho_kham":5,"co_so":5}', 'Bác sĩ Hà khám rất nhẹ nhàng, giải thích rõ nguyên nhân bé sốt siêu vi nên không cần dùng kháng sinh.', 'KiddieCare chân thành cảm ơn gia đình đã tin tưởng!', 'DA_DUYET'),
+(3, 8, 1, 'DANH_GIA_SAO_CONG_KHAI', 5, '{"bac_si":5,"tiep_don":5,"cho_kham":5,"co_so":5}', 'Bác sĩ Hà khám rất nhẹ nhàng, giải thích rõ nguyên nhân bé sốt siêu vi nên không cần dùng kháng sinh.', 'KidCare chân thành cảm ơn gia đình đã tin tưởng!', 'DA_DUYET'),
 (2, 10, 2, 'DANH_GIA_SAO_CONG_KHAI', 5, '{"bac_si":5,"tiep_don":4,"cho_kham":5,"co_so":5}', 'Đặt lịch trước nên tới quầy cân đo xong là vào khám ngay.', NULL, 'CHO_DUYET');
 
 INSERT INTO `thong_bao` (`so_dien_thoai_nhan`, `vai_tro_nhan`, `tieu_de`, `noi_dung`, `kenh_gui`, `da_doc`) VALUES
@@ -623,10 +623,10 @@ INSERT INTO `thong_bao` (`so_dien_thoai_nhan`, `vai_tro_nhan`, `tieu_de`, `noi_d
 (NULL, 'ADMIN', 'Cảnh báo lô thuốc cận date FEFO', 'Hapacol 150mg (LO-HP-2026A) sắp hết hạn ngày 28/12/2026.', 'Kho Dược FEFO', 0);
 
 INSERT INTO `cau_hinh_he_thong` (`khoa_cau_hinh`, `gia_tri`) VALUES
-('clinic_name', 'Phòng Khám Chuyên Khoa Nhi KiddieCare'),
+('clinic_name', 'Phòng Khám Chuyên Khoa Nhi KidCare'),
 ('license_no', '08686/HCM-GPHĐ'),
 ('phone', '1900 8668'),
-('email', 'cskh@kiddiecare.vn'),
+('email', 'cskh@KidCare.vn'),
 ('address', 'Số 86 Hoa Lan, Phường 2, Quận Phú Nhuận, TP. Hồ Chí Minh'),
 ('exam_fee', '200000'),
 ('morning_hours', '07:30 - 11:30'),
@@ -638,10 +638,10 @@ INSERT INTO `cau_hinh_he_thong` (`khoa_cau_hinh`, `gia_tri`) VALUES
 ('vietqr_enabled', '1'),
 ('vietqr_bank', 'MB Bank (MB)'),
 ('vietqr_account', '888866669999'),
-('vietqr_owner', 'PHONG KHAM CHUYEN KHOA NHI KIDDIECARE'),
+('vietqr_owner', 'PHONG KHAM CHUYEN KHOA NHI KidCare'),
 ('vietqr_template', 'compact2'),
 ('zns_enabled', '1'),
-('zns_oa_id', 'KIDDIECARE-OA-8668'),
-('sms_brandname', 'KIDDIECARE');
+('zns_oa_id', 'KidCare-OA-8668'),
+('sms_brandname', 'KidCare');
 
 SET FOREIGN_KEY_CHECKS = 1;

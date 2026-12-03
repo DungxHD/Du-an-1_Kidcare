@@ -7,7 +7,33 @@ foreach ($report['daily_chart'] ?? [] as $b) {
 }
 $ac = $report['action_counts'] ?? [];
 ?>
+<?php
+$pStats = $extras['period_stats'] ?? [];
+$recentPaid = $extras['recent_paid_invoices'] ?? [];
+$todayQueues = $extras['today_queues'] ?? [];
+$reexams = $extras['reexams'] ?? [];
+$medAlerts = $extras['med_alerts'] ?? [];
+$lowSupplies = $extras['low_supplies'] ?? [];
+$topServices = $extras['top_services'] ?? [];
+$workingDoctors = $extras['working_doctors'] ?? [];
+?>
 <div class="space-y-6">
+    <!-- Doanh thu & Bệnh nhân theo Ngày / Tuần / Tháng / Năm -->
+    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <?php foreach (['day', 'week', 'month', 'year'] as $pk):
+            $ps = $pStats[$pk] ?? ['label' => '', 'revenue' => 0, 'patients' => 0];
+        ?>
+            <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm">
+                <div class="flex items-center justify-between text-xs font-bold text-slate-500">
+                    <span>Doanh thu <?= htmlspecialchars($ps['label']) ?></span>
+                    <span class="px-2 py-0.5 rounded-full bg-secondary-light text-secondary"><?= (int)$ps['patients'] ?> BN</span>
+                </div>
+                <div class="font-display font-extrabold text-xl xl:text-2xl text-secondary mt-2 tabular-nums"><?= formatMoney($ps['revenue']) ?></div>
+                <div class="text-[11px] text-slate-500 mt-1">Số bệnh nhân khám: <strong class="text-slate-800"><?= (int)$ps['patients'] ?> ca</strong></div>
+            </div>
+        <?php endforeach; ?>
+    </div>
+
     <!-- Period Filters & CSV Export -->
     <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div class="flex flex-wrap items-center gap-2">
@@ -151,6 +177,147 @@ $ac = $report['action_counts'] ?? [];
                         <span class="px-2 py-0.5 rounded-full bg-white border border-dominant-border font-bold text-secondary shrink-0"><?= count($dr['medications'] ?? []) ?> thuốc</span>
                     </div>
                 <?php endforeach; ?>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bác sĩ đi làm hôm nay & Top 5 dịch vụ dùng nhiều nhất -->
+    <div class="grid lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+                <h2 class="font-display font-bold text-base text-secondary">Bác Sĩ Đi Làm Hôm Nay &amp; Số Bệnh Nhân</h2>
+                <a href="index.php?page=admin&action=staff&tab=shifts" class="text-xs font-bold text-secondary hover:underline">Ma trận ca trực →</a>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                    <thead class="bg-dominant-bg text-slate-500 uppercase font-bold">
+                        <tr><th class="px-3 py-2.5">Bác sĩ / Buồng</th><th class="px-3 py-2.5">Trạng thái</th><th class="px-3 py-2.5 text-right">Đã khám / Tổng</th></tr>
+                    </thead>
+                    <tbody class="divide-y divide-dominant-border">
+                        <?php if (empty($workingDoctors)): ?>
+                            <tr><td colspan="3" class="px-3 py-4 text-center text-slate-400">Chưa có bác sĩ trực hôm nay.</td></tr>
+                        <?php else: foreach ($workingDoctors as $wd): ?>
+                            <tr>
+                                <td class="px-3 py-2.5 font-bold text-slate-900"><?= htmlspecialchars($wd['name']) ?> <span class="text-secondary font-semibold">(<?= htmlspecialchars($wd['room']) ?>)</span></td>
+                                <td class="px-3 py-2.5"><span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold"><?= ($wd['status'] ?? '') === 'busy' ? 'Đang khám' : 'Sẵn sàng' ?></span></td>
+                                <td class="px-3 py-2.5 text-right font-bold text-secondary"><?= (int)$wd['done_today'] ?> / <?= (int)$wd['total_today'] ?> BN</td>
+                            </tr>
+                        <?php endforeach; endif; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+                <h2 class="font-display font-bold text-base text-secondary">Top 5 Dịch Vụ Được Sử Dụng Nhiều Nhất</h2>
+                <a href="index.php?page=admin&action=services" class="text-xs font-bold text-secondary hover:underline">Quản lý dịch vụ →</a>
+            </div>
+            <div class="space-y-2.5">
+                <?php if (empty($topServices)): ?>
+                    <div class="text-xs text-slate-400 py-4 text-center">Chưa có dữ liệu chỉ định dịch vụ.</div>
+                <?php else: foreach ($topServices as $idx => $ts): ?>
+                    <div class="p-3 rounded-2xl bg-dominant-bg/60 border border-dominant-border flex items-center justify-between text-xs">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-6 h-6 rounded-lg bg-secondary text-white font-bold flex items-center justify-center"><?= $idx + 1 ?></span>
+                            <div>
+                                <div class="font-bold text-slate-900"><?= htmlspecialchars($ts['name']) ?></div>
+                                <div class="text-slate-500"><?= htmlspecialchars($ts['category']) ?></div>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <div class="font-bold text-secondary"><?= (int)$ts['use_count'] ?> lượt</div>
+                            <div class="text-slate-500"><?= formatMoney($ts['total_rev']) ?></div>
+                        </div>
+                    </div>
+                <?php endforeach; endif; ?>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hóa đơn mới thanh toán, Lịch khám hôm nay, Lịch tái khám & Cảnh báo thuốc/vật tư -->
+    <div class="grid lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-3">
+            <h2 class="font-display font-bold text-base text-secondary">Hóa Đơn Mới Thanh Toán</h2>
+            <div class="space-y-2 max-h-60 overflow-y-auto">
+                <?php if (empty($recentPaid)): ?>
+                    <div class="text-xs text-slate-400 py-4 text-center">Chưa có hóa đơn thanh toán.</div>
+                <?php else: foreach ($recentPaid as $inv): ?>
+                    <div class="p-3 rounded-2xl bg-dominant-bg/60 border border-dominant-border flex items-center justify-between text-xs">
+                        <div>
+                            <div class="font-bold text-slate-900"><?= htmlspecialchars($inv['id']) ?> — <?= htmlspecialchars($inv['patient']) ?></div>
+                            <div class="text-slate-500"><?= htmlspecialchars($inv['date'] ?? '') ?> · <?= htmlspecialchars(strtoupper($inv['payment_method'] ?? 'VietQR')) ?></div>
+                        </div>
+                        <span class="font-bold text-emerald-700 tabular-nums"><?= formatMoney($inv['total'] ?? 0) ?></span>
+                    </div>
+                <?php endforeach; endif; ?>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+                <h2 class="font-display font-bold text-base text-secondary">Cảnh Báo Thuốc &amp; Vật Tư Sắp Hết Hạn / Tồn Thấp</h2>
+                <a href="index.php?page=admin&action=pharmacy" class="text-xs font-bold text-accent hover:underline">Kho thuốc →</a>
+            </div>
+            <div class="space-y-2 max-h-60 overflow-y-auto">
+                <?php if (empty($medAlerts) && empty($lowSupplies)): ?>
+                    <div class="text-xs text-emerald-700 bg-emerald-50 p-3 rounded-2xl">Kho thuốc và vật tư đang ở mức an toàn.</div>
+                <?php else: ?>
+                    <?php foreach (array_slice($medAlerts, 0, 5) as $ma): ?>
+                        <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs flex justify-between items-center">
+                            <span class="font-bold text-amber-900">💊 <?= htmlspecialchars($ma['name'] ?? $ma['title'] ?? 'Thuốc cảnh báo') ?></span>
+                            <span class="text-amber-700 font-semibold"><?= htmlspecialchars($ma['message'] ?? $ma['detail'] ?? 'Sắp hết hạn / Tồn thấp') ?></span>
+                        </div>
+                    <?php endforeach; ?>
+                    <?php foreach ($lowSupplies as $ls): ?>
+                        <div class="p-3 rounded-2xl bg-orange-50 border border-orange-200 text-xs flex justify-between items-center">
+                            <span class="font-bold text-orange-900">📦 <?= htmlspecialchars($ls['name']) ?></span>
+                            <span class="text-orange-700 font-semibold">Còn <?= (int)$ls['stock'] ?> <?= htmlspecialchars($ls['unit']) ?></span>
+                        </div>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+                <h2 class="font-display font-bold text-base text-secondary">Lịch Khám Hôm Nay</h2>
+                <a href="index.php?page=admin&action=schedules&tab=exam" class="text-xs font-bold text-secondary hover:underline">Quản lý lịch khám →</a>
+            </div>
+            <div class="space-y-2 max-h-60 overflow-y-auto">
+                <?php if (empty($todayQueues)): ?>
+                    <div class="text-xs text-slate-400 py-4 text-center">Chưa có lịch khám hôm nay.</div>
+                <?php else: foreach ($todayQueues as $tq): ?>
+                    <div class="p-3 rounded-2xl bg-dominant-bg/60 border border-dominant-border flex items-center justify-between text-xs">
+                        <div>
+                            <div class="font-bold text-slate-900"><?= htmlspecialchars($tq['number']) ?> — <?= htmlspecialchars($tq['patient_name']) ?></div>
+                            <div class="text-slate-500"><?= htmlspecialchars($tq['doctor']) ?> (<?= htmlspecialchars($tq['room']) ?>) · <?= htmlspecialchars($tq['time'] ?? '') ?></div>
+                        </div>
+                        <span class="px-2.5 py-0.5 rounded-full bg-white border border-dominant-border font-bold text-secondary"><?= htmlspecialchars($tq['status_text']) ?></span>
+                    </div>
+                <?php endforeach; endif; ?>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+                <h2 class="font-display font-bold text-base text-secondary">Lịch Tái Khám Sắp Tới</h2>
+                <a href="index.php?page=admin&action=schedules&tab=reexam" class="text-xs font-bold text-secondary hover:underline">Danh sách tái khám →</a>
+            </div>
+            <div class="space-y-2 max-h-60 overflow-y-auto">
+                <?php if (empty($reexams)): ?>
+                    <div class="text-xs text-slate-400 py-4 text-center">Chưa có lịch tái khám nào.</div>
+                <?php else: foreach ($reexams as $rx): ?>
+                    <div class="p-3 rounded-2xl bg-dominant-bg/60 border border-dominant-border flex items-center justify-between text-xs">
+                        <div>
+                            <div class="font-bold text-slate-900"><?= htmlspecialchars($rx['child_name']) ?> <span class="text-slate-400 font-normal">(<?= htmlspecialchars($rx['phone']) ?>)</span></div>
+                            <div class="text-slate-500"><?= htmlspecialchars($rx['doctor_name']) ?> · <?= htmlspecialchars($rx['diagnosis']) ?></div>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-full bg-secondary-light text-secondary font-bold"><?= date('d/m/Y', strtotime($rx['re_date'])) ?></span>
+                    </div>
+                <?php endforeach; endif; ?>
             </div>
         </div>
     </div>

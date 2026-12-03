@@ -88,6 +88,23 @@ class DoctorController
 
         usort($filtered, fn($a, $b) => (!empty($b['priority']) <=> !empty($a['priority'])) ?: strcmp((string)($a['stt'] ?? ''), (string)($b['stt'] ?? '')));
 
+        foreach ($filtered as &$appItem) {
+            $pId = (int)($appItem['patient_id'] ?? 0);
+            $appItem['ordered_services'] = [];
+            if ($pId > 0) {
+                $appItem['ordered_services'] = Database::fetchAll(
+                    "SELECT d.ten_dich_vu_ky_thuat AS name, c.ma_buong_thuc_hien AS room, c.trang_thai_thuc_hien AS status
+                     FROM chi_dinh_dich_vu c
+                     JOIN danh_muc_dich_vu d ON d.ma_dich_vu_id = c.ma_dich_vu_id
+                     JOIN benh_an_dien_tu_emr e ON e.ma_benh_an_id = c.ma_benh_an_id
+                     WHERE e.ma_benh_nhi_id = ? AND c.trang_thai_thuc_hien <> 'DA_HUY'
+                     ORDER BY c.ma_chi_dinh_id DESC LIMIT 6",
+                    [$pId]
+                );
+            }
+        }
+        unset($appItem);
+
         renderDashboard('doctor', 'dashboard', [
             'pageTitle' => 'Danh sách Ca khám hôm nay',
             'appointments' => $filtered,

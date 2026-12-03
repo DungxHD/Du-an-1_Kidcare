@@ -1,5 +1,5 @@
 /**
- * KiddieCare Legacy-Compatible Helpers (App.js)
+ * KidCare Legacy-Compatible Helpers (App.js)
  */
 (function (global) {
     'use strict';

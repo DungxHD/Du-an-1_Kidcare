@@ -14,7 +14,7 @@ $activeTab = ($_GET['tab'] ?? 'login') === 'register' ? 'register' : 'login';
 <html lang="vi">
 <head>
     <?php include VIEW_PATH . '/partials/kiddiecare_head.php'; ?>
-    <title>Đăng nhập &amp; Đăng ký — KiddieCare</title>
+    <title>Đăng nhập &amp; Đăng ký — KidCare</title>
 </head>
 <body class="bg-dominant-bg text-slate-900 min-h-screen flex flex-col">
     <?php include VIEW_PATH . '/partials/customer_navbar.php'; ?>
@@ -55,7 +55,7 @@ $activeTab = ($_GET['tab'] ?? 'login') === 'register' ? 'register' : 'login';
                 <!-- Tab Login -->
                 <form id="auth-form-login" action="index.php?page=auth&action=login" method="POST" class="p-6 sm:p-7 space-y-4 <?= $activeTab === 'login' ? '' : 'hidden' ?>">
                     <div>
-                        <h1 class="font-display font-extrabold text-xl text-secondary">Chào mừng trở lại KiddieCare</h1>
+                        <h1 class="font-display font-extrabold text-xl text-secondary">Chào mừng trở lại KidCare</h1>
                         <p class="text-xs text-slate-500 mt-1">Nhập Username nhân sự (VD: <code class="px-1.5 py-0.5 rounded bg-slate-100">admin</code>, <code class="px-1.5 py-0.5 rounded bg-slate-100">maihuong</code>) hoặc SĐT Phụ huynh (<code class="px-1.5 py-0.5 rounded bg-slate-100">0987654001</code>).</p>
                     </div>
                     <div>

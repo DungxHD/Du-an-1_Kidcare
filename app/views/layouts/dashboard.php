@@ -21,20 +21,22 @@ $portalRoleLabel = match ($role ?? 'staff') {
 $menuGroups = [];
 if ($role === 'admin') {
     $menuGroups = [
-        ['label' => 'Tổng quan & Nhân sự', 'items' => [
-            ['url' => 'index.php?page=admin&action=dashboard', 'key' => 'dashboard', 'perm' => 'adm_dashboard', 'icon' => 'layout-dashboard', 'text' => 'Dashboard Báo cáo'],
-            ['url' => 'index.php?page=admin&action=staff&tab=list', 'key' => 'staff_list', 'perm' => 'adm_staff', 'icon' => 'users', 'text' => 'Nhân sự & Phân quyền'],
-            ['url' => 'index.php?page=admin&action=staff&role=doctor', 'key' => 'staff_doctor', 'perm' => 'adm_doctors', 'icon' => 'stethoscope', 'text' => 'Đội ngũ Bác sĩ'],
-            ['url' => 'index.php?page=admin&action=staff&tab=shifts', 'key' => 'staff_shifts', 'perm' => 'adm_shifts', 'icon' => 'calendar-clock', 'text' => 'Ma trận Ca trực'],
+        ['label' => 'Điều hành & Lịch khám', 'items' => [
+            ['url' => 'index.php?page=admin&action=dashboard', 'key' => 'dashboard', 'perm' => 'adm_dashboard', 'icon' => 'layout-dashboard', 'text' => 'Tổng quan'],
+            ['url' => 'index.php?page=admin&action=schedules', 'key' => 'schedules', 'perm' => 'adm_dashboard', 'icon' => 'calendar-days', 'text' => 'Quản lý Lịch khám'],
         ]],
-        ['label' => 'Kho Dược & Danh mục', 'items' => [
-            ['url' => 'index.php?page=admin&action=pharmacy', 'key' => 'pharmacy', 'perm' => 'adm_pharmacy', 'icon' => 'pill', 'text' => 'Kho Dược FEFO', 'badge' => $medAlertsCount],
-            ['url' => 'index.php?page=admin&action=services', 'key' => 'services', 'perm' => 'adm_services', 'icon' => 'flask-conical', 'text' => 'Dịch vụ & Đơn mẫu'],
-            ['url' => 'index.php?page=admin&action=supplies', 'key' => 'supplies', 'perm' => 'adm_supplies', 'icon' => 'package', 'text' => 'Vật tư Y tế'],
+        ['label' => 'Nhân sự & Bệnh nhi', 'items' => [
+            ['url' => 'index.php?page=admin&action=staff&tab=list', 'key' => 'staff_list', 'perm' => 'adm_staff', 'icon' => 'users', 'text' => 'Quản lý Nhân viên'],
+            ['url' => 'index.php?page=admin&action=customers', 'key' => 'customers', 'perm' => 'adm_customers', 'icon' => 'baby', 'text' => 'Quản lý Bệnh nhi'],
         ]],
-        ['label' => 'Khách hàng & Quản trị', 'items' => [
-            ['url' => 'index.php?page=admin&action=customers', 'key' => 'customers', 'perm' => 'adm_customers', 'icon' => 'baby', 'text' => 'Khách hàng & Bé'],
-            ['url' => 'index.php?page=admin&action=feedback', 'key' => 'feedback', 'perm' => 'adm_feedback', 'icon' => 'message-square-warning', 'text' => 'Phản hồi & Duyệt Hủy', 'badge' => $pendingFeedbackBadge],
+        ['label' => 'Thuốc, Dịch vụ & Vật tư', 'items' => [
+            ['url' => 'index.php?page=admin&action=pharmacy', 'key' => 'pharmacy', 'perm' => 'adm_pharmacy', 'icon' => 'pill', 'text' => 'Quản lý Thuốc', 'badge' => $medAlertsCount],
+            ['url' => 'index.php?page=admin&action=services', 'key' => 'services', 'perm' => 'adm_services', 'icon' => 'flask-conical', 'text' => 'Quản lý Dịch vụ & Vật tư'],
+            ['url' => 'index.php?page=admin&action=supplies', 'key' => 'supplies', 'perm' => 'adm_supplies', 'icon' => 'package', 'text' => 'Kho Vật tư Y tế'],
+        ]],
+        ['label' => 'Hệ thống & Giám sát', 'items' => [
+            ['url' => 'index.php?page=admin&action=rbac', 'key' => 'rbac', 'perm' => 'adm_settings', 'icon' => 'shield-check', 'text' => 'Phân quyền Hệ thống'],
+            ['url' => 'index.php?page=admin&action=feedback', 'key' => 'feedback', 'perm' => 'adm_feedback', 'icon' => 'message-square-warning', 'text' => 'Phản hồi & Duyệt hủy', 'badge' => $pendingFeedbackBadge],
             ['url' => 'index.php?page=admin&action=settings', 'key' => 'settings', 'perm' => 'adm_settings', 'icon' => 'settings', 'text' => 'Cấu hình Hệ thống'],
         ]],
     ];
@@ -53,13 +55,11 @@ if ($role === 'admin') {
     $menuGroups = [
         ['label' => 'Quầy Tiếp Đón & Điều Phối', 'items' => [
             ['url' => 'index.php?page=staff&action=dashboard', 'key' => 'dashboard', 'perm' => 'stf_dashboard', 'icon' => 'layout-dashboard', 'text' => 'Dashboard Quầy'],
-            ['url' => 'index.php?page=staff&action=reception', 'key' => 'reception', 'perm' => 'stf_reception', 'icon' => 'user-plus', 'text' => 'Tiếp nhận & Hồ sơ'],
-            ['url' => 'index.php?page=staff&action=queue', 'key' => 'queue', 'perm' => 'stf_queue', 'icon' => 'list-ordered', 'text' => 'Hàng đợi & Phát số', 'badge' => $pendingQueueCount],
+            ['url' => 'index.php?page=staff&action=reception', 'key' => 'reception', 'perm' => 'stf_reception', 'icon' => 'user-plus', 'text' => 'Tiếp nhận & Hàng đợi', 'badge' => $pendingQueueCount],
             ['url' => 'index.php?page=staff&action=scheduling', 'key' => 'scheduling', 'perm' => 'stf_scheduling', 'icon' => 'door-open', 'text' => 'Phân ca Buồng khám'],
             ['url' => 'index.php?page=staff&action=appointments', 'key' => 'appointments', 'perm' => 'stf_appointments', 'icon' => 'calendar-days', 'text' => 'Quản lý Lịch hẹn'],
         ]],
-        ['label' => 'Thu Ngân & Kho Dược', 'items' => [
-            ['url' => 'index.php?page=staff&action=billing', 'key' => 'billing', 'perm' => 'stf_cashier', 'icon' => 'wallet', 'text' => 'Thu ngân & VietQR', 'badge' => $pendingBillingCount],
+        ['label' => 'Kho Dược', 'items' => [
             ['url' => 'index.php?page=staff&action=dispensing', 'key' => 'dispensing', 'perm' => 'stf_dispense', 'icon' => 'pills', 'text' => 'Quầy Dược FEFO'],
         ]],
     ];
@@ -83,7 +83,7 @@ $innerViewPath = !empty($contentView)
 <html lang="vi">
 <head>
     <?php include VIEW_PATH . '/partials/kiddiecare_head.php'; ?>
-    <title><?= htmlspecialchars($pageTitle ?? 'KiddieCare Dashboard') ?> — KiddieCare</title>
+    <title><?= htmlspecialchars($pageTitle ?? 'KidCare Dashboard') ?> — KidCare</title>
 </head>
 <body class="bg-dominant-bg text-slate-900 min-h-screen flex">
     <!-- Sidebar Backdrop (Mobile) -->
@@ -94,12 +94,12 @@ $innerViewPath = !empty($contentView)
         <!-- Brand Logo -->
         <div class="p-5 border-b border-white/10 flex items-center justify-between">
             <a href="index.php" class="flex items-center gap-3">
-                <div class="w-10 h-10 bg-accent rounded-2xl flex items-center justify-center text-white shadow-lg shadow-orange-500/30">
+                <div class="w-10 h-10 bg-accent rounded-2xl flex items-center justify-center text-white shadow-lg shadow-emerald-500/30">
                     <i data-lucide="heart-pulse" class="w-5 h-5"></i>
                 </div>
                 <div>
-                    <div class="font-display font-extrabold text-lg leading-none">KiddieCare</div>
-                    <div class="text-[11px] text-sky-200 mt-1"><?= htmlspecialchars($portalRoleLabel) ?></div>
+                    <div class="font-display font-extrabold text-lg leading-none">KidCare</div>
+                    <div class="text-[11px] text-teal-100 mt-1"><?= htmlspecialchars($portalRoleLabel) ?></div>
                 </div>
             </a>
             <button type="button" onclick="toggleSidebar()" class="lg:hidden p-1.5 rounded-xl hover:bg-white/10">
@@ -111,7 +111,7 @@ $innerViewPath = !empty($contentView)
         <nav class="flex-1 overflow-y-auto px-3.5 py-4 space-y-5">
             <?php foreach ($menuGroups as $grp): ?>
                 <div>
-                    <div class="px-3 mb-2 text-[10px] font-bold uppercase tracking-wider text-sky-300/80"><?= htmlspecialchars($grp['label']) ?></div>
+                    <div class="px-3 mb-2 text-[10px] font-bold uppercase tracking-wider text-teal-200/80"><?= htmlspecialchars($grp['label']) ?></div>
                     <div class="space-y-1">
                         <?php foreach ($grp['items'] as $it):
                             $allowed = empty($it['perm']) || ClinicService::hasPermission($it['perm']);
@@ -119,7 +119,7 @@ $innerViewPath = !empty($contentView)
                             $active = $isMenuActive($it);
                         ?>
                             <a href="<?= htmlspecialchars($it['url']) ?>"
-                               class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-sm transition <?= $active ? 'bg-accent text-white font-semibold shadow-lg shadow-orange-500/20' : 'text-sky-100 hover:bg-white/10 hover:text-white' ?>">
+                               class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-sm transition <?= $active ? 'bg-accent text-white font-semibold shadow-lg shadow-emerald-500/20' : 'text-teal-50 hover:bg-white/10 hover:text-white' ?>">
                                 <span class="flex items-center gap-3 min-w-0">
                                     <i data-lucide="<?= $it['icon'] ?>" class="w-4 h-4 shrink-0"></i>
                                     <span class="truncate"><?= htmlspecialchars($it['text']) ?></span>
@@ -150,7 +150,7 @@ $innerViewPath = !empty($contentView)
                     <?= htmlspecialchars($actor['avatar'] ?? 'KC') ?>
                 </div>
                 <div class="min-w-0 flex-1">
-                    <div class="text-xs font-bold text-white truncate"><?= htmlspecialchars($actor['full_name'] ?? 'Nhân sự KiddieCare') ?></div>
+                    <div class="text-xs font-bold text-white truncate"><?= htmlspecialchars($actor['full_name'] ?? 'Nhân sự KidCare') ?></div>
                     <div class="text-[11px] text-sky-200 truncate"><?= htmlspecialchars($actor['role_label'] ?? '') ?></div>
                 </div>
                 <a href="index.php?page=auth&action=logout" title="Đăng xuất" class="p-2 rounded-xl hover:bg-red-500/20 text-sky-200 hover:text-red-200 transition">
@@ -179,8 +179,8 @@ $innerViewPath = !empty($contentView)
                     <i data-lucide="menu" class="w-5 h-5"></i>
                 </button>
                 <div class="min-w-0">
-                    <h1 class="font-display font-bold text-base sm:text-lg text-slate-900 truncate"><?= htmlspecialchars($pageTitle ?? 'KiddieCare') ?></h1>
-                    <div class="text-[11px] text-slate-500 hidden sm:block">Phòng khám Chuyên khoa Nhi KiddieCare · Dữ liệu SQL đồng bộ realtime</div>
+                    <h1 class="font-display font-bold text-base sm:text-lg text-slate-900 truncate"><?= htmlspecialchars($pageTitle ?? 'KidCare') ?></h1>
+                    <div class="text-[11px] text-slate-500 hidden sm:block">Phòng khám Chuyên khoa Nhi KidCare · Dữ liệu SQL đồng bộ realtime</div>
                 </div>
             </div>
 

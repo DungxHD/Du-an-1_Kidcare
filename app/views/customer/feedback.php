@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
     <?php include VIEW_PATH . '/partials/kiddiecare_head.php'; ?>
-    <title>Đánh giá &amp; Khiếu nại — KiddieCare</title>
+    <title>Đánh giá &amp; Khiếu nại — KidCare</title>
 </head>
 <body class="bg-dominant-bg text-slate-900 min-h-screen flex flex-col">
     <?php include VIEW_PATH . '/partials/customer_navbar.php'; ?>
@@ -11,7 +11,7 @@
         <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
                 <h1 class="font-display font-extrabold text-2xl text-secondary">Đánh Giá Dịch Vụ &amp; Hòm Thư Khiếu Nại</h1>
-                <p class="text-xs sm:text-sm text-slate-500 mt-1">Góp ý của ba mẹ giúp KiddieCare hoàn thiện chất lượng khám chữa bệnh nhi khoa mỗi ngày.</p>
+                <p class="text-xs sm:text-sm text-slate-500 mt-1">Góp ý của ba mẹ giúp KidCare hoàn thiện chất lượng khám chữa bệnh nhi khoa mỗi ngày.</p>
             </div>
             <div class="px-4 py-2.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
                 Điểm hài lòng chung: <?= number_format((float)$averageRating, 1) ?> / 5.0 ★
@@ -28,7 +28,7 @@
                         <?php foreach ($doctors ?? [] as $d): ?>
                             <option value="<?= htmlspecialchars($d['name']) ?>"><?= htmlspecialchars($d['name']) ?></option>
                         <?php endforeach; ?>
-                        <option value="Dịch vụ phòng khám">Chất lượng dịch vụ &amp; Lễ tân KiddieCare</option>
+                        <option value="Dịch vụ phòng khám">Chất lượng dịch vụ &amp; Lễ tân KidCare</option>
                     </select>
                 </div>
                 <div>

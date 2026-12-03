@@ -1,6 +1,6 @@
 <?php
 /**
- * Database - Lớp kết nối & điều phối SQL PDO duy nhất cho KidCare / KiddieCare
+ * Database - Lớp kết nối & điều phối SQL PDO duy nhất cho KidCare / KidCare
  * Ưu tiên MySQL 8.0 (database.sql); tự động chuyển SQLite 3 quan hệ tương đương
  * nếu máy chủ MySQL chưa được cài đặt/khởi chạy trên cổng 3306.
  */

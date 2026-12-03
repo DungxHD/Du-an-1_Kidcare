@@ -83,33 +83,59 @@ class StaffController
 
     public function dashboard()
     {
-        $queue = QueueModel::all();
+        $queue = $this->enrichQueueWithInvoices(QueueModel::all());
         $waiting = array_values(array_filter($queue, fn($q) => $q['status'] === 'waiting'));
         usort($waiting, fn($a, $b) => ($b['priority'] <=> $a['priority']) ?: strcmp($a['time'], $b['time']));
+
+        $allInvoices = InvoiceModel::all();
+        $paidToday = array_filter($allInvoices, fn($i) => ($i['status'] ?? '') === 'paid');
+        $cashTotal = 0.0;
+        $vietqrTotal = 0.0;
+        foreach ($paidToday as $inv) {
+            $amt = max(0.0, (float)($inv['total'] ?? 0) - (float)($inv['refund_amount'] ?? 0));
+            if (strtolower((string)($inv['payment_method'] ?? '')) === 'cash') {
+                $cashTotal += $amt;
+            } else {
+                $vietqrTotal += $amt;
+            }
+        }
+
+        $todayAppts = AppointmentModel::all();
+        $pendingCheckinAppts = array_values(array_filter($todayAppts, fn($a) => in_array($a['status'] ?? '', ['pending', 'confirmed'], true)));
+
+        $lowSupplies = Database::fetchAll("SELECT ten_vat_tu AS name, don_vi_tinh AS unit, ton_kho AS stock FROM vat_tu_y_te WHERE ton_kho <= 25 ORDER BY ton_kho ASC LIMIT 5");
+
         renderDashboard('staff', 'dashboard', [
             'pageTitle' => $this->getPageTitle('dashboard'),
             'stats' => [
                 'waiting' => count($waiting),
                 'in_progress' => count(array_filter($queue, fn($q) => $q['status'] === 'in-progress')),
-                'completed_today' => count(array_filter($queue, fn($q) => $q['status'] === 'done')),
+                'completed_today' => count(array_filter($queue, fn($q) => in_array($q['status'], ['done', 'waiting_payment'], true))),
                 'pending_billing' => count(InvoiceModel::all(['status' => 'pending'])),
                 'pending_dispensing' => count(DispensingModel::all(['status' => 'pending'])),
             ],
             'nextQueue' => array_slice($waiting, 0, 5),
             'rooms' => RoomModel::all(),
             'urgentBills' => array_slice(InvoiceModel::all(['status' => 'pending']), 0, 5),
+            'pendingCheckinAppts' => array_slice($pendingCheckinAppts, 0, 5),
+            'cashierSummary' => ['cash' => $cashTotal, 'vietqr' => $vietqrTotal, 'total' => $cashTotal + $vietqrTotal],
+            'lowStockMeds' => array_slice(MedicationModel::lowStockList(), 0, 5),
+            'lowSupplies' => $lowSupplies,
         ]);
     }
 
     public function reception()
     {
-        $recent = array_reverse(QueueModel::all());
+        $queueAll = $this->enrichQueueWithInvoices(QueueModel::all());
+        $recent = array_reverse($queueAll);
         renderDashboard('staff', 'reception', [
             'pageTitle' => $this->getPageTitle('reception'),
             'doctors' => DoctorModel::all(),
             'rooms' => RoomModel::all(),
+            'queueList' => $queueAll,
             'recentCheckins' => array_slice($recent, 0, 6),
             'lockedDoctorAlerts' => ClinicService::getAllLockedDoctorAppointmentAlerts(),
+            'settings' => ClinicService::getSettings(),
         ]);
     }
 
@@ -146,6 +172,10 @@ class StaffController
             }
             $q['invoice_id'] = $matched['id'] ?? null;
             $q['invoice_status'] = $matched['status'] ?? 'none';
+            if (($q['status'] ?? '') === 'done' && ($q['invoice_status'] ?? '') === 'pending') {
+                $q['status'] = 'waiting_payment';
+                $q['status_text'] = 'Chờ thanh toán';
+            }
         }
         unset($q);
         return $this->enrichQueueWithEstimates($queueList);

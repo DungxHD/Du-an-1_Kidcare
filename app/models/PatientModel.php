@@ -217,7 +217,7 @@ class PatientModel
             return ['error' => 'Vui lòng nhập Tên vắc-xin và Ngày tiêm.'];
         }
         Database::insert(
-            "INSERT INTO so_tiem_chung (ma_benh_nhi_id, ten_vac_xin, mui_thu, ngay_tiem, noi_tiem, trang_thai) VALUES (?, ?, ?, ?, 'Phòng khám KiddieCare', 'DA_TIEM')",
+            "INSERT INTO so_tiem_chung (ma_benh_nhi_id, ten_vac_xin, mui_thu, ngay_tiem, noi_tiem, trang_thai) VALUES (?, ?, ?, ?, 'Phòng khám KidCare', 'DA_TIEM')",
             [$pat['id'], $name, trim((string)($vaccine['dose'] ?? 'Mũi 1')), $dateIso]
         );
         return self::find($pat['id']) ?? $pat;
