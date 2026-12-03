@@ -69,7 +69,7 @@ flowchart LR
 
 ---
 
-### 🛎️ Vai trò 2: Nhân Viên Lễ Tân & Thu Ngân
+### 🛎️ Vai trò 2: Nhân Viên
 
 ```mermaid
 flowchart LR
@@ -143,30 +143,95 @@ flowchart LR
 
 ### 🛡️ Vai trò 5: Quản Trị Viên (Admin)
 
+#### 5.1. Tổng Quan Các Khu Vực Chức Năng Của Admin
+
+```mermaid
+flowchart TD
+    R5["Quản Trị Viên (Admin)"] --> M1["1. Tổng quan & Báo cáo Doanh thu"]
+    R5 --> M2["2. Quản lý Lịch khám"]
+    R5 --> M3["3. Quản lý Nhân sự, Phân quyền & Ca trực"]
+    R5 --> M4["4. Quản lý Khách hàng & Bệnh nhi"]
+    R5 --> M5["5. Quản lý Kho Dược & Lô thuốc"]
+    R5 --> M6["6. Quản lý Dịch vụ & Đơn thuốc mẫu"]
+    R5 --> M7["7. Quản lý Vật tư y tế tiêu hao"]
+    R5 --> M8["8. Phản hồi, Khiếu nại & Duyệt Hủy/Hoàn"]
+    R5 --> M9["9. Phân quyền Hệ thống & Cấu hình"]
+```
+
+#### 5.2. Chi Tiết Chức Năng Chính & Chức Năng Phụ Từng Khu Vực Admin
+
 ```mermaid
 flowchart LR
-    R5["Quản Trị Viên (Admin)"] --> G1["Báo cáo, Lọc & Xuất tệp"]
-    R5 --> G2["Tìm kiếm, Lọc & Kiểm duyệt"]
-    R5 --> G3["Nhân sự, Phân quyền & Ca trực"]
-    R5 --> G4["Kho Dược, Dịch vụ & Cấu hình"]
+    M1["1. Tổng quan & Báo cáo"] --> M1C["Chức năng chính"]
+    M1 --> M1P["Chức năng phụ tại Tổng quan"]
+    M1C --> M1C1["Xem doanh thu & số lượt khám theo Ngày, Tuần, Tháng, Năm"]
+    M1C --> M1C2["Xem doanh thu thực thu 3 nguồn (Khám, CLS & VT, Thuốc) & tiền chờ thu"]
+    M1C --> M1C3["Xem biểu đồ ngày, kênh đặt lịch & thu VietQR/Tiền mặt"]
+    M1C --> M1C4["Xem hiệu suất bác sĩ, bệnh án gần đây, Top 5 dịch vụ & tái khám"]
+    M1P --> M1P1["Lọc báo cáo theo kỳ (Hôm nay, 7 ngày, 30 ngày, Toàn bộ)"]
+    M1P --> M1P2["Lọc báo cáo theo khoảng ngày tùy chọn (Từ ngày - Đến ngày)"]
+    M1P --> M1P3["Xuất báo cáo tổng hợp ra tệp bảng tính CSV theo bộ lọc"]
+    M1P --> M1P4["Thông báo báo thuốc/vật tư có số lượng ít tỏng kho"]
 
-    G1 --> F1["Lọc báo cáo theo ngày/tuần/tháng/tất cả hoặc từ ngày–đến ngày"]
-    G1 --> F2["Xem doanh thu 3 nguồn, top dịch vụ/thuốc & hiệu suất bác sĩ"]
-    G1 --> F3["Xem cảnh báo tồn kho cận hạn & việc cần Admin xử lý"]
-    G1 --> F4["Xuất báo cáo tổng hợp ra tệp bảng tính CSV"]
+    M2["2. Quản lý Lịch khám"] --> M2C["Chức năng chính"]
+    M2 --> M2P["Chức năng phụ tại Lịch khám"]
+    M2C --> M2C1["Xem lịch hẹn, ca khám hôm nay & danh sách hẹn tái khám"]
+    M2C --> M2C2["Xác nhận lịch hẹn hoặc hủy lịch hẹn"]
+    M2P --> M2P1["Chuyển lọc 3 tab (Lịch hẹn, Lịch khám hôm nay, Tái khám) kèm bộ đếm"]
+```
 
-    G2 --> F5["Lọc danh sách nhân sự theo vai trò Bác sĩ hoặc Quầy/Dược"]
-    G2 --> F6["Tìm kiếm phụ huynh & bệnh nhi theo tên hoặc SĐT"]
-    G2 --> F7["Chuyển tab lịch hẹn/khám hôm nay/tái khám & duyệt hủy/xác nhận"]
-    G2 --> F8["Chuyển 4 tab: Đánh giá sao, Khiếu nại, Duyệt hủy HĐ, Hoàn tiền"]
+```mermaid
+flowchart LR
+    M3["3. Quản lý Nhân sự"] --> M3C["Chức năng chính"]
+    M3 --> M3P["Chức năng phụ tại Nhân sự"]
+    M3C --> M3C1["Thêm mới, cập nhật hồ sơ & khóa/mở khóa tài khoản nhân sự"]
+    M3C --> M3C2["Phân quyền chi tiết 4 nhóm cho từng nhân sự & xem nhật ký quyền"]
+    M3P --> M3P1["Danh sách Nhân sự, Phân quyền Động"]
 
-    G3 --> F9["Thêm, sửa, khóa/mở tài khoản & cảnh báo ca/lịch bị ảnh hưởng"]
-    G3 --> F10["Phân quyền động 4 nhóm, chặn xung đột quyền & xem nhật ký"]
-    G3 --> F11["Xếp ma trận ca trực tuần, đóng vai kiểm tra quyền & reset mẫu"]
+    M4["4. Khách hàng & Bệnh nhi"] --> M4C["Chức năng chính"]
+    M4C --> M4C1["Thêm, sửa & khóa/mở khóa tài khoản phụ huynh"]
+    M4C --> M4C2["Thêm mới & xóa hồ sơ bệnh nhi liên kết với phụ huynh"]
+    M4P --> M4P1["Tìm kiếm trực tiếp theo Tên phụ huynh, Số điện thoại hoặc Tên bé"]
+```
 
-    G4 --> F12["Quản lý thuốc, nhập/sửa/xóa lô, xuất hủy & cảnh báo tự động"]
-    G4 --> F13["Quản lý dịch vụ, vật tư tiêu hao, đơn thuốc mẫu & khách hàng"]
-    G4 --> F14["Bật/tắt phân quyền nghiêm ngặt, cấu hình VietQR/SMS & reset cài đặt"]
+```mermaid
+flowchart LR
+    M5["5. Kho Dược & Lô thuốc"] --> M5C["Chức năng chính"]
+    M5 --> M5P["Chức năng phụ tại Kho Dược"]
+    M5C --> M5C1["Xem tổng danh mục, số lô cận hạn, cảnh báo & giá trị tồn kho"]
+    M5C --> M5C2["Thêm thuốc mới, nhập thêm lô mới, sửa lô & xuất hủy lô thuốc"]
+    M5C --> M5C3["Xem nhật ký xuất hủy kho dược"]
+    M5P --> M5P1["Tìm kiếm trực tiếp (có/không dấu) theo Tên thuốc, Mã thuốc, Hoạt chất, Nhóm"]
+    M5P --> M5P2["Chọn số mục hiển thị (10/15/25/50/100) & phân trang Trước/Sau"]
+    M5P --> M5P3["Chọn nút biến thể lô để xem nhanh HSD & tồn kho từng lô"]
+    M5P --> M5P4["Cảnh báo kho dược tự động các lô cận hạn, hết hạn & thiếu định mức"]
+```
+
+```mermaid
+flowchart LR
+    M6["6. Dịch vụ & Đơn mẫu"] --> M6C["Chức năng chính"]
+    M6 --> M6P["Chức năng phụ tại Dịch vụ"]
+    M6C --> M6C1["Thêm, sửa giá, bật/tắt áp dụng & xóa dịch vụ kỹ thuật"]
+    M6C --> M6C2["Thêm mới & xóa phác đồ đơn thuốc mẫu chuẩn"]
+    M6P --> M6P1["Chuyển 2 tab (Bảng giá Dịch vụ, Đơn thuốc mẫu) kèm bộ đếm số lượng"]
+    M6P --> M6P2["Liên kết chuyển nhanh sang mục Vật tư y tế tiêu hao"]
+
+    M7["7. Vật tư y tế tiêu hao"] --> M7C["Chức năng chính"]
+    M7C --> M7C1["Xem danh sách, thêm, sửa, bật/tắt sử dụng & xóa vật tư tiêu hao"]
+
+    M8["8. Phản hồi & Duyệt hủy"] --> M8C["Chức năng chính"]
+    M8 --> M8P["Chức năng phụ tại Phản hồi"]
+    M8C --> M8C1["Kiểm duyệt ẩn/hiện & trả lời đánh giá sao của phụ huynh"]
+    M8C --> M8C2["Cập nhật trạng thái & ghi chú giải quyết phiếu khiếu nại"]
+    M8C --> M8C3["Duyệt hoặc từ chối yêu cầu hủy hóa đơn & hoàn tiền"]
+    M8P --> M8P1["Chuyển 4 tab (Đánh giá sao, Khiếu nại, Duyệt hủy HĐ, Duyệt hoàn tiền)"]
+
+    M9["9. Phân quyền & Cấu hình"] --> M9C["Chức năng chính"]
+    M9 --> M9P["Chức năng phụ tại Cấu hình"]
+    M9C --> M9C1["Bật/tắt kiểm tra phân quyền nghiêm ngặt, xem vai trò gốc & nhật ký"]
+    M9C --> M9C2["Cấu hình phòng khám, phí khám, slot, ngưỡng cảnh báo kho, VietQR & SMS/Zalo"]
+    M9P --> M9P1["Chuyển 3 tab cấu hình (Phòng khám & Slot, VietQR, SMS / Zalo ZNS)"]
+    M9P --> M9P2["Khôi phục cấu hình về mặc định có hộp thoại xác nhận"]
 ```
 
 ---
@@ -254,22 +319,30 @@ Hệ Thống KidCare
 │       └── Lưu bệnh án điện tử, tự tạo lịch tái khám, tạo/đồng bộ hóa đơn & phiếu cấp phát thuốc
 │
 └── 5. Quản Trị Viên (Admin)
-    ├── Báo cáo, Lọc & Xuất tệp
-    │   ├── Lọc báo cáo doanh thu & lượt khám theo Hôm nay, Tuần, Tháng, Toàn bộ hoặc Từ ngày–Đến ngày
-    │   ├── Xem doanh thu 3 nguồn, top dịch vụ/thuốc bán chạy, hiệu suất bác sĩ & danh sách tái khám
-    │   ├── Xem cảnh báo thuốc cận hạn/tồn thấp & danh sách việc cần Admin xử lý
-    │   └── Xuất báo cáo tổng hợp ra tệp bảng tính CSV
-    ├── Tìm kiếm, Lọc & Kiểm duyệt
-    │   ├── Lọc nhân sự theo vai trò (Tất cả, Bác sĩ, Nhân viên quầy/dược) & chuyển 3 tab quản trị
-    │   ├── Tìm kiếm phụ huynh và bệnh nhi theo họ tên, SĐT hoặc tên bé
-    │   ├── Lọc lịch khám theo 3 tab (Lịch hẹn, Lịch khám hôm nay, Danh sách tái khám)
-    │   └── Chuyển 4 tab kiểm duyệt: Đánh giá sao, Khiếu nại, Duyệt hủy hóa đơn, Duyệt hoàn tiền
-    ├── Nhân sự, Phân quyền & Ca trực
-    │   ├── Thêm, sửa, khóa/mở tài khoản (kèm cảnh báo lịch hẹn/hàng đợi bị ảnh hưởng)
-    │   ├── Phân quyền chi tiết 4 nhóm, chặn cấp chéo Thu ngân–Duyệt hủy & xem nhật ký quyền
-    │   └── Xếp ma trận ca trực tuần, đóng vai nhân sự khác kiểm tra quyền & reset dữ liệu mẫu
-    └── Kho Dược, Dịch vụ, Khách hàng & Cấu hình
-        ├── Quản lý thuốc, nhập/sửa/xóa lô, xuất hủy lô cận hạn & cảnh báo kho tự động
-        ├── Quản lý dịch vụ, vật tư tiêu hao, đơn thuốc mẫu & tài khoản phụ huynh/bệnh nhi
-        └── Bật/tắt kiểm tra phân quyền nghiêm ngặt, cấu hình phòng khám/slot/VietQR/SMS & reset mặc định
+    ├── 1. Tổng quan & Báo cáo Doanh thu
+    │   ├── Chức năng chính: Xem doanh thu & lượt khám (Ngày/Tuần/Tháng/Năm), doanh thu 3 nguồn, biểu đồ, kênh đặt lịch, VietQR/Tiền mặt, hiệu suất BS, bệnh án gần đây, Top 5 dịch vụ, hóa đơn mới thu, lịch khám & tái khám
+    │   └── Chức năng phụ: Lọc báo cáo theo kỳ có sẵn hoặc Từ ngày–Đến ngày; Xuất tệp bảng tính CSV theo bộ lọc; Thanh đếm việc chờ Admin duyệt; Cảnh báo thuốc cận hạn/vật tư tồn thấp kèm liên kết nhanh
+    ├── 2. Quản lý Lịch khám
+    │   ├── Chức năng chính: Xem danh sách lịch hẹn, ca khám hôm nay, danh sách hẹn tái khám; Xác nhận hoặc Hủy lịch hẹn
+    │   └── Chức năng phụ: Chuyển lọc theo 3 tab (Lịch hẹn, Lịch khám hôm nay, Danh sách tái khám) có đếm số lượng (mục này chưa có ô tìm kiếm từ khóa)
+    ├── 3. Quản lý Nhân sự, Phân quyền & Ca trực
+    │   ├── Chức năng chính: Thêm, sửa, khóa/mở khóa tài khoản nhân sự; Phân quyền chi tiết 4 nhóm (tự chặn xung đột Thu ngân–Duyệt hủy) & xem nhật ký quyền; Xếp ma trận ca trực tuần Sáng/Chiều theo buồng
+    │   └── Chức năng phụ: Chuyển 3 tab (Danh sách Nhân sự, Phân quyền Động, Ma trận Ca trực); Lọc nhân sự theo vai trò (Tất cả, Bác sĩ, Nhân viên quầy/dược); Cảnh báo số lịch hẹn & hàng đợi bị ảnh hưởng khi khóa BS; Đóng vai nhân sự khác để kiểm tra quyền (mục này chưa có ô tìm kiếm tên/SĐT)
+    ├── 4. Quản lý Khách hàng & Bệnh nhi
+    │   ├── Chức năng chính: Thêm, sửa, khóa/mở khóa tài khoản phụ huynh; Thêm mới & xóa hồ sơ bệnh nhi liên kết
+    │   └── Chức năng phụ: Tìm kiếm trực tiếp ngay khi gõ theo Tên phụ huynh, Số điện thoại hoặc Tên bé
+    ├── 5. Quản lý Kho Dược & Lô thuốc
+    │   ├── Chức năng chính: Xem thẻ tổng quan kho dược; Thêm thuốc mới; Nhập thêm lô mới, sửa lô & xuất hủy lô thuốc; Xem nhật ký xuất hủy kho dược
+    │   └── Chức năng phụ: Tìm kiếm trực tiếp (có dấu & không dấu) theo Tên thuốc, Mã thuốc, Hoạt chất hoặc Nhóm thuốc; Chọn số mục hiển thị (10/15/25/50/100) & phân trang Trước/Sau; Chọn nút biến thể lô để xem HSD & tồn kho từng lô; Cảnh báo tự động lô cận hạn/hết hạn/thiếu định mức
+    ├── 6. Quản lý Dịch vụ kỹ thuật & Đơn thuốc mẫu
+    │   ├── Chức năng chính: Thêm, sửa giá, bật/tắt & xóa dịch vụ kỹ thuật; Thêm & xóa phác đồ đơn thuốc mẫu chuẩn
+    │   └── Chức năng phụ: Chuyển 2 tab (Bảng giá Dịch vụ, Đơn thuốc mẫu chuẩn) có bộ đếm & liên kết nhanh sang Vật tư y tế (mục này chưa có ô tìm kiếm)
+    ├── 7. Quản lý Vật tư y tế tiêu hao
+    │   └── Chức năng chính: Xem bảng vật tư, thêm, sửa, bật/tắt sử dụng & xóa vật tư tiêu hao (mục này hiện chưa có ô tìm kiếm hoặc bộ lọc)
+    ├── 8. Phản hồi, Khiếu nại & Duyệt Hủy/Hoàn tiền
+    │   ├── Chức năng chính: Kiểm duyệt ẩn/hiện & trả lời đánh giá sao; Cập nhật trạng thái & hướng giải quyết khiếu nại; Duyệt hoặc từ chối hủy hóa đơn & hoàn tiền
+    │   └── Chức năng phụ: Chuyển 4 tab kiểm duyệt (Đánh giá sao, Khiếu nại, Duyệt Hủy HĐ, Duyệt Hoàn Tiền) kèm đếm số lượng
+    └── 9. Phân quyền Hệ thống & Cấu hình Hệ thống
+        ├── Chức năng chính: Bật/tắt kiểm tra phân quyền nghiêm ngặt, xem danh sách vai trò & nhật ký phân quyền; Cấu hình phòng khám, slot đặt lịch, ngưỡng cảnh báo kho, VietQR & SMS/Zalo ZNS
+        └── Chức năng phụ: Chuyển 3 tab cấu hình (Phòng khám & Slot, VietQR, SMS/Zalo ZNS); Khôi phục cấu hình mặc định có xác nhận; Liên kết nhanh sang phân quyền từng nhân sự
 ```
