@@ -50,16 +50,14 @@ flowchart LR
     R1 --> G3["Đặt lịch"]
     R1 --> G4["Thông báo & Phản hồi"]
 
-    G1 --> F1["Xem tổng quan tài khoản "]
+    G1 --> F1["Xem tổng quan tài khoản"]
     G1 --> F2["Cập nhật thông tin cá nhân phụ huynh"]
     G1 --> F3["Thêm, sửa, xóa hồ sơ nhiều bệnh nhi"]
     G1 --> F4["Thêm mũi tiêm mới vào Sổ tiêm chủng"]
-    G1 --> F5["Xem chi tiết Sổ Y bạ điện tử"]
+    G1 --> F5["Xem chi tiết lịch sử khám"]
 
     G2 --> F6["Tìm kiếm & lọc bác sĩ theo tên hoặc chuyên khoa"] (cần kiểm tra kĩ lại)
     G2 --> F7["Lọc lịch hẹn theo tab Sắp tới, Đã khám, Đã hủy"] 
-    G2 --> F8["Tải khung giờ còn trống theo bác sĩ & ngày chọn"]
-    G2 --> F9["In Sổ Y bạ điện tử"]
 
     G3 --> F10["Đặt lịch khám trực tuyến, đổi giờ, hủy lịch & sửa ghi chú"]
     G3 --> F11["Xem hóa đơn 3 nguồn & thanh toán qua mã VietQR"]
@@ -76,7 +74,7 @@ flowchart LR
 ```mermaid
 flowchart LR
     R2["Lễ Tân & Thu Ngân"] --> G1["Tổng quan & Cảnh báo"]
-    R2 --> G2["Tìm kiếm"]
+    R2 --> G2["Tìm kiếm, tra cưu hồ sơ khách "]
     R2 --> G3["Tiếp nhận & Hàng đợi"]
     R2 --> G4["Phân ca & Lịch hẹn"]
     R2 --> G5["Thu ngân & Hóa đơn"]
