@@ -46,25 +46,25 @@ flowchart LR
 ```mermaid
 flowchart LR
     R1["Phụ Huynh / Khách Hàng"] --> G1["Tài khoản & Hồ sơ Bé"]
-    R1 --> G2["Tìm kiếm, Lọc & In ấn"]
-    R1 --> G3["Đặt lịch & Viện phí"]
-    R1 --> G4["AI, Thông báo & Phản hồi"]
+    R1 --> G2["Tìm kiếm, Lọc"] (cần kiểm tra kĩ lại)
+    R1 --> G3["Đặt lịch"]
+    R1 --> G4["Thông báo & Phản hồi"]
 
-    G1 --> F1["Xem tổng quan tài khoản, thống kê lịch & chi tiêu"]
+    G1 --> F1["Xem tổng quan tài khoản "]
     G1 --> F2["Cập nhật thông tin cá nhân phụ huynh"]
     G1 --> F3["Thêm, sửa, xóa hồ sơ nhiều bệnh nhi"]
     G1 --> F4["Thêm mũi tiêm mới vào Sổ tiêm chủng"]
     G1 --> F5["Xem chi tiết Sổ Y bạ điện tử"]
 
-    G2 --> F6["Tìm kiếm & lọc bác sĩ theo tên hoặc chuyên khoa"]
-    G2 --> F7["Lọc lịch hẹn theo tab Sắp tới, Đã khám, Đã hủy"]
+    G2 --> F6["Tìm kiếm & lọc bác sĩ theo tên hoặc chuyên khoa"] (cần kiểm tra kĩ lại)
+    G2 --> F7["Lọc lịch hẹn theo tab Sắp tới, Đã khám, Đã hủy"] 
     G2 --> F8["Tải khung giờ còn trống theo bác sĩ & ngày chọn"]
     G2 --> F9["In Sổ Y bạ điện tử"]
 
     G3 --> F10["Đặt lịch khám trực tuyến, đổi giờ, hủy lịch & sửa ghi chú"]
     G3 --> F11["Xem hóa đơn 3 nguồn & thanh toán qua mã VietQR"]
 
-    G4 --> F12["Hỏi đáp KidBot AI, đặt lịch qua chat & xóa lịch sử chat"]
+    G4 --> F12["Hỏi đáp KidBot AI, đặt lịch qua chat, lịch sử chat & xóa lịch sử chat"]
     G4 --> F13["Xem thông báo phân loại & đánh dấu đã đọc một hoặc tất cả"]
     G4 --> F14["Gửi đánh giá sao bác sĩ & gửi phiếu khiếu nại"]
 ```
@@ -120,11 +120,11 @@ flowchart LR
 ```mermaid
 flowchart LR
     R4["Bác Sĩ Nhi Khoa"] --> G1["Ca khám & Lọc danh sách"]
-    R4 --> G2["Hồ sơ, Tìm kiếm & Cảnh báo"]
+    R4 --> G2["Tra cứu thông tin bênh nhân"]
     R4 --> G3["Khám, Ghi âm & CLS"]
     R4 --> G4["Kê đơn & Hoàn tất"]
 
-    G1 --> F1["Lọc ca khám theo tab Đang chờ, Đã xong, Tất cả & theo bác sĩ"]
+    G1 --> F1["Lọc ca khám theo tab Đang chờ, Đã xong, Tất cả & theo bác sĩ, dịch vụ"]
     G1 --> F2["Tự sắp xếp ca ưu tiên, giải phóng buồng & reset dữ liệu mẫu"]
 
     G2 --> F3["Xem sinh hiệu, mở chi tiết hồ sơ bé & lịch sử khám"]
@@ -134,7 +134,7 @@ flowchart LR
     G2 --> F7["Tìm kiếm nhanh thuốc theo tên, hoạt chất hoặc nhóm"]
 
     G3 --> F8["Ghi chẩn đoán, chỉ định dịch vụ, tự tính tổng & gắn vật tư"]
-    G3 --> F9["Ghi âm giọng nói gợi ý khám/đơn & xóa nháp ghi âm"]
+    G3 --> F9["Ghi âm giọng nói gợi ý khám/đơn & xóa nháp ghi âm"] 
     G3 --> F10["Lọc hàng đợi phòng CLS theo buồng, hủy mục & trả kết quả"]
 
     G4 --> F11["Gợi ý liều theo cân nặng, nạp đơn mẫu & xóa dòng thuốc"]
