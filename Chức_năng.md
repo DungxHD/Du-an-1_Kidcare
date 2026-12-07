@@ -71,45 +71,52 @@ flowchart LR
 
 ### 🛎️ Vai trò 2: Nhân Viên
 
-```mermaid
+
 flowchart LR
-    R2["Lễ Tân & Thu Ngân"] --> G1["Tổng quan & Cảnh báo"]
-    R2 --> G2["Tìm kiếm, tra cưu hồ sơ khách "]
-    R2 --> G3["Tiếp nhận & Hàng đợi"]
-    R2 --> G4["Phân ca & Lịch hẹn"]
-    R2 --> G5["Thu ngân & Hóa đơn"]
+    R2["Lễ Tân & Thu Ngân"] --> G1["Tổng quan & Tra cứu"]
+    R2 --> G2["Tiếp nhận & Hàng đợi"]
+    R2 --> G3["Phân ca & Lịch hẹn"]
+    R2 --> G4["Thu ngân & Hóa đơn"]
 
-    G1 --> F1["Xem tổng quan quầy, tách doanh thu tiền mặt & VietQR"]
-    G1 --> F2["Xem cảnh báo thuốc/vật tư tồn thấp & BS bị khóa"]
+    G1 --> F1["Xem tổng quan doanh thu tiền mặt, VietQR & tình hình phòng khám"]
+    G1 --> F2["Theo dõi cảnh báo thuốc tồn thấp, hết hạn & bác sĩ bị khóa"]
+    G1 --> F3["Tra cứu hồ sơ bệnh nhi, lịch sử khám & thông tin người giám hộ"]
+    G1 --> F4["Tìm kiếm, lọc hàng đợi, lịch hẹn & hóa đơn theo thông tin liên quan"]
 
-    G2 --> F3["Tra cứu hồ sơ bệnh nhi theo SĐT hoặc tên bé"]
-    G2 --> F4["Tìm kiếm hàng đợi theo STT, tên bé, SĐT, bác sĩ"]
-    G2 --> F5["Lọc hàng đợi theo trạng thái chờ/đang khám/chờ thu/xong/hủy"]
-    G2 --> F6["Tìm lịch hẹn theo mã hẹn, tên bé, SĐT & lọc theo bác sĩ"]
-    G2 --> F7["Lọc hóa đơn theo trạng thái Tất cả, Chờ thu, Đã thu"]
-    G2 --> F8["In phiếu thu tiền và hóa đơn viện phí chi tiết"]
+    G2 --> F5["Đăng ký mới & cập nhật hồ sơ bệnh nhi tại quầy"]
+    G2 --> F6["Kiểm tra bệnh nhi trùng hồ sơ trước khi đăng ký"]
+    G2 --> F7["Check-in, nhập sinh hiệu & phân loại mức độ ưu tiên"]
+    G2 --> F8["Tự động cấp số thứ tự & ước lượng thời gian chờ"]
+    G2 --> F9["Xác nhận có mặt, gọi số, gọi lại & bắt đầu khám"]
+    G2 --> F10["Hoàn tất, hủy, chuyển phòng/bác sĩ & xử lý bệnh nhân vắng mặt"]
 
-    G3 --> F9["Đăng ký mới hồ sơ bệnh nhi tại quầy"]
-    G3 --> F10["Check-in, nhập sinh hiệu, gắn ưu tiên & ước lượng giờ chờ"]
-    G3 --> F11["Xác nhận có mặt, gọi số, bắt đầu, hoàn tất, hủy & chuyển buồng/BS"]
+    G3 --> F11["Gán bác sĩ vào phòng & cập nhật trạng thái làm việc"]
+    G3 --> F12["Quản lý ca làm việc, lịch trực & ngày nghỉ của bác sĩ"]
+    G3 --> F13["Tạo, sửa, dời, hủy & check-in lịch hẹn"]
+    G3 --> F14["Kiểm tra trùng lịch & giới hạn số bệnh nhân mỗi khung giờ"]
+    G3 --> F15["Điều phối lịch hẹn & hàng đợi khi bác sĩ nghỉ đột xuất"]
 
-    G4 --> F12["Gán bác sĩ vào buồng & bật/tắt trạng thái bác sĩ"]
-    G4 --> F13["Tạo, sửa, dời, hủy, check-in lịch hẹn & ghi đè trùng giờ"]
-    G4 --> F14["Điều phối chuyển hàng loạt lịch hẹn & hàng đợi khi BS nghỉ"]
+    G4 --> F16["Tạo hóa đơn, thêm dịch vụ & thuốc theo đơn bác sĩ"]
+    G4 --> F17["Chỉnh sửa hóa đơn khi phát hiện sai sót, kể cả hóa đơn đã thu"]
+    G4 --> F18["Thu tiền mặt, VietQR & xác nhận thanh toán"]
+    G4 --> F19["Đối soát giao dịch, quản lý công nợ & thanh toán một phần"]
+    G4 --> F20["Hủy hóa đơn, điều chỉnh chênh lệch & hoàn tiền"]
+    G4 --> F21["In phiếu thu, hóa đơn & xem lịch sử thanh toán"]
+    G4 --> F22["Thống kê doanh thu theo ngày, tháng, ca trực & phương thức thanh toán"]
 
-    G5 --> F15["Tạo hóa đơn, thêm dịch vụ & bật/tắt thuốc trong hóa đơn"]
-    G5 --> F16["Chỉnh thuốc hóa đơn đã thu, thu tiền & gửi yêu cầu hủy/hoàn"]
-   - 
-    R3 --> G2["Phân loại & Cấp phát"]
-    R3 --> G3["Kho thuốc tại quầy"]
+    R3["Dược Sĩ & Nhân Viên Kho Thuốc"] --> G5["Phân loại & Cấp phát thuốc"]
+    R3 --> G6["Quản lý kho thuốc"]
 
-    G1 --> F1["Theo dõi số đơn chờ phát & thông báo thuốc sắp hết/hết kho"]
+    G5 --> F23["Tiếp nhận, tra cứu & kiểm tra đơn thuốc bác sĩ kê"]
+    G5 --> F24["Kiểm tra số lượng thuốc tồn kho trước khi cấp phát"]
+    G5 --> F25["Cấp phát thuốc & tự động trừ tồn theo lô gần hạn nhất"]
+    G5 --> F26["Xác nhận cấp phát, cấp phát từng phần & cập nhật trạng thái đơn"]
+    G5 --> F27["Xử lý cấp nhầm, hủy cấp phát & trả thuốc"]
 
-    G2 --> F3["Cấp phát thuốc & tự trừ tồn kho theo lô gần hạn nhất"]
+    G6 --> F28["Quản lý danh mục thuốc, thông tin & đơn vị tính"]
+    G6 --> F29["Quản lý lô thuốc, nhập xuất, kiểm kê & điều chỉnh tồn kho"]
+    G6 --> F30["Theo dõi hạn sử dụng, cảnh báo thuốc thiếu, hết hàng & báo cáo tồn kho"]
 
-    G3 --> F4["Theo dõi trạng thái đủ hàng/sắp hết & nhập bổ sung nhanh"]
-    G3 --> F5["Gửi cảnh báo thiếu thuốc tới Quản trị & Bác sĩ"]
-```
 
 ---
 
