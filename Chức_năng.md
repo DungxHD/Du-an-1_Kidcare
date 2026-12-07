@@ -71,19 +71,18 @@ flowchart LR
     G2 --> F8["Dời ngày/giờ, hủy lịch trước khi check-in & sửa ghi chú gửi bác sĩ"]
 
     G3 --> F9["Xem chi tiết kết quả khám, CLS, đơn thuốc & lọc theo từng bé"]
-    G3 --> F10["In hồ sơ lịch sử khám bệnh"]
-    G3 --> F11["Theo dõi danh sách Lịch tái khám do bác sĩ hẹn"]
+    G3 --> F10["Theo dõi danh sách Lịch tái khám do bác sĩ hẹn"]
 
-    G4 --> F12["Xem hóa đơn tách 3 nguồn (Khám, CLS & Vật tư, Thuốc)"]
-    G4 --> F13["Thanh toán qua mã QR động VietQR & kích hoạt đơn thuốc"]
+    G4 --> F11["Xem hóa đơn tách 3 nguồn (Khám, CLS & Vật tư, Thuốc)"]
+    G4 --> F12["Thanh toán qua mã QR động VietQR & kích hoạt đơn thuốc"]
 
-    G5 --> F14["Chat theo phiên tư vấn triệu chứng & tính liều hạ sốt theo cân nặng"]
-    G5 --> F15["Đặt lịch khám từng bước qua chat AI"]
+    G5 --> F13["Chat theo phiên tư vấn triệu chứng & tính liều hạ sốt theo cân nặng"]
+    G5 --> F14["Đặt lịch khám từng bước qua chat AI"]
 
-    G6 --> F16["Xem danh sách thông báo thống nhất & đánh dấu đã đọc một hoặc tất cả"]
+    G6 --> F15["Xem danh sách thông báo thống nhất & đánh dấu đã đọc một hoặc tất cả"]
 
-    G7 --> F17["Đánh giá 1-5 sao & nhận xét theo ca đã khám, xem duyệt & phản hồi"]
-    G7 --> F18["Gửi phiếu Khiếu nại bảo mật gắn mã hóa đơn & theo dõi xử lý"]
+    G7 --> F16["Đánh giá 1-5 sao & nhận xét theo ca đã khám, xem duyệt & phản hồi"]
+    G7 --> F17["Gửi phiếu Khiếu nại bảo mật gắn mã hóa đơn & theo dõi xử lý"]
 ```
 
 ---
@@ -289,7 +288,6 @@ Hệ Thống Phòng Khám Nhi Khoa KidCare
 │   │   └── Dời ngày/giờ, hủy lịch trước khi check-in & sửa ghi chú gửi bác sĩ
 │   ├── Lịch sử khám & Tái khám
 │   │   ├── Xem chi tiết kết quả khám, CLS, đơn thuốc & lọc theo từng bé
-│   │   ├── In hồ sơ lịch sử khám bệnh
 │   │   └── Theo dõi danh sách Lịch tái khám do bác sĩ hẹn
 │   ├── Hóa đơn & Thanh toán
 │   │   ├── Xem hóa đơn tách 3 nguồn (Khám, CLS & Vật tư, Thuốc)
