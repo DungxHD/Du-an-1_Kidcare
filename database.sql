@@ -131,8 +131,8 @@ CREATE TABLE `phieu_hen_kham` (
     `ma_bac_si_id` BIGINT NULL,
     `ma_buong_kham_id` INT NULL,
     `ma_lich_lam_viec_id` BIGINT NULL,
-    `kenh_dat_lich` ENUM('WEB_ONLINE', 'TRO_LY_AI', 'TAI_QUAY_OFFLINE') NOT NULL DEFAULT 'WEB_ONLINE',
-    `hinh_thuc_kham` ENUM('DICH_DANH_BAC_SI', 'KHAM_THUONG') NOT NULL DEFAULT 'DICH_DANH_BAC_SI',
+    `kenh_dat_lich` ENUM('WEB_ONLINE', 'TRO_LY_AI', 'TAI_QUAY_OFFLINE', 'KHACH_VANG_LAI') NOT NULL DEFAULT 'WEB_ONLINE',
+    `hinh_thuc_kham` ENUM('DICH_DANH_BAC_SI', 'KHAM_THUONG', 'TAI_KHAM') NOT NULL DEFAULT 'DICH_DANH_BAC_SI',
     `ngay_hen_kham` DATE NOT NULL,
     `khung_gio_hen` TIME NOT NULL,
     `trieu_chung_ban_dau` VARCHAR(255) NULL,
@@ -405,7 +405,7 @@ CREATE TABLE `nhat_ky_phan_quyen` (
     `ma_log_id` BIGINT AUTO_INCREMENT PRIMARY KEY,
     `nguoi_thuc_hien` VARCHAR(100) NOT NULL,
     `doi_tuong_nhan_su` VARCHAR(100) NOT NULL,
-    `hanh_dong` VARCHAR(255) NOT NULL,
+    `hanh_dong` TEXT NOT NULL,
     `thoi_gian` DATETIME DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 

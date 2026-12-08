@@ -218,6 +218,20 @@ class Database
                 }
                 return false;
             };
+            if ($driver === 'mysql') {
+                $colKenh = $pdo->query("SHOW COLUMNS FROM `phieu_hen_kham` LIKE 'kenh_dat_lich'")->fetch(PDO::FETCH_ASSOC);
+                if ($colKenh && stripos((string)($colKenh['Type'] ?? ''), 'KHACH_VANG_LAI') === false) {
+                    $pdo->exec("ALTER TABLE phieu_hen_kham MODIFY kenh_dat_lich ENUM('WEB_ONLINE','TRO_LY_AI','TAI_QUAY_OFFLINE','KHACH_VANG_LAI') NOT NULL DEFAULT 'WEB_ONLINE'");
+                }
+                $colHt = $pdo->query("SHOW COLUMNS FROM `phieu_hen_kham` LIKE 'hinh_thuc_kham'")->fetch(PDO::FETCH_ASSOC);
+                if ($colHt && stripos((string)($colHt['Type'] ?? ''), 'TAI_KHAM') === false) {
+                    $pdo->exec("ALTER TABLE phieu_hen_kham MODIFY hinh_thuc_kham ENUM('DICH_DANH_BAC_SI','KHAM_THUONG','TAI_KHAM') NOT NULL DEFAULT 'DICH_DANH_BAC_SI'");
+                }
+                $colLog = $pdo->query("SHOW COLUMNS FROM `nhat_ky_phan_quyen` LIKE 'hanh_dong'")->fetch(PDO::FETCH_ASSOC);
+                if ($colLog && stripos((string)($colLog['Type'] ?? ''), 'text') === false) {
+                    $pdo->exec("ALTER TABLE nhat_ky_phan_quyen MODIFY hanh_dong TEXT NOT NULL");
+                }
+            }
             if (!$hasCol('phieu_hen_kham', 'ghi_chu_khach_hang')) {
                 $pdo->exec("ALTER TABLE phieu_hen_kham ADD COLUMN ghi_chu_khach_hang TEXT NULL");
             }
