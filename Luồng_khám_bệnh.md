@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # 🏥 Sơ Đồ Luồng Khám Bệnh Hoàn Chỉnh (Dạng Văn Bản Thuần)
 
 > **Mục tiêu tài liệu:** Mô tả trọn vẹn **1 chu trình khám bệnh từ lúc bắt đầu đến khi kết thúc** trong hệ thống phòng khám Nhi khoa **KidCare**, chia rõ theo từng vai trò tiếp nhận xử lý (**Khách hàng → Nhân viên Lễ tân → Bác sĩ (+ Phòng Cận lâm sàng) → Thu ngân (+ Quản trị viên nếu ngoại lệ) → Dược sĩ → Khách hàng sau khám**), kèm **thao tác cụ thể** và **tất cả các nhánh rẽ** theo đúng hệ thống hiện tại.
@@ -5,6 +6,9 @@
 ---
 
 ## 1. Sơ Đồ Tổng Quan Một Chu Trình Khám Khép Kín (Bắt Đầu → Kết Thúc)
+=======
+## 1. Sơ Đồ Tổng Quan Chu Trình Khám Bệnh Khép Kín (Bắt Đầu → Kết Thúc)
+>>>>>>> 1a1833d640a70be7e2959131dea208cbe80a8ee1
 
 ```text
 [BẮT ĐẦU: Phụ huynh có nhu cầu đưa bé đi khám]
