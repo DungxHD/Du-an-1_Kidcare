@@ -92,6 +92,8 @@ class InvoiceModel
             'supply_fee' => (float)$r['tien_vat_tu_tieu_hao'],
             'service_fee' => (float)$r['tien_dich_vu_ky_thuat'] + (float)$r['tien_vat_tu_tieu_hao'],
             'medications' => $medications,
+            'visit_group' => trim((string)($r['ma_nhom_kham'] ?? '')),
+            'per_doctor' => (array)($meta['per_doctor'] ?? []),
             'med_choice' => $meta['med_choice'] ?? (!empty($medications) ? self::deriveMedChoice($medications) : 'none'),
             'med_fee' => (float)$r['tien_thuoc_phong_kham'],
             'total' => (float)$r['tong_tien_phai_thanh_toan'],
@@ -186,18 +188,36 @@ class InvoiceModel
         while (Database::fetchValue("SELECT COUNT(*) FROM hoa_don_vien_phi WHERE ma_dinh_danh_hoa_don=?", [$code]) > 0) {
             $code = 'INV-' . date('Ymd') . '-' . rand(100, 999);
         }
-        $metaJson = json_encode([
+        $meta = [
             'services' => $services,
             'medications' => $meds,
             'med_choice' => $data['med_choice'] ?? self::deriveMedChoice($meds),
-        ], JSON_UNESCAPED_UNICODE);
+        ];
+        if (!empty($data['per_doctor'])) {
+            $meta['per_doctor'] = $data['per_doctor'];
+        }
+        $metaJson = json_encode($meta, JSON_UNESCAPED_UNICODE);
 
         Database::insert(
-            "INSERT INTO hoa_don_vien_phi (ma_dinh_danh_hoa_don, ma_benh_an_id, tien_kham_bac_si, tien_dich_vu_ky_thuat, tien_vat_tu_tieu_hao, tien_thuoc_phong_kham, tong_tien_phai_thanh_toan, trang_thai_thanh_toan, chi_tiet_json)
-             VALUES (?, ?, ?, ?, ?, ?, ?, 'CHO_THANH_TOAN', ?)",
-            [$code, $emrId, $examFee, $serviceFee, $supplyFee, $medFee, $total, $metaJson]
+            "INSERT INTO hoa_don_vien_phi (ma_dinh_danh_hoa_don, ma_benh_an_id, ma_nhom_kham, tien_kham_bac_si, tien_dich_vu_ky_thuat, tien_vat_tu_tieu_hao, tien_thuoc_phong_kham, tong_tien_phai_thanh_toan, trang_thai_thanh_toan, chi_tiet_json)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'CHO_THANH_TOAN', ?)",
+            [$code, $emrId, trim((string)($data['visit_group'] ?? '')) ?: null, $examFee, $serviceFee, $supplyFee, $medFee, $total, $metaJson]
         );
         return self::find($code) ?? ['id' => $code, 'total' => $total];
+    }
+
+    /** Hóa đơn gộp của một nhóm khám nhiều bác sĩ. */
+    public static function findByVisitGroup(string $groupCode): ?array
+    {
+        $groupCode = trim($groupCode);
+        if ($groupCode === '') {
+            return null;
+        }
+        $code = Database::fetchValue(
+            "SELECT ma_dinh_danh_hoa_don FROM hoa_don_vien_phi WHERE ma_nhom_kham = ? AND trang_thai_thanh_toan != 'DA_HUY' ORDER BY ma_hoa_don_id DESC LIMIT 1",
+            [$groupCode]
+        );
+        return $code ? self::find($code) : null;
     }
 
     private static function normalizeMedications(array $medications): array
@@ -244,7 +264,7 @@ class InvoiceModel
         $meta = json_decode((string)($rawRow['chi_tiet_json'] ?? ''), true) ?: [];
         $meta['medications'] = $meds;
         $meta['med_choice'] = self::deriveMedChoice($meds);
-        $total = $inv['exam_fee'] + $inv['service_fee'] + $inv['supply_fee'] + $medFee;
+        $total = $inv['exam_fee'] + $inv['service_fee'] + $medFee;
         Database::execute(
             "UPDATE hoa_don_vien_phi SET tien_thuoc_phong_kham=?, tong_tien_phai_thanh_toan=?, chi_tiet_json=? WHERE ma_hoa_don_id=?",
             [$medFee, $total, json_encode($meta, JSON_UNESCAPED_UNICODE), $inv['db_id']]
@@ -271,11 +291,16 @@ class InvoiceModel
         $medFee = !empty($meds) ? self::sumSelected($meds) : (float)($data['med_fee'] ?? 0);
         $total = $examFee + $serviceFee + $supplyFee + $medFee;
 
-        $metaJson = json_encode([
+        $meta = [
             'services' => $services,
             'medications' => $meds,
             'med_choice' => $data['med_choice'] ?? self::deriveMedChoice($meds),
-        ], JSON_UNESCAPED_UNICODE);
+        ];
+        $perDoctor = (array)($data['per_doctor'] ?? $inv['per_doctor'] ?? []);
+        if (!empty($perDoctor)) {
+            $meta['per_doctor'] = $perDoctor;
+        }
+        $metaJson = json_encode($meta, JSON_UNESCAPED_UNICODE);
 
         Database::execute(
             "UPDATE hoa_don_vien_phi SET tien_kham_bac_si=?, tien_dich_vu_ky_thuat=?, tien_vat_tu_tieu_hao=?, tien_thuoc_phong_kham=?, tong_tien_phai_thanh_toan=?, chi_tiet_json=? WHERE ma_hoa_don_id=?",

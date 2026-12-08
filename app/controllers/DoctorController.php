@@ -17,17 +17,22 @@ class DoctorController
             $permKey = 'doc_exam';
         } elseif (in_array($action, ['prescription', 'finishExamination'], true)) {
             $permKey = 'doc_prescribe';
+        } elseif ($action === 'referToDoctor') {
+            $permKey = 'doc_exam';
         } elseif ($action === 'saveExamStep') {
             $permKey = (isset($_POST['diagnosis']) || isset($_POST['services']) || isset($_POST['supplies'])) ? 'doc_exam' : 'doc_prescribe';
         }
         if ($permKey !== null) {
-            $this->requirePerm($permKey);
+            $this->requirePerm($permKey, $action === 'referToDoctor');
         }
     }
 
-    private function requirePerm(string $permKey): void
+    private function requirePerm(string $permKey, bool $isJson = false): void
     {
         if (ClinicService::shouldEnforceRbac() && !ClinicService::hasPermission($permKey)) {
+            if ($isJson) {
+                jsonResponse(['success' => false, 'message' => 'Tài khoản hiện tại không có quyền thực hiện nghiệp vụ: ' . $permKey], 403);
+            }
             http_response_code(403);
             renderDashboard('doctor', 'forbidden', [
                 'contentView' => 'admin/forbidden',
@@ -57,7 +62,8 @@ class DoctorController
     public function dashboard()
     {
         $this->syncDoctorStatus('available');
-        $appointments = ClinicService::getAppointments();
+        // Ca khám nhiều bác sĩ: mỗi bác sĩ có bệnh án riêng nên liệt kê theo từng bệnh án.
+        $appointments = ClinicService::getAppointments(true);
         $tab = $_GET['tab'] ?? 'waiting';
         $doctorFilter = trim($_GET['doctor'] ?? '');
 
@@ -126,7 +132,8 @@ class DoctorController
         }
         $patientId = (int)($_POST['patient_id'] ?? 1);
         ClinicService::saveDoctorPatientProfile($patientId, $_POST);
-        header("Location: index.php?page=doctor&action=patientInfo&patient_id={$patientId}&msg=profile_saved");
+        $nextStep = ($_POST['next_step'] ?? '') === 'examinationRecord' ? 'examinationRecord' : 'patientInfo';
+        header("Location: index.php?page=doctor&action={$nextStep}&patient_id={$patientId}&msg=profile_saved");
         exit;
     }
 
@@ -200,6 +207,12 @@ class DoctorController
         $patientId = isset($_GET['patient_id']) ? (int)$_GET['patient_id'] : 1;
         $this->syncDoctorStatus('busy');
         $patient = ClinicService::getPatientById($patientId);
+        // Bác sĩ mở hồ sơ bệnh nhi đang "Chờ khám" thì tự động chuyển sang "Đang khám",
+        // thay cho nút "Mời vào" đã bỏ ở Tiếp nhận & Hàng đợi.
+        if (($patient['status'] ?? '') === 'waiting') {
+            ClinicService::updateAppointmentStatus($patientId, 'in_progress');
+            $patient = ClinicService::getPatientById($patientId);
+        }
         renderDashboard('doctor', 'patient_info', [
             'pageTitle' => 'Bước 1: Hồ sơ Bệnh nhi — ' . ($patient['patient_name'] ?? 'Bệnh nhi'),
             'patient' => $patient,
@@ -610,11 +623,61 @@ class DoctorController
             }
         }
 
-        $existingPendingInv = null;
-        foreach (InvoiceModel::all(['status' => 'pending']) as $inv) {
-            if ((int)$inv['source_exam_pid'] === $patientId) {
-                $existingPendingInv = $inv;
-                break;
+        // Ghi lại phần chi phí bác sĩ này chốt, để nhóm khám nhiều bác sĩ gộp hóa đơn sau.
+        $ownEmr = ClinicService::findActiveEmrRow($patientId, $docProfile['name']);
+        $ownEmrId = (int)($ownEmr['ma_benh_an_id'] ?? 0);
+        $visitGroup = trim((string)($ownEmr['ma_nhom_kham'] ?? ''));
+        if ($ownEmrId > 0) {
+            ClinicService::saveEmrBillingShare($ownEmrId, [
+                'doctor' => $docProfile['name'],
+                'exam_fee' => (float)$docProfile['price'],
+                'services' => $srvEntries,
+                'medications' => $invoiceMedications,
+                'dispense_items' => $dispItems,
+            ]);
+        }
+
+        // Ca nhiều bác sĩ chưa khám xong: chưa lập hóa đơn, chỉ báo tiến độ cho quầy.
+        if ($visitGroup !== '' && !ClinicService::isVisitGroupComplete($visitGroup)) {
+            $remaining = array_values(array_filter(
+                ClinicService::getVisitGroupProgress($visitGroup),
+                fn($d) => $d['status'] !== 'done'
+            ));
+            NotificationModel::create([
+                'title' => 'Bé ' . ($patient['patient_name'] ?? '') . ' đã khám xong ' . $docProfile['name'],
+                'content' => 'Còn chờ: ' . implode(', ', array_column($remaining, 'doctor')) . '. Chưa lập hóa đơn cho tới khi khám xong tất cả bác sĩ.',
+                'channel' => 'Website',
+                'phone' => $patientPhone,
+            ]);
+            header('Location: index.php?page=doctor&action=dashboard&tab=completed&msg=finished');
+            exit;
+        }
+
+        if ($visitGroup !== '') {
+            // Đã khám xong toàn bộ bác sĩ: gộp chi phí khám + dịch vụ + thuốc của từng bác sĩ vào một hóa đơn.
+            $agg = ClinicService::aggregateVisitGroupBilling($visitGroup);
+            $invoiceExamFee = $agg['exam_fee'];
+            $invoiceServices = $agg['services'];
+            $invoiceMeds = $agg['medications'];
+            $invoiceMedFee = $agg['med_fee'];
+            $invoiceDispItems = $agg['dispense_items'];
+            $invoicePerDoctor = $agg['per_doctor'];
+        } else {
+            $invoiceExamFee = (float)$docProfile['price'];
+            $invoiceServices = $srvEntries;
+            $invoiceMeds = $invoiceMedications;
+            $invoiceMedFee = $medFee;
+            $invoiceDispItems = $dispItems;
+            $invoicePerDoctor = [];
+        }
+
+        $existingPendingInv = $visitGroup !== '' ? InvoiceModel::findByVisitGroup($visitGroup) : null;
+        if ($existingPendingInv === null) {
+            foreach (InvoiceModel::all(['status' => 'pending']) as $inv) {
+                if ((int)$inv['source_exam_pid'] === $patientId) {
+                    $existingPendingInv = $inv;
+                    break;
+                }
             }
         }
 
@@ -623,36 +686,41 @@ class DoctorController
                 'patient' => $patient['patient_name'] ?? 'Bệnh nhi',
                 'phone' => $patientPhone,
                 'doctor' => $docProfile['name'],
-                'exam_fee' => $docProfile['price'],
-                'services' => $srvEntries,
-                'medications' => $invoiceMedications,
-                'med_choice' => !empty($dispItems) ? 'full' : 'none',
-                'med_fee' => $medFee,
+                'exam_fee' => $invoiceExamFee,
+                'services' => $invoiceServices,
+                'medications' => $invoiceMeds,
+                'med_choice' => !empty($invoiceDispItems) ? 'full' : 'none',
+                'med_fee' => $invoiceMedFee,
                 'source_exam_pid' => $patientId,
+                'visit_group' => $visitGroup,
+                'per_doctor' => $invoicePerDoctor,
             ]);
         } else {
             $invoice = InvoiceModel::syncFromExamination($existingPendingInv['id'], [
-                'exam_fee' => $docProfile['price'],
-                'services' => $srvEntries,
-                'medications' => $invoiceMedications,
-                'med_choice' => !empty($dispItems) ? 'full' : 'none',
-                'med_fee' => $medFee,
+                'exam_fee' => $invoiceExamFee,
+                'services' => $invoiceServices,
+                'medications' => $invoiceMeds,
+                'med_choice' => !empty($invoiceDispItems) ? 'full' : 'none',
+                'med_fee' => $invoiceMedFee,
+                'per_doctor' => $invoicePerDoctor,
             ]);
         }
 
-        if (!empty($dispItems) && !empty($invoice['id'])) {
+        if (!empty($invoiceDispItems) && !empty($invoice['id'])) {
             DispensingModel::create([
                 'invoice_id' => $invoice['id'],
                 'patient_id' => $patientId,
                 'patient_name' => $patient['patient_name'] ?? 'Bệnh nhi',
                 'phone' => $patientPhone,
                 'status' => 'waiting_payment',
-                'items' => $dispItems,
+                'items' => $invoiceDispItems,
             ]);
         }
         NotificationModel::create([
             'title' => 'Hóa đơn viện phí mới (' . ($invoice['id'] ?? 'Mới') . ')',
-            'content' => 'Ca khám bé ' . ($patient['patient_name'] ?? '') . ' tổng chi phí ' . formatMoney($invoice['total'] ?? 0) . '.',
+            'content' => 'Ca khám bé ' . ($patient['patient_name'] ?? '')
+                . ($visitGroup !== '' ? ' (' . count($invoicePerDoctor) . ' bác sĩ)' : '')
+                . ' tổng chi phí ' . formatMoney($invoice['total'] ?? 0) . '.',
             'channel' => 'Website',
             'phone' => $patientPhone,
         ]);
@@ -666,6 +734,60 @@ class DoctorController
 
         header('Location: index.php?page=doctor&action=dashboard&tab=completed&msg=finished');
         exit;
+    }
+
+    /**
+     * Bác sĩ phát hiện bệnh ngoài chuyên khoa của mình: chuyển tiếp bệnh nhi sang
+     * bác sĩ khác trong cùng lượt khám. Bác sĩ nhận sẽ thấy bé trong hàng chờ,
+     * quầy Lễ tân được báo, và tiền khám của bác sĩ đó được cộng vào hóa đơn cuối.
+     */
+    public function referToDoctor()
+    {
+        $patientId = (int)($_POST['patient_id'] ?? 0);
+        $targetDoctor = trim($_POST['doctor'] ?? '');
+        $reason = trim($_POST['reason'] ?? '');
+        if ($patientId <= 0 || $targetDoctor === '') {
+            jsonResponse(['success' => false, 'message' => 'Thiếu bệnh nhi hoặc bác sĩ cần chuyển tiếp.'], 422);
+        }
+
+        $currentDoctor = ClinicService::currentDoctorName();
+        if (ClinicService::isSameDoctor($currentDoctor, $targetDoctor)) {
+            jsonResponse(['success' => false, 'message' => 'Không thể chuyển tiếp cho chính bác sĩ đang khám.'], 422);
+        }
+
+        $ownEmr = ClinicService::findActiveEmrRow($patientId, $currentDoctor);
+        if (!$ownEmr) {
+            jsonResponse(['success' => false, 'message' => 'Không tìm thấy bệnh án đang khám của bệnh nhi.'], 404);
+        }
+        $group = ClinicService::ensureVisitGroupForEmr((int)$ownEmr['ma_benh_an_id'], $patientId);
+
+        $targetProf = ClinicService::resolveDoctorProfile($targetDoctor);
+        $newEmrId = ClinicService::addDoctorToVisitGroup($patientId, $targetProf['name'], $group, [
+            'room' => $targetProf['room'],
+            'symptoms' => $reason !== '' ? $reason : 'Chuyển tiếp từ ' . $currentDoctor,
+            'staff_note' => 'Chuyển tiếp từ ' . $currentDoctor . ($reason !== '' ? ': ' . $reason : ''),
+        ]);
+        if (!$newEmrId) {
+            jsonResponse(['success' => false, 'message' => 'Không mở được bệnh án cho bác sĩ tiếp nhận.'], 422);
+        }
+
+        $patient = ClinicService::getPatientById($patientId);
+        $patientName = $patient['patient_name'] ?? 'Bệnh nhi';
+        $phone = $patient['phone'] ?? getActiveCustomerPhone();
+
+        NotificationModel::create([
+            'title' => 'Chuyển tiếp bệnh nhi ' . $patientName . ' sang ' . $targetProf['name'],
+            'content' => $currentDoctor . ' chuyển tiếp bé sang ' . $targetProf['name'] . ' tại ' . $targetProf['room']
+                . ($reason !== '' ? '. Lý do: ' . $reason : '') . '. Tiền khám của bác sĩ tiếp nhận sẽ được cộng vào hóa đơn cuối lượt.',
+            'channel' => 'Website',
+            'phone' => $phone,
+        ]);
+
+        jsonResponse([
+            'success' => true,
+            'message' => 'Đã chuyển tiếp bé ' . $patientName . ' sang ' . $targetProf['name'] . ' (' . $targetProf['room'] . ').',
+            'data' => ['visit_group' => $group, 'progress' => ClinicService::getVisitGroupProgress($group)],
+        ]);
     }
 
     public function orderServices()

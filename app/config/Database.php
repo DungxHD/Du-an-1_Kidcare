@@ -230,6 +230,23 @@ class Database
             if (!$hasCol('benh_an_dien_tu_emr', 'ghi_chu_khach_hang')) {
                 $pdo->exec("ALTER TABLE benh_an_dien_tu_emr ADD COLUMN ghi_chu_khach_hang TEXT NULL");
             }
+            // Nhóm khám: gom nhiều bệnh án (mỗi bác sĩ một bệnh án) của cùng một lượt khám theo số thứ tự.
+            if (!$hasCol('benh_an_dien_tu_emr', 'ma_nhom_kham')) {
+                $pdo->exec("ALTER TABLE benh_an_dien_tu_emr ADD COLUMN ma_nhom_kham VARCHAR(30) NULL");
+            }
+            if (!$hasCol('benh_an_dien_tu_emr', 'chi_phi_kham_bac_si')) {
+                $pdo->exec("ALTER TABLE benh_an_dien_tu_emr ADD COLUMN chi_phi_kham_bac_si DECIMAL(12,2) NOT NULL DEFAULT 0");
+            }
+            if (!$hasCol('benh_an_dien_tu_emr', 'chi_tiet_thanh_toan_json')) {
+                $pdo->exec("ALTER TABLE benh_an_dien_tu_emr ADD COLUMN chi_tiet_thanh_toan_json LONGTEXT NULL");
+            }
+            if (!$hasCol('hoa_don_vien_phi', 'ma_nhom_kham')) {
+                $pdo->exec("ALTER TABLE hoa_don_vien_phi ADD COLUMN ma_nhom_kham VARCHAR(30) NULL");
+            }
+            // Nhóm đặt lịch: gom các lịch hẹn (mỗi bác sĩ một phiếu) khi phụ huynh đặt nhiều bác sĩ cùng lúc.
+            if (!$hasCol('phieu_hen_kham', 'ma_nhom_dat_lich')) {
+                $pdo->exec("ALTER TABLE phieu_hen_kham ADD COLUMN ma_nhom_dat_lich VARCHAR(30) NULL");
+            }
             $hasLinkTable = $driver === 'mysql'
                 ? (bool)$pdo->query("SHOW TABLES LIKE 'dich_vu_vat_tu'")->fetchColumn()
                 : ((int)$pdo->query("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='dich_vu_vat_tu'")->fetchColumn() > 0);

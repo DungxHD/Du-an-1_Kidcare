@@ -14,6 +14,7 @@ class StaffController
             'dashboard' => ['stf_dashboard', false],
             'reception' => ['stf_reception', false],
             'search_patient' => ['stf_reception', true],
+            'visit_progress' => ['stf_reception', true],
             'patient_profile' => ['stf_reception', true],
             'register_patient' => ['stf_reception', true],
             'checkin_patient' => ['stf_reception', true],
@@ -35,6 +36,7 @@ class StaffController
             'set_doctor_status' => ['stf_scheduling', true],
             'create_appointment' => ['stf_appointments', true],
             'cancel_appointment' => ['stf_appointments', true],
+            'confirm_appointment' => ['stf_appointments', true],
             'reschedule_appointment' => ['stf_appointments', true],
             'update_appointment' => ['stf_appointments', true],
             'assign_appointment_doctor' => ['stf_appointments', true],
@@ -51,6 +53,7 @@ class StaffController
             'invoice_cancel' => ['stf_cashier', true],
             'invoice_request_cancel' => ['stf_cashier', true],
             'invoice_refund' => ['stf_cashier', true],
+            'pharmacy' => ['stf_dispense', false],
             'dispensing' => ['stf_dispense', false],
             'dispense_order' => ['stf_dispense', true],
             'restock_medication' => ['stf_dispense', true],
@@ -101,7 +104,7 @@ class StaffController
         }
 
         $todayAppts = AppointmentModel::all();
-        $pendingCheckinAppts = array_values(array_filter($todayAppts, fn($a) => in_array($a['status'] ?? '', ['pending', 'confirmed'], true)));
+        $pendingCheckinAppts = array_values(array_filter($todayAppts, fn($a) => in_array($a['status'] ?? '', ['pending', 'waiting'], true)));
 
         $lowSupplies = Database::fetchAll("SELECT ten_vat_tu AS name, don_vi_tinh AS unit, ton_kho AS stock FROM vat_tu_y_te WHERE ton_kho <= 25 ORDER BY ton_kho ASC LIMIT 5");
 
@@ -110,7 +113,7 @@ class StaffController
             'stats' => [
                 'waiting' => count($waiting),
                 'in_progress' => count(array_filter($queue, fn($q) => $q['status'] === 'in-progress')),
-                'completed_today' => count(array_filter($queue, fn($q) => in_array($q['status'], ['done', 'waiting_payment'], true))),
+                'completed_today' => count(array_filter($queue, fn($q) => in_array($q['status'], ['done', 'waiting_payment', 'paid'], true))),
                 'pending_billing' => count(InvoiceModel::all(['status' => 'pending'])),
                 'pending_dispensing' => count(DispensingModel::all(['status' => 'pending'])),
             ],
@@ -134,6 +137,7 @@ class StaffController
             'rooms' => RoomModel::all(),
             'queueList' => $queueAll,
             'recentCheckins' => array_slice($recent, 0, 6),
+            'medications' => MedicationModel::all(),
             'lockedDoctorAlerts' => ClinicService::getAllLockedDoctorAppointmentAlerts(),
             'settings' => ClinicService::getSettings(),
         ]);
@@ -175,6 +179,9 @@ class StaffController
             if (($q['status'] ?? '') === 'done' && ($q['invoice_status'] ?? '') === 'pending') {
                 $q['status'] = 'waiting_payment';
                 $q['status_text'] = 'Chờ thanh toán';
+            } elseif (($q['status'] ?? '') === 'done' && ($q['invoice_status'] ?? '') === 'paid') {
+                $q['status'] = 'paid';
+                $q['status_text'] = 'Đã thanh toán';
             }
         }
         unset($q);
@@ -242,6 +249,45 @@ class StaffController
         ]);
     }
 
+    public function pharmacy()
+    {
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $act = $_POST['med_action'] ?? '';
+            $msg = '';
+            if ($act === 'add_med') {
+                ClinicService::addMedication($_POST);
+                $msg = 'med_added';
+            } elseif ($act === 'update_med') {
+                ClinicService::updateMedication($_POST);
+                $msg = 'med_updated';
+            } elseif ($act === 'import_lot') {
+                ClinicService::importMedicationLot($_POST);
+                $msg = 'lot_imported';
+            } elseif ($act === 'update_lot') {
+                $ok = ClinicService::updateMedicationLot($_POST);
+                $msg = $ok ? 'lot_updated' : 'lot_action_failed';
+            } elseif ($act === 'delete_lot') {
+                $ok = ClinicService::deleteMedicationLot($_POST);
+                $msg = $ok ? 'lot_deleted' : 'lot_action_failed';
+            } elseif ($act === 'dispose_lot') {
+                $ok = ClinicService::disposeMedicationLot($_POST);
+                $msg = $ok ? 'lot_disposed' : 'dispose_failed';
+            }
+            header('Location: index.php?page=staff&action=pharmacy' . ($msg !== '' ? '&msg=' . urlencode($msg) : ''));
+            exit;
+        }
+
+        renderDashboard('staff', 'pharmacy', [
+            'contentView' => 'admin/pharmacy',
+            'currentPortal' => 'staff',
+            'pageTitle' => $this->getPageTitle('pharmacy'),
+            'medications' => ClinicService::getMedications(),
+            'summary' => ClinicService::getMedicationSummary(),
+            'disposalLogs' => ClinicService::getDisposalLogs(),
+            'msg' => $_GET['msg'] ?? null,
+        ]);
+    }
+
     public function dispensing()
     {
         renderDashboard('staff', 'dispensing', [
@@ -261,7 +307,8 @@ class StaffController
             'queue' => 'Hàng đợi & Tiếp đón',
             'scheduling' => 'Phân ca & Phòng khám',
             'appointments' => 'Quản lý Lịch hẹn',
-            'billing' => 'Thu ngân & Thanh toán',
+            'billing' => 'Quản lý Hóa đơn & Thu ngân',
+            'pharmacy' => 'Quản lý Thuốc & Kho Dược',
             'dispensing' => 'Quầy Dược & Cấp phát FEFO',
             default => 'Dashboard Vận hành Quầy',
         };
@@ -297,6 +344,44 @@ class StaffController
         }
         unset($p);
         jsonResponse(['success' => true, 'patients' => $patients, 'appointments' => $appointments]);
+    }
+
+    /** Tiến độ khám của từng bác sĩ trong một số thứ tự (ca khám nhiều bác sĩ). */
+    public function visit_progress()
+    {
+        $number = trim($_GET['number'] ?? $_POST['number'] ?? '');
+        if ($number === '') {
+            jsonResponse(['success' => false, 'message' => 'Thiếu số thứ tự cần xem.'], 422);
+        }
+        $queue = QueueModel::find($number);
+        if (!$queue) {
+            jsonResponse(['success' => false, 'message' => 'Không tìm thấy số thứ tự này.'], 404);
+        }
+        $progress = ClinicService::getVisitGroupProgress($number);
+        if (empty($progress)) {
+            // Ca cũ chưa gắn nhóm khám: hiển thị đúng một bác sĩ của số thứ tự.
+            $progress = [[
+                'emr_id' => 0,
+                'doctor' => $queue['doctor'],
+                'room' => $queue['room'],
+                'status' => $queue['status'] === 'done' ? 'done' : $queue['status'],
+                'status_text' => $queue['status_text'],
+                'exam_fee' => 0,
+                'diagnosis' => '',
+            ]];
+        }
+        jsonResponse([
+            'success' => true,
+            'data' => [
+                'number' => $queue['number'],
+                'display_stt' => $queue['display_stt'],
+                'patient_name' => $queue['patient_name'],
+                'queue_status' => $queue['status'],
+                'queue_status_text' => $queue['status_text'],
+                'all_done' => ClinicService::isVisitGroupComplete($number),
+                'progress' => $progress,
+            ],
+        ]);
     }
 
     public function patient_profile()
@@ -346,7 +431,15 @@ class StaffController
         $appointmentId = trim($_POST['appointment_id'] ?? '');
         $priorityReason = trim($_POST['priority_reason'] ?? '');
         $room = trim($_POST['room'] ?? '');
-        $doctor = trim($_POST['doctor'] ?? '');
+        // Một lượt khám có thể đăng ký nhiều bác sĩ; bác sĩ đầu tiên là bác sĩ chính.
+        $pickedDoctors = [];
+        foreach ((array)($_POST['doctors'] ?? []) as $dn) {
+            $dn = trim((string)$dn);
+            if ($dn !== '' && !in_array($dn, $pickedDoctors, true)) {
+                $pickedDoctors[] = $dn;
+            }
+        }
+        $doctor = $pickedDoctors[0] ?? trim($_POST['doctor'] ?? '');
 
         if ($patientName === '' || $phone === '') {
             jsonResponse(['success' => false, 'message' => 'Vui lòng nhập Họ tên bé và Số điện thoại để tiếp nhận.'], 422);
@@ -380,13 +473,15 @@ class StaffController
 
         $type = ($priorityReason !== '' || !empty($_POST['priority'])) ? 'Ưu tiên triage' : ($matchedAppointment ? 'Đặt lịch online' : 'Khách vãng lai');
         $chosenDoctor = $doctor !== '' ? $doctor : ($matchedAppointment['doctor'] ?? '');
-        if ($chosenDoctor !== '' && ClinicService::isDoctorOff($chosenDoctor)) {
-            jsonResponse([
-                'success' => false,
-                'doctor_off' => true,
-                'off_doctor' => $chosenDoctor,
-                'message' => 'Bác sĩ ' . $chosenDoctor . ' hiện đang tạm nghỉ / bị khóa. Vui lòng chọn bác sĩ thay thế.',
-            ], 422);
+        foreach (($pickedDoctors ?: array_filter([$chosenDoctor])) as $dn) {
+            if (ClinicService::isDoctorOff($dn)) {
+                jsonResponse([
+                    'success' => false,
+                    'doctor_off' => true,
+                    'off_doctor' => $dn,
+                    'message' => 'Bác sĩ ' . $dn . ' hiện đang tạm nghỉ / bị khóa. Vui lòng chọn bác sĩ thay thế.',
+                ], 422);
+            }
         }
 
         if ($chosenDoctor !== '' && $room === '') {
@@ -398,7 +493,6 @@ class StaffController
             'patient_name' => $patientName,
             'phone' => $phone,
             'age' => $age,
-            'weight' => trim($_POST['weight'] ?? ''),
             'height' => trim($_POST['height'] ?? ''),
             'temp' => trim($_POST['temp'] ?? ''),
             'symptoms' => trim($_POST['symptoms'] ?? $_POST['reason'] ?? ($matchedAppointment['reason'] ?? '')),
@@ -408,6 +502,7 @@ class StaffController
             'priority' => !empty($_POST['priority']) || $priorityReason !== '',
             'priority_reason' => $priorityReason !== '' ? $priorityReason : (!empty($_POST['priority']) ? 'Ưu tiên tiếp đón tại quầy' : null),
             'doctor' => $doctor !== '' ? $doctor : ($matchedAppointment['doctor'] ?? ''),
+            'doctors' => $pickedDoctors,
             'room' => $room !== '' ? $room : ($matchedAppointment['room'] ?? ''),
         ];
 
@@ -584,14 +679,18 @@ class StaffController
         $result = AppointmentModel::create([
             'patient_id' => !empty($_POST['patient_id']) ? (int)$_POST['patient_id'] : null,
             'patient' => trim($_POST['patient'] ?? ''),
+            'parent_name' => trim($_POST['parent_name'] ?? ''),
             'phone' => trim($_POST['phone'] ?? ''),
             'age' => trim($_POST['age'] ?? ''),
+            'dob' => trim($_POST['dob'] ?? ''),
             'doctor' => $doctor,
             'date' => trim($_POST['date'] ?? ''),
             'time' => trim($_POST['time'] ?? ''),
             'room' => trim($_POST['room'] ?? ''),
             'type' => trim($_POST['type'] ?? 'Trực tiếp tại quầy'),
+            'appointment_type' => trim($_POST['appointment_type'] ?? 'Đặt đích danh'),
             'reason' => trim($_POST['reason'] ?? ''),
+            'notes' => trim($_POST['notes'] ?? ''),
             'force_override' => !empty($_POST['force_override']),
         ]);
         if (isset($result['error'])) {
@@ -609,6 +708,52 @@ class StaffController
             jsonResponse(['success' => false, 'message' => $result['error']], 422);
         }
         jsonResponse(['success' => true, 'message' => 'Đã hủy lịch hẹn ' . $id, 'data' => $result]);
+    }
+
+    public function confirm_appointment()
+    {
+        $id = trim($_POST['id'] ?? '');
+        $result = AppointmentModel::confirm($id);
+        if (isset($result['error'])) {
+            jsonResponse(['success' => false, 'message' => $result['error']], 422);
+        }
+        jsonResponse(['success' => true, 'message' => 'Đã xác nhận lịch hẹn ' . $id, 'data' => $result]);
+    }
+
+    public function confirm_guest_appointment()
+    {
+        $id = trim($_POST['id'] ?? '');
+        $doctor = trim($_POST['doctor'] ?? '');
+        if ($doctor !== '' && ClinicService::isDoctorOff($doctor)) {
+            jsonResponse(['success' => false, 'message' => 'Bác sĩ ' . $doctor . ' hiện đang tạm nghỉ. Vui lòng chọn bác sĩ khác.'], 422);
+        }
+        $result = AppointmentModel::confirmGuest($id, [
+            'patient' => trim($_POST['patient'] ?? ''),
+            'parent_name' => trim($_POST['parent_name'] ?? ''),
+            'phone' => trim($_POST['phone'] ?? ''),
+            'dob' => trim($_POST['dob'] ?? ''),
+            'gender' => trim($_POST['gender'] ?? 'NAM'),
+            'weight' => trim($_POST['weight'] ?? '12'),
+            'doctor' => $doctor,
+            'date' => trim($_POST['date'] ?? ''),
+            'time' => trim($_POST['time'] ?? ''),
+            'appointment_type' => trim($_POST['appointment_type'] ?? 'Đặt thường'),
+            'reason' => trim($_POST['reason'] ?? ''),
+            'notes' => trim($_POST['notes'] ?? ''),
+        ]);
+        if (isset($result['error'])) {
+            jsonResponse(['success' => false, 'message' => $result['error']], 422);
+        }
+        $isToday = !empty($result['is_today']);
+        jsonResponse([
+            'success' => true,
+            'message' => $isToday
+                ? ('Đã xác nhận lịch hẹn ' . $id . ' (khám hôm nay) — Đang đẩy vào Tiếp nhận & Hàng đợi!')
+                : ('Đã xác nhận lịch hẹn ' . $id . ' — Đã chuyển sang Lịch hẹn Chính thức!'),
+            'is_today' => $isToday,
+            'redirect' => $isToday ? ('index.php?page=staff&action=reception&phone=' . urlencode($result['phone'] ?? '') . '&tab=checkin') : null,
+            'data' => $result,
+        ]);
     }
 
     public function reschedule_appointment()
@@ -631,10 +776,16 @@ class StaffController
             jsonResponse(['success' => false, 'message' => 'Bác sĩ ' . $doctor . ' hiện đang tạm nghỉ.'], 422);
         }
         $result = AppointmentModel::update($id, [
+            'patient' => trim($_POST['patient'] ?? ''),
+            'parent_name' => trim($_POST['parent_name'] ?? ''),
+            'phone' => trim($_POST['phone'] ?? ''),
+            'dob' => trim($_POST['dob'] ?? ''),
+            'appointment_type' => trim($_POST['appointment_type'] ?? ''),
             'doctor' => $doctor,
             'date' => trim($_POST['date'] ?? ''),
             'time' => trim($_POST['time'] ?? ''),
             'reason' => trim($_POST['reason'] ?? ''),
+            'notes' => trim($_POST['notes'] ?? ''),
             'force_override' => !empty($_POST['force_override']) && $_POST['force_override'] !== '0',
         ]);
         if (isset($result['error'])) {

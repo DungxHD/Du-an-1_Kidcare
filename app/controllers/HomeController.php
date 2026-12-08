@@ -80,13 +80,19 @@ class HomeController
         $childName = trim((string)($_POST['child_name'] ?? ''));
         $childDob = trim((string)($_POST['child_dob'] ?? ''));
         $childWeight = trim((string)($_POST['child_weight'] ?? '12'));
-        $doctorId = (int)($_POST['doctor_id'] ?? 1);
+        $doctorId = (int)($_POST['doctor_id'] ?? 0);
         $date = trim((string)($_POST['date'] ?? date('Y-m-d', strtotime('+1 day'))));
         $time = trim((string)($_POST['time'] ?? '09:00'));
-        $reason = trim((string)($_POST['reason'] ?? 'Khám Nhi chuyên khoa'));
+        $notes = trim((string)($_POST['notes'] ?? ''));
+        $reason = trim((string)($_POST['reason'] ?? '')) ?: ($notes !== '' ? $notes : 'Khám Nhi chuyên khoa');
 
-        if ($parentName === '' || $phone === '' || $childName === '') {
-            jsonResponse(['success' => false, 'message' => 'Vui lòng nhập đầy đủ Tên phụ huynh, Số điện thoại và Họ tên của bé.'], 422);
+        if ($parentName === '' || $phone === '') {
+            jsonResponse(['success' => false, 'message' => 'Vui lòng nhập đầy đủ Họ tên phụ huynh và Số điện thoại.'], 422);
+        }
+
+        $existingChildren = PatientModel::searchByPhone($phone);
+        if ($childName === '') {
+            $childName = !empty($existingChildren[0]['name']) ? $existingChildren[0]['name'] : ('Bé của ' . $parentName);
         }
 
         // Tìm hoặc tạo tài khoản phụ huynh (Role = 5)
@@ -102,7 +108,7 @@ class HomeController
 
         // Tìm hoặc tạo hồ sơ bé
         $childId = null;
-        foreach (PatientModel::searchByPhone($phone) as $c) {
+        foreach ($existingChildren as $c) {
             if (mb_strtolower(trim($c['name']), 'UTF-8') === mb_strtolower($childName, 'UTF-8')) {
                 $childId = (int)$c['id'];
                 break;
@@ -120,11 +126,19 @@ class HomeController
             $childId = (int)($pat['id'] ?? 0);
         }
 
-        $doc = DoctorModel::find($doctorId) ?: (DoctorModel::available()[0] ?? DoctorModel::all()[0]);
+        $autoAssigned = ($doctorId <= 0);
+        $doc = !$autoAssigned ? DoctorModel::find($doctorId) : null;
+        if (!$doc) {
+            $doc = DoctorModel::available()[0] ?? DoctorModel::all()[0];
+        }
         $vnDate = ClinicService::toVnDate($date);
         if (AppointmentModel::isSlotTaken($doc['name'], $vnDate, $time)) {
             $time = AppointmentModel::findFirstAvailableSlot($doc['name'], $vnDate);
         }
+
+        $fullNotes = $autoAssigned
+            ? trim('Khách chưa chọn bác sĩ (Nhân viên tự sắp xếp). ' . $notes)
+            : $notes;
 
         $appt = AppointmentModel::create([
             'patient_id' => $childId,
@@ -136,18 +150,19 @@ class HomeController
             'room' => $doc['current_room'] ?? 'PK101',
             'date' => $vnDate,
             'time' => $time,
-            'type' => 'Đặt lịch online',
+            'type' => 'Khách vãng lai',
             'reason' => $reason,
-            'notes' => trim((string)($_POST['notes'] ?? '')),
+            'notes' => $fullNotes,
         ]);
 
         if (isset($appt['error'])) {
             jsonResponse(['success' => false, 'message' => $appt['error']], 422);
         }
 
+        $docMsg = $autoAssigned ? 'Nhân viên sẽ liên hệ sắp xếp bác sĩ phù hợp' : ('Bác sĩ ' . $appt['doctor']);
         jsonResponse([
             'success' => true,
-            'message' => 'Đặt lịch thành công! Mã lịch hẹn: ' . $appt['id'] . ' lúc ' . $appt['time'] . ' ngày ' . $appt['date'] . ' với ' . $appt['doctor'] . '.',
+            'message' => 'Đặt lịch thành công! Mã lịch hẹn: ' . $appt['id'] . ' lúc ' . $appt['time'] . ' ngày ' . $appt['date'] . ' (' . $docMsg . ').',
             'appointment' => $appt,
         ]);
     }

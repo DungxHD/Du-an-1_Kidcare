@@ -7,7 +7,8 @@
                 <option value="">Tất cả trạng thái</option>
                 <option value="waiting">Chờ khám</option>
                 <option value="in-progress">Đang khám</option>
-                <option value="done">Đã khám xong</option>
+                <option value="waiting_payment">Chờ thanh toán</option>
+                <option value="paid">Đã thanh toán</option>
                 <option value="cancelled">Đã hủy</option>
             </select>
         </div>
@@ -43,7 +44,8 @@
                         $invSt = $q['invoice_status'] ?? 'none';
                         $stBadge = match ($q['status']) {
                             'in-progress' => 'bg-amber-100 text-amber-800 border-amber-200',
-                            'done' => 'bg-emerald-100 text-emerald-700 border-emerald-200',
+                            'waiting_payment' => 'bg-orange-100 text-accent border-orange-200',
+                            'paid', 'done' => 'bg-emerald-100 text-emerald-700 border-emerald-200',
                             'cancelled' => 'bg-red-100 text-red-700 border-red-200',
                             default => 'bg-sky-100 text-secondary border-sky-200',
                         };
@@ -92,7 +94,6 @@
                                     <button type="button" onclick="kcQueueAction('queue_confirm', {number:'<?= htmlspecialchars($q['number']) ?>'})" class="px-2.5 py-1.5 rounded-xl bg-teal-600 text-white text-xs font-bold">Xác nhận</button>
                                 <?php endif; ?>
                                 <?php if ($q['status'] === 'waiting'): ?>
-                                    <button type="button" onclick="kcQueueAction('queue_start', {number:'<?= htmlspecialchars($q['number']) ?>'})" class="px-2.5 py-1.5 rounded-xl bg-secondary text-white text-xs font-bold">Mời vào</button>
                                     <button type="button" onclick="kcQueueAction('queue_priority', {number:'<?= htmlspecialchars($q['number']) ?>', flag:<?= !empty($q['priority']) ? '0' : '1' ?>})" class="px-2.5 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold hover:bg-red-50"><?= !empty($q['priority']) ? 'Bỏ ưu tiên' : 'Ưu tiên' ?></button>
                                 <?php elseif ($q['status'] === 'in-progress'): ?>
                                     <button type="button" onclick="kcQueueAction('queue_complete', {number:'<?= htmlspecialchars($q['number']) ?>'})" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">Hoàn tất</button>

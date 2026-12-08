@@ -21,6 +21,7 @@ class AdminController
             'index' => 'adm_dashboard',
             'dashboard' => 'adm_dashboard',
             'schedules' => 'adm_dashboard',
+            'invoices' => 'adm_dashboard',
             'rbac' => 'adm_settings',
             'impersonate' => 'adm_staff',
             'resetDemo' => 'adm_staff',
@@ -366,11 +367,24 @@ class AdminController
         }
 
         renderDashboard('admin', 'pharmacy', [
+            'currentPortal' => 'admin',
             'pageTitle' => 'Kho Dược FEFO & Cảnh báo Hạn dùng',
             'medications' => ClinicService::getMedications(),
             'summary' => ClinicService::getMedicationSummary(),
             'disposalLogs' => ClinicService::getDisposalLogs(),
             'msg' => $_GET['msg'] ?? null,
+        ]);
+    }
+
+    public function invoices()
+    {
+        renderDashboard('admin', 'invoices', [
+            'contentView' => 'staff/billing',
+            'pageTitle' => 'Quản lý Hóa đơn & Thu ngân',
+            'invoices' => InvoiceModel::all(),
+            'pendingInvoices' => InvoiceModel::all(['status' => 'pending']),
+            'settings' => ClinicService::getSettings(),
+            'servicesCatalog' => ClinicService::getServices(true),
         ]);
     }
 
@@ -586,27 +600,60 @@ class AdminController
 
     public function rbac()
     {
-        if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['rbac_action'] ?? '') === 'toggle_enforce') {
-            $cur = ClinicService::shouldEnforceRbac();
-            $next = $cur ? '0' : '1';
-            Database::execute(
-                "INSERT INTO cau_hinh_he_thong (khoa_cau_hinh, gia_tri_cau_hinh) VALUES ('enforce_rbac', ?) ON DUPLICATE KEY UPDATE gia_tri_cau_hinh = VALUES(gia_tri_cau_hinh)",
-                [$next]
-            );
-            $actor = ClinicService::getActiveActor();
-            Database::insert(
-                "INSERT INTO nhat_ky_phan_quyen (nguoi_thuc_hien, doi_tuong_nhan_su, hanh_dong, thoi_gian) VALUES (?, 'Hệ thống', ?, ?)",
-                [$actor['full_name'] ?? 'Admin', ($next === '1' ? 'Bật' : 'Tắt') . ' kiểm tra phân quyền RBAC nghiêm ngặt', date('Y-m-d H:i:s')]
-            );
-            $this->redirect('rbac', ['msg' => 'rbac_updated']);
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $act = $_POST['rbac_action'] ?? '';
+            if ($act === 'toggle_enforce') {
+                $cur = ClinicService::shouldEnforceRbac();
+                $next = $cur ? '0' : '1';
+                Database::execute(
+                    "INSERT INTO cau_hinh_he_thong (khoa_cau_hinh, gia_tri_cau_hinh) VALUES ('enforce_rbac', ?) ON DUPLICATE KEY UPDATE gia_tri_cau_hinh = VALUES(gia_tri_cau_hinh)",
+                    [$next]
+                );
+                $actor = ClinicService::getActiveActor();
+                Database::insert(
+                    "INSERT INTO nhat_ky_phan_quyen (nguoi_thuc_hien, doi_tuong_nhan_su, hanh_dong, thoi_gian) VALUES (?, 'Hệ thống', ?, ?)",
+                    [$actor['full_name'] ?? 'Admin', ($next === '1' ? 'Bật' : 'Tắt') . ' kiểm tra phân quyền RBAC nghiêm ngặt', date('Y-m-d H:i:s')]
+                );
+                $this->redirect('rbac', ['msg' => 'rbac_updated']);
+            } elseif ($act === 'save_staff_perms') {
+                $res = ClinicService::updateStaffPermissions($_POST);
+                $sid = (int)($_POST['id'] ?? 0);
+                $this->redirect('rbac', ['staff_id' => $sid, 'msg' => $res['msg'] ?? 'perm_saved']);
+            }
         }
 
+        $staffList = ClinicService::getStaff();
+        $selectedId = (int)($_GET['staff_id'] ?? 0);
+        $selectedStaff = $selectedId > 0 ? ClinicService::getStaffById($selectedId) : ($staffList[0] ?? null);
+        if (!$selectedStaff && !empty($staffList)) {
+            $selectedStaff = $staffList[0];
+        }
+
+        $catalogAll = ClinicService::getPermissionCatalog();
+        $permGroups = [
+            'staff' => [
+                'label' => 'Nhóm Nhân viên (Quầy, Lịch hẹn, Hóa đơn & Kho Dược)',
+                'items' => $catalogAll['staff']['items'] ?? [],
+            ],
+            'doctor' => [
+                'label' => 'Nhóm Bác sĩ (Khám bệnh 3 bước, CLS & Kê đơn)',
+                'items' => $catalogAll['doctor']['items'] ?? [],
+            ],
+            'admin' => [
+                'label' => 'Nhóm Admin (Quản trị Hệ thống, Thuốc & Báo cáo)',
+                'items' => $catalogAll['admin']['items'] ?? [],
+            ],
+        ];
+
         $roles = Database::fetchAll("SELECT * FROM vai_tro ORDER BY ma_vai_tro_id ASC");
-        $logs = Database::fetchAll("SELECT * FROM nhat_ky_phan_quyen ORDER BY ma_log_id DESC LIMIT 20");
+        $logs = Database::fetchAll("SELECT * FROM nhat_ky_phan_quyen ORDER BY ma_log_id DESC LIMIT 30");
         renderDashboard('admin', 'rbac', [
             'pageTitle' => 'Phân quyền Hệ thống',
             'roles' => $roles,
             'logs' => $logs,
+            'staffList' => $staffList,
+            'selectedStaff' => $selectedStaff,
+            'permGroups' => $permGroups,
             'enforceRbac' => ClinicService::shouldEnforceRbac(),
             'msg' => $_GET['msg'] ?? null,
         ]);

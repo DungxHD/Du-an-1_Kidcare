@@ -56,7 +56,7 @@
                                     <div class="text-xs text-slate-500"><?= htmlspecialchars($q['doctor']) ?> · <?= htmlspecialchars($q['room']) ?> · SĐT: <?= htmlspecialchars($q['phone']) ?></div>
                                 </div>
                             </div>
-                            <button type="button" onclick="kcStaffStartQueue('<?= htmlspecialchars($q['number']) ?>')" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">Mời vào khám</button>
+                            <span class="px-3 py-1 rounded-full bg-secondary-light text-secondary text-xs font-bold">Chờ khám</span>
                         </div>
                     <?php endforeach; ?>
                 </div>
@@ -179,12 +179,5 @@ async function kcStaffCallNext() {
         showToast('Đã gọi số', res.message, 'success');
         setTimeout(() => location.reload(), 700);
     } catch (err) { showToast('Thông báo', err.message, 'warning'); }
-}
-async function kcStaffStartQueue(number) {
-    try {
-        const res = await kcPost('index.php?page=staff&action=queue_start', { number });
-        showToast('Thành công', res.message, 'success');
-        setTimeout(() => location.reload(), 600);
-    } catch (err) { showToast('Lỗi', err.message, 'error'); }
 }
 </script>

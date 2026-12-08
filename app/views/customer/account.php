@@ -148,39 +148,68 @@ $tabsConfig = [
                         </div>
                     </div>
                     <form id="prof-booking-form" class="grid sm:grid-cols-2 gap-4 max-w-3xl">
-                        <div>
+                        <div class="sm:col-span-2">
                             <label class="block text-xs font-bold text-slate-700 mb-1.5">Chọn Bé *</label>
-                            <select name="patient_id" required class="w-full px-4 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
+                            <select name="child_id" required class="w-full px-4 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
                                 <?php foreach ($children ?? [] as $c): ?>
                                     <option value="<?= (int)$c['id'] ?>"><?= htmlspecialchars($c['name']) ?> (<?= htmlspecialchars($c['age']) ?>)</option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Chọn Bác sĩ *</label>
-                            <select name="doctor_id" required class="w-full px-4 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
-                                <?php foreach ($doctors ?? [] as $doc): ?>
-                                    <option value="<?= (int)$doc['id'] ?>"><?= htmlspecialchars($doc['name']) ?> — <?= htmlspecialchars($doc['specialty']) ?></option>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Chọn Bác sĩ * <span class="text-slate-400 font-normal">(có thể tích chọn nhiều bác sĩ cùng lúc)</span></label>
+                            <div class="grid sm:grid-cols-2 gap-2.5">
+                                <?php foreach ($doctors ?? [] as $doc): $off = ($doc['status'] ?? '') === 'off'; ?>
+                                    <label class="flex items-center gap-3 p-3 rounded-2xl border border-dominant-border <?= $off ? 'opacity-50 cursor-not-allowed bg-slate-50' : 'bg-dominant-bg/40 hover:border-secondary cursor-pointer' ?> transition">
+                                        <input type="checkbox" name="doctor_ids[]" value="<?= (int)$doc['id'] ?>" <?= $off ? 'disabled' : '' ?> class="w-4 h-4 accent-emerald-600">
+                                        <span class="min-w-0">
+                                            <span class="block font-bold text-xs text-slate-900 truncate"><?= htmlspecialchars($doc['name']) ?></span>
+                                            <span class="block text-[11px] text-slate-500"><?= htmlspecialchars($doc['specialty']) ?> · <?= formatMoney($doc['price'] ?? 0) ?></span>
+                                        </span>
+                                    </label>
                                 <?php endforeach; ?>
-                            </select>
+                            </div>
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-slate-700 mb-1.5">Ngày khám *</label>
-                            <input type="date" name="date" value="<?= date('Y-m-d', strtotime('+1 day')) ?>" min="<?= date('Y-m-d') ?>" required class="w-full px-4 py-2.5 rounded-xl border border-dominant-border text-sm">
+                            <input type="date" name="booking_date" id="prof-book-date" value="<?= date('Y-m-d') ?>" min="<?= date('Y-m-d') ?>" onchange="kcSyncAcctSlots()" required class="w-full px-4 py-2.5 rounded-xl border border-dominant-border text-sm">
                         </div>
                         <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Khung giờ *</label>
-                            <select name="time" class="w-full px-4 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
-                                <option value="08:00">08:00</option>
-                                <option value="09:00">09:00</option>
-                                <option value="10:00">10:00</option>
-                                <option value="14:00">14:00</option>
-                                <option value="15:30">15:30</option>
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Khung giờ dự kiến *</label>
+                            <select name="slot_time" id="prof-book-time" class="w-full px-4 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
+                                <?php for ($h = 7; $h <= 20; $h++): if ($h === 12) continue; $tVal = sprintf('%02d:00', $h); $tLbl = sprintf('%02d:00 - %02d:00', $h, $h + 1); ?>
+                                    <option value="<?= $tVal ?>"><?= $tLbl ?></option>
+                                <?php endfor; ?>
                             </select>
                         </div>
-                        <div class="sm:col-span-2">
-                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Lý do khám / Triệu chứng</label>
-                            <input type="text" name="reason" placeholder="VD: Ho, sốt nhẹ, khám định kỳ..." class="w-full px-4 py-2.5 rounded-xl border border-dominant-border text-sm">
+                        <script>
+                        function kcSyncAcctSlots() {
+                            const dEl = document.getElementById('prof-book-date');
+                            const tEl = document.getElementById('prof-book-time');
+                            if (!dEl || !tEl) return;
+                            const now = new Date();
+                            const todayIso = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+                            const isToday = dEl.value === todayIso;
+                            const curH = now.getHours();
+                            let firstValid = null;
+                            Array.from(tEl.options).forEach(opt => {
+                                const h = parseInt((opt.value || '0').split(':')[0], 10);
+                                const past = isToday && h < curH;
+                                opt.disabled = past;
+                                opt.hidden = past;
+                                if (!past && firstValid === null) firstValid = opt.value;
+                            });
+                            if (tEl.selectedOptions[0]?.disabled && firstValid) tEl.value = firstValid;
+                        }
+                        document.addEventListener('DOMContentLoaded', kcSyncAcctSlots);
+                        </script>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Lý do khám / Triệu chứng *</label>
+                            <input type="text" name="reason" required placeholder="VD: Ho, sốt nhẹ, khám định kỳ..." class="w-full px-4 py-2.5 rounded-xl border border-dominant-border text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Ghi chú thêm</label>
+                            <input type="text" name="notes" placeholder="VD: Bé uống siro, tránh thuốc đắng..." class="w-full px-4 py-2.5 rounded-xl border border-dominant-border text-sm">
                         </div>
                         <div class="sm:col-span-2">
                             <button type="submit" class="px-6 py-3 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm transition cursor-pointer">

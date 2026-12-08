@@ -163,12 +163,12 @@
                 </div>
 
                 <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
-                    <button type="submit" class="px-5 py-2.5 rounded-2xl bg-secondary hover:bg-secondary-dark text-white font-bold text-xs shadow-sm transition flex items-center gap-1.5">
+                    <button type="submit" name="next_step" value="patientInfo" class="px-5 py-2.5 rounded-2xl bg-secondary hover:bg-secondary-dark text-white font-bold text-xs shadow-sm transition flex items-center gap-1.5">
                         <i data-lucide="save" class="w-4 h-4"></i> Lưu Chỉnh Sửa Hồ Sơ &amp; Ghi Chú
                     </button>
-                    <a href="index.php?page=doctor&action=examinationRecord&patient_id=<?= $pid ?>" class="px-6 py-3 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm shadow-lg shadow-orange-500/20 transition flex items-center gap-2">
-                        Tiếp tục Bước 2: Khám Lâm Sàng &amp; Chỉ Định CLS <i data-lucide="arrow-right" class="w-4 h-4"></i>
-                    </a>
+                    <button type="submit" name="next_step" value="examinationRecord" class="px-6 py-3 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm shadow-lg shadow-orange-500/20 transition flex items-center gap-2">
+                        Lưu Bước 1 &amp; Sang Bước 2: Khám Lâm Sàng <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
                 </div>
             </form>
         </div>

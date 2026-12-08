@@ -105,9 +105,20 @@ class PatientModel
             return [];
         }
         $like = '%' . $needle . '%';
+        $prefix = $needle . '%';
+        // Ưu tiên kết quả khớp tên bé, rồi mã PID, cuối cùng mới tới tên phụ huynh.
         $rows = Database::fetchAll(
-            "SELECT * FROM ho_so_benh_nhi WHERE LOWER(ho_va_ten_cua_be) LIKE LOWER(?) OR LOWER(ho_ten_nguoi_giam_ho) LIKE LOWER(?) OR LOWER(ma_dinh_danh_y_te_pid) LIKE LOWER(?) ORDER BY ma_benh_nhi_id ASC",
-            [$like, $like, $like]
+            "SELECT * FROM ho_so_benh_nhi
+             WHERE LOWER(ho_va_ten_cua_be) LIKE LOWER(?) OR LOWER(ho_ten_nguoi_giam_ho) LIKE LOWER(?) OR LOWER(ma_dinh_danh_y_te_pid) LIKE LOWER(?)
+             ORDER BY
+                CASE
+                    WHEN LOWER(ho_va_ten_cua_be) LIKE LOWER(?) THEN 0
+                    WHEN LOWER(ma_dinh_danh_y_te_pid) LIKE LOWER(?) THEN 1
+                    ELSE 2
+                END ASC,
+                CASE WHEN LOWER(ho_va_ten_cua_be) LIKE LOWER(?) THEN 0 ELSE 1 END ASC,
+                ma_benh_nhi_id ASC",
+            [$like, $like, $like, $like, $like, $prefix]
         );
         $vMap = self::loadVaccinesMap();
         return array_map(fn($r) => self::formatRow($r, $vMap[(int)$r['ma_benh_nhi_id']] ?? []), $rows);

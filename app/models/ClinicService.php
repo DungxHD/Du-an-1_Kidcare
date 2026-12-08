@@ -570,6 +570,16 @@ class ClinicService
         return self::getCurrentStaff();
     }
 
+    /** Tên bác sĩ đang đăng nhập, rỗng nếu phiên hiện tại không phải bác sĩ. */
+    public static function currentDoctorName(): string
+    {
+        if (getCurrentRole() !== 'doctor') {
+            return '';
+        }
+        $staff = self::getCurrentStaff();
+        return trim((string)($staff['full_name'] ?? ''));
+    }
+
     public static function shouldEnforceRbac(): bool
     {
         $actor = self::getCurrentStaff();
@@ -785,8 +795,6 @@ class ClinicService
             foreach (array_keys(self::getPermissionCatalog()['admin']['items']) as $admKey) {
                 $perms[$admKey] = true;
             }
-        } elseif (!empty($perms['stf_cashier']) && !empty($perms['adm_feedback'])) {
-            return ['ok' => false, 'msg' => 'perm_conflict_dec06'];
         }
 
         $oldPerms = $staff['permissions'] ?? [];
@@ -1655,7 +1663,11 @@ class ClinicService
         };
     }
 
-    public static function getAppointments(): array
+    /**
+     * @param bool $perDoctor true = mỗi bệnh án một dòng (ca khám nhiều bác sĩ);
+     *                        false = gộp về một dòng cho mỗi bệnh nhi (hành vi cũ).
+     */
+    public static function getAppointments(bool $perDoctor = false): array
     {
         $rows = Database::fetchAll(
             "SELECT e.*, b.ma_dinh_danh_y_te_pid, b.ho_va_ten_cua_be, b.ngay_thang_nam_sinh, b.gioi_tinh_cua_be,
@@ -1683,10 +1695,12 @@ class ClinicService
         $list = [];
         foreach ($rows as $r) {
             $pid = (int)$r['ma_benh_nhi_id'];
-            if (isset($seenPatients[$pid])) {
-                continue;
+            if (!$perDoctor) {
+                if (isset($seenPatients[$pid])) {
+                    continue;
+                }
+                $seenPatients[$pid] = true;
             }
-            $seenPatients[$pid] = true;
             $st = self::mapDbEmrStatus((string)$r['trang_thai_ca'], !empty($r['la_du_thao_nhap']));
             $sttNum = (int)($r['so_thu_tu_tiep_don'] ?? $r['ma_benh_an_id']);
             $qStt = trim((string)($r['q_stt'] ?? ''));
@@ -1728,6 +1742,8 @@ class ClinicService
                 'staff_note' => $staffNote,
                 'doctor_note' => $doctorNote,
                 'diagnosis' => $r['ket_luan_chan_doan'],
+                'visit_group' => trim((string)($r['ma_nhom_kham'] ?? '')),
+                'exam_fee' => (float)($r['chi_phi_kham_bac_si'] ?? 0),
                 'time' => $r['khung_gio_hen'] ? substr((string)$r['khung_gio_hen'], 0, 5) : date('H:i', strtotime((string)$r['thoi_diem_kham'])),
                 'date' => self::toVnDate($r['ngay_hen_kham'] ?? substr((string)$r['thoi_diem_kham'], 0, 10)),
                 'priority' => $isPriority,
@@ -1779,12 +1795,35 @@ class ClinicService
         return $all[0] ?? [];
     }
 
-    private static function getOrCreateActiveEmrRow(int $patientId, array $hint = []): ?array
+    /**
+     * Tìm bệnh án đang dùng của một bệnh nhi (chỉ đọc, không tạo mới).
+     * Một lượt khám có thể có nhiều bệnh án (mỗi bác sĩ một bệnh án), nên khi phiên
+     * hiện tại là bác sĩ thì luôn lấy đúng bệnh án của bác sĩ đó.
+     */
+    public static function findActiveEmrRow(int $patientId, string $scopeDoctor = ''): ?array
     {
-        $row = Database::fetchOne(
+        $scopeDoctor = trim($scopeDoctor) ?: self::currentDoctorName();
+        if ($scopeDoctor !== '') {
+            $prof = self::resolveDoctorProfile($scopeDoctor);
+            $own = Database::fetchOne(
+                "SELECT * FROM benh_an_dien_tu_emr
+                 WHERE ma_benh_nhi_id = ? AND ma_bac_si_id = ?
+                 ORDER BY (CASE WHEN trang_thai_ca != 'HOAN_TAT' THEN 1 ELSE 0 END) DESC, ma_benh_an_id DESC LIMIT 1",
+                [$patientId, (int)$prof['id']]
+            );
+            if ($own) {
+                return $own;
+            }
+        }
+        return Database::fetchOne(
             "SELECT * FROM benh_an_dien_tu_emr WHERE ma_benh_nhi_id = ? ORDER BY la_du_thao_nhap DESC, ma_benh_an_id DESC LIMIT 1",
             [$patientId]
-        );
+        ) ?: null;
+    }
+
+    private static function getOrCreateActiveEmrRow(int $patientId, array $hint = []): ?array
+    {
+        $row = self::findActiveEmrRow($patientId, (string)($hint['scope_doctor'] ?? ''));
         if ($row) {
             return $row;
         }
@@ -1888,6 +1927,243 @@ class ClinicService
             );
         }
         return self::getPatientById($pid);
+    }
+
+    /* ============================================================
+     * NHÓM KHÁM NHIỀU BÁC SĨ
+     * Một lượt khám (một số thứ tự) có thể gồm nhiều bác sĩ. Mỗi bác sĩ
+     * giữ một bệnh án riêng, các bệnh án dùng chung mã nhóm khám để
+     * hệ thống biết khi nào bệnh nhi đã khám xong toàn bộ.
+     * ============================================================ */
+
+    private static function makeEmrCode(int $patientId, int $doctorId): string
+    {
+        do {
+            $code = 'EMR-' . date('Ymd') . '-' . $patientId . '-' . $doctorId . '-' . sprintf('%03d', rand(1, 999));
+        } while ((int)Database::fetchValue("SELECT COUNT(*) FROM benh_an_dien_tu_emr WHERE ma_dinh_danh_dot_kham = ?", [$code]) > 0);
+        return $code;
+    }
+
+    /**
+     * Tạo bệnh án cho một bác sĩ trong nhóm khám. Nếu bác sĩ đó đã có bệnh án
+     * chưa hoàn tất trong cùng nhóm thì trả lại bệnh án cũ, không tạo trùng.
+     */
+    public static function addDoctorToVisitGroup(int $patientId, string $doctorName, string $groupCode, array $hint = []): ?int
+    {
+        $groupCode = trim($groupCode);
+        if ($patientId <= 0 || $groupCode === '') {
+            return null;
+        }
+        $pat = Database::fetchOne("SELECT * FROM ho_so_benh_nhi WHERE ma_benh_nhi_id = ?", [$patientId]);
+        if (!$pat) {
+            return null;
+        }
+        $docProf = self::resolveDoctorProfile($doctorName);
+
+        $existing = Database::fetchValue(
+            "SELECT ma_benh_an_id FROM benh_an_dien_tu_emr WHERE ma_nhom_kham = ? AND ma_bac_si_id = ? ORDER BY ma_benh_an_id DESC LIMIT 1",
+            [$groupCode, $docProf['id']]
+        );
+        if ($existing) {
+            return (int)$existing;
+        }
+
+        $roomId = self::getRoomIdByLabel($hint['room'] ?? $docProf['room']);
+        $symVal = trim((string)($hint['symptoms'] ?? ($hint['reason'] ?? ''))) ?: 'Đang chờ thăm khám';
+        $staffNote = trim((string)($hint['staff_note'] ?? ''));
+        $custNote = trim((string)($hint['customer_note'] ?? ''));
+
+        return Database::insert(
+            "INSERT INTO benh_an_dien_tu_emr (ma_dinh_danh_dot_kham, ma_phieu_hen_id, ma_benh_nhi_id, ma_bac_si_id, ma_buong_kham_id, can_nang_thuc_te_kg, chieu_cao_cm, than_nhiet_do_c, ket_luan_chan_doan, trieu_chung_lam_sang, ghi_chu_tiep_don, ghi_chu_khach_hang, trang_thai_ca, la_du_thao_nhap, ma_nhom_kham, chi_phi_kham_bac_si, thoi_diem_kham)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CHO_KHAM', 1, ?, ?, ?)",
+            [
+                self::makeEmrCode($patientId, (int)$docProf['id']),
+                $hint['phieu_hen_id'] ?? null,
+                $patientId,
+                $docProf['id'],
+                $roomId,
+                !empty($hint['weight']) ? (float)$hint['weight'] : (float)($pat['can_nang_kg'] ?? 12.0),
+                !empty($hint['height']) ? (float)$hint['height'] : (float)($pat['chieu_cao_cm'] ?? 85.0),
+                !empty($hint['temp']) ? (float)$hint['temp'] : 37.5,
+                $symVal,
+                $symVal,
+                $staffNote !== '' ? $staffNote : null,
+                $custNote !== '' ? $custNote : null,
+                $groupCode,
+                (float)$docProf['price'],
+                date('Y-m-d H:i:s'),
+            ]
+        );
+    }
+
+    public static function getVisitGroupEmrs(string $groupCode): array
+    {
+        $groupCode = trim($groupCode);
+        if ($groupCode === '') {
+            return [];
+        }
+        return Database::fetchAll(
+            "SELECT e.*, u.ho_va_ten AS doctor_name, pk.ma_dinh_danh_buong AS room_code
+             FROM benh_an_dien_tu_emr e
+             JOIN ho_so_bac_si bs ON bs.ma_bac_si_id = e.ma_bac_si_id
+             JOIN nguoi_dung u ON u.ma_nguoi_dung_id = bs.ma_nguoi_dung_id
+             LEFT JOIN buong_kham pk ON pk.ma_buong_kham_id = e.ma_buong_kham_id
+             WHERE e.ma_nhom_kham = ?
+             ORDER BY e.ma_benh_an_id ASC",
+            [$groupCode]
+        );
+    }
+
+    /** Tiến độ khám của từng bác sĩ trong nhóm, dùng cho nút "Xem trạng thái" bên Lễ tân. */
+    public static function getVisitGroupProgress(string $groupCode): array
+    {
+        $out = [];
+        foreach (self::getVisitGroupEmrs($groupCode) as $r) {
+            $db = (string)($r['trang_thai_ca'] ?? 'CHO_KHAM');
+            $out[] = [
+                'emr_id' => (int)$r['ma_benh_an_id'],
+                'doctor' => $r['doctor_name'],
+                'room' => $r['room_code'] ?? '',
+                'status' => $db === 'HOAN_TAT' ? 'done' : ($db === 'DANG_KHAM' ? 'in-progress' : ($db === 'CHO_KHAM' ? 'waiting' : 'cls')),
+                'status_text' => match ($db) {
+                    'HOAN_TAT' => 'Đã khám xong',
+                    'DANG_KHAM' => 'Đang khám',
+                    'CHO_CLS' => 'Chờ kết quả CLS',
+                    'DA_CO_KQ_CLS' => 'Đã có kết quả CLS',
+                    default => 'Chờ khám',
+                },
+                'exam_fee' => (float)($r['chi_phi_kham_bac_si'] ?? 0),
+                'diagnosis' => trim((string)($r['ket_luan_chan_doan'] ?? '')),
+            ];
+        }
+        return $out;
+    }
+
+    /** Đã khám xong toàn bộ bác sĩ trong nhóm hay chưa. */
+    public static function isVisitGroupComplete(string $groupCode): bool
+    {
+        $rows = self::getVisitGroupEmrs($groupCode);
+        if (empty($rows)) {
+            return false;
+        }
+        foreach ($rows as $r) {
+            if (($r['trang_thai_ca'] ?? '') !== 'HOAN_TAT') {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Mã nhóm khám của một bệnh án (rỗng nếu bệnh án chưa thuộc nhóm nào). */
+    public static function getVisitGroupOfEmr(int $emrId): string
+    {
+        return trim((string)Database::fetchValue("SELECT ma_nhom_kham FROM benh_an_dien_tu_emr WHERE ma_benh_an_id = ?", [$emrId]));
+    }
+
+    /**
+     * Đảm bảo bệnh án đã thuộc một nhóm khám; bệnh án cũ (tạo trước khi có nhóm khám)
+     * sẽ được gắn theo số thứ tự đang mở của bé, nếu không có thì sinh mã mới.
+     */
+    public static function ensureVisitGroupForEmr(int $emrId, int $patientId): string
+    {
+        $group = self::getVisitGroupOfEmr($emrId);
+        if ($group !== '') {
+            return $group;
+        }
+        $group = trim((string)Database::fetchValue(
+            "SELECT so_thu_tu FROM hang_doi_kham_benh WHERE ma_benh_nhi_id = ? AND trang_thai NOT IN ('cancelled','completed') ORDER BY ma_hang_doi_id DESC LIMIT 1",
+            [$patientId]
+        ));
+        if ($group === '') {
+            $group = 'NK-' . date('Ymd') . '-' . $patientId . '-' . sprintf('%03d', rand(1, 999));
+        }
+        $docId = (int)Database::fetchValue("SELECT ma_bac_si_id FROM benh_an_dien_tu_emr WHERE ma_benh_an_id = ?", [$emrId]);
+        $price = 0.0;
+        foreach (DoctorModel::all() as $d) {
+            if ((int)$d['id'] === $docId) {
+                $price = (float)($d['price'] ?? 0);
+                break;
+            }
+        }
+        Database::execute(
+            "UPDATE benh_an_dien_tu_emr SET ma_nhom_kham = ?, chi_phi_kham_bac_si = CASE WHEN chi_phi_kham_bac_si > 0 THEN chi_phi_kham_bac_si ELSE ? END WHERE ma_benh_an_id = ?",
+            [$group, $price, $emrId]
+        );
+        return $group;
+    }
+
+    /** Lưu phần chi phí (tiền khám + dịch vụ + thuốc) mà một bác sĩ chốt cho bệnh án của mình. */
+    public static function saveEmrBillingShare(int $emrId, array $share): void
+    {
+        Database::execute(
+            "UPDATE benh_an_dien_tu_emr SET chi_tiet_thanh_toan_json = ? WHERE ma_benh_an_id = ?",
+            [json_encode($share, JSON_UNESCAPED_UNICODE), $emrId]
+        );
+    }
+
+    /**
+     * Gộp chi phí của mọi bác sĩ trong nhóm khám thành một hóa đơn duy nhất.
+     * @return array{exam_fee:float,services:array,medications:array,med_fee:float,per_doctor:array,dispense_items:array}
+     */
+    public static function aggregateVisitGroupBilling(string $groupCode): array
+    {
+        $examFee = 0.0;
+        $medFee = 0.0;
+        $services = [];
+        $medications = [];
+        $perDoctor = [];
+        $dispenseItems = [];
+
+        foreach (self::getVisitGroupEmrs($groupCode) as $r) {
+            $share = json_decode((string)($r['chi_tiet_thanh_toan_json'] ?? ''), true);
+            if (!is_array($share)) {
+                continue;
+            }
+            $doctorName = (string)($share['doctor'] ?? $r['doctor_name']);
+            $docExam = (float)($share['exam_fee'] ?? $r['chi_phi_kham_bac_si'] ?? 0);
+            $docSrv = array_values((array)($share['services'] ?? []));
+            $docMeds = array_values((array)($share['medications'] ?? []));
+            $docMedFee = 0.0;
+            foreach ($docMeds as $m) {
+                if (!isset($m['selected']) || !empty($m['selected'])) {
+                    $docMedFee += (float)($m['price'] ?? 0);
+                }
+            }
+
+            $examFee += $docExam;
+            $medFee += $docMedFee;
+            foreach ($docSrv as $s) {
+                $s['doctor'] = $doctorName;
+                $services[] = $s;
+            }
+            foreach ($docMeds as $m) {
+                $m['doctor'] = $doctorName;
+                $medications[] = $m;
+            }
+            foreach ((array)($share['dispense_items'] ?? []) as $d) {
+                $dispenseItems[] = $d;
+            }
+
+            $perDoctor[] = [
+                'doctor' => $doctorName,
+                'room' => $r['room_code'] ?? '',
+                'diagnosis' => trim((string)($r['ket_luan_chan_doan'] ?? '')),
+                'exam_fee' => $docExam,
+                'service_fee' => array_sum(array_map(fn($s) => (float)($s['price'] ?? 0), $docSrv)),
+                'med_fee' => $docMedFee,
+                'services' => $docSrv,
+                'medications' => $docMeds,
+            ];
+        }
+
+        return [
+            'exam_fee' => $examFee,
+            'services' => $services,
+            'medications' => $medications,
+            'med_fee' => $medFee,
+            'per_doctor' => $perDoctor,
+            'dispense_items' => $dispenseItems,
+        ];
     }
 
     public static function saveDoctorPatientProfile(int $patientId, array $data): array
@@ -2007,13 +2283,20 @@ class ClinicService
             'in_progress', 'waiting_results', 'ready_results' => 'in-progress',
             default => 'waiting',
         };
+        // Ca khám nhiều bác sĩ: số thứ tự chỉ kết thúc khi mọi bác sĩ trong nhóm đã khám xong.
+        if ($qStatus === 'completed') {
+            $group = trim((string)($emr['ma_nhom_kham'] ?? ''));
+            if ($group !== '' && !self::isVisitGroupComplete($group)) {
+                $qStatus = 'in-progress';
+            }
+        }
         Database::execute("UPDATE hang_doi_kham_benh SET trang_thai = ? WHERE ma_benh_nhi_id = ? AND trang_thai != 'cancelled'", [$qStatus, $pid]);
     }
 
     public static function getActiveConsultation($patientId): ?array
     {
         $pid = (int)$patientId;
-        $emr = Database::fetchOne("SELECT * FROM benh_an_dien_tu_emr WHERE ma_benh_nhi_id = ? ORDER BY la_du_thao_nhap DESC, ma_benh_an_id DESC LIMIT 1", [$pid]);
+        $emr = self::findActiveEmrRow($pid);
         if (!$emr) {
             return null;
         }

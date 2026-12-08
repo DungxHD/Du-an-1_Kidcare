@@ -288,14 +288,24 @@ class CustomerController
             jsonResponse(['error' => 'Không tìm thấy bác sĩ.'], 404);
         }
         $vnDate = $this->toVnDate($date);
-        $slotMinutes = max(5, min(60, (int)(ClinicService::getSettings()['slot_minutes'] ?? 15)));
-        $stepSeconds = $slotMinutes * 60;
+        $dateIso = ClinicService::toIsoDate($date) ?: date('Y-m-d');
+        $isToday = ($dateIso === date('Y-m-d'));
+        $isPastDate = ($dateIso < date('Y-m-d'));
+        $currentHour = (int)date('G');
         $slots = [];
-        for ($t = strtotime('08:00'); $t < strtotime('17:30'); $t += $stepSeconds) {
-            $slot = date('H:i', $t);
-            $slots[] = ['time' => $slot, 'booked' => AppointmentModel::isSlotTaken($doctor['name'], $vnDate, $slot)];
+        for ($h = 7; $h <= 20; $h++) {
+            if ($h === 12) continue; // Nghỉ trưa 12:00 - 13:00
+            $slot = sprintf('%02d:00', $h);
+            $label = sprintf('%02d:00 - %02d:00', $h, $h + 1);
+            $isPast = $isPastDate || ($isToday && $h < $currentHour);
+            $slots[] = [
+                'time' => $slot,
+                'label' => $label,
+                'past' => $isPast,
+                'booked' => $isPast || AppointmentModel::isSlotTaken($doctor['name'], $vnDate, $slot),
+            ];
         }
-        jsonResponse(['success' => true, 'slots' => $slots, 'room' => $doctor['current_room'] ?? '', 'slot_minutes' => $slotMinutes]);
+        jsonResponse(['success' => true, 'slots' => $slots, 'room' => $doctor['current_room'] ?? '', 'slot_minutes' => 60]);
     }
 
     public function add_child()
@@ -375,28 +385,65 @@ class CustomerController
         if (!$child) {
             jsonResponse(['error' => 'Vui lòng chọn bệnh nhi hợp lệ.'], 400);
         }
-        $doctor = DoctorModel::find(trim($_POST['doctor_id'] ?? ''));
-        if (!$doctor || $doctor['status'] === 'off' || ClinicService::isDoctorOff($doctor['name'])) {
-            jsonResponse(['error' => 'Bác sĩ không khả dụng để đặt lịch, vui lòng chọn bác sĩ khác.'], 400);
+
+        // Phụ huynh có thể tick chọn nhiều bác sĩ cùng lúc; mỗi bác sĩ tạo một phiếu hẹn riêng.
+        $doctorIds = (array)($_POST['doctor_ids'] ?? []);
+        if (empty($doctorIds) && !empty($_POST['doctor_id'])) {
+            $doctorIds = [$_POST['doctor_id']];
         }
-        $result = AppointmentModel::create([
-            'patient_id' => $child['id'],
-            'patient' => $child['name'],
-            'phone' => $phone,
-            'age' => $child['age'],
-            'weight' => $child['weight'],
-            'doctor' => $doctor['name'],
-            'date' => $this->toVnDate($_POST['booking_date'] ?? ''),
-            'time' => trim($_POST['slot_time'] ?? ''),
-            'room' => $doctor['current_room'] ?? 'PK101',
-            'type' => 'Đặt lịch online',
-            'reason' => trim($_POST['reason'] ?? ''),
-            'notes' => trim($_POST['notes'] ?? ''),
+        $doctorIds = array_values(array_unique(array_filter(array_map('trim', $doctorIds), fn($v) => $v !== '')));
+        if (empty($doctorIds)) {
+            jsonResponse(['error' => 'Vui lòng chọn ít nhất một bác sĩ.'], 400);
+        }
+
+        $doctors = [];
+        foreach ($doctorIds as $did) {
+            $doc = DoctorModel::find($did);
+            if (!$doc || $doc['status'] === 'off' || ClinicService::isDoctorOff($doc['name'])) {
+                jsonResponse(['error' => 'Bác sĩ "' . ($doc['name'] ?? $did) . '" không khả dụng để đặt lịch, vui lòng chọn bác sĩ khác.'], 400);
+            }
+            $doctors[] = $doc;
+        }
+
+        $bookingDate = $this->toVnDate($_POST['booking_date'] ?? '');
+        $reason = trim($_POST['reason'] ?? '');
+        $notes = trim($_POST['notes'] ?? '');
+        $bookingGroup = count($doctors) > 1 ? ('BG-' . date('YmdHis') . '-' . rand(100, 999)) : '';
+
+        $created = [];
+        foreach ($doctors as $doc) {
+            // Với bác sĩ đầu tiên dùng đúng khung giờ phụ huynh chọn trên lưới; các bác sĩ còn lại
+            // (khi đặt nhiều bác sĩ) tự động xếp vào khung giờ trống gần nhất của bác sĩ đó.
+            $time = (count($doctors) === 1)
+                ? trim($_POST['slot_time'] ?? '')
+                : AppointmentModel::findFirstAvailableSlot($doc['name'], $bookingDate, 'morning');
+
+            $result = AppointmentModel::create([
+                'patient_id' => $child['id'],
+                'patient' => $child['name'],
+                'phone' => $phone,
+                'age' => $child['age'],
+                'weight' => $child['weight'],
+                'doctor' => $doc['name'],
+                'date' => $bookingDate,
+                'time' => $time,
+                'room' => $doc['current_room'] ?? 'PK101',
+                'type' => 'Đặt lịch online',
+                'reason' => $reason,
+                'notes' => $notes,
+                'booking_group' => $bookingGroup,
+            ]);
+            if (isset($result['error'])) {
+                jsonResponse(['error' => $doc['name'] . ': ' . $result['error']], 400);
+            }
+            $created[] = $result;
+        }
+
+        jsonResponse([
+            'success' => true,
+            'appointment' => $created[0],
+            'appointments' => $created,
         ]);
-        if (isset($result['error'])) {
-            jsonResponse($result, 400);
-        }
-        jsonResponse(['success' => true, 'appointment' => $result]);
     }
 
     public function appointments()

@@ -8,56 +8,34 @@
     <?php include VIEW_PATH . '/partials/customer_navbar.php'; ?>
 
     <main class="flex-1">
-        <!-- Hero Section -->
-        <section class="relative overflow-hidden bg-gradient-to-br from-dominant-bg via-white to-secondary-light border-b border-dominant-border">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
-                <div class="max-w-4xl space-y-6">
-                    <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-accent-light text-accent-teal font-bold text-xs border border-dominant-border">
-                        <i data-lucide="sparkles" class="w-4 h-4"></i>
-                        <span>Phòng Khám Nhi Khoa Thông Minh 4.0 · Chuẩn Y Khoa</span>
-                    </div>
-                    <h1 class="font-display font-extrabold text-3xl sm:text-5xl text-secondary leading-[1.35] tracking-tight">
-                        Chăm Sóc Trọn Vẹn <span class="text-accent">Sức Khỏe Bé Yêu</span> Với Công Nghệ Y Tế Hiện Đại
-                    </h1>
-                    <p class="text-slate-600 text-base sm:text-lg leading-relaxed max-w-2xl">
-                        Đặt lịch chọn bác sĩ trong 30 giây, không cần mã QR check-in rườm rà — chỉ đọc số điện thoại tại quầy. Kết nối liên thông từ Tiếp đón, Buồng khám, Cận lâm sàng PK202 đến Smart Dosing &amp; Quầy Dược FEFO.
-                    </p>
+        <!-- Hero Banner Slider -->
+        <section class="relative overflow-hidden border-b border-dominant-border">
+            <div id="kc-hero-slider" class="relative w-full aspect-[16/9] sm:aspect-[21/9] select-none overflow-hidden">
+                <div id="kc-hero-track" class="absolute inset-0 flex h-full w-[300%] cursor-grab active:cursor-grabbing" style="transition: transform .6s cubic-bezier(.4,0,.2,1);">
+                    <img src="public/images/hero-banner.png" alt="KidCare" class="w-[33.3333%] h-full object-cover shrink-0 pointer-events-none" draggable="false">
+                    <img src="public/images/hero-banner-2.png" alt="KidCare" class="w-[33.3333%] h-full object-cover shrink-0 pointer-events-none" draggable="false">
+                    <img src="public/images/hero-banner-3.webp" alt="Đội ngũ bác sĩ KidCare" class="w-[33.3333%] h-full object-cover shrink-0 pointer-events-none" draggable="false">
+                </div>
 
-                    <div class="flex flex-wrap gap-3">
-                        <a href="#booking" class="px-6 py-3.5 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm shadow-xl shadow-emerald-500/25 transition flex items-center gap-2">
-                            <i data-lucide="calendar-plus" class="w-4 h-4"></i> Đặt lịch khám ngay
-                        </a>
-                        <a href="index.php?page=auth&action=login" class="px-6 py-3.5 rounded-2xl bg-white hover:bg-secondary-light text-secondary font-bold text-sm border border-dominant-border shadow-sm transition flex items-center gap-2">
-                            <i data-lucide="shield-check" class="w-4 h-4"></i> Đăng nhập Cổng Phụ huynh / Nội bộ
-                        </a>
-                    </div>
+                <button type="button" onclick="kcHeroGo(-1)" aria-label="Ảnh trước" class="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/80 hover:bg-white text-secondary shadow-md flex items-center justify-center transition">
+                    <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                </button>
+                <button type="button" onclick="kcHeroGo(1)" aria-label="Ảnh kế tiếp" class="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/80 hover:bg-white text-secondary shadow-md flex items-center justify-center transition">
+                    <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                </button>
 
-                    <div class="grid grid-cols-3 gap-4 pt-4 max-w-xl">
-                        <div class="bg-white/90 rounded-2xl p-3.5 border border-dominant-border shadow-sm">
-                            <div class="font-display font-extrabold text-xl text-secondary"><?= (int)($stats['total_doctors'] ?? 4) ?>+ BS</div>
-                            <div class="text-xs text-slate-500 mt-0.5">Chuyên khoa đầu ngành</div>
-                        </div>
-                        <div class="bg-white/90 rounded-2xl p-3.5 border border-dominant-border shadow-sm">
-                            <div class="font-display font-extrabold text-xl text-accent"><?= (int)($settings['slot_minutes'] ?? 15) ?> phút</div>
-                            <div class="text-xs text-slate-500 mt-0.5">Mỗi khung giờ hẹn</div>
-                        </div>
-                        <div class="bg-white/90 rounded-2xl p-3.5 border border-dominant-border shadow-sm">
-                            <div class="font-display font-extrabold text-xl text-accent-teal">4.9/5 ★</div>
-                            <div class="text-xs text-slate-500 mt-0.5">Phụ huynh hài lòng</div>
-                        </div>
-                    </div>
+                <div id="kc-hero-dots" class="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-2">
+                    <button type="button" onclick="kcHeroGoTo(0)" class="kc-hero-dot w-2.5 h-2.5 rounded-full bg-white/60 hover:bg-white transition"></button>
+                    <button type="button" onclick="kcHeroGoTo(1)" class="kc-hero-dot w-2.5 h-2.5 rounded-full bg-white/60 hover:bg-white transition"></button>
+                    <button type="button" onclick="kcHeroGoTo(2)" class="kc-hero-dot w-2.5 h-2.5 rounded-full bg-white/60 hover:bg-white transition"></button>
                 </div>
             </div>
         </section>
 
         <!-- Services & Transparent Fee Table -->
         <section id="services" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
-            <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
-                <div>
-                    <span class="text-xs font-bold uppercase tracking-wider text-accent">Dịch vụ &amp; Bảng giá niêm yết</span>
-                    <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-secondary mt-1">Chuyên Khoa &amp; Cận Lâm Sàng Minh Bạch</h2>
-                </div>
-                <p class="text-sm text-slate-500 max-w-md">Bảng giá đồng bộ trực tiếp từ hệ thống quản trị phòng khám, không phát sinh chi phí ẩn.</p>
+            <div class="mb-8">
+                <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-secondary">Dịch vụ &amp; Bảng giá niêm yết</h2>
             </div>
             <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
                 <?php foreach ($services as $srv): ?>
@@ -90,43 +68,36 @@
         <section id="doctors" class="bg-white border-y border-dominant-border py-14">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div class="text-center max-w-2xl mx-auto mb-10">
-                    <span class="text-xs font-bold uppercase tracking-wider text-accent">Đội ngũ chuyên gia</span>
-                    <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-secondary mt-1">Bác Sĩ Chuyên Khoa Nhi Hàng Đầu</h2>
-                    <p class="text-sm text-slate-500 mt-2">Trạng thái làm việc và phòng khám cập nhật theo thời gian thực.</p>
+                    <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-secondary tracking-tight">Đội Ngũ Chuyên Gia</h2>
                 </div>
                 <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                    <?php foreach ($doctors as $doc):
-                        $isAvail = ($doc['status'] ?? 'available') !== 'off';
+                    <?php
+                    $docPhotos = [
+                        'public/images/doctors/doctor1.webp',
+                        'public/images/doctors/doctor2.jpg',
+                        'public/images/doctors/doctor3.avif',
+                        'public/images/doctors/doctor4.jpg',
+                    ];
+                    foreach ($doctors as $i => $doc):
                         $stBadge = ($doc['status'] === 'off')
                             ? 'bg-red-50 text-red-700 border-red-200'
                             : ($doc['status'] === 'busy' ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200');
+                        $photo = $docPhotos[$i % count($docPhotos)];
                     ?>
-                        <div class="bg-dominant-bg/50 rounded-3xl p-5 border border-dominant-border hover:border-secondary hover:bg-white transition flex flex-col justify-between gap-4">
-                            <div>
-                                <div class="flex items-center justify-between mb-4">
-                                    <div class="w-12 h-12 rounded-2xl bg-secondary text-white font-display font-extrabold flex items-center justify-center text-base">
-                                        <?= htmlspecialchars($doc['avatar']) ?>
-                                    </div>
-                                    <span class="px-2.5 py-1 rounded-full text-[11px] font-bold border <?= $stBadge ?>">
-                                        <?= $doc['status'] === 'off' ? 'Tạm nghỉ' : ($doc['status'] === 'busy' ? 'Đang khám' : 'Sẵn sàng') ?>
-                                    </span>
-                                </div>
+                        <div class="bg-dominant-bg/50 rounded-3xl overflow-hidden border border-dominant-border hover:border-secondary hover:bg-white transition flex flex-col">
+                            <div class="relative">
+                                <img src="<?= $photo ?>" alt="<?= htmlspecialchars($doc['name']) ?>" class="w-full h-72 sm:h-80 object-cover object-top">
+                                <span class="absolute top-3 right-3 px-2.5 py-1 rounded-full text-[11px] font-bold border bg-white/95 <?= $stBadge ?>">
+                                    <?= $doc['status'] === 'off' ? 'Tạm nghỉ' : ($doc['status'] === 'busy' ? 'Đang khám' : 'Sẵn sàng') ?>
+                                </span>
+                            </div>
+                            <div class="p-5">
                                 <h3 class="font-display font-bold text-base text-slate-900 leading-snug"><?= htmlspecialchars($doc['name']) ?></h3>
                                 <div class="text-xs font-semibold text-secondary mt-1"><?= htmlspecialchars($doc['specialty']) ?></div>
                                 <div class="text-xs text-slate-500 mt-2 space-y-1">
                                     <div>Buồng mặc định: <strong><?= htmlspecialchars($doc['current_room']) ?></strong></div>
                                     <div>Đánh giá: <strong class="text-amber-600"><?= number_format((float)$doc['rating'], 1) ?> ★</strong> (<?= (int)$doc['reviews'] ?> lượt)</div>
                                 </div>
-                            </div>
-                            <div class="pt-3 border-t border-dominant-border flex items-center justify-between gap-2">
-                                <span class="font-bold text-sm text-accent"><?= formatMoney($doc['price']) ?></span>
-                                <?php if ($isAvail): ?>
-                                    <a href="#booking" onclick="kcSelectBookingDoctor(<?= (int)$doc['id'] ?>)" class="px-3.5 py-2 rounded-xl bg-secondary hover:bg-secondary-dark text-white text-xs font-bold transition">
-                                        Đặt lịch ngay
-                                    </a>
-                                <?php else: ?>
-                                    <span class="text-[11px] font-semibold text-slate-400">Đang nghỉ ca</span>
-                                <?php endif; ?>
                             </div>
                         </div>
                     <?php endforeach; ?>
@@ -164,15 +135,14 @@
             </div>
         </section>
 
-        <!-- Quick Guest Booking Form (Writes Directly to SQL DB) -->
+        <!-- Quick Guest Booking Form -->
         <section id="booking" class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
             <div class="bg-white rounded-3xl border border-dominant-border shadow-xl overflow-hidden grid md:grid-cols-5">
                 <div class="md:col-span-2 bg-secondary text-white p-7 flex flex-col justify-between">
                     <div class="space-y-4">
-                        <span class="px-3 py-1 rounded-full bg-white/15 text-xs font-semibold">Đặt lịch trực tuyến SQL Realtime</span>
                         <h2 class="font-display font-extrabold text-2xl leading-snug">Đặt Lịch Khám Cho Bé Ngay Hôm Nay</h2>
                         <p class="text-xs sm:text-sm text-sky-100 leading-relaxed">
-                            Thông tin được lưu thẳng vào hệ thống Lễ tân &amp; Hàng đợi. Khi tới phòng khám ba mẹ chỉ cần đọc Số điện thoại để cân đo và nhận STT.
+                            Đến nơi chỉ cần đọc số điện thoại để nhận số thứ tự.
                         </p>
                     </div>
                     <div class="space-y-2.5 text-xs pt-6 border-t border-white/15">
@@ -188,54 +158,37 @@
                             <input type="text" name="parent_name" required placeholder="VD: Chị Nguyễn Lan Anh" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
                         </div>
                         <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Số điện thoại liên hệ *</label>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Số điện thoại *</label>
                             <input type="tel" name="phone" required placeholder="09xx xxx xxx" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
                         </div>
                     </div>
-                    <div class="grid sm:grid-cols-3 gap-4">
-                        <div class="sm:col-span-1">
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Họ tên của Bé *</label>
-                            <input type="text" name="child_name" required placeholder="VD: Bé Minh An" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
+                    <div class="grid sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Ngày khám *</label>
+                            <input type="date" name="date" id="kc-guest-date" required min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d') ?>" onchange="kcSyncHomeGuestSlots()" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
                         </div>
                         <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Ngày sinh</label>
-                            <input type="date" name="child_dob" value="<?= date('Y-m-d', strtotime('-2 years')) ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Cân nặng (kg)</label>
-                            <input type="number" step="0.5" name="child_weight" value="12" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
-                        </div>
-                    </div>
-                    <div class="grid sm:grid-cols-3 gap-4">
-                        <div class="sm:col-span-1">
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Chọn Bác sĩ</label>
-                            <select name="doctor_id" id="kc-booking-doctor" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary bg-white">
-                                <?php foreach ($doctors as $d): if (($d['status'] ?? '') === 'off') continue; ?>
-                                    <option value="<?= (int)$d['id'] ?>"><?= htmlspecialchars($d['name']) ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Ngày khám</label>
-                            <input type="date" name="date" min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d') ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Khung giờ dự kiến</label>
-                            <select name="time" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary bg-white">
-                                <?php foreach (['08:00','08:30','09:00','09:30','10:00','10:30','14:00','14:30','15:00','15:30','16:00'] as $t): ?>
-                                    <option value="<?= $t ?>"><?= $t ?></option>
-                                <?php endforeach; ?>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Khung giờ dự kiến *</label>
+                            <select name="time" id="kc-guest-time" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary bg-white">
+                                <?php for ($h = 7; $h <= 20; $h++): if ($h === 12) continue; $tVal = sprintf('%02d:00', $h); $tLbl = sprintf('%02d:00 - %02d:00', $h, $h + 1); ?>
+                                    <option value="<?= $tVal ?>"><?= $tLbl ?></option>
+                                <?php endfor; ?>
                             </select>
                         </div>
                     </div>
                     <div class="grid sm:grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Triệu chứng ban đầu</label>
-                            <input type="text" name="reason" placeholder="VD: Bé sốt nhẹ, ho khan về đêm..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Tùy chọn Bác sĩ</label>
+                            <select name="doctor_id" id="kc-booking-doctor" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary bg-white">
+                                <option value="">-- Nhân viên tự sắp xếp bác sĩ --</option>
+                                <?php foreach ($doctors as $d): if (($d['status'] ?? '') === 'off') continue; ?>
+                                    <option value="<?= (int)$d['id'] ?>"><?= htmlspecialchars($d['name']) ?> (<?= htmlspecialchars($d['specialty']) ?>)</option>
+                                <?php endforeach; ?>
+                            </select>
                         </div>
                         <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Ghi chú gửi Bác sĩ (tùy chọn)</label>
-                            <input type="text" name="notes" placeholder="VD: Bé sợ uống gói, ưu tiên siro..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Ghi chú (tùy chọn)</label>
+                            <input type="text" name="notes" placeholder="VD: Bé ho nhẹ, cần tư vấn..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
                         </div>
                     </div>
 
@@ -253,10 +206,103 @@
     <?php include VIEW_PATH . '/partials/ai_widget.php'; ?>
 
     <script>
-    function kcSelectBookingDoctor(id) {
-        const sel = document.getElementById('kc-booking-doctor');
-        if (sel) sel.value = String(id);
+    function kcSyncHomeGuestSlots() {
+        const dEl = document.getElementById('kc-guest-date');
+        const tEl = document.getElementById('kc-guest-time');
+        if (!dEl || !tEl) return;
+        const now = new Date();
+        const todayIso = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+        const isToday = dEl.value === todayIso;
+        const curH = now.getHours();
+        let firstValid = null;
+        Array.from(tEl.options).forEach(opt => {
+            const h = parseInt((opt.value || '0').split(':')[0], 10);
+            const past = isToday && h < curH;
+            opt.disabled = past;
+            opt.hidden = past;
+            if (!past && firstValid === null) firstValid = opt.value;
+        });
+        if (tEl.selectedOptions[0]?.disabled && firstValid) tEl.value = firstValid;
     }
+    document.addEventListener('DOMContentLoaded', kcSyncHomeGuestSlots);
+    (function () {
+        const track = document.getElementById('kc-hero-track');
+        if (!track) return;
+        const slider = document.getElementById('kc-hero-slider');
+        const dots = Array.from(document.querySelectorAll('.kc-hero-dot'));
+        const slideCount = track.children.length;
+        let current = 0;
+        let autoTimer = null;
+        let dragging = false;
+        let dragStartX = 0;
+        let dragDeltaX = 0;
+
+        function render(withTransition = true) {
+            const pct = 100 / slideCount;
+            track.style.transition = withTransition ? 'transform .6s cubic-bezier(.4,0,.2,1)' : 'none';
+            track.style.transform = `translateX(${(-current * pct) + (dragDeltaX / slider.offsetWidth * pct)}%)`;
+            dots.forEach((d, i) => d.classList.toggle('bg-white', i === current));
+            dots.forEach((d, i) => d.classList.toggle('bg-white/60', i !== current));
+        }
+
+        function goTo(index) {
+            current = (index + slideCount) % slideCount;
+            render();
+        }
+
+        window.kcHeroGoTo = function (index) {
+            goTo(index);
+            restartAuto();
+        };
+        window.kcHeroGo = function (delta) {
+            goTo(current + delta);
+            restartAuto();
+        };
+
+        function startAuto() {
+            autoTimer = setInterval(() => goTo(current + 1), 3000);
+        }
+        function restartAuto() {
+            clearInterval(autoTimer);
+            startAuto();
+        }
+
+        function dragStart(x) {
+            dragging = true;
+            dragStartX = x;
+            dragDeltaX = 0;
+            clearInterval(autoTimer);
+        }
+        function dragMove(x) {
+            if (!dragging) return;
+            dragDeltaX = x - dragStartX;
+            render(false);
+        }
+        function dragEnd() {
+            if (!dragging) return;
+            dragging = false;
+            const threshold = slider.offsetWidth * 0.12;
+            if (dragDeltaX < -threshold) current = (current + 1) % slideCount;
+            else if (dragDeltaX > threshold) current = (current - 1 + slideCount) % slideCount;
+            dragDeltaX = 0;
+            render();
+            restartAuto();
+        }
+
+        track.addEventListener('pointerdown', (e) => dragStart(e.clientX));
+        window.addEventListener('pointermove', (e) => dragMove(e.clientX));
+        window.addEventListener('pointerup', dragEnd);
+        track.addEventListener('touchstart', (e) => dragStart(e.touches[0].clientX), { passive: true });
+        track.addEventListener('touchmove', (e) => dragMove(e.touches[0].clientX), { passive: true });
+        track.addEventListener('touchend', dragEnd);
+
+        slider.addEventListener('mouseenter', () => clearInterval(autoTimer));
+        slider.addEventListener('mouseleave', restartAuto);
+
+        render(false);
+        startAuto();
+    })();
+
     document.getElementById('kc-guest-booking-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const form = e.target;

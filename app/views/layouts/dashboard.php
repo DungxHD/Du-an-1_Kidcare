@@ -18,56 +18,63 @@ $portalRoleLabel = match ($role ?? 'staff') {
     default => 'Cổng Nhân Viên & Quầy Dược',
 };
 
-$menuGroups = [];
-if ($role === 'admin') {
-    $menuGroups = [
-        ['label' => 'Điều hành & Lịch khám', 'items' => [
-            ['url' => 'index.php?page=admin&action=dashboard', 'key' => 'dashboard', 'perm' => 'adm_dashboard', 'icon' => 'layout-dashboard', 'text' => 'Tổng quan'],
-            ['url' => 'index.php?page=admin&action=schedules', 'key' => 'schedules', 'perm' => 'adm_dashboard', 'icon' => 'calendar-days', 'text' => 'Quản lý Lịch khám'],
-        ]],
-        ['label' => 'Nhân sự & Bệnh nhi', 'items' => [
-            ['url' => 'index.php?page=admin&action=staff&tab=list', 'key' => 'staff_list', 'perm' => 'adm_staff', 'icon' => 'users', 'text' => 'Quản lý Nhân viên'],
-            ['url' => 'index.php?page=admin&action=customers', 'key' => 'customers', 'perm' => 'adm_customers', 'icon' => 'baby', 'text' => 'Quản lý Bệnh nhi'],
-        ]],
-        ['label' => 'Thuốc, Dịch vụ & Vật tư', 'items' => [
-            ['url' => 'index.php?page=admin&action=pharmacy', 'key' => 'pharmacy', 'perm' => 'adm_pharmacy', 'icon' => 'pill', 'text' => 'Quản lý Thuốc', 'badge' => $medAlertsCount],
-            ['url' => 'index.php?page=admin&action=services', 'key' => 'services', 'perm' => 'adm_services', 'icon' => 'flask-conical', 'text' => 'Quản lý Dịch vụ & Vật tư'],
-            ['url' => 'index.php?page=admin&action=supplies', 'key' => 'supplies', 'perm' => 'adm_supplies', 'icon' => 'package', 'text' => 'Kho Vật tư Y tế'],
-        ]],
-        ['label' => 'Hệ thống & Giám sát', 'items' => [
-            ['url' => 'index.php?page=admin&action=rbac', 'key' => 'rbac', 'perm' => 'adm_settings', 'icon' => 'shield-check', 'text' => 'Phân quyền Hệ thống'],
-            ['url' => 'index.php?page=admin&action=feedback', 'key' => 'feedback', 'perm' => 'adm_feedback', 'icon' => 'message-square-warning', 'text' => 'Phản hồi & Duyệt hủy', 'badge' => $pendingFeedbackBadge],
-            ['url' => 'index.php?page=admin&action=settings', 'key' => 'settings', 'perm' => 'adm_settings', 'icon' => 'settings', 'text' => 'Cấu hình Hệ thống'],
-        ]],
-    ];
-} elseif ($role === 'doctor') {
-    $pidCur = (int)($_GET['patient_id'] ?? 1);
-    $menuGroups = [
-        ['label' => 'Phiên Khám Bệnh Nhi', 'items' => [
-            ['url' => 'index.php?page=doctor&action=dashboard', 'key' => 'dashboard', 'perm' => 'doc_queue', 'icon' => 'clipboard-list', 'text' => 'Danh sách Ca khám', 'badge' => $pendingQueueCount],
-            ['url' => 'index.php?page=doctor&action=patientInfo&patient_id=' . $pidCur, 'key' => 'patientinfo', 'perm' => 'doc_patient_info', 'icon' => 'user-round', 'text' => 'Bước 1: Hồ sơ Bệnh nhi'],
-            ['url' => 'index.php?page=doctor&action=examinationRecord&patient_id=' . $pidCur, 'key' => 'examinationrecord', 'perm' => 'doc_exam', 'icon' => 'activity', 'text' => 'Bước 2: Khám & Chỉ định CLS'],
-            ['url' => 'index.php?page=doctor&action=prescription&patient_id=' . $pidCur, 'key' => 'prescription', 'perm' => 'doc_prescribe', 'icon' => 'file-pen-line', 'text' => 'Bước 3: Kê đơn Smart Dosing'],
-            ['url' => 'index.php?page=doctor&action=clsQueue', 'key' => 'clsqueue', 'perm' => 'doc_exam', 'icon' => 'microscope', 'text' => 'Phòng CLS & Thủ thuật', 'badge' => count(ClinicService::getExternalClsQueue())],
-        ]],
-    ];
-} else {
-    $menuGroups = [
-        ['label' => 'Quầy Tiếp Đón & Điều Phối', 'items' => [
-            ['url' => 'index.php?page=staff&action=dashboard', 'key' => 'dashboard', 'perm' => 'stf_dashboard', 'icon' => 'layout-dashboard', 'text' => 'Dashboard Quầy'],
-            ['url' => 'index.php?page=staff&action=reception', 'key' => 'reception', 'perm' => 'stf_reception', 'icon' => 'user-plus', 'text' => 'Tiếp nhận & Hàng đợi', 'badge' => $pendingQueueCount],
-            ['url' => 'index.php?page=staff&action=scheduling', 'key' => 'scheduling', 'perm' => 'stf_scheduling', 'icon' => 'door-open', 'text' => 'Phân ca Buồng khám'],
-            ['url' => 'index.php?page=staff&action=appointments', 'key' => 'appointments', 'perm' => 'stf_appointments', 'icon' => 'calendar-days', 'text' => 'Quản lý Lịch hẹn'],
-        ]],
-        ['label' => 'Kho Dược', 'items' => [
-            ['url' => 'index.php?page=staff&action=dispensing', 'key' => 'dispensing', 'perm' => 'stf_dispense', 'icon' => 'pills', 'text' => 'Quầy Dược FEFO'],
-        ]],
-    ];
-}
+$pidCur = (int)($_GET['patient_id'] ?? 1);
+$adminGroups = [
+    ['label' => 'Điều hành & Lịch khám (Admin)', 'items' => [
+        ['url' => 'index.php?page=admin&action=dashboard', 'portal' => 'admin', 'key' => 'dashboard', 'perm' => 'adm_dashboard', 'icon' => 'layout-dashboard', 'text' => 'Tổng quan'],
+        ['url' => 'index.php?page=admin&action=schedules', 'portal' => 'admin', 'key' => 'schedules', 'perm' => 'adm_dashboard', 'icon' => 'calendar-days', 'text' => 'Quản lý Lịch khám'],
+        ['url' => 'index.php?page=admin&action=invoices', 'portal' => 'admin', 'key' => 'invoices', 'perm' => 'adm_dashboard', 'icon' => 'receipt', 'text' => 'Quản lý Hóa đơn', 'badge' => $pendingBillingCount],
+    ]],
+    ['label' => 'Nhân sự & Bệnh nhi (Admin)', 'items' => [
+        ['url' => 'index.php?page=admin&action=staff&tab=list', 'portal' => 'admin', 'key' => 'staff_list', 'perm' => 'adm_staff', 'icon' => 'users', 'text' => 'Quản lý Nhân viên'],
+        ['url' => 'index.php?page=admin&action=customers', 'portal' => 'admin', 'key' => 'customers', 'perm' => 'adm_customers', 'icon' => 'baby', 'text' => 'Quản lý Bệnh nhi'],
+    ]],
+    ['label' => 'Thuốc, Dịch vụ & Vật tư (Admin)', 'items' => [
+        ['url' => 'index.php?page=admin&action=pharmacy', 'portal' => 'admin', 'key' => 'pharmacy', 'perm' => 'adm_pharmacy', 'icon' => 'pill', 'text' => 'Quản lý Thuốc', 'badge' => $medAlertsCount],
+        ['url' => 'index.php?page=admin&action=services', 'portal' => 'admin', 'key' => 'services', 'perm' => 'adm_services', 'icon' => 'flask-conical', 'text' => 'Quản lý Dịch vụ & Vật tư'],
+        ['url' => 'index.php?page=admin&action=supplies', 'portal' => 'admin', 'key' => 'supplies', 'perm' => 'adm_supplies', 'icon' => 'package', 'text' => 'Kho Vật tư Y tế'],
+    ]],
+    ['label' => 'Hệ thống & Giám sát (Admin)', 'items' => [
+        ['url' => 'index.php?page=admin&action=rbac', 'portal' => 'admin', 'key' => 'rbac', 'perm' => 'adm_settings', 'icon' => 'shield-check', 'text' => 'Phân quyền Hệ thống'],
+        ['url' => 'index.php?page=admin&action=feedback', 'portal' => 'admin', 'key' => 'feedback', 'perm' => 'adm_feedback', 'icon' => 'message-square-warning', 'text' => 'Phản hồi & Duyệt hủy', 'badge' => $pendingFeedbackBadge],
+        ['url' => 'index.php?page=admin&action=settings', 'portal' => 'admin', 'key' => 'settings', 'perm' => 'adm_settings', 'icon' => 'settings', 'text' => 'Cấu hình Hệ thống'],
+    ]],
+];
+$doctorGroups = [
+    ['label' => 'Phiên Khám Bệnh Nhi (Bác sĩ)', 'items' => [
+        ['url' => 'index.php?page=doctor&action=dashboard', 'portal' => 'doctor', 'key' => 'dashboard', 'perm' => 'doc_queue', 'icon' => 'clipboard-list', 'text' => 'Danh sách Ca khám', 'badge' => $pendingQueueCount],
+        ['url' => 'index.php?page=doctor&action=patientInfo&patient_id=' . $pidCur, 'portal' => 'doctor', 'key' => 'patientinfo', 'perm' => 'doc_patient_info', 'icon' => 'user-round', 'text' => 'Bước 1: Hồ sơ Bệnh nhi'],
+        ['url' => 'index.php?page=doctor&action=examinationRecord&patient_id=' . $pidCur, 'portal' => 'doctor', 'key' => 'examinationrecord', 'perm' => 'doc_exam', 'icon' => 'activity', 'text' => 'Bước 2: Khám & Chỉ định CLS'],
+        ['url' => 'index.php?page=doctor&action=prescription&patient_id=' . $pidCur, 'portal' => 'doctor', 'key' => 'prescription', 'perm' => 'doc_prescribe', 'icon' => 'file-pen-line', 'text' => 'Bước 3: Kê đơn Smart Dosing'],
+        ['url' => 'index.php?page=doctor&action=clsQueue', 'portal' => 'doctor', 'key' => 'clsqueue', 'perm' => 'doc_exam', 'icon' => 'microscope', 'text' => 'Phòng CLS & Thủ thuật', 'badge' => count(ClinicService::getExternalClsQueue())],
+    ]],
+];
+$staffGroups = [
+    ['label' => 'Quầy Tiếp Đón & Điều Phối', 'items' => [
+        ['url' => 'index.php?page=staff&action=dashboard', 'portal' => 'staff', 'key' => 'dashboard', 'perm' => 'stf_dashboard', 'icon' => 'layout-dashboard', 'text' => 'Dashboard Quầy'],
+        ['url' => 'index.php?page=staff&action=reception', 'portal' => 'staff', 'key' => 'reception', 'perm' => 'stf_reception', 'icon' => 'user-plus', 'text' => 'Tiếp nhận & Hàng đợi', 'badge' => $pendingQueueCount],
+        ['url' => 'index.php?page=staff&action=scheduling', 'portal' => 'staff', 'key' => 'scheduling', 'perm' => 'stf_scheduling', 'icon' => 'door-open', 'text' => 'Phân ca Buồng khám'],
+        ['url' => 'index.php?page=staff&action=appointments', 'portal' => 'staff', 'key' => 'appointments', 'perm' => 'stf_appointments', 'icon' => 'calendar-days', 'text' => 'Quản lý Lịch hẹn'],
+        ['url' => 'index.php?page=staff&action=billing', 'portal' => 'staff', 'key' => 'billing', 'perm' => 'stf_cashier', 'icon' => 'receipt', 'text' => 'Quản lý Hóa đơn', 'badge' => $pendingBillingCount],
+    ]],
+    ['label' => 'Kho Dược', 'items' => [
+        ['url' => 'index.php?page=staff&action=pharmacy', 'portal' => 'staff', 'key' => 'pharmacy', 'perm' => 'stf_dispense', 'icon' => 'pill', 'text' => 'Quản lý Thuốc', 'badge' => $medAlertsCount],
+        ['url' => 'index.php?page=staff&action=dispensing', 'portal' => 'staff', 'key' => 'dispensing', 'perm' => 'stf_dispense', 'icon' => 'pills', 'text' => 'Quầy Dược FEFO'],
+    ]],
+];
+$menuGroups = match ($role ?? 'staff') {
+    'admin' => array_merge($adminGroups, $staffGroups, $doctorGroups),
+    'doctor' => array_merge($doctorGroups, $staffGroups, $adminGroups),
+    default => array_merge($staffGroups, $doctorGroups, $adminGroups),
+};
 
-$isMenuActive = function (array $item) use ($currentAct, $roleFilterCur, $tabCur, $role): bool {
+$isMenuActive = function (array $item) use ($currentAct, $currentPage, $roleFilterCur, $tabCur, $role): bool {
     $k = $item['key'];
-    if ($role === 'admin' && $currentAct === 'staff') {
+    $portal = $item['portal'] ?? ($role ?? 'staff');
+    if (strtolower((string)$currentPage) !== strtolower($portal)) {
+        return false;
+    }
+    if ($portal === 'admin' && $currentAct === 'staff') {
         if ($tabCur === 'shifts') return $k === 'staff_shifts';
         if ($roleFilterCur === 'doctor') return $k === 'staff_doctor';
         return $k === 'staff_list';
@@ -89,8 +96,8 @@ $innerViewPath = !empty($contentView)
     <!-- Sidebar Backdrop (Mobile) -->
     <div id="kc-sidebar-backdrop" onclick="toggleSidebar()" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 lg:hidden"></div>
 
-    <!-- Left Navigation Sidebar (275px Navy Blue) -->
-    <aside id="kc-sidebar" class="fixed lg:sticky top-0 left-0 z-50 w-[275px] h-screen bg-secondary text-white flex flex-col shrink-0 transition-transform duration-200 -translate-x-full lg:translate-x-0 shadow-2xl lg:shadow-none">
+    <!-- Left Navigation Sidebar (Fixed/Static 275px) -->
+    <aside id="kc-sidebar" class="fixed top-0 left-0 z-50 w-[275px] h-screen bg-secondary text-white flex flex-col shrink-0 transition-transform duration-200 -translate-x-full lg:translate-x-0 shadow-2xl lg:shadow-none">
         <!-- Brand Logo -->
         <div class="p-5 border-b border-white/10 flex items-center justify-between">
             <a href="index.php" class="flex items-center gap-3">
@@ -109,13 +116,14 @@ $innerViewPath = !empty($contentView)
 
         <!-- Menu Groups -->
         <nav class="flex-1 overflow-y-auto px-3.5 py-4 space-y-5">
-            <?php foreach ($menuGroups as $grp): ?>
+            <?php foreach ($menuGroups as $grp):
+                $visibleItems = array_values(array_filter($grp['items'], fn($it) => empty($it['perm']) || ClinicService::hasPermission($it['perm'])));
+                if (empty($visibleItems)) continue;
+            ?>
                 <div>
                     <div class="px-3 mb-2 text-[10px] font-bold uppercase tracking-wider text-teal-200/80"><?= htmlspecialchars($grp['label']) ?></div>
                     <div class="space-y-1">
-                        <?php foreach ($grp['items'] as $it):
-                            $allowed = empty($it['perm']) || ClinicService::hasPermission($it['perm']);
-                            if (!$allowed) continue;
+                        <?php foreach ($visibleItems as $it):
                             $active = $isMenuActive($it);
                         ?>
                             <a href="<?= htmlspecialchars($it['url']) ?>"
@@ -161,7 +169,7 @@ $innerViewPath = !empty($contentView)
     </aside>
 
     <!-- Right Workspace -->
-    <div class="flex-1 flex flex-col min-w-0">
+    <div class="flex-1 flex flex-col min-w-0 lg:pl-[275px]">
         <?php if ($isImpersonating): ?>
             <div class="bg-amber-500 text-white px-4 py-2 text-xs font-semibold flex flex-wrap items-center justify-between gap-2 no-print">
                 <div class="flex items-center gap-2">

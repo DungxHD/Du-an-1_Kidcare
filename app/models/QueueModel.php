@@ -129,7 +129,23 @@ class QueueModel
         }
         $type = $data['type'] ?? 'Khách vãng lai';
         $dailyNum = self::nextDailyNumber();
-        $docProf = ClinicService::resolveDoctorProfile($data['doctor'] ?? '');
+
+        // Lượt khám có thể gồm nhiều bác sĩ; bác sĩ đầu tiên là bác sĩ chính của số thứ tự.
+        $doctorNames = [];
+        foreach ((array)($data['doctors'] ?? []) as $dn) {
+            $dn = trim((string)$dn);
+            if ($dn !== '') $doctorNames[] = $dn;
+        }
+        if (empty($doctorNames)) {
+            $doctorNames[] = trim((string)($data['doctor'] ?? ''));
+        }
+        $resolved = [];
+        foreach ($doctorNames as $dn) {
+            $prof = ClinicService::resolveDoctorProfile($dn);
+            $resolved[(int)$prof['id']] = $prof;
+        }
+        $resolved = array_values($resolved);
+        $docProf = $resolved[0];
         $roomCode = trim((string)($data['room'] ?? '')) ?: $docProf['room'];
         $roomId = ClinicService::getRoomIdByLabel($roomCode);
 
@@ -150,6 +166,24 @@ class QueueModel
         $pid = (int)($case['patient_id'] ?? 1);
         $emrId = $case['emr_id'] ?? null;
         $isPrio = ($type === 'Ưu tiên triage' || !empty($data['priority']) || !empty($data['priority_reason'])) ? 1 : 0;
+
+        // Gắn mã nhóm khám (= số thứ tự) cho bệnh án của bác sĩ chính, rồi mở bệnh án cho các bác sĩ còn lại.
+        $groupHint = [
+            'weight' => $data['weight'] ?? null,
+            'height' => $data['height'] ?? null,
+            'temp' => $data['temp'] ?? null,
+            'symptoms' => $data['symptoms'] ?? ($data['reason'] ?? ''),
+            'customer_note' => $data['customer_note'] ?? ($data['notes'] ?? ''),
+        ];
+        if ($emrId) {
+            Database::execute(
+                "UPDATE benh_an_dien_tu_emr SET ma_nhom_kham=?, chi_phi_kham_bac_si=? WHERE ma_benh_an_id=?",
+                [$dailyNum, (float)$docProf['price'], (int)$emrId]
+            );
+        }
+        foreach (array_slice($resolved, 1) as $extra) {
+            ClinicService::addDoctorToVisitGroup($pid, $extra['name'], $dailyNum, $groupHint + ['room' => $extra['room']]);
+        }
 
         Database::insert(
             "INSERT INTO hang_doi_kham_benh (so_thu_tu, ma_benh_nhi_id, ma_benh_an_id, ma_bac_si_id, ma_buong_kham_id, loai_tiep_nhan, gio_tiep_nhan, muc_do_uu_tien, ly_do_uu_tien, da_xac_nhan, trang_thai, ngay_hang_doi)
