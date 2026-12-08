@@ -303,7 +303,7 @@ class StaffController
     private function getPageTitle(string $action): string
     {
         return match ($action) {
-            'reception' => 'Tiếp nhận bệnh nhi',
+            'reception' => 'Hàng đợi & Tiếp nhận bệnh nhi',
             'queue' => 'Hàng đợi & Tiếp đón',
             'scheduling' => 'Phân ca & Phòng khám',
             'appointments' => 'Quản lý Lịch hẹn',

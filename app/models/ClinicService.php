@@ -330,7 +330,7 @@ class ClinicService
                 $perms[$k] = true;
             }
         } else {
-            foreach (['stf_dashboard', 'stf_reception', 'stf_queue', 'stf_scheduling', 'stf_appointments', 'stf_cashier'] as $k) {
+            foreach (['stf_dashboard', 'stf_reception', 'stf_queue', 'stf_scheduling', 'stf_appointments', 'stf_cashier', 'stf_dispense'] as $k) {
                 $perms[$k] = true;
             }
         }

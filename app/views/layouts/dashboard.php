@@ -52,14 +52,13 @@ $doctorGroups = [
 $staffGroups = [
     ['label' => 'Quầy Tiếp Đón & Điều Phối', 'items' => [
         ['url' => 'index.php?page=staff&action=dashboard', 'portal' => 'staff', 'key' => 'dashboard', 'perm' => 'stf_dashboard', 'icon' => 'layout-dashboard', 'text' => 'Dashboard Quầy'],
-        ['url' => 'index.php?page=staff&action=reception', 'portal' => 'staff', 'key' => 'reception', 'perm' => 'stf_reception', 'icon' => 'user-plus', 'text' => 'Tiếp nhận & Hàng đợi', 'badge' => $pendingQueueCount],
+        ['url' => 'index.php?page=staff&action=reception', 'portal' => 'staff', 'key' => 'reception', 'perm' => 'stf_reception', 'icon' => 'list-ordered', 'text' => 'Hàng đợi', 'badge' => $pendingQueueCount],
         ['url' => 'index.php?page=staff&action=scheduling', 'portal' => 'staff', 'key' => 'scheduling', 'perm' => 'stf_scheduling', 'icon' => 'door-open', 'text' => 'Phân ca Buồng khám'],
         ['url' => 'index.php?page=staff&action=appointments', 'portal' => 'staff', 'key' => 'appointments', 'perm' => 'stf_appointments', 'icon' => 'calendar-days', 'text' => 'Quản lý Lịch hẹn'],
         ['url' => 'index.php?page=staff&action=billing', 'portal' => 'staff', 'key' => 'billing', 'perm' => 'stf_cashier', 'icon' => 'receipt', 'text' => 'Quản lý Hóa đơn', 'badge' => $pendingBillingCount],
     ]],
     ['label' => 'Kho Dược', 'items' => [
         ['url' => 'index.php?page=staff&action=pharmacy', 'portal' => 'staff', 'key' => 'pharmacy', 'perm' => 'stf_dispense', 'icon' => 'pill', 'text' => 'Quản lý Thuốc', 'badge' => $medAlertsCount],
-        ['url' => 'index.php?page=staff&action=dispensing', 'portal' => 'staff', 'key' => 'dispensing', 'perm' => 'stf_dispense', 'icon' => 'pills', 'text' => 'Quầy Dược FEFO'],
     ]],
 ];
 $menuGroups = match ($role ?? 'staff') {

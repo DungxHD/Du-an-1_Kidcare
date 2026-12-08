@@ -26,7 +26,7 @@ $medCatalog = array_map(fn($m) => [
         </div>
     <?php endif; ?>
 
-    <!-- Thanh Tab tích hợp: Hàng đợi, Chờ xác nhận, Tiếp nhận & Tạo hồ sơ tách biệt -->
+    <!-- Thanh Tab tích hợp: Hàng đợi & Thu ngân vs Chờ xác nhận -->
     <div class="bg-white rounded-3xl p-3 border border-dominant-border shadow-sm flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2">
             <button type="button" id="rec-tab-btn-queue" onclick="kcSwitchRecTab('queue')" class="rec-tab-btn px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold bg-secondary text-white shadow-sm flex items-center gap-2 transition cursor-pointer">
@@ -37,10 +37,6 @@ $medCatalog = array_map(fn($m) => [
                 <i data-lucide="clock" class="w-4 h-4"></i>
                 <span>Chờ xác nhận (<?= count($unconfirmedList) ?>)</span>
             </button>
-            <button type="button" id="rec-tab-btn-checkin" onclick="kcSwitchRecTab('checkin')" class="rec-tab-btn px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-secondary-light hover:text-secondary flex items-center gap-2 transition cursor-pointer">
-                <i data-lucide="ticket" class="w-4 h-4"></i>
-                <span>Tiếp Nhận &amp; Hồ Sơ</span>
-            </button>
         </div>
         <div class="flex items-center gap-2 text-xs px-2">
             <span class="px-3 py-1 rounded-full bg-secondary-light text-secondary font-bold">Chờ khám: <?= $waitingCount ?></span>
@@ -50,11 +46,29 @@ $medCatalog = array_map(fn($m) => [
         </div>
     </div>
 
-    <!-- PANEL 1: HÀNG ĐỢI CHÍNH (ĐÃ XÁC NHẬN), ĐIỀU PHỐI & THU NGÂN -->
+    <!-- PANEL 1: THANH TRA CỨU Ở TRÊN + HÀNG ĐỢI & THU NGÂN BÊN DƯỚI -->
     <div id="rec-panel-queue" class="rec-panel space-y-5">
+        <!-- Thanh Tra cứu Bệnh nhi (gõ tự động sổ danh sách, bấm Tiếp nhận / Xem lịch hẹn / Xem hồ sơ) -->
+        <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="font-display font-bold text-base text-secondary flex items-center gap-2">
+                    <i data-lucide="search" class="w-4 h-4 text-accent"></i> Tra Cứu Hồ Sơ Bệnh Nhi Để Tiếp Nhận
+                </h2>
+                <button type="button" onclick="openModal('modal-rec-register')" class="px-3.5 py-2 rounded-xl border border-dashed border-secondary text-xs font-bold text-secondary hover:bg-secondary-light flex items-center gap-1.5 cursor-pointer">
+                    <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> + Tạo hồ sơ bệnh nhi mới
+                </button>
+            </div>
+            <form id="rec-search-form" class="flex flex-wrap gap-2.5">
+                <input type="text" id="rec-search-input" value="<?= htmlspecialchars($_GET['phone'] ?? '') ?>" placeholder="Gõ tên bé hoặc SĐT phụ huynh để tìm nhanh..." class="flex-1 min-w-[220px] px-4 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
+                <button type="submit" class="px-5 py-2.5 rounded-xl bg-secondary hover:bg-secondary-dark text-white text-xs sm:text-sm font-bold transition cursor-pointer">Tra cứu</button>
+            </form>
+            <div id="rec-search-results" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Thanh lọc Hàng đợi & Thu ngân -->
         <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm flex flex-wrap items-center justify-between gap-3">
             <div class="flex flex-wrap items-center gap-2 flex-1">
-                <input type="text" id="rec-q-search" oninput="kcFilterRecQueue()" placeholder="Tìm theo STT, tên bé, SĐT, bác sĩ..." class="w-full sm:w-72 px-4 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
+                <input type="text" id="rec-q-search" oninput="kcFilterRecQueue()" placeholder="Lọc trong hàng đợi theo STT, tên bé, SĐT, bác sĩ..." class="w-full sm:w-72 px-4 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
                 <select id="rec-q-status" onchange="kcFilterRecQueue()" class="px-3.5 py-2.5 rounded-xl border border-dominant-border text-xs font-semibold bg-white">
                     <option value="">Tất cả trạng thái</option>
                     <option value="waiting">Chờ khám</option>
@@ -63,9 +77,6 @@ $medCatalog = array_map(fn($m) => [
                     <option value="paid">Đã thanh toán</option>
                 </select>
             </div>
-            <button type="button" onclick="kcSwitchRecTab('checkin')" class="px-4 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer">
-                <i data-lucide="ticket" class="w-4 h-4"></i> + Phát số mới
-            </button>
         </div>
 
         <div class="bg-white rounded-3xl border border-dominant-border shadow-sm overflow-hidden">
@@ -183,58 +194,39 @@ $medCatalog = array_map(fn($m) => [
         </div>
     </div>
 
-    <!-- PANEL 3: TIẾP NHẬN & HỒ SƠ (TRA CỨU + CHECK-IN + TẠO HỒ SƠ MỚI GỘP CHUNG) -->
-    <div id="rec-panel-checkin" class="rec-panel hidden grid lg:grid-cols-12 gap-6 items-start">
-        <div class="lg:col-span-5 space-y-6">
-            <div class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-4">
-                <h2 class="font-display font-bold text-lg text-secondary flex items-center gap-2">
-                    <i data-lucide="search" class="w-5 h-5 text-accent"></i> Tra Cứu Hồ Sơ Bằng SĐT / Tên Bé
-                </h2>
-                <form id="rec-search-form" class="flex flex-wrap gap-2.5">
-                    <input type="text" id="rec-search-input" value="<?= htmlspecialchars($_GET['phone'] ?? '') ?>" placeholder="Nhập SĐT hoặc Tên bé..." class="flex-1 min-w-[180px] px-4 py-3 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
-                    <button type="submit" class="px-5 py-3 rounded-xl bg-secondary hover:bg-secondary-dark text-white text-sm font-bold transition cursor-pointer">Tra cứu</button>
-                </form>
-                <div id="rec-search-results" class="space-y-3"></div>
-                <button type="button" onclick="kcToggleRegisterForm()" id="rec-register-toggle-btn" class="w-full text-left px-4 py-3 rounded-xl border border-dashed border-dominant-border text-xs font-bold text-accent hover:bg-accent-light/40 flex items-center gap-2 transition cursor-pointer">
-                    <i data-lucide="user-plus" class="w-4 h-4"></i> Chưa có hồ sơ? Tạo hồ sơ bệnh nhi mới
-                </button>
-            </div>
-
-            <div id="rec-register-card" class="hidden bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-4">
-                <div class="flex items-center justify-between">
-                    <h2 class="font-display font-bold text-lg text-secondary flex items-center gap-2"><i data-lucide="user-plus" class="w-5 h-5 text-accent"></i> Tạo Hồ Sơ Bệnh Nhi Mới</h2>
-                    <button type="button" onclick="kcToggleRegisterForm()" class="p-1 rounded-xl hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
-                </div>
-                <form id="rec-register-form" class="space-y-3.5 text-xs">
-                    <div class="grid sm:grid-cols-2 gap-3.5">
-                        <div><label class="font-bold block mb-1">Họ tên Bé *</label><input type="text" name="patient_name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                        <div><label class="font-bold block mb-1">Ngày sinh *</label><input type="date" name="dob" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                        <div><label class="font-bold block mb-1">Giới tính</label><select name="gender" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="male">Nam</option><option value="female">Nữ</option></select></div>
-                        <div><label class="font-bold block mb-1">Phụ huynh *</label><input type="text" name="parent_name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                        <div class="sm:col-span-2"><label class="font-bold block mb-1">SĐT liên hệ *</label><input type="tel" name="phone" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                    </div>
-                    <div><label class="font-bold block mb-1">Tiền sử dị ứng</label><input type="text" name="allergies" placeholder="Không ghi nhận / Penicillin..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                    <div><label class="font-bold block mb-1">Triệu chứng ban đầu</label><input type="text" name="reason" placeholder="Ho, sốt, sổ mũi..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                    <button type="submit" class="w-full py-3 rounded-2xl bg-secondary hover:bg-secondary-dark text-white font-bold text-sm transition cursor-pointer">Lưu Hồ Sơ Bệnh Nhi</button>
-                </form>
-            </div>
-        </div>
-
-        <form id="rec-checkin-form" class="lg:col-span-7 bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-4">
+<!-- Modal Tiếp Nhận (chỉ hiện khi bấm nút Tiếp nhận — khóa thông tin hồ sơ bé/phụ huynh/SĐT) -->
+<div id="modal-rec-checkin" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-2xl w-full p-6 space-y-4 shadow-2xl border border-dominant-border max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between">
             <h2 class="font-display font-bold text-lg text-secondary flex items-center gap-2">
-                <i data-lucide="ticket" class="w-5 h-5 text-accent"></i> Tiếp Nhận
+                <i data-lucide="ticket" class="w-5 h-5 text-accent"></i> Tiếp Nhận Bệnh Nhi
             </h2>
+            <button type="button" data-modal-close="modal-rec-checkin" class="p-1 rounded-xl hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <form id="rec-checkin-form" class="space-y-4">
             <input type="hidden" name="patient_id" id="ci-patient-id">
             <input type="hidden" name="appointment_id" id="ci-appt-id">
             <div class="grid sm:grid-cols-2 gap-3 text-xs">
-                <div><label class="font-bold block mb-1">Họ tên Bé *</label><input type="text" name="patient_name" id="ci-patient-name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Số điện thoại *</label><input type="tel" name="phone" id="ci-phone" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Phụ huynh</label><input type="text" name="parent_name" id="ci-parent" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Thân nhiệt (°C)</label><input type="number" step="0.1" name="temp" placeholder="37.5°C" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div>
+                    <label class="font-bold block mb-1">Họ tên Bé (Không chỉnh sửa)</label>
+                    <input type="text" name="patient_name" id="ci-patient-name" readonly required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-slate-100 text-slate-600 cursor-not-allowed">
+                </div>
+                <div>
+                    <label class="font-bold block mb-1">Số điện thoại (Không chỉnh sửa)</label>
+                    <input type="tel" name="phone" id="ci-phone" readonly required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-slate-100 text-slate-600 cursor-not-allowed">
+                </div>
+                <div>
+                    <label class="font-bold block mb-1">Phụ huynh (Không chỉnh sửa)</label>
+                    <input type="text" name="parent_name" id="ci-parent" readonly class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-slate-100 text-slate-600 cursor-not-allowed">
+                </div>
+                <div>
+                    <label class="font-bold block mb-1">Thân nhiệt (°C) *</label>
+                    <input type="number" step="0.1" name="temp" id="ci-temp" placeholder="37.5°C" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
+                </div>
                 <div class="sm:col-span-2">
                     <label class="font-bold block mb-1 flex items-center justify-between">
-                        <span>Bác sĩ phụ trách <span class="text-slate-400 font-normal">— chọn nhiều bác sĩ nếu bé cần khám nhiều chuyên khoa</span></span>
-                        <span id="ci-doctor-count" class="px-2 py-0.5 rounded-full bg-secondary-light text-secondary font-bold">0 bác sĩ</span>
+                        <span>Bác sĩ phụ trách <span class="text-slate-400 font-normal">— chọn 1 hoặc nhiều bác sĩ khám</span></span>
+                        <span id="ci-doctor-count" class="px-2 py-0.5 rounded-full bg-secondary-light text-secondary font-bold">Tự động</span>
                     </label>
                     <div class="grid sm:grid-cols-2 gap-2">
                         <?php foreach ($doctors as $d): $off = $d['status'] === 'off'; ?>
@@ -252,10 +244,32 @@ $medCatalog = array_map(fn($m) => [
                 </div>
                 <div class="sm:col-span-2">
                     <label class="font-bold block mb-1">Triệu chứng lâm sàng ban đầu</label>
-                    <input type="text" name="symptoms" id="ci-symptoms" placeholder="VD: Bé sốt 38.6°C, ho khan về đêm..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm">
+                    <input type="text" name="symptoms" id="ci-symptoms" placeholder="VD: Bé sốt 38.6°C, ho khan về đêm..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
                 </div>
             </div>
-            <button type="submit" class="w-full py-3 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm transition cursor-pointer">Tiếp Nhận Ngay</button>
+            <button type="submit" class="w-full py-3 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm transition cursor-pointer">Xác Nhận Tiếp Nhận Ngay</button>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Tạo Hồ Sơ Bệnh Nhi Mới -->
+<div id="modal-rec-register" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-dominant-border max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between">
+            <h2 class="font-display font-bold text-lg text-secondary flex items-center gap-2"><i data-lucide="user-plus" class="w-5 h-5 text-accent"></i> Tạo Hồ Sơ Bệnh Nhi Mới</h2>
+            <button type="button" data-modal-close="modal-rec-register" class="p-1 rounded-xl hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <form id="rec-register-form" class="space-y-3.5 text-xs">
+            <div class="grid sm:grid-cols-2 gap-3.5">
+                <div><label class="font-bold block mb-1">Họ tên Bé *</label><input type="text" name="patient_name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Ngày sinh *</label><input type="date" name="dob" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Giới tính</label><select name="gender" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="male">Nam</option><option value="female">Nữ</option></select></div>
+                <div><label class="font-bold block mb-1">Phụ huynh *</label><input type="text" name="parent_name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div class="sm:col-span-2"><label class="font-bold block mb-1">SĐT liên hệ *</label><input type="tel" name="phone" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+            </div>
+            <div><label class="font-bold block mb-1">Tiền sử dị ứng</label><input type="text" name="allergies" placeholder="Không ghi nhận / Penicillin..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+            <div><label class="font-bold block mb-1">Triệu chứng ban đầu</label><input type="text" name="reason" placeholder="Ho, sốt, sổ mũi..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+            <button type="submit" class="w-full py-3 rounded-2xl bg-secondary hover:bg-secondary-dark text-white font-bold text-sm transition cursor-pointer">Lưu Hồ Sơ Bệnh Nhi</button>
         </form>
     </div>
 </div>
@@ -624,18 +638,24 @@ async function kcRunPatientSearch() {
             box.innerHTML = '<div class="p-4 rounded-2xl bg-amber-50 text-xs text-amber-800">Không tìm thấy hồ sơ bé. Bấm "Chưa có hồ sơ? Tạo hồ sơ bệnh nhi mới" bên dưới để tạo hồ sơ.</div>';
             return;
         }
-        box.innerHTML = pats.map(p => `
-            <div onclick='kcViewPatientProfile(${p.id})' class="p-4 rounded-2xl bg-dominant-bg border border-dominant-border flex flex-wrap items-center justify-between gap-3 text-xs cursor-pointer hover:border-accent transition">
+        box.innerHTML = pats.map(p => {
+            const pJson = JSON.stringify(p).replace(/'/g, '&#39;');
+            const apptBtn = p.pending_appointment
+                ? `<button type="button" onclick='event.stopPropagation(); kcOpenApptReadonlyModal(${pJson})' class="px-3 py-1.5 rounded-xl border border-secondary bg-white text-secondary hover:bg-secondary-light font-bold cursor-pointer">Xem lịch hẹn</button>`
+                : '';
+            return `
+            <div onclick='kcViewPatientProfile(${p.id}, ${pJson})' class="p-4 rounded-2xl bg-dominant-bg border border-dominant-border flex flex-wrap items-center justify-between gap-3 text-xs cursor-pointer hover:border-accent transition">
                 <div>
                     <div class="font-bold text-sm text-slate-900">${escapeHtml(p.name)} <span class="text-secondary">(${escapeHtml(p.code)})</span></div>
                     <div class="text-slate-500 mt-0.5">PH: ${escapeHtml(p.guardian)} · SĐT: ${escapeHtml(p.phone)}</div>
-                    ${p.pending_appointment ? `<div class="text-emerald-700 font-bold mt-1">Có lịch hẹn: ${escapeHtml(p.pending_appointment.id)} lúc ${escapeHtml(p.pending_appointment.time)}</div>` : ''}
+                    ${p.pending_appointment ? `<div class="text-emerald-700 font-bold mt-1">Có lịch hẹn: ${escapeHtml(p.pending_appointment.id)} lúc ${escapeHtml(p.pending_appointment.time_range || p.pending_appointment.time)} (${escapeHtml(p.pending_appointment.date || '')})</div>` : ''}
                 </div>
-                <div class="flex gap-2">
-                    <button type="button" onclick='event.stopPropagation(); kcFillCheckin(${JSON.stringify(p)})' class="px-3 py-1.5 rounded-xl bg-accent text-white font-bold cursor-pointer">Tiếp nhận</button>
+                <div class="flex flex-wrap gap-2">
+                    ${apptBtn}
+                    <button type="button" onclick='event.stopPropagation(); kcFillCheckin(${pJson})' class="px-3.5 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white font-bold cursor-pointer">Tiếp nhận</button>
                 </div>
-            </div>
-        `).join('');
+            </div>`;
+        }).join('');
     } catch (err) { showToast('Lỗi', err.message, 'error'); }
 }
 
@@ -653,7 +673,29 @@ function kcToggleRegisterForm() {
     document.getElementById('rec-register-card')?.classList.toggle('hidden');
 }
 
-async function kcViewPatientProfile(id) {
+function kcOpenApptReadonlyModal(p) {
+    const a = p.pending_appointment;
+    if (!a) return;
+    const pJson = JSON.stringify(p).replace(/'/g, '&#39;');
+    openModal('Thông Tin Lịch Hẹn — ' + (a.id || ''), `
+        <div class="space-y-4 text-xs">
+            <div class="grid sm:grid-cols-2 gap-3 bg-dominant-bg p-4 rounded-2xl border border-dominant-border">
+                <div><label class="font-bold text-slate-500 block mb-1">Mã lịch hẹn</label><input type="text" readonly value="${escapeHtml(a.id || '')}" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-slate-100 text-slate-700 cursor-not-allowed font-bold"></div>
+                <div><label class="font-bold text-slate-500 block mb-1">Loại lịch hẹn</label><input type="text" readonly value="${escapeHtml(a.appointment_type || a.type || '')}" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-slate-100 text-slate-700 cursor-not-allowed"></div>
+                <div><label class="font-bold text-slate-500 block mb-1">Họ tên Bé</label><input type="text" readonly value="${escapeHtml(p.name || a.patient || '')}" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-slate-100 text-slate-700 cursor-not-allowed font-bold"></div>
+                <div><label class="font-bold text-slate-500 block mb-1">Phụ huynh</label><input type="text" readonly value="${escapeHtml(p.guardian || a.parent_name || '')}" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-slate-100 text-slate-700 cursor-not-allowed"></div>
+                <div><label class="font-bold text-slate-500 block mb-1">Số điện thoại</label><input type="text" readonly value="${escapeHtml(p.phone || a.phone || '')}" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-slate-100 text-slate-700 cursor-not-allowed"></div>
+                <div><label class="font-bold text-slate-500 block mb-1">Bác sĩ &amp; Buồng</label><input type="text" readonly value="${escapeHtml((a.doctor || '') + (a.room ? ' (' + a.room + ')' : ''))}" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-slate-100 text-slate-700 cursor-not-allowed"></div>
+                <div><label class="font-bold text-slate-500 block mb-1">Ngày hẹn</label><input type="text" readonly value="${escapeHtml(a.date || '')}" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-slate-100 text-slate-700 cursor-not-allowed"></div>
+                <div><label class="font-bold text-slate-500 block mb-1">Khung giờ</label><input type="text" readonly value="${escapeHtml(a.time_range || a.time || '')}" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-slate-100 text-slate-700 cursor-not-allowed"></div>
+                <div class="sm:col-span-2"><label class="font-bold text-slate-500 block mb-1">Triệu chứng / Lý do khám</label><input type="text" readonly value="${escapeHtml(a.reason || '')}" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-slate-100 text-slate-700 cursor-not-allowed"></div>
+            </div>
+            <button type="button" onclick='closeModal(); kcFillCheckin(${pJson})' class="w-full py-3 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm cursor-pointer">Tiếp nhận</button>
+        </div>
+    `, 'max-w-xl');
+}
+
+async function kcViewPatientProfile(id, patObj = null) {
     try {
         const resp = await fetch('index.php?page=staff&action=patient_profile&id=' + encodeURIComponent(id));
         const res = await resp.json();
@@ -685,7 +727,10 @@ async function kcViewPatientProfile(id) {
                     <div class="font-bold text-slate-700 mb-2">Lịch sử khám gần đây (${visits.length})</div>
                     <div class="space-y-2 max-h-72 overflow-y-auto">${visitRows}</div>
                 </div>
-                <button type="button" onclick='closeModal(); kcFillCheckin(${JSON.stringify(p)})' class="w-full py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-white font-bold cursor-pointer">Điền Check-in cho bé này</button>
+                <div class="flex flex-wrap gap-2">
+                    ${patObj && patObj.pending_appointment ? `<button type="button" onclick='closeModal(); kcOpenApptReadonlyModal(${JSON.stringify(patObj).replace(/'/g, '&#39;')})' class="flex-1 py-2.5 rounded-xl border border-secondary text-secondary hover:bg-secondary-light font-bold cursor-pointer">Xem lịch hẹn</button>` : ''}
+                    <button type="button" onclick='closeModal(); kcFillCheckin(${JSON.stringify(patObj || p).replace(/'/g, '&#39;')})' class="flex-1 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-white font-bold cursor-pointer">Tiếp nhận bé này</button>
+                </div>
             </div>
         `, 'max-w-lg');
     } catch (err) { showToast('Lỗi', err.message, 'error'); }
@@ -751,14 +796,16 @@ function kcUpdateDoctorPick() {
 }
 
 function kcFillCheckin(p) {
-    document.getElementById('ci-patient-id').value = p.id;
-    document.getElementById('ci-patient-name').value = p.name;
-    document.getElementById('ci-phone').value = p.phone;
+    document.getElementById('ci-patient-id').value = p.id || '';
+    document.getElementById('ci-patient-name').value = p.name || '';
+    document.getElementById('ci-phone').value = p.phone || '';
     document.getElementById('ci-parent').value = p.guardian || '';
     document.getElementById('ci-appt-id').value = p.pending_appointment ? p.pending_appointment.id : '';
+    const ciTemp = document.getElementById('ci-temp');
+    if (ciTemp) ciTemp.value = '';
     const ciSym = document.getElementById('ci-symptoms');
-    if (ciSym && p.pending_appointment && p.pending_appointment.reason) {
-        ciSym.value = p.pending_appointment.reason;
+    if (ciSym) {
+        ciSym.value = (p.pending_appointment && p.pending_appointment.reason) ? p.pending_appointment.reason : '';
     }
     document.querySelectorAll('.ci-doctor-pick').forEach(cb => { cb.checked = false; });
     if (p.pending_appointment && p.pending_appointment.doctor) {
@@ -768,8 +815,7 @@ function kcFillCheckin(p) {
         });
     }
     kcUpdateDoctorPick();
-    kcSwitchRecTab('checkin');
-    showToast('Đã điền form', 'Kiểm tra lại thông tin và nhấn Phát Số Thứ Tự.', 'info');
+    openModal('modal-rec-checkin');
 }
 
 document.getElementById('rec-checkin-form')?.addEventListener('submit', async (e) => {
@@ -786,7 +832,8 @@ document.getElementById('rec-register-form')?.addEventListener('submit', async (
     try {
         const res = await kcPost('index.php?page=staff&action=register_patient', new FormData(e.target));
         showToast('Tạo hồ sơ thành công!', res.message, 'success');
-        document.getElementById('rec-register-card')?.classList.add('hidden');
+        document.getElementById('modal-rec-register')?.classList.add('hidden');
+        document.getElementById('modal-rec-register')?.classList.remove('flex');
         e.target.reset();
         kcFillCheckin(res.data);
     } catch (err) { showToast('Lỗi', err.message, 'error'); }
@@ -794,14 +841,10 @@ document.getElementById('rec-register-form')?.addEventListener('submit', async (
 
 document.addEventListener('DOMContentLoaded', () => {
     const params = new URLSearchParams(location.search);
-    const tab = params.get('tab');
     const phone = params.get('phone');
-    if (tab === 'checkin' || phone) {
-        kcSwitchRecTab('checkin');
-        if (phone) {
-            document.getElementById('rec-search-input').value = phone;
-            document.getElementById('rec-search-form')?.requestSubmit();
-        }
+    if (phone) {
+        document.getElementById('rec-search-input').value = phone;
+        document.getElementById('rec-search-form')?.requestSubmit();
     }
 });
 </script>
