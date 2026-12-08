@@ -55,9 +55,6 @@
                             data-status="<?= htmlspecialchars($q['status']) ?>">
                             <td class="px-3.5 py-3.5 font-display font-extrabold text-secondary whitespace-nowrap">
                                 <?= htmlspecialchars($q['number']) ?>
-                                <?php if (!empty($q['priority'])): ?>
-                                    <span class="block mt-1 px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] w-fit">Ưu tiên</span>
-                                <?php endif; ?>
                             </td>
                             <td class="px-3.5 py-3.5">
                                 <div class="font-bold text-slate-900"><?= htmlspecialchars($q['patient_name']) ?></div>
@@ -93,9 +90,7 @@
                                 <?php if ($q['status'] === 'waiting' && empty($q['confirmed'])): ?>
                                     <button type="button" onclick="kcQueueAction('queue_confirm', {number:'<?= htmlspecialchars($q['number']) ?>'})" class="px-2.5 py-1.5 rounded-xl bg-teal-600 text-white text-xs font-bold">Xác nhận</button>
                                 <?php endif; ?>
-                                <?php if ($q['status'] === 'waiting'): ?>
-                                    <button type="button" onclick="kcQueueAction('queue_priority', {number:'<?= htmlspecialchars($q['number']) ?>', flag:<?= !empty($q['priority']) ? '0' : '1' ?>})" class="px-2.5 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold hover:bg-red-50"><?= !empty($q['priority']) ? 'Bỏ ưu tiên' : 'Ưu tiên' ?></button>
-                                <?php elseif ($q['status'] === 'in-progress'): ?>
+                                <?php if ($q['status'] === 'in-progress'): ?>
                                     <button type="button" onclick="kcQueueAction('queue_complete', {number:'<?= htmlspecialchars($q['number']) ?>'})" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">Hoàn tất</button>
                                 <?php endif; ?>
                                 <?php if (in_array($q['status'], ['waiting', 'in-progress'], true)): ?>
@@ -134,7 +129,6 @@
                 </select>
             </div>
             <div><label class="font-bold block mb-1">Triệu chứng lâm sàng ban đầu</label><input type="text" name="symptoms" placeholder="VD: Sốt 38.5°C, ho khan, bỏ bú..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-            <div><label class="font-bold block mb-1">Ưu tiên Triage (nếu có)</label><input type="text" name="priority_reason" placeholder="VD: Sốt cao > 39°C" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <button type="submit" class="w-full py-3 rounded-2xl bg-accent text-white font-bold text-sm">Cấp Số Thứ Tự</button>
         </form>
     </div>
@@ -150,12 +144,18 @@
         <form id="q-swap-form" class="space-y-3 text-xs">
             <input type="hidden" name="number" id="swap-number-input">
             <div>
-                <label class="font-bold block mb-1">Chọn Bác sĩ mới (Tự chuyển buồng tương ứng)</label>
-                <select name="doctor" id="swap-doctor-input" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
-                    <?php foreach ($doctors as $d): ?>
-                        <option value="<?= htmlspecialchars($d['name']) ?>" <?= $d['status'] === 'off' ? 'disabled' : '' ?>><?= htmlspecialchars($d['name']) ?> — <?= htmlspecialchars($d['current_room']) ?></option>
+                <label class="font-bold block mb-1.5">Chọn 1 hoặc nhiều Bác sĩ mới (Tự chuyển buồng &amp; ghép ca khám)</label>
+                <div class="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                    <?php foreach ($doctors as $d): $off = ($d['status'] ?? '') === 'off'; ?>
+                        <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-dominant-border <?= $off ? 'opacity-50 cursor-not-allowed bg-slate-50' : 'bg-white hover:border-secondary cursor-pointer' ?>">
+                            <input type="checkbox" name="doctors[]" value="<?= htmlspecialchars($d['name']) ?>" <?= $off ? 'disabled' : '' ?> class="q-swap-doc-cb w-4 h-4 accent-emerald-600">
+                            <span class="min-w-0 flex-1">
+                                <span class="block font-bold text-slate-900 truncate"><?= htmlspecialchars($d['name']) ?></span>
+                                <span class="block text-[11px] text-slate-500"><?= htmlspecialchars($d['current_room']) ?> · <?= formatMoney($d['price'] ?? 0) ?></span>
+                            </span>
+                        </label>
                     <?php endforeach; ?>
-                </select>
+                </div>
             </div>
             <button type="submit" class="w-full py-3 rounded-2xl bg-secondary text-white font-bold text-sm">Xác nhận Điều chuyển</button>
         </form>
@@ -182,12 +182,20 @@ async function kcQueueAction(act, payload) {
 function kcOpenQueueSwap(q) {
     document.getElementById('swap-q-num').textContent = q.number;
     document.getElementById('swap-number-input').value = q.number;
-    document.getElementById('swap-doctor-input').value = q.doctor;
+    const curDocs = String(q.doctor || '').split(',').map(s => s.trim().toLowerCase());
+    document.querySelectorAll('.q-swap-doc-cb').forEach(cb => {
+        cb.checked = curDocs.some(cd => cd !== '' && (cb.value.toLowerCase().includes(cd) || cd.includes(cb.value.toLowerCase())));
+    });
     openModal('modal-queue-swap');
 }
 document.getElementById('q-swap-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    await kcQueueAction('queue_reassign_doctor', Object.fromEntries(new FormData(e.target)));
+    const picked = e.target.querySelectorAll('.q-swap-doc-cb:checked');
+    if (!picked.length) {
+        showToast('Chưa chọn bác sĩ', 'Vui lòng chọn ít nhất 1 bác sĩ.', 'warning');
+        return;
+    }
+    await kcQueueAction('queue_reassign_doctor', new FormData(e.target));
 });
 document.getElementById('q-quick-checkin-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();

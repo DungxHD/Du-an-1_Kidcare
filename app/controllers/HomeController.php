@@ -12,6 +12,7 @@ class HomeController
         $reviews = FeedbackModel::publicReviews();
         $settings = ClinicService::getSettings();
         $parent = (isLoggedIn() && getCurrentRole() === 'customer') ? ProfileModel::customer() : null;
+        $children = $parent ? PatientModel::childrenOf($parent['phone'] ?? '') : [];
 
         renderView('home/index', [
             'pageTitle' => 'KidCare - Phòng Khám Chuyên Khoa Nhi Thông Minh',
@@ -21,6 +22,7 @@ class HomeController
             'reviews' => $reviews,
             'settings' => $settings,
             'parent' => $parent,
+            'children' => $children,
         ]);
     }
 

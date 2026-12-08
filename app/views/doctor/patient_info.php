@@ -10,11 +10,6 @@
             <a href="index.php?page=doctor&action=prescription&patient_id=<?= $pid ?>" class="px-4 py-2 rounded-xl bg-dominant-bg text-slate-600 font-semibold hover:bg-secondary-light">3. Kê đơn Smart Dosing</a>
         </div>
         <div class="flex items-center gap-3">
-            <?php if (!empty($patient['priority'])): ?>
-                <span class="px-3 py-1 rounded-full bg-red-100 text-red-700 border border-red-200 text-xs font-extrabold flex items-center gap-1">
-                    <i data-lucide="siren" class="w-3.5 h-3.5"></i> Ca Ưu Tiên<?= !empty($patient['priority_reason']) ? ': ' . htmlspecialchars($patient['priority_reason']) : '' ?>
-                </span>
-            <?php endif; ?>
             <a href="index.php?page=doctor&action=dashboard" class="text-xs font-bold text-slate-500 hover:text-secondary">← Danh sách ca khám</a>
         </div>
     </div>

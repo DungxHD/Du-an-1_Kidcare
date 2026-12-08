@@ -51,7 +51,6 @@
                                 <div>
                                     <div class="font-bold text-sm text-slate-900 flex items-center gap-2">
                                         <?= htmlspecialchars($q['patient_name']) ?>
-                                        <?php if (!empty($q['priority'])): ?><span class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-bold">Ưu tiên</span><?php endif; ?>
                                     </div>
                                     <div class="text-xs text-slate-500"><?= htmlspecialchars($q['doctor']) ?> · <?= htmlspecialchars($q['room']) ?> · SĐT: <?= htmlspecialchars($q['phone']) ?></div>
                                 </div>

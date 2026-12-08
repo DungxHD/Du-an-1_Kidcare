@@ -1688,10 +1688,18 @@ class ClinicService
                  WHERE trang_thai != 'cancelled'
                  GROUP BY ma_benh_nhi_id
              ) q ON q.ma_benh_nhi_id = e.ma_benh_nhi_id
+             WHERE e.trang_thai_ca != 'DA_HUY'
+               AND (ph.ma_phieu_hen_id IS NULL OR ph.trang_thai_lich_hen != 'DA_HUY')
+               AND NOT (
+                   e.trang_thai_ca != 'HOAN_TAT'
+                   AND EXISTS (SELECT 1 FROM hang_doi_kham_benh hq WHERE hq.ma_benh_nhi_id = e.ma_benh_nhi_id AND hq.trang_thai = 'cancelled')
+                   AND NOT EXISTS (SELECT 1 FROM hang_doi_kham_benh hq2 WHERE hq2.ma_benh_nhi_id = e.ma_benh_nhi_id AND hq2.trang_thai != 'cancelled')
+               )
              ORDER BY e.la_du_thao_nhap DESC, (CASE WHEN e.trang_thai_ca != 'HOAN_TAT' THEN 1 ELSE 0 END) DESC, e.ma_benh_an_id DESC"
         );
 
         $seenPatients = [];
+        $seenPerDoctor = [];
         $list = [];
         foreach ($rows as $r) {
             $pid = (int)$r['ma_benh_nhi_id'];
@@ -1700,6 +1708,12 @@ class ClinicService
                     continue;
                 }
                 $seenPatients[$pid] = true;
+            } else {
+                $docKey = $pid . '|' . (int)$r['ma_bac_si_id'] . '|' . ($r['ma_nhom_kham'] ?: substr((string)$r['thoi_diem_kham'], 0, 10));
+                if (isset($seenPerDoctor[$docKey])) {
+                    continue;
+                }
+                $seenPerDoctor[$docKey] = true;
             }
             $st = self::mapDbEmrStatus((string)$r['trang_thai_ca'], !empty($r['la_du_thao_nhap']));
             $sttNum = (int)($r['so_thu_tu_tiep_don'] ?? $r['ma_benh_an_id']);
@@ -1755,10 +1769,17 @@ class ClinicService
         return $list;
     }
 
-    public static function getPatientById($id): array
+    public static function getPatientById($id, int $emrId = 0): array
     {
         $pid = (int)$id;
-        foreach (self::getAppointments() as $case) {
+        if ($emrId > 0) {
+            foreach (self::getAppointments(true) as $case) {
+                if ((int)($case['emr_id'] ?? 0) === $emrId && (int)$case['patient_id'] === $pid) {
+                    return $case;
+                }
+            }
+        }
+        foreach (self::getAppointments(true) as $case) {
             if ((int)$case['patient_id'] === $pid) {
                 return $case;
             }
@@ -1800,14 +1821,23 @@ class ClinicService
      * Một lượt khám có thể có nhiều bệnh án (mỗi bác sĩ một bệnh án), nên khi phiên
      * hiện tại là bác sĩ thì luôn lấy đúng bệnh án của bác sĩ đó.
      */
-    public static function findActiveEmrRow(int $patientId, string $scopeDoctor = ''): ?array
+    public static function findActiveEmrRow(int $patientId, string $scopeDoctor = '', int $emrId = 0): ?array
     {
+        if ($emrId > 0) {
+            $exact = Database::fetchOne(
+                "SELECT * FROM benh_an_dien_tu_emr WHERE ma_benh_an_id = ? AND ma_benh_nhi_id = ? AND trang_thai_ca != 'DA_HUY' LIMIT 1",
+                [$emrId, $patientId]
+            );
+            if ($exact) {
+                return $exact;
+            }
+        }
         $scopeDoctor = trim($scopeDoctor) ?: self::currentDoctorName();
         if ($scopeDoctor !== '') {
             $prof = self::resolveDoctorProfile($scopeDoctor);
             $own = Database::fetchOne(
                 "SELECT * FROM benh_an_dien_tu_emr
-                 WHERE ma_benh_nhi_id = ? AND ma_bac_si_id = ?
+                 WHERE ma_benh_nhi_id = ? AND ma_bac_si_id = ? AND trang_thai_ca != 'DA_HUY'
                  ORDER BY (CASE WHEN trang_thai_ca != 'HOAN_TAT' THEN 1 ELSE 0 END) DESC, ma_benh_an_id DESC LIMIT 1",
                 [$patientId, (int)$prof['id']]
             );
@@ -1816,14 +1846,14 @@ class ClinicService
             }
         }
         return Database::fetchOne(
-            "SELECT * FROM benh_an_dien_tu_emr WHERE ma_benh_nhi_id = ? ORDER BY la_du_thao_nhap DESC, ma_benh_an_id DESC LIMIT 1",
+            "SELECT * FROM benh_an_dien_tu_emr WHERE ma_benh_nhi_id = ? AND trang_thai_ca != 'DA_HUY' ORDER BY la_du_thao_nhap DESC, ma_benh_an_id DESC LIMIT 1",
             [$patientId]
         ) ?: null;
     }
 
     private static function getOrCreateActiveEmrRow(int $patientId, array $hint = []): ?array
     {
-        $row = self::findActiveEmrRow($patientId, (string)($hint['scope_doctor'] ?? ''));
+        $row = self::findActiveEmrRow($patientId, (string)($hint['scope_doctor'] ?? ''), (int)($hint['emr_id'] ?? 0));
         if ($row) {
             return $row;
         }
@@ -2251,10 +2281,10 @@ class ClinicService
         return $out;
     }
 
-    public static function updateAppointmentStatus($patientId, $status, $diagnosis = null): void
+    public static function updateAppointmentStatus($patientId, $status, $diagnosis = null, int $emrId = 0): void
     {
         $pid = (int)$patientId;
-        $emr = self::getOrCreateActiveEmrRow($pid);
+        $emr = self::getOrCreateActiveEmrRow($pid, ['emr_id' => $emrId]);
         if (!$emr) {
             return;
         }
@@ -2426,13 +2456,19 @@ class ClinicService
     public static function saveExaminationRecord($patientId, array $data): void
     {
         $pid = (int)$patientId;
-        $emr = self::getOrCreateActiveEmrRow($pid, ['doctor' => $data['doctor'] ?? '', 'room' => $data['room'] ?? '']);
+        $emr = self::getOrCreateActiveEmrRow($pid, [
+            'emr_id' => (int)($data['emr_id'] ?? 0),
+            'scope_doctor' => $data['doctor'] ?? '',
+            'doctor' => $data['doctor'] ?? '',
+            'room' => $data['room'] ?? '',
+        ]);
         if (!$emr) {
             return;
         }
         $emrId = (int)$emr['ma_benh_an_id'];
-        $docProf = self::resolveDoctorProfile($data['doctor'] ?? '');
-        $roomId = self::getRoomIdByLabel($data['room'] ?? $docProf['room']);
+        // Giữ nguyên ma_bac_si_id và ma_buong_kham_id của chính bệnh án đang khám, tránh ghi đè bác sĩ khác khi khám nhiều bác sĩ
+        $docIdToSave = !empty($emr['ma_bac_si_id']) ? (int)$emr['ma_bac_si_id'] : (int)(self::resolveDoctorProfile($data['doctor'] ?? '')['id']);
+        $roomId = !empty($emr['ma_buong_kham_id']) ? (int)$emr['ma_buong_kham_id'] : self::getRoomIdByLabel($data['room'] ?? 'PK101');
 
         $followDateIso = self::toIsoDate($data['follow_up_date'] ?? $data['follow_up'] ?? '');
         $buoi = (($data['follow_up_period'] ?? 'morning') === 'afternoon') ? 'CHIEU' : ($followDateIso ? 'SANG' : 'KHONG');
@@ -2447,7 +2483,7 @@ class ClinicService
         Database::execute(
             "UPDATE benh_an_dien_tu_emr SET ma_bac_si_id=?, ma_buong_kham_id=?, than_nhiet_do_c=?, ket_luan_chan_doan=?, trieu_chung_lam_sang=COALESCE(?, trieu_chung_lam_sang), ghi_chu_kham=?, loi_dan_do_bac_si=?, ngay_hen_tai_kham=?, buoi_tai_kham=?, trang_thai_ca='HOAN_TAT', co_khoa_benh_an=1, la_du_thao_nhap=0, du_thao_json=? WHERE ma_benh_an_id=?",
             [
-                $docProf['id'],
+                $docIdToSave,
                 $roomId,
                 (float)($data['temp'] ?? $emr['than_nhiet_do_c'] ?? 37.5),
                 $data['diagnosis'] ?? 'Khám nhi khoa',

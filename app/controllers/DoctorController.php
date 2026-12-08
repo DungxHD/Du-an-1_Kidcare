@@ -92,7 +92,7 @@ class DoctorController
             }
         }
 
-        usort($filtered, fn($a, $b) => (!empty($b['priority']) <=> !empty($a['priority'])) ?: strcmp((string)($a['stt'] ?? ''), (string)($b['stt'] ?? '')));
+        usort($filtered, fn($a, $b) => strcmp((string)($a['stt'] ?? ''), (string)($b['stt'] ?? '')));
 
         foreach ($filtered as &$appItem) {
             $pId = (int)($appItem['patient_id'] ?? 0);
@@ -205,13 +205,21 @@ class DoctorController
     public function patientInfo()
     {
         $patientId = isset($_GET['patient_id']) ? (int)$_GET['patient_id'] : 1;
+        $emrId = isset($_GET['emr_id']) ? (int)$_GET['emr_id'] : (int)($_SESSION['doctor_active_emr'][$patientId] ?? 0);
+        if ($emrId > 0) {
+            $_SESSION['doctor_active_emr'][$patientId] = $emrId;
+        }
         $this->syncDoctorStatus('busy');
-        $patient = ClinicService::getPatientById($patientId);
+        $patient = ClinicService::getPatientById($patientId, $emrId);
+        $emrId = (int)($patient['emr_id'] ?? $emrId);
+        if ($emrId > 0) {
+            $_SESSION['doctor_active_emr'][$patientId] = $emrId;
+        }
         // Bác sĩ mở hồ sơ bệnh nhi đang "Chờ khám" thì tự động chuyển sang "Đang khám",
         // thay cho nút "Mời vào" đã bỏ ở Tiếp nhận & Hàng đợi.
         if (($patient['status'] ?? '') === 'waiting') {
-            ClinicService::updateAppointmentStatus($patientId, 'in_progress');
-            $patient = ClinicService::getPatientById($patientId);
+            ClinicService::updateAppointmentStatus($patientId, 'in_progress', null, $emrId);
+            $patient = ClinicService::getPatientById($patientId, $emrId);
         }
         renderDashboard('doctor', 'patient_info', [
             'pageTitle' => 'Bước 1: Hồ sơ Bệnh nhi — ' . ($patient['patient_name'] ?? 'Bệnh nhi'),
@@ -229,9 +237,11 @@ class DoctorController
     public function examinationRecord()
     {
         $patientId = isset($_GET['patient_id']) ? (int)$_GET['patient_id'] : 1;
+        $emrId = isset($_GET['emr_id']) ? (int)$_GET['emr_id'] : (int)($_SESSION['doctor_active_emr'][$patientId] ?? 0);
+        if ($emrId > 0) $_SESSION['doctor_active_emr'][$patientId] = $emrId;
         $this->syncDoctorStatus('busy');
 
-        $patient = ClinicService::getPatientById($patientId);
+        $patient = ClinicService::getPatientById($patientId, $emrId);
         $services = ClinicService::getServices(true);
         $supplies = ClinicService::getSupplies(true);
         $rooms = ClinicService::getRooms();
@@ -257,9 +267,11 @@ class DoctorController
     public function prescription()
     {
         $patientId = isset($_GET['patient_id']) ? (int)$_GET['patient_id'] : 1;
+        $emrId = isset($_GET['emr_id']) ? (int)$_GET['emr_id'] : (int)($_SESSION['doctor_active_emr'][$patientId] ?? 0);
+        if ($emrId > 0) $_SESSION['doctor_active_emr'][$patientId] = $emrId;
         $this->syncDoctorStatus('busy');
 
-        $patient = ClinicService::getPatientById($patientId);
+        $patient = ClinicService::getPatientById($patientId, $emrId);
         $savedRecord = ClinicService::getExaminationRecord($patientId);
         $draft = ClinicService::getActiveConsultation($patientId) ?? $savedRecord ?? [];
 
@@ -420,8 +432,9 @@ class DoctorController
             exit;
         }
         $patientId = (int)($_POST['patient_id'] ?? 1);
+        $emrId = (int)($_POST['emr_id'] ?? $_SESSION['doctor_active_emr'][$patientId] ?? 0);
         $draft = ClinicService::getActiveConsultation($patientId) ?? [];
-        $patient = ClinicService::getPatientById($patientId);
+        $patient = ClinicService::getPatientById($patientId, $emrId);
 
         $diagnosis = trim($_POST['diagnosis'] ?? $draft['diagnosis'] ?? 'Viêm đường hô hấp trên');
         $services = $_POST['services'] ?? $draft['services'] ?? [];
@@ -522,9 +535,9 @@ class DoctorController
             ];
         }
 
-        $currentStaff = ClinicService::getCurrentStaff();
-        $doctorName = $currentStaff['full_name'] ?? ($patient['doctor'] ?? 'Bác sĩ Nhi khoa');
-        $roomName = $currentStaff['default_room'] ?? ($patient['room'] ?? 'PK101');
+        $ownEmrId = (int)($patient['emr_id'] ?? $emrId);
+        $doctorName = trim((string)($patient['doctor'] ?? '')) ?: ($ClinicCurrent = ClinicService::getCurrentStaff()['full_name'] ?? 'Bác sĩ Nhi khoa');
+        $roomName = trim((string)($patient['room'] ?? '')) ?: 'PK101';
         $patientPhone = $patient['phone'] ?? getActiveCustomerPhone();
 
         $prevRecord = ClinicService::getExaminationRecord($patientId);
@@ -537,6 +550,7 @@ class DoctorController
         $symVal = trim((string)($_POST['clinical_symptoms'] ?? ($draft['clinical_symptoms'] ?? ($patient['clinical_symptoms'] ?? ($patient['reason'] ?? 'Thăm khám lâm sàng')))));
 
         ClinicService::saveExaminationRecord($patientId, [
+            'emr_id' => $ownEmrId,
             'patient_name' => $patient['patient_name'] ?? 'Bệnh nhi',
             'phone' => $patientPhone,
             'doctor' => $docProfile['name'],
@@ -624,8 +638,8 @@ class DoctorController
         }
 
         // Ghi lại phần chi phí bác sĩ này chốt, để nhóm khám nhiều bác sĩ gộp hóa đơn sau.
-        $ownEmr = ClinicService::findActiveEmrRow($patientId, $docProfile['name']);
-        $ownEmrId = (int)($ownEmr['ma_benh_an_id'] ?? 0);
+        $ownEmr = ClinicService::findActiveEmrRow($patientId, $docProfile['name'], $ownEmrId);
+        $ownEmrId = (int)($ownEmr['ma_benh_an_id'] ?? $ownEmrId);
         $visitGroup = trim((string)($ownEmr['ma_nhom_kham'] ?? ''));
         if ($ownEmrId > 0) {
             ClinicService::saveEmrBillingShare($ownEmrId, [

@@ -119,7 +119,7 @@
                 </div>
 
                 <div class="flex flex-wrap gap-2 pt-2 border-t border-dominant-border">
-                    <a href="index.php?page=doctor&action=patientInfo&patient_id=<?= (int)$app['patient_id'] ?>" class="flex-1 text-center py-2.5 rounded-xl bg-secondary hover:bg-secondary-dark text-white text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5">
+                    <a href="index.php?page=doctor&action=patientInfo&patient_id=<?= (int)$app['patient_id'] ?>&emr_id=<?= (int)($app['emr_id'] ?? 0) ?>" class="flex-1 text-center py-2.5 rounded-xl bg-secondary hover:bg-secondary-dark text-white text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5">
                         <i data-lucide="play" class="w-3.5 h-3.5"></i> Bắt đầu khám
                     </a>
                     <?php if ($st === 'waiting_results'): ?>

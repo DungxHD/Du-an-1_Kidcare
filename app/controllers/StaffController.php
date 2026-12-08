@@ -636,15 +636,23 @@ class StaffController
     public function queue_reassign_doctor()
     {
         $number = trim($_POST['number'] ?? '');
-        $doctor = trim($_POST['doctor'] ?? '');
-        if ($doctor === '') {
-            jsonResponse(['success' => false, 'message' => 'Vui lòng chọn bác sĩ mới.'], 422);
+        $doctors = $_POST['doctors'] ?? [];
+        if (!is_array($doctors)) {
+            $doctors = [$doctors];
         }
-        $result = QueueModel::reassignDoctor($number, $doctor);
+        $singleDoctor = trim($_POST['doctor'] ?? '');
+        if (empty($doctors) && $singleDoctor !== '') {
+            $doctors = [$singleDoctor];
+        }
+        $doctors = array_values(array_unique(array_filter(array_map('trim', $doctors), fn($d) => $d !== '')));
+        if (empty($doctors)) {
+            jsonResponse(['success' => false, 'message' => 'Vui lòng chọn ít nhất 1 bác sĩ mới.'], 422);
+        }
+        $result = QueueModel::reassignDoctors($number, $doctors);
         if (isset($result['error'])) {
             jsonResponse(['success' => false, 'message' => $result['error']], 422);
         }
-        jsonResponse(['success' => true, 'message' => 'Đã chuyển số ' . $number . ' sang ' . $doctor, 'data' => $result]);
+        jsonResponse(['success' => true, 'message' => 'Đã chuyển số ' . $number . ' sang: ' . implode(', ', $doctors), 'data' => $result]);
     }
 
     public function assign_room()

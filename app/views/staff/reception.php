@@ -98,10 +98,7 @@ $medCatalog = array_map(fn($m) => [
                         ?>
                             <tr class="rec-queue-row hover:bg-dominant-bg/40 transition" data-search="<?= htmlspecialchars($searchStr) ?>" data-status="<?= htmlspecialchars($st) ?>">
                                 <td class="px-4 py-3.5 whitespace-nowrap">
-                                    <span class="px-3 py-1 rounded-xl <?= !empty($q['priority']) ? 'bg-red-600' : 'bg-secondary' ?> text-white font-display font-bold text-xs"><?= htmlspecialchars($q['display_stt'] ?? $q['number']) ?></span>
-                                    <?php if (!empty($q['priority'])): ?>
-                                        <div class="text-[10px] font-bold text-red-600 mt-1">★ Ưu tiên</div>
-                                    <?php endif; ?>
+                                    <span class="px-3 py-1 rounded-xl bg-secondary text-white font-display font-bold text-xs"><?= htmlspecialchars($q['display_stt'] ?? $q['number']) ?></span>
                                 </td>
                                 <td class="px-4 py-3.5">
                                     <div class="font-bold text-slate-900"><?= htmlspecialchars($q['patient_name']) ?></div>
@@ -125,7 +122,6 @@ $medCatalog = array_map(fn($m) => [
                                         <?php endif; ?>
                                         <?php if ($st === 'waiting'): ?>
                                             <button type="button" onclick='kcOpenRecSwap(<?= json_encode($q, JSON_UNESCAPED_UNICODE) ?>)' class="px-3 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold hover:bg-secondary-light cursor-pointer">Đổi BS</button>
-                                            <button type="button" onclick="kcRecQueueAction('queue_priority', {number:'<?= htmlspecialchars($q['number']) ?>', flag:<?= !empty($q['priority']) ? '0' : '1' ?>})" class="px-3 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold hover:bg-amber-50 cursor-pointer"><?= !empty($q['priority']) ? 'Bỏ ưu tiên' : 'Ưu tiên' ?></button>
                                             <button type="button" onclick="kcRecQueueAction('queue_cancel', {number:'<?= htmlspecialchars($q['number']) ?>'})" class="px-3 py-1.5 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold cursor-pointer">Hủy</button>
                                         <?php elseif ($st === 'in-progress'): ?>
                                             <button type="button" onclick='kcOpenRecSwap(<?= json_encode($q, JSON_UNESCAPED_UNICODE) ?>)' class="px-3 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold hover:bg-secondary-light cursor-pointer">Đổi BS</button>
@@ -235,10 +231,6 @@ $medCatalog = array_map(fn($m) => [
                 <div><label class="font-bold block mb-1">Số điện thoại *</label><input type="tel" name="phone" id="ci-phone" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
                 <div><label class="font-bold block mb-1">Phụ huynh</label><input type="text" name="parent_name" id="ci-parent" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
                 <div><label class="font-bold block mb-1">Thân nhiệt (°C)</label><input type="number" step="0.1" name="temp" placeholder="37.5°C" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div>
-                    <label class="font-bold block mb-1">Lý do ưu tiên Triage</label>
-                    <input type="text" name="priority_reason" placeholder="VD: Sốt cao ≥ 38.5°C" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm">
-                </div>
                 <div class="sm:col-span-2">
                     <label class="font-bold block mb-1 flex items-center justify-between">
                         <span>Bác sĩ phụ trách <span class="text-slate-400 font-normal">— chọn nhiều bác sĩ nếu bé cần khám nhiều chuyên khoa</span></span>
@@ -278,12 +270,18 @@ $medCatalog = array_map(fn($m) => [
         <form id="rec-swap-form" class="space-y-3 text-xs">
             <input type="hidden" name="number" id="rec-swap-number-input">
             <div>
-                <label class="font-bold block mb-1">Chọn Bác sĩ mới</label>
-                <select name="doctor" id="rec-swap-doctor-input" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
-                    <?php foreach ($doctors as $d): ?>
-                        <option value="<?= htmlspecialchars($d['name']) ?>" <?= $d['status'] === 'off' ? 'disabled' : '' ?>><?= htmlspecialchars($d['name']) ?> — <?= htmlspecialchars($d['current_room']) ?></option>
+                <label class="font-bold block mb-1.5">Chọn 1 hoặc nhiều Bác sĩ mới</label>
+                <div class="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                    <?php foreach ($doctors as $d): $off = ($d['status'] ?? '') === 'off'; ?>
+                        <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-dominant-border <?= $off ? 'opacity-50 cursor-not-allowed bg-slate-50' : 'bg-white hover:border-secondary cursor-pointer' ?>">
+                            <input type="checkbox" name="doctors[]" value="<?= htmlspecialchars($d['name']) ?>" <?= $off ? 'disabled' : '' ?> class="rec-swap-doc-cb w-4 h-4 accent-emerald-600">
+                            <span class="min-w-0 flex-1">
+                                <span class="block font-bold text-slate-900 truncate"><?= htmlspecialchars($d['name']) ?></span>
+                                <span class="block text-[11px] text-slate-500"><?= htmlspecialchars($d['current_room']) ?> · <?= formatMoney($d['price'] ?? 0) ?></span>
+                            </span>
+                        </label>
                     <?php endforeach; ?>
-                </select>
+                </div>
             </div>
             <button type="submit" class="w-full py-3 rounded-2xl bg-secondary text-white font-bold text-sm cursor-pointer">Xác nhận Điều chuyển</button>
         </form>
@@ -322,12 +320,20 @@ async function kcRecQueueAction(act, payload) {
 function kcOpenRecSwap(q) {
     document.getElementById('rec-swap-num').textContent = q.display_stt || q.number;
     document.getElementById('rec-swap-number-input').value = q.number;
-    document.getElementById('rec-swap-doctor-input').value = q.doctor;
+    const curDocs = String(q.doctor || '').split(',').map(s => s.trim().toLowerCase());
+    document.querySelectorAll('.rec-swap-doc-cb').forEach(cb => {
+        cb.checked = curDocs.some(cd => cd !== '' && (cb.value.toLowerCase().includes(cd) || cd.includes(cb.value.toLowerCase())));
+    });
     openModal('modal-rec-swap');
 }
 document.getElementById('rec-swap-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    await kcRecQueueAction('queue_reassign_doctor', Object.fromEntries(new FormData(e.target)));
+    const picked = e.target.querySelectorAll('.rec-swap-doc-cb:checked');
+    if (!picked.length) {
+        showToast('Chưa chọn bác sĩ', 'Vui lòng chọn ít nhất 1 bác sĩ.', 'warning');
+        return;
+    }
+    await kcRecQueueAction('queue_reassign_doctor', new FormData(e.target));
 });
 
 const KC_MED_CATALOG = <?= json_encode($medCatalog, JSON_UNESCAPED_UNICODE) ?>;

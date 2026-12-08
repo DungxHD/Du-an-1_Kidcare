@@ -175,7 +175,7 @@ CREATE TABLE `benh_an_dien_tu_emr` (
     `loi_dan_do_bac_si` TEXT NULL,
     `ngay_hen_tai_kham` DATE NULL,
     `buoi_tai_kham` ENUM('SANG', 'CHIEU', 'KHONG') DEFAULT 'SANG',
-    `trang_thai_ca` ENUM('CHO_KHAM', 'DANG_KHAM', 'CHO_CLS', 'DA_CO_KQ_CLS', 'HOAN_TAT') DEFAULT 'CHO_KHAM',
+    `trang_thai_ca` ENUM('CHO_KHAM', 'DANG_KHAM', 'CHO_CLS', 'DA_CO_KQ_CLS', 'HOAN_TAT', 'DA_HUY') DEFAULT 'CHO_KHAM',
     `co_khoa_benh_an` BOOLEAN DEFAULT FALSE,
     `la_du_thao_nhap` BOOLEAN DEFAULT FALSE,
     `du_thao_json` LONGTEXT NULL,

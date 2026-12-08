@@ -151,53 +151,125 @@
                     </div>
                 </div>
 
-                <form id="kc-guest-booking-form" class="md:col-span-3 p-7 space-y-4">
-                    <div class="grid sm:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Họ tên Phụ huynh *</label>
-                            <input type="text" name="parent_name" required placeholder="VD: Chị Nguyễn Lan Anh" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
+                <?php if (!empty($parent)): ?>
+                    <form id="kc-home-customer-booking-form" class="md:col-span-3 p-7 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-dominant-border">
+                            <div class="text-xs">
+                                <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">Đã đăng nhập</span>
+                                <strong class="text-slate-900 ml-1"><?= htmlspecialchars($parent['name'] ?? '') ?></strong>
+                                <span class="text-slate-500">· <?= htmlspecialchars($parent['phone'] ?? '') ?></span>
+                            </div>
+                            <a href="index.php?page=customer&action=account&tab=children" class="text-[11px] font-bold text-secondary hover:underline">Quản lý hồ sơ bé →</a>
                         </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Số điện thoại *</label>
-                            <input type="tel" name="phone" required placeholder="09xx xxx xxx" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
-                        </div>
-                    </div>
-                    <div class="grid sm:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Ngày khám *</label>
-                            <input type="date" name="date" id="kc-guest-date" required min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d') ?>" onchange="kcSyncHomeGuestSlots()" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Khung giờ dự kiến *</label>
-                            <select name="time" id="kc-guest-time" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary bg-white">
-                                <?php for ($h = 7; $h <= 20; $h++): if ($h === 12) continue; $tVal = sprintf('%02d:00', $h); $tLbl = sprintf('%02d:00 - %02d:00', $h, $h + 1); ?>
-                                    <option value="<?= $tVal ?>"><?= $tLbl ?></option>
-                                <?php endfor; ?>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="grid sm:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Tùy chọn Bác sĩ</label>
-                            <select name="doctor_id" id="kc-booking-doctor" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary bg-white">
-                                <option value="">-- Nhân viên tự sắp xếp bác sĩ --</option>
-                                <?php foreach ($doctors as $d): if (($d['status'] ?? '') === 'off') continue; ?>
-                                    <option value="<?= (int)$d['id'] ?>"><?= htmlspecialchars($d['name']) ?> (<?= htmlspecialchars($d['specialty']) ?>)</option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Ghi chú (tùy chọn)</label>
-                            <input type="text" name="notes" placeholder="VD: Bé ho nhẹ, cần tư vấn..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
-                        </div>
-                    </div>
 
-                    <div id="kc-guest-booking-result" class="hidden p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs leading-relaxed"></div>
+                        <?php if (empty($children)): ?>
+                            <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs space-y-2">
+                                <div class="font-bold">Tài khoản chưa có hồ sơ Bé</div>
+                                <p>Vui lòng thêm thông tin Bé trong Hồ sơ để đặt lịch khám chính thức nhanh chóng.</p>
+                                <a href="index.php?page=customer&action=account&tab=children" class="inline-flex px-4 py-2 rounded-xl bg-secondary text-white font-bold text-xs">Thêm Hồ sơ Bé ngay →</a>
+                            </div>
+                        <?php else: ?>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Chọn Bé khám *</label>
+                                <select name="child_id" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white focus:outline-none focus:border-secondary">
+                                    <?php foreach ($children as $ch): ?>
+                                        <option value="<?= (int)$ch['id'] ?>"><?= htmlspecialchars($ch['name']) ?> (<?= htmlspecialchars($ch['age']) ?> · <?= htmlspecialchars($ch['weight']) ?> kg)</option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1.5">Chọn Bác sĩ * <span class="text-slate-400 font-normal">(có thể chọn nhiều bác sĩ)</span></label>
+                                <div class="grid sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto pr-1">
+                                    <?php foreach ($doctors as $d): $off = ($d['status'] ?? '') === 'off'; ?>
+                                        <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-dominant-border <?= $off ? 'opacity-50 cursor-not-allowed bg-slate-50' : 'bg-dominant-bg/40 hover:border-secondary cursor-pointer' ?> transition">
+                                            <input type="checkbox" name="doctor_ids[]" value="<?= (int)$d['id'] ?>" <?= $off ? 'disabled' : '' ?> class="w-4 h-4 accent-emerald-600">
+                                            <span class="min-w-0">
+                                                <span class="block font-bold text-xs text-slate-900 truncate"><?= htmlspecialchars($d['name']) ?></span>
+                                                <span class="block text-[11px] text-slate-500 truncate"><?= htmlspecialchars($d['specialty']) ?> · <?= formatMoney($d['price'] ?? 0) ?></span>
+                                            </span>
+                                        </label>
+                                    <?php endforeach; ?>
+                                </div>
+                            </div>
+                            <div class="grid sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">Ngày khám *</label>
+                                    <input type="date" name="booking_date" id="kc-guest-date" required min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d') ?>" onchange="kcSyncHomeGuestSlots()" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">Khung giờ dự kiến *</label>
+                                    <select name="slot_time" id="kc-guest-time" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary bg-white">
+                                        <?php for ($h = 7; $h <= 20; $h++): if ($h === 12) continue; $tVal = sprintf('%02d:00', $h); $tLbl = sprintf('%02d:00 - %02d:00', $h, $h + 1); ?>
+                                            <option value="<?= $tVal ?>"><?= $tLbl ?></option>
+                                        <?php endfor; ?>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="grid sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">Lý do khám / Triệu chứng *</label>
+                                    <input type="text" name="reason" required placeholder="VD: Ho, sốt nhẹ, khám định kỳ..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">Ghi chú thêm</label>
+                                    <input type="text" name="notes" placeholder="VD: Bé uống siro, tránh thuốc đắng..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
+                                </div>
+                            </div>
+                            <div id="kc-home-cust-booking-result" class="hidden p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs leading-relaxed"></div>
+                            <button type="submit" class="w-full py-3.5 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm shadow-lg shadow-orange-500/20 transition flex items-center justify-center gap-2">
+                                <i data-lucide="calendar-check-2" class="w-4 h-4"></i> Xác nhận Đặt lịch (Hồ sơ Bé)
+                            </button>
+                        <?php endif; ?>
+                    </form>
+                <?php else: ?>
+                    <form id="kc-guest-booking-form" class="md:col-span-3 p-7 space-y-4">
+                        <div class="grid sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Họ tên Phụ huynh *</label>
+                                <input type="text" name="parent_name" required placeholder="VD: Chị Nguyễn Lan Anh" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Số điện thoại *</label>
+                                <input type="tel" name="phone" required placeholder="09xx xxx xxx" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
+                            </div>
+                        </div>
+                        <div class="grid sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Ngày khám *</label>
+                                <input type="date" name="date" id="kc-guest-date" required min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d') ?>" onchange="kcSyncHomeGuestSlots()" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Khung giờ dự kiến *</label>
+                                <select name="time" id="kc-guest-time" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary bg-white">
+                                    <?php for ($h = 7; $h <= 20; $h++): if ($h === 12) continue; $tVal = sprintf('%02d:00', $h); $tLbl = sprintf('%02d:00 - %02d:00', $h, $h + 1); ?>
+                                        <option value="<?= $tVal ?>"><?= $tLbl ?></option>
+                                    <?php endfor; ?>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="grid sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Tùy chọn Bác sĩ</label>
+                                <select name="doctor_id" id="kc-booking-doctor" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary bg-white">
+                                    <option value="">-- Nhân viên tự sắp xếp bác sĩ --</option>
+                                    <?php foreach ($doctors as $d): if (($d['status'] ?? '') === 'off') continue; ?>
+                                        <option value="<?= (int)$d['id'] ?>"><?= htmlspecialchars($d['name']) ?> (<?= htmlspecialchars($d['specialty']) ?>)</option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Ghi chú (tùy chọn)</label>
+                                <input type="text" name="notes" placeholder="VD: Bé ho nhẹ, cần tư vấn..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
+                            </div>
+                        </div>
 
-                    <button type="submit" class="w-full py-3.5 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm shadow-lg shadow-orange-500/20 transition flex items-center justify-center gap-2">
-                        <i data-lucide="check-circle-2" class="w-4 h-4"></i> Xác nhận Đặt lịch khám
-                    </button>
-                </form>
+                        <div id="kc-guest-booking-result" class="hidden p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs leading-relaxed"></div>
+
+                        <button type="submit" class="w-full py-3.5 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm shadow-lg shadow-orange-500/20 transition flex items-center justify-center gap-2">
+                            <i data-lucide="check-circle-2" class="w-4 h-4"></i> Xác nhận Đặt lịch khám
+                        </button>
+                    </form>
+                <?php endif; ?>
             </div>
         </section>
     </main>
@@ -302,6 +374,31 @@
         render(false);
         startAuto();
     })();
+
+    document.getElementById('kc-home-customer-booking-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const form = e.target;
+        const picked = form.querySelectorAll('input[name="doctor_ids[]"]:checked');
+        if (!picked.length) {
+            showToast('Chưa chọn bác sĩ', 'Vui lòng chọn ít nhất một bác sĩ.', 'warning');
+            return;
+        }
+        const box = document.getElementById('kc-home-cust-booking-result');
+        try {
+            const res = await kcPost('index.php?page=customer&action=booking_submit', new FormData(form));
+            const count = (res.appointments || [res.appointment]).length;
+            const msg = count > 1
+                ? `Đã đặt ${count} lịch hẹn chính thức cho ${count} bác sĩ vào ngày ${res.appointment.date}.`
+                : `Đặt lịch chính thức thành công! Mã: ${res.appointment.id} (${res.appointment.time_range || res.appointment.time} · ${res.appointment.date})`;
+            box.textContent = msg;
+            box.classList.remove('hidden');
+            showToast('Đặt lịch thành công!', msg, 'success');
+            form.reset();
+            kcSyncHomeGuestSlots();
+        } catch (err) {
+            showToast('Không thể đặt lịch', err.message, 'error');
+        }
+    });
 
     document.getElementById('kc-guest-booking-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();

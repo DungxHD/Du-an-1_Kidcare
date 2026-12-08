@@ -259,6 +259,17 @@ class QueueModel
             return ['error' => 'Không tìm thấy số thứ tự này.'];
         }
         Database::execute("UPDATE hang_doi_kham_benh SET trang_thai='cancelled' WHERE so_thu_tu=?", [$row['number']]);
+        if (!empty($row['patient_id'])) {
+            $pid = (int)$row['patient_id'];
+            Database::execute(
+                "UPDATE benh_an_dien_tu_emr SET trang_thai_ca='DA_HUY', la_du_thao_nhap=0 WHERE ma_benh_nhi_id=? AND trang_thai_ca!='HOAN_TAT' AND DATE(thoi_diem_kham)=?",
+                [$pid, date('Y-m-d')]
+            );
+            Database::execute(
+                "UPDATE phieu_hen_kham SET trang_thai_lich_hen='DA_HUY' WHERE ma_benh_nhi_id=? AND ngay_hen_kham=? AND trang_thai_lich_hen NOT IN ('HOAN_TAT','DA_HUY')",
+                [$pid, date('Y-m-d')]
+            );
+        }
         return self::find($row['number']) ?? $row;
     }
 
@@ -293,6 +304,83 @@ class QueueModel
             Database::execute("UPDATE hang_doi_kham_benh SET ma_buong_kham_id=? WHERE so_thu_tu=?", [$roomId, $row['number']]);
             Database::execute("UPDATE benh_an_dien_tu_emr SET ma_buong_kham_id=? WHERE ma_benh_nhi_id=? AND trang_thai_ca!='HOAN_TAT'", [$roomId, $row['patient_id']]);
         }
+        return self::find($row['number']) ?? $row;
+    }
+
+    public static function reassignDoctors($number, array $doctorNames): array
+    {
+        $names = array_values(array_unique(array_filter(array_map('trim', $doctorNames), fn($n) => $n !== '')));
+        if (empty($names)) {
+            return ['error' => 'Vui lòng chọn ít nhất 1 bác sĩ mới.'];
+        }
+        if (count($names) === 1) {
+            return self::reassignDoctor($number, $names[0]);
+        }
+        $row = self::find($number);
+        if (!$row) {
+            return ['error' => 'Không tìm thấy số thứ tự này.'];
+        }
+        if (in_array($row['status'], ['done', 'cancelled'], true)) {
+            return ['error' => 'Ca khám này đã kết thúc, không thể đổi bác sĩ.'];
+        }
+        $pid = (int)$row['patient_id'];
+        $primaryDoc = ClinicService::resolveDoctorProfile($names[0]);
+        $primaryRoomId = ClinicService::getRoomIdByLabel($primaryDoc['room']);
+        Database::execute(
+            "UPDATE hang_doi_kham_benh SET ma_bac_si_id=?, ma_buong_kham_id=? WHERE so_thu_tu=?",
+            [$primaryDoc['id'], $primaryRoomId, $row['number']]
+        );
+
+        $existingEmrs = Database::fetchAll(
+            "SELECT * FROM benh_an_dien_tu_emr WHERE ma_benh_nhi_id=? AND trang_thai_ca NOT IN ('HOAN_TAT','DA_HUY') ORDER BY ma_benh_an_id ASC",
+            [$pid]
+        );
+        $groupCode = '';
+        foreach ($existingEmrs as $ex) {
+            if (!empty($ex['ma_nhom_kham'])) {
+                $groupCode = $ex['ma_nhom_kham'];
+                break;
+            }
+        }
+        if ($groupCode === '') {
+            $groupCode = 'GRP-' . date('Ymd') . '-' . $pid . '-' . rand(100, 999);
+        }
+
+        $targetDocIds = [];
+        foreach ($names as $dn) {
+            $dp = ClinicService::resolveDoctorProfile($dn);
+            $targetDocIds[(int)$dp['id']] = $dp;
+        }
+
+        $keptDocIds = [];
+        foreach ($existingEmrs as $ex) {
+            $exDocId = (int)$ex['ma_bac_si_id'];
+            if (isset($targetDocIds[$exDocId])) {
+                Database::execute("UPDATE benh_an_dien_tu_emr SET ma_nhom_kham=? WHERE ma_benh_an_id=?", [$groupCode, $ex['ma_benh_an_id']]);
+                $keptDocIds[$exDocId] = true;
+            } else {
+                Database::execute("UPDATE benh_an_dien_tu_emr SET trang_thai_ca='DA_HUY', la_du_thao_nhap=0 WHERE ma_benh_an_id=?", [$ex['ma_benh_an_id']]);
+            }
+        }
+
+        $pat = Database::fetchOne("SELECT * FROM ho_so_benh_nhi WHERE ma_benh_nhi_id=?", [$pid]);
+        foreach ($targetDocIds as $did => $dp) {
+            if (!empty($keptDocIds[$did])) continue;
+            $rId = ClinicService::getRoomIdByLabel($dp['room']);
+            $code = 'EMR-' . date('Ymd') . '-' . sprintf('%03d', rand(100, 999)) . '-' . $pid;
+            Database::insert(
+                "INSERT INTO benh_an_dien_tu_emr (ma_dinh_danh_dot_kham, ma_benh_nhi_id, ma_bac_si_id, ma_buong_kham_id, ma_nhom_kham, can_nang_thuc_te_kg, chieu_cao_cm, than_nhiet_do_c, ket_luan_chan_doan, trang_thai_ca, la_du_thao_nhap, thoi_diem_kham)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, 37.5, 'Đang chờ thăm khám', 'CHO_KHAM', 1, ?)",
+                [$code, $pid, $did, $rId, $groupCode, (float)($pat['can_nang_kg'] ?? 12.0), (float)($pat['chieu_cao_cm'] ?? 85.0), date('Y-m-d H:i:s')]
+            );
+        }
+
+        NotificationModel::create([
+            'title' => 'Đổi bác sĩ cho số thứ tự ' . $row['number'],
+            'content' => 'Bệnh nhi ' . $row['patient_name'] . ' đã được phân công khám bởi: ' . implode(', ', $names) . '.',
+            'channel' => 'Zalo ZNS',
+            'phone' => $row['phone'] ?: CUSTOMER_DEMO_PHONE,
+        ]);
         return self::find($row['number']) ?? $row;
     }
 
