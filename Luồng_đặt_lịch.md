@@ -21,9 +21,9 @@
                     │
                     ▼
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│ ĐẾN PHÒNG KHÁM: TIẾP NHẬN → TẠO HỒ SƠ (NẾU CHƯA CÓ) → VÀO HÀNG ĐỢI         │
+│ ĐẾN PHÒNG KHÁM: TIẾP NHẬN → TẠO HỒ SƠ (NẾU CHƯA CÓ) → VÀO HÀNG ĐỢI          │
 │ • Kiểm tra bác sĩ trực / nghỉ, thu thập dữ liệu tạo hồ sơ (nếu chưa có)     │
-│ • Cập nhật sinh hiệu       │
+│ • Cập nhật sinh hiệu                                                        │
 └─────────────────────────────────────────────────────────────────────────────┘
                     │
                     ▼
