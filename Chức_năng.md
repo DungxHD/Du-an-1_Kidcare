@@ -88,60 +88,49 @@ flowchart LR
 ---
 
 ### 🛎️ Vai trò 2: Nhân Viên
-
 ```mermaid
 flowchart LR
-    R2["2. Nhân Viên"] --> R2A["2A. Lễ Tân & Thu Ngân"]
-    R2 --> R2B["2B. Quầy Dược (Cấp phát FEFO)"]
+    R2["Lễ Tân & Thu Ngân"] --> G1["Tổng quan & Tra cứu"]
+    R2 --> G2["Tiếp nhận & Hàng đợi"]
+    R2 --> G3["Phân ca & Lịch hẹn"]
+    R2 --> G4["Thu ngân & Hóa đơn"]
 
-    R2A --> G1["Tổng quan & Cảnh báo"]
-    R2A --> G2["Tiếp nhận & Check-in"]
-    R2A --> G3["Điều phối Hàng đợi"]
-    R2A --> G4["Lịch hẹn & Phân buồng"]
-    R2A --> G5["Thu ngân & Hóa đơn"]
+    G1 --> F1["Xem tổng quan doanh thu tiền mặt, VietQR & tình hình phòng khám"]
+    G1 --> F2["Theo dõi cảnh báo thuốc tồn thấp, hết hạn & bác sĩ bị khóa"]
+    G1 --> F3["Tra cứu hồ sơ bệnh nhi, lịch sử khám & thông tin người giám hộ"]
+    G1 --> F4["Tìm kiếm, lọc hàng đợi, lịch hẹn & hóa đơn theo thông tin liên quan"]
 
-    G1 --> F1["Xem tổng quan quầy & tách doanh thu Tiền mặt, VietQR trong ngày"]
-    G1 --> F2["Theo dõi cảnh báo thuốc/vật tư tồn thấp & bác sĩ tạm nghỉ ca"]
-
-    G2 --> F3["Tra cứu hồ sơ không dấu theo SĐT, Tên bé, Mã bé, Mã hẹn, Tên PH (+ Ngày sinh)"]
-    G2 --> F4["Kiểm tra bệnh nhi trùng hồ sơ trước khi đăng ký mới tại quầy"]
     G2 --> F5["Đăng ký mới & cập nhật hồ sơ bệnh nhi tại quầy"]
-    G2 --> F6["Check-in, nhập sinh hiệu & phân loại mức độ ưu tiên"]
-    G2 --> F7["Tự động cấp số thứ tự & ước lượng thời gian chờ theo ưu tiên"]
+    G2 --> F6["Kiểm tra bệnh nhi trùng hồ sơ trước khi đăng ký"]
+    G2 --> F7["Check-in, nhập sinh hiệu & phân loại mức độ ưu tiên"]
+    G2 --> F8["Tự động cấp số thứ tự & ước lượng thời gian chờ"]
+    G2 --> F9["Xác nhận có mặt, gọi số, gọi lại & bắt đầu khám"]
+    G2 --> F10["Hoàn tất, hủy, chuyển phòng/bác sĩ & xử lý bệnh nhân vắng mặt"]
 
-    G3 --> F8["Tìm kiếm & lọc hàng đợi theo trạng thái trong ngày"]
-    G3 --> F9["Xác nhận có mặt, gọi số, gọi lại & bắt đầu vào khám"]
-    G3 --> F10["Đổi buồng/bác sĩ, gắn ưu tiên, hủy lượt & xử lý bệnh nhân vắng mặt"]
+    G3 --> F11["Gán bác sĩ vào phòng & cập nhật trạng thái làm việc"]
+    G3 --> F12["Quản lý ca làm việc, lịch trực & ngày nghỉ của bác sĩ"]
+    G3 --> F13["Tạo, sửa, dời, hủy & check-in lịch hẹn"]
+    G3 --> F14["Kiểm tra trùng lịch & giới hạn số bệnh nhân mỗi khung giờ"]
+    G3 --> F15["Điều phối lịch hẹn & hàng đợi khi bác sĩ nghỉ đột xuất"]
 
-    G4 --> F11["Gán bác sĩ vào buồng & xác nhận có mặt hoặc đánh dấu Tạm nghỉ ca (không khóa TK)"]
-    G4 --> F12["Tạo, sửa, xác nhận, dời, hủy & check-in lịch hẹn tại quầy"]
-    G4 --> F13["Kiểm tra trùng lịch, giới hạn slot & hỗ trợ ghi đè khi cần"]
-    G4 --> F14["Điều phối chuyển hàng loạt lịch hẹn, hàng đợi & EMR mở khi BS nghỉ"]
+    G4 --> F16["Tạo hóa đơn, thêm dịch vụ & thuốc theo đơn bác sĩ"]
+    G4 --> F17["Thu tiền mặt, VietQR & xác nhận thanh toán"]
+    G4 --> F18["Đối soát giao dịch, quản lý công nợ & thanh toán một phần"]
+    G4 --> F19["In phiếu thu, hóa đơn & xem lịch sử thanh toán"]
+    G4 --> F20["Thống kê doanh thu theo ngày, tháng, ca trực & phương thức thanh toán"]
 
-    G5 --> F15["Xem, tìm/lọc hóa đơn 3 nguồn & tạo hóa đơn lẻ tại quầy"]
-    G5 --> F16["Bật/tắt thuốc mua tại phòng khám trước khi thanh toán"]
-    G5 --> F17["Thu tiền mặt hoặc VietQR động & kích hoạt đơn sang Quầy Dược"]
-    G5 --> F18["Chỉnh giảm thuốc trên HĐ đã thu trước khi phát (gửi Admin duyệt hoàn)"]
-    G5 --> F19["Gửi yêu cầu Hủy hóa đơn hoặc Hoàn tiền lên Admin phê duyệt"]
-    G5 --> F20["In phiếu thu tiền & hóa đơn viện phí chi tiết"]
+    R3["Dược Sĩ & Nhân Viên Kho Thuốc"] --> G5["Phân loại & Cấp phát thuốc"]
+    R3 --> G6["Quản lý kho thuốc"]
 
-    R2B --> G6["Theo dõi Đơn thuốc"]
-    R2B --> G7["Cấp phát thuốc FEFO"]
-    R2B --> G8["Tồn kho & Cảnh báo"]
+    G5 --> F21["Tiếp nhận, tra cứu & kiểm tra đơn thuốc bác sĩ kê"]
+    G5 --> F22["Kiểm tra số lượng thuốc tồn kho trước khi cấp phát"]
+    G5 --> F23["Cấp phát thuốc & tự động trừ tồn theo lô gần hạn nhất"]
+    G5 --> F24["Xác nhận cấp phát, cấp phát từng phần & cập nhật trạng thái đơn"]
+    G5 --> F25["Xử lý cấp nhầm, hủy cấp phát & trả thuốc"]
 
-    G6 --> F21["Theo dõi 3 nhóm đơn: Chờ thanh toán, Chờ cấp phát & Lịch sử cấp phát"]
-    G6 --> F22["Kiểm tra đối chiếu đơn bác sĩ kê & trạng thái đã thanh toán của HĐ"]
-
-    G7 --> F23["Kiểm tra đủ tồn kho lô còn hạn trước khi xuất thuốc"]
-    G7 --> F24["Cấp phát thuốc & tự trừ tồn kho theo lô gần hạn nhất (atomic)"]
-    G7 --> F25["Lập phiếu xử lý cấp nhầm, hủy cấp phát hoặc trả thuốc gửi Admin duyệt"]
-
-    G8 --> F26["Theo dõi tồn kho quầy & nhập bổ sung bắt buộc Số lô và Hạn sử dụng"]
-    G8 --> F27["Gửi cảnh báo thuốc sắp hết/hết kho nội bộ tới Admin & Bác sĩ"]
-```
-
----
-
+    G6 --> F26["Quản lý danh mục thuốc, thông tin & đơn vị tính"]
+    G6 --> F27["Quản lý lô thuốc, nhập xuất, kiểm kê & điều chỉnh tồn kho"]
+    G6 --> F28["Theo dõi hạn sử dụng, cảnh báo thuốc thiếu, hết hàng & báo cáo tồn kho"]
 ### 🩺 Vai trò 3: Bác Sĩ Nhi Khoa
 
 ```mermaid
