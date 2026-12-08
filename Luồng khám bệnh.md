@@ -31,9 +31,10 @@
 | GIAI ĐOẠN 3: KHÁM BỆNH CÙNG BÁC SĨ (3 BƯỚC & CHUYỂN TIẾP)           [BÁC SĨ] |
 |  - Tiếp nhận bệnh nhi từ Danh sách ca khám                                   |
 |  - Bước 1: Xem thông tin bệnh nhi, sinh hiệu, dị ứng, lịch sử khám cũ        |
-|  - Bước 2: Khám lâm sàng, ghi kết quả (AI Scribe) & chỉ định dịch vụ / CLS   |
+|  - Bước 2: Khám lâm sàng, ghi kết quả ( Hoặc AI Hỗ trợ giọng nói)            |
+|      & chỉ định dịch vụ / CLS                                                |
 |    + Chuyển phòng Cận lâm sàng (CLS) -> Chờ kết quả -> Quay lại bác sĩ chính |
-|    + Chuyển tiếp bác sĩ khác         -> Quay lại chu trình khám 3 bước mới   |
+|    + Chuyển tiếp bác sĩ khác         -> Quay lại chu trình khám 3 bước       |
 |  - Bước 3: Kê đơn thuốc (Smart Dosing), hẹn tái khám & Kết thúc ca           |
 +--------------------------------------+---------------------------------------+
                   (Chuyển ca bệnh, dịch vụ & đơn thuốc về quầy)
@@ -41,7 +42,7 @@
                                        v
 +------------------------------------------------------------------------------+
 | GIAI ĐOẠN 4: KIỂM TRA, CHỈNH SỬA, THANH TOÁN & IN ĐƠN            [NHÂN VIÊN] |
-|  - Kiểm tra 3 khoản: Tiền khám (1..N BS) + Dịch vụ/CLS + Đơn thuốc           |
+|  - Kiểm tra 3 khoản: Tiền khám (1 or N BS) + Dịch vụ/CLS + Đơn thuốc (Nếu mua tại phòng khám )|
 |  - Chỉnh sửa hoặc thêm dịch vụ / điều chỉnh đơn thuốc theo thực tế           |
 |  - Tính tổng thanh toán -> Thanh toán (Tiền mặt / Thẻ / VietQR)              |
 |  - In hóa đơn / phiếu thu / đơn thuốc -> Cấp phát thuốc (FEFO) -> Hoàn tất   |
@@ -140,7 +141,7 @@
  |         +-- Gõ "hủy" / "dừng" ở bất kỳ bước nào -> Thoát quy trình đặt lịch
  |
  +-- Nếu đặt trong ngày: Áp dụng quy tắc ẩn giờ đã qua & giới hạn sát giờ (>= 20 phút)
- +-- Gửi thành công -> Lưu phiếu hẹn (hoặc nhóm lịch) [CHỜ XÁC NHẬN] + báo Zalo ZNS
+ +-- Gửi thành công -> Lưu phiếu hẹn (hoặc nhóm lịch) [CHỜ XÁC NHẬN]
                        -> Chuyển vào Trang quản lý lịch đặt của Nhân viên
 
 
@@ -164,7 +165,7 @@
  |         |-- Không liên hệ được / Thông tin ảo / Khách đổi ý:
  |         |    -> Hủy lịch (ghi lý do) -> [ĐÃ HỦY] + báo SMS -> [KẾT THÚC]
  |         |-- Khách vãng lai thiếu thông tin bé / giờ chưa khớp:
- |         |    -> Gọi điện chốt thông tin chuẩn (Tên bé, ngày sinh, BS, giờ) -> Xác nhận
+ |         |    -> Bổ sung thông tin còn thiếu -> Xác nhận
  |         +-- Hợp lệ (1 BS hoặc nhóm nhiều BS):
  |              -> Bấm [Xác nhận] (nhóm lịch xác nhận đồng bộ) -> [ĐÃ XÁC NHẬN]
  |              -> Báo Zalo ZNS (LƯU Ý: Chỉ giữ chỗ, CHƯA đẩy lên màn hình Bác sĩ)
@@ -228,7 +229,7 @@
 
 [NHÁNH 2.4: KHÁCH ĐẾN QUẦY ĐÃ CÓ LỊCH HẸN / LỊCH TÁI KHÁM]
  |   (Gồm lịch hẹn từ Nhánh 1 và lịch tái khám bác sĩ hẹn trước
- |    [AI Bổ sung - nối vòng tái khám từ Giai đoạn 3])
+ |    [ Tái khám từ Giai đoạn 3])
  |
  +-- Lễ tân tra cứu SĐT / Mã đặt lịch -> Kiểm tra phiếu hẹn tìm thấy:
  |
@@ -257,7 +258,7 @@
 ```text
 [BƯỚC CHỐT TIẾP NHẬN TẠI QUẦY LỄ TÂN]
  |
- +-- [AI Bổ sung - phụ huynh đưa đồng thời nhiều bé (2-3 anh/chị/em) cùng đi khám]:
+ +-- [ Phụ huynh đưa đồng thời nhiều bé (2-3 anh/chị/em) cùng đi khám]:
  |    Tách riêng mỗi bé thành 1 hồ sơ và 1 lượt tiếp nhận/STT độc lập
  |    (có thể xếp liền kề cùng 1 bác sĩ để phụ huynh thuận tiện chăm sóc)
  |
@@ -266,21 +267,13 @@
  +-- 2. Chọn Bác sĩ & kiểm tra điều kiện buồng khám:
  |    |-- Bác sĩ trên lịch vừa nghỉ/khóa -> Chặn tiếp nhận, đổi BS cùng chuyên khoa
  |    |-- Khách muốn khám thêm chuyên khoa khác -> Chọn >= 2 BS, gom chung 1 nhóm khám
- |    |-- [AI Bổ sung - phòng khám hết công suất buổi / sát giờ đóng cửa / giờ nghỉ trưa]:
+ |    |-- [ Phòng khám quá tải số lượng bệnh nhi / sát giờ đóng cửa / giờ nghỉ trưa]:
  |    |    Nếu không phải cấp cứu -> Tư vấn đặt lịch hẹn sang buổi sau hoặc ngày khác
  |    |                              (chuyển về [Nhánh 1.2 / 1.4]) -> [KẾT THÚC]
  |    +-- Đủ điều kiện -> Báo rõ thời gian chờ dự kiến cho phụ huynh
  |
- +-- 3. Đánh giá phân loại ưu tiên (Triage):
- |    |-- [AI Bổ sung - ca cấp cứu nặng vượt khả năng chuyên môn phòng khám]:
- |    |    (VD: suy hô hấp nặng, co giật liên tục, sốc phản vệ)
- |    |    -> Sơ cứu khẩn cấp + lập giấy chuyển tuyến bệnh viện -> [KẾT THÚC]
- |    |-- Bé sốt cao (>= 39 độ C), khó thở, mệt lả cần khám gấp:
- |    |    -> Gắn cờ [ƯU TIÊN TRIAGE] kèm lý do -> Đẩy lên đầu Hàng đợi
- |    +-- Khám thông thường:
- |         -> Xếp vào Hàng đợi theo quy tắc thứ tự (ưu tiên xen kẽ khách hẹn đúng giờ)
  |
- +-- 4. Xác nhận tiếp nhận:
+ +-- 3. Xác nhận tiếp nhận:
       -> Mở bệnh án nháp [CHỜ KHÁM] (1 hoặc nhiều bệnh án chung nhóm nếu khám nhiều BS)
       -> Cấp STT & đưa vào [DANH SÁCH HÀNG ĐỢI]
       -> HỘI TỤ TOÀN BỘ SANG [MỤC 3: LUỒNG KHÁM BỆNH THỐNG NHẤT]
@@ -316,23 +309,20 @@
  |    |-- Khám thực thể, ghi triệu chứng, chẩn đoán (có thể hỗ trợ bằng AI Scribe)
  |    |   và chỉ định dịch vụ thực hiện tại chỗ
  |    +-- Rẽ nhánh xử lý chuyên môn trong Bước 2:
- |         |-- Nhánh A (Cấp cứu chuyển tuyến giữa buổi)
- |         |    [AI Bổ sung - đồng bộ an toàn y khoa]:
- |         |    -> Sơ cứu, lập giấy chuyển viện, chốt hồ sơ -> [KẾT THÚC]
- |         |-- Nhánh B (Không cần chuyển phòng / bác sĩ khác):
+ |         |-- Nhánh A (Không cần chuyển phòng / bác sĩ khác):
  |         |    -> Đi thẳng sang Bước 3
- |         |-- Nhánh C (Cần Xét nghiệm / Thủ thuật tại phòng Cận lâm sàng - CLS):
+ |         |-- Nhánh B (Cần Xét nghiệm / Thủ thuật tại phòng Cận lâm sàng - CLS):
  |         |    -> Đẩy phiếu chỉ định sang phòng CLS; ca chuyển [CHỜ KẾT QUẢ]
  |         |       (chặn bác sĩ kết thúc ca sớm; có thể hủy mục CLS nếu thay đổi)
  |         |    -> Khách đưa bé sang phòng CLS thực hiện & nhận kết quả
  |         |    -> Quay lại phòng bác sĩ chính đọc kết quả -> Sang Bước 3
- |         +-- Nhánh D (Cần chuyển tiếp Bác sĩ / chuyên khoa khác):
+ |         +-- Nhánh C (Cần chuyển tiếp Bác sĩ / chuyên khoa khác):
  |              -> Bác sĩ bấm Chuyển tiếp bác sĩ khác -> Mở thêm bệnh án chung nhóm
  |                 cho bác sĩ tiếp nhận
- |              -> QUAY LẠI CHU TRÌNH KHÁM 3 BƯỚC TẠI BÁC SĨ MỚI (Bước 1 -> 2 -> 3)
+ |              -> QUAY LẠI CHU TRÌNH KHÁM 3 BƯỚC TẠI BÁC SĨ MỚI (Bước 1 -> 2 -> 3 ( vẫn xem được dịch vụ bác sĩ trước đã khám là dịch vụ gì))
  |
  +-- BƯỚC 3: Kê đơn thuốc, Hẹn tái khám & Kết thúc ca
-      |-- Kê đơn thuốc (hỗ trợ gợi ý liều Smart Dosing theo cân nặng & cảnh báo dị ứng)
+      |-- Kê đơn thuốc
       |-- Hẹn tái khám:
       |    |-- Cần tái khám   -> Tự chọn khung giờ trống tạo Lịch tái khám cho bé
       |    +-- Không tái khám -> Bỏ qua bước hẹn
@@ -358,33 +348,31 @@
  |    |    (3) Đơn thuốc bác sĩ đã kê
  |    +-- Rẽ nhánh chỉnh sửa / bổ sung:
  |         |-- Giữ nguyên -> Tính tổng thanh toán cuối cùng
- |         |-- Khách phát sinh thêm dịch vụ -> Nhân viên chỉnh sửa / thêm dịch vụ
+ |         |-- Nhân viên chỉnh sửa / thêm dịch vụ
  |         +-- Khách đổi, bỏ bớt hoặc không mua thuốc tại phòng khám:
- |              -> Nhân viên điều chỉnh đơn thuốc (bỏ chọn thuốc để tiền thuốc về 0đ)
+ |              -> Nhân viên điều chỉnh đơn thuốc (bỏ chọn thuốc)
  |                 hoặc bổ sung đơn thuốc theo quy định -> Tính lại tổng thanh toán
  |
  +-- BƯỚC 4.2: Thanh toán
- |    |-- Ngoại lệ trước khi thu (hóa đơn lập sai):
- |    |    -> Gửi yêu cầu hủy hóa đơn (Admin duyệt) -> [ĐÃ HỦY] (lập lại hoặc kết thúc)
  |    +-- Thanh toán hợp lệ:
  |         -> Khách thanh toán bằng Tiền mặt / Thẻ tại quầy hoặc quét mã VietQR
  |         -> Xác nhận trạng thái [ĐÃ THANH TOÁN]
  |         -> (Ngoại lệ sau khi đã thu: phát sinh đổi trả/sai sót -> Gửi yêu cầu Hoàn tiền
  |             để Admin phê duyệt)
- |
+ |   +-- Hoàn tiền thuốc (Nếu cần).
+
  +-- BƯỚC 4.3: In đơn & Cấp phát thuốc
  |    |-- Nhân viên bấm In đơn: In Hóa đơn / Phiếu thu / Đơn thuốc giao cho khách
  |    +-- Rẽ nhánh nhận thuốc:
  |         |-- Không có thuốc hoặc không mua thuốc tại phòng khám:
- |         |    -> Khách nhận hóa đơn, đơn thuốc, lịch tái khám -> Sang [Bước 4.4]
+ |         |    -> Khách nhận hóa đơn, đơn thuốc, lịch tái khám (nếu có) -> Sang [Bước 4.4]
  |         +-- Có mua thuốc tại phòng khám:
  |              -> Hóa đơn đã thanh toán mở khóa sang Quầy Dược
- |              -> Dược sĩ kiểm tra tồn kho theo nguyên tắc lô gần hạn nhất (FEFO):
+ |              -> Nhân viên kiểm tra tồn kho theo nguyên tắc lô gần hạn nhất (FEFO):
  |                   |-- Đủ thuốc -> Xuất kho, trừ tồn theo lô, giao thuốc & hướng dẫn dùng
  |                   |               -> Sang [Bước 4.4]
  |                   +-- Thiếu / hết thuốc:
  |                        -> Dừng xuất kho, báo Admin/Bác sĩ & xử lý:
- |                           [AI Bổ sung - khép kín dòng tiền khi thiếu thuốc sau thanh toán]:
  |                           + Đổi thuốc thay thế cùng hoạt chất (có xác nhận bác sĩ)
  |                           + Hoặc giao đơn mua ngoài & lập hoàn tiền phần thuốc thiếu
  |
@@ -393,20 +381,4 @@
       |   phụ huynh (với khách đã có tài khoản hoặc vừa đăng ký)
       |-- Khách hàng có thể xem lại hồ sơ, gửi đánh giá chất lượng hoặc khiếu nại
       +-- [KẾT THÚC CHU TRÌNH KHÁM BỆNH]
-```
-
----
-
-## 4. BẢNG TỔNG HỢP CÁC TRƯỜNG HỢP ĐẦU VÀO VÀ ĐIỂM HỘI TỤ
-
-| Nhóm / Nhánh | Đối tượng & Kênh tiếp cận | Bước kiểm soát lịch hẹn | Thao tác chính của Nhân viên Lễ tân | Điểm hội tụ |
-| :--- | :--- | :--- | :--- | :--- |
-| **1.1** | Khách vãng lai · Đặt Online | Bắt buộc nhân viên kiểm tra & xác nhận | Xác minh thông tin qua điện thoại, duyệt giữ chỗ (hoặc hủy nếu ảo); đến quầy thu thập dữ liệu tạo hồ sơ chính thức | Vào **Hàng đợi** (qua 2.4) |
-| **1.2** | Khách vãng lai · Đặt hộ Offline | Bỏ qua bước duyệt xác nhận | Kiểm tra BS nghỉ/trùng giờ/trùng lịch ngày -> Xác nhận ngay; đến quầy bổ sung đủ hồ sơ & sinh hiệu | Vào **Hàng đợi** (qua 2.4) |
-| **1.3** | Khách có TK · Đặt Online | Bắt buộc nhân viên kiểm tra & xác nhận | Tiền kiểm TK khóa/có bé; duyệt 1 phiếu hoặc cả nhóm nhiều BS -> Giữ chỗ; đến quầy đối chiếu bé & đo sinh hiệu | Vào **Hàng đợi** (qua 2.4) |
-| **1.4** | Khách có TK · Đặt hộ Offline | Bỏ qua bước duyệt xác nhận | Tra SĐT chọn đúng bé cũ (hoặc ghi nhận bé mới), kiểm tra lịch -> Xác nhận ngay; đến quầy đo sinh hiệu | Vào **Hàng đợi** (qua 2.4) |
-| **2.1** | Đến trực tiếp · Chưa TK & chưa hồ sơ | Không qua đặt hẹn giữ chỗ | Tra cứu SĐT (và tra chéo Tên + Ngày sinh `[AI Bổ sung]`) -> Tạo hồ sơ bé mới -> Đo sinh hiệu, chọn BS, Triage | Vào thẳng **Hàng đợi** |
-| **2.2** | Đến trực tiếp · Có TK & có hồ sơ bé | Không qua đặt hẹn giữ chỗ | Tra SĐT chọn đúng bé -> Kiểm tra trạng thái TK -> Cập nhật sinh hiệu/triệu chứng, chọn BS, Triage | Vào thẳng **Hàng đợi** |
-| **2.3** | Đến trực tiếp · Có TK, đưa bé mới | Không qua đặt hẹn giữ chỗ | Không chọn đè bé cũ -> Tạo hồ sơ bé mới gắn chung SĐT tài khoản phụ huynh -> Đo sinh hiệu, chọn BS | Vào thẳng **Hàng đợi** |
-| **2.4** | Đến quầy · Đã có lịch hẹn / tái khám | Đã duyệt hoặc Check-in gộp 1 bước | Xử lý đến đúng giờ/sớm/trễ/nhầm ngày `[AI Bổ sung]`; bổ sung hồ sơ nếu thiếu -> Đo sinh hiệu -> Nạp đủ BS | Vào **Hàng đợi** |
-| **Mục 3** | Mọi ca bệnh đã vào **Hàng đợi** | Thống nhất 1 luồng duy nhất | Xử lý ngoại lệ lúc chờ -> Bác sĩ khám 3 bước (+ CLS / chuyển BS) -> Quay lại Nhân viên sửa/thêm, thu tiền, in đơn & phát thuốc | **Hoàn tất chu trình** |
+``
