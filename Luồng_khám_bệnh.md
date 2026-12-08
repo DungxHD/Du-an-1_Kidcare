@@ -1,10 +1,3 @@
-# 🏥 Sơ Đồ Luồng Hoạt Động Khám Bệnh Chuẩn (Dạng Văn Bản Thuần)
-
-> **Mục tiêu tài liệu:** Thể hiện trọn vẹn **1 chu trình khám bệnh hoàn chỉnh từ khi bắt đầu đến khi kết thúc** theo đúng luồng nghiệp vụ yêu cầu:
-> **Đặt lịch (Khách vãng lai / Đã có tài khoản · Online / Offline đặt hộ) → Nhân viên (Kiểm tra/Xác nhận Online hoặc Bỏ qua xác nhận Offline → Tiếp nhận → Thu thập dữ liệu tạo hồ sơ nếu chưa có → Hàng đợi) → Bác sĩ (Danh sách ca → Khám 3 bước + Chuyển tiếp phòng/bác sĩ khác quay lại chu trình khám) → Quay lại Nhân viên (Kiểm tra/Sửa/Thêm dịch vụ & đơn thuốc → Tổng thanh toán → Thanh toán → In đơn & Hoàn tất)**.
-
----
-
 ## 1. Sơ Đồ Tổng Quan Chu Trình Khám Bệnh Khép Kín (Bắt Đầu → Kết Thúc)
 
 ```text
