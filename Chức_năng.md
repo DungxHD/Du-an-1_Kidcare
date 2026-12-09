@@ -1,6 +1,6 @@
 # 📋 Tài Liệu Vai Trò, Chức Năng & Đề Xuất Cải Thiện Hệ Thống KidCare
 
-> **Mục đích tài liệu:** Tổng hợp đầy đủ các vai trò, chức năng hiện có trong hệ thống phòng khám Nhi khoa **KidCare** (đối chiếu code `duan1`) và danh sách 30 hạng mục đề xuất cải thiện theo mức độ ưu tiên (`P0` → `P1` → `P2`).
+> **Mục đích tài liệu:** Tổng hợp đầy đủ các vai trò, chức năng của hệ thống phòng khám Nhi khoa **KidCare** (đã đồng bộ nghiệp vụ Giai đoạn 1–2 theo [Ket_qua_phan_tich_Gop_TV1_TV2_Dong_bo.txt](./Phan_cong_nhom/Ket_qua_phan_tich_Gop_TV1_TV2_Dong_bo.txt), đối chiếu code `duan1`) và danh sách 30 hạng mục đề xuất cải thiện theo mức độ ưu tiên (`P0` → `P1` → `P2`).
 
 ---
 
@@ -38,11 +38,11 @@ flowchart TD
 
 | Mã đối tượng | Tên vai trò | Phân hệ / Vai trò con | Phạm vi chính |
 | :---: | :--- | :--- | :--- |
-| **0** | **Khách Vãng Lai** | Chưa đăng nhập | Xem thông tin công khai, đặt lịch nhanh, hỏi KidBot AI, tính liều hạ sốt, đăng ký/đăng nhập, chọn nhanh tài khoản Demo |
-| **1** | **Phụ Huynh / Khách Hàng** | Cổng Phụ huynh | Quản lý hồ sơ bé & sổ tiêm chủng, đặt/đổi/hủy lịch, xem lịch sử khám & tái khám, thanh toán VietQR, KidBot AI, thông báo, đánh giá & khiếu nại |
-| **2** | **Nhân Viên** | **2A.** Lễ Tân & Thu Ngân<br>**2B.** Quầy Dược (FEFO) | **2A:** Tổng quan quầy, tra cứu, check-in/hàng đợi, phân buồng/lịch hẹn, thu ngân & hóa đơn<br>**2B:** Theo dõi đơn thuốc, cấp phát theo lô FEFO, kiểm kê/nhập tồn kho & cảnh báo thiếu thuốc |
-| **3** | **Bác Sĩ Nhi Khoa** | Cổng Bác sĩ | Quản lý ca khám ưu tiên, hồ sơ & sổ tiêm chủng, khám lâm sàng & AI Scribe, chỉ định/xử lý CLS, kê đơn Smart Dosing & khóa bệnh án EMR |
-| **4** | **Quản Trị Viên (Admin)** | 3 Miền (`M1`–`M9`) + Demo | Vận hành & Giám sát (`M1`, `M2`, `M9`), Nhân sự & Khách hàng (`M3`, `M4`), Kho/Danh mục & Kiểm duyệt (`M5`, `M6`, `M7`, `M8`), Tiện ích Demo & Kiểm thử |
+| **0** | **Khách Vãng Lai** | Chưa đăng nhập | Xem thông tin công khai, đặt lịch nhanh không tạo hồ sơ giả (3 ca động Admin, khóa ca đang diễn ra, không dùng mã hẹn — đổi/hủy qua hotline), hỏi KidBot AI, đăng ký/đăng nhập, chọn nhanh Demo |
+| **1** | **Phụ Huynh / Khách Hàng** | Cổng Phụ huynh | Quản lý hồ sơ cố định nhiều bé (chỉ số gần nhất chỉ đọc) & sổ tiêm chủng, đặt lịch 3 loại (1..N BS nối tiếp; 1 lịch mở/bé với TK đã khám), xem/đổi/hủy đồng bộ 2 chiều real-time (`>= 60p`, trước check-in), lịch sử khám & tái khám, thanh toán VietQR, KidBot AI, thông báo, đánh giá & khiếu nại |
+| **2** | **Nhân Viên** | **2A.** Lễ Tân & Thu Ngân<br>**2B.** Quầy Dược (FEFO) | **2A:** Quản lý DS Lịch hẹn (bỏ duyệt Online, ẩn cột trạng thái + Tab Lịch đã hủy có Hoàn tác, lọc Lịch sử khám xóa hàng loạt spam), đặt hộ 1..N BS, tra cứu trực tiếp & tra cứu chéo Tên+NS (không mã hẹn/mã bé/phát STT), tiếp nhận đo mới sinh hiệu (`[ĐÃ ĐẾN - THIẾU THÔNG TIN]` → `[CHỜ KHÁM]`), hủy lượt khóa & ẩn bên BS, thu ngân & hóa đơn<br>**2B:** Theo dõi đơn thuốc, cấp phát theo lô FEFO, kiểm kê/nhập tồn kho & cảnh báo thiếu thuốc |
+| **3** | **Bác Sĩ Nhi Khoa** | Cổng Bác sĩ | Quản lý ca khám đủ thông tin ở `[CHỜ KHÁM]` (tự khóa & ẩn ca `[ĐÃ HỦY LƯỢT]`), hồ sơ & sổ tiêm chủng, khám lâm sàng & AI Scribe, chỉ định/xử lý CLS, kê đơn Smart Dosing & khóa bệnh án EMR |
+| **4** | **Quản Trị Viên (Admin)** | 3 Miền (`M1`–`M9`) + Demo | Vận hành & Giám sát (`M1`, `M2`, `M9` — cấu hình động khung giờ 3 ca khám), Nhân sự & Khách hàng (`M3`, `M4`), Kho/Danh mục & Kiểm duyệt (`M5`, `M6`, `M7`, `M8`), Tiện ích Demo & Kiểm thử |
 
 ---
 
@@ -63,13 +63,13 @@ flowchart LR
     G1 --> F3["Xem Đội ngũ Bác sĩ, tìm kiếm không dấu & lọc chuyên khoa, trạng thái"]
     G1 --> F4["Gửi yêu cầu Liên hệ CSKH tới phòng khám"]
 
-    G2 --> F5["Nhập thông tin phụ huynh/bé, chọn bác sĩ & khung giờ khám"]
-    G2 --> F6["Tự tìm khung giờ trống gần nhất khi trùng lịch & đồng bộ tài khoản PH"]
+    G2 --> F5["Đặt lịch nhanh (Form KH-02): Khám thường / Đích danh 1..N BS nối tiếp theo 3 ca Admin (khóa ca đang diễn ra)"]
+    G2 --> F6["Bỏ duyệt Online & không tạo hồ sơ giả; gắn nhãn Chưa có lịch sử khám, hiện xác nhận trực tiếp (đổi/hủy gọi hotline)"]
 
     G3 --> F7["Chat theo phiên hỏi đáp triệu chứng & gợi ý chuyên khoa phù hợp"]
     G3 --> F8["Tính liều thuốc hạ sốt tham khảo theo cân nặng ngay trong khung chat"]
 
-    G4 --> F9["Đăng ký tài khoản Phụ huynh mới & tạo hồ sơ bé đầu tiên"]
+    G4 --> F9["Đăng ký tài khoản Phụ huynh mới (Form KH-01, kiểm tra trùng SĐT & tùy chọn bé ban đầu)"]
     G4 --> F10["Đăng nhập mật khẩu chuẩn & điều hướng đúng cổng theo vai trò"]
 
     G5 --> F11["Chọn nhanh tài khoản theo vai trò để kiểm thử (khi bật chế độ Demo)"]
@@ -78,9 +78,9 @@ flowchart LR
 | Nhóm chức năng | Danh sách chức năng cụ thể |
 | :--- | :--- |
 | **Thông tin phòng khám** | • Xem Trang chủ, Giới thiệu & Đánh giá công khai đã duyệt<br>• Xem Dịch vụ & Bảng giá, lọc theo nhóm chuyên môn<br>• Xem Đội ngũ Bác sĩ, tìm kiếm không dấu & lọc chuyên khoa, trạng thái<br>• Gửi yêu cầu Liên hệ CSKH tới phòng khám |
-| **Đặt lịch khám nhanh** | • Nhập thông tin phụ huynh/bé, chọn bác sĩ & khung giờ khám<br>• Tự tìm khung giờ trống gần nhất khi trùng lịch & đồng bộ tài khoản PH |
+| **Đặt lịch khám nhanh** | • Đặt lịch nhanh tại Trang chủ (`Form KH-02`) không cần đăng nhập: Họ tên PH (*), SĐT (*), Loại lịch (`Khám thường` — Chuyên khoa tùy chọn / `Đích danh 1 hoặc >= 2 BS nối tiếp`), Ngày & Khung giờ thuộc **3 ca động Admin** (mặc định `08:00-11:00` / `14:00-17:00` / `18:00-20:00`; **khóa ca đang diễn ra**, muốn khám ngay mời đến quầy Walk-in)<br>• **Bỏ bước duyệt Online** & **không tạo hồ sơ bé giả** (`Chưa có thông tin bé`); tự gắn nhãn `[Chưa có lịch sử khám]` đổ vào bộ lọc kiểm soát spam của Lễ tân (`Luồng LT-1`)<br>• Hiển thị xác nhận trực tiếp trên màn hình (không dùng mã lịch hẹn; đến quầy đọc Tên bé + SĐT; muốn đổi/hủy gọi hotline nhờ Lễ tân) |
 | **Trợ lý KidBot AI** | • Chat theo phiên hỏi đáp triệu chứng & gợi ý chuyên khoa phù hợp<br>• Tính liều thuốc hạ sốt tham khảo theo cân nặng ngay trong khung chat |
-| **Đăng ký & Đăng nhập** | • Đăng ký tài khoản Phụ huynh mới & tạo hồ sơ bé đầu tiên<br>• Đăng nhập mật khẩu chuẩn & điều hướng đúng cổng theo vai trò |
+| **Đăng ký & Đăng nhập** | • Đăng ký tài khoản Phụ huynh mới (`Form KH-01`, kiểm tra trùng SĐT -> điều hướng sang Đăng nhập, tùy chọn thông tin bé ban đầu)<br>• Đăng nhập mật khẩu chuẩn & điều hướng đúng cổng theo vai trò |
 | **Tiện ích Demo & Kiểm thử** | • Chọn nhanh tài khoản theo vai trò để kiểm thử (khi bật chế độ Demo) |
 
 ---
@@ -97,15 +97,15 @@ flowchart LR
     R1 --> G6["Thông báo"]
     R1 --> G7["Đánh giá & Khiếu nại"]
 
-    G1 --> F1["Xem tổng quan tài khoản, cập nhật hồ sơ cá nhân & đổi mật khẩu"]
-    G1 --> F2["Thêm, sửa, xóa hồ sơ nhiều bệnh nhi (chặn xóa khi đã có ca khám)"]
+    G1 --> F1["Đăng nhập kiểm tra khóa TK (KH-03), xem tổng quan & cập nhật thông tin phụ huynh"]
+    G1 --> F2["Quản lý Hồ sơ cố định nhiều bé (KH-04 khớp LT-08; Cân nặng/Chiều cao gần nhất chỉ đọc; chặn xóa cứng)"]
     G1 --> F3["Xem Sổ tiêm chủng chính thức & khai báo mũi tiêm ngoài viện (Tự khai báo)"]
     G1 --> F4["Đăng xuất an toàn khỏi hệ thống"]
 
     G2 --> F5["Tìm kiếm không dấu & lọc bác sĩ theo chuyên khoa, trạng thái trực"]
-    G2 --> F6["Đặt lịch khám trực tuyến theo khung giờ trống thực tế"]
-    G2 --> F7["Xem & lọc lịch hẹn theo trạng thái (Sắp tới, Đã khám, Đã hủy)"]
-    G2 --> F8["Dời ngày/giờ, hủy lịch trước khi check-in & sửa ghi chú gửi bác sĩ"]
+    G2 --> F6["Đặt lịch 3 loại (KH-05: 1..N BS nối tiếp, 3 ca Admin khóa ca đang chạy; đặt nhanh/thêm bé inline; 1 lịch/bé & popup đổi lịch)"]
+    G2 --> F7["Xem toàn bộ lịch đồng bộ 2 chiều (tự đặt, đặt hộ, tái khám) kèm đủ trạng thái & cập nhật từ Lễ tân"]
+    G2 --> F8["Đổi giờ, thêm ghi chú & hủy lịch (KH-06/07) khi >= 60p & chưa check-in (báo real-time TV2; khóa ngay khi check-in)"]
 
     G3 --> F9["Xem chi tiết kết quả khám, CLS, đơn thuốc & lọc theo từng bé"]
     G3 --> F10["Theo dõi danh sách Lịch tái khám do bác sĩ hẹn"]
@@ -114,7 +114,7 @@ flowchart LR
     G4 --> F12["Thanh toán qua mã QR động VietQR & kích hoạt đơn thuốc"]
 
     G5 --> F13["Chat theo phiên tư vấn triệu chứng & tính liều hạ sốt theo cân nặng"]
-    G5 --> F14["Đặt lịch khám từng bước qua chat AI"]
+    G5 --> F14["Đặt lịch 6 bước qua KidBot AI (gõ hủy/dừng để thoát; tóm tắt đổ ghi chú)"]
 
     G6 --> F15["Xem danh sách thông báo thống nhất & đánh dấu đã đọc một hoặc tất cả"]
 
@@ -124,11 +124,11 @@ flowchart LR
 
 | Nhóm chức năng | Danh sách chức năng cụ thể |
 | :--- | :--- |
-| **Tài khoản & Hồ sơ bé** | • Xem tổng quan tài khoản, cập nhật hồ sơ cá nhân & đổi mật khẩu<br>• Thêm, sửa, xóa hồ sơ nhiều bệnh nhi (chặn xóa khi đã có ca khám)<br>• Xem Sổ tiêm chủng chính thức & khai báo mũi tiêm ngoài viện (Tự khai báo)<br>• Đăng xuất an toàn khỏi hệ thống |
-| **Đặt lịch & Lịch hẹn** | • Tìm kiếm không dấu & lọc bác sĩ theo chuyên khoa, trạng thái trực<br>• Đặt lịch khám trực tuyến theo khung giờ trống thực tế<br>• Xem & lọc lịch hẹn theo trạng thái (Sắp tới, Đã khám, Đã hủy)<br>• Dời ngày/giờ, hủy lịch trước khi check-in & sửa ghi chú gửi bác sĩ |
+| **Tài khoản & Hồ sơ bé** | • Đăng nhập (`Form KH-03`), kiểm tra trạng thái khóa tài khoản (chặn đặt lịch Online khi bị khóa) & đăng xuất an toàn<br>• Quản lý **Hồ sơ Bệnh nhi cố định** nhiều bé (`Form KH-04` đồng bộ 1-1 `Form LT-08`: thêm 4 trường phụ huynh mở rộng tùy chọn `Mối quan hệ`, `SĐT phụ`, `Địa chỉ`, `CCCD 12 số`; hiển thị **Cân nặng & Chiều cao lần khám gần nhất ở chế độ chỉ đọc** cập nhật tự động từ `Form LT-09`; chặn xóa cứng khi bé đã có lịch sử khám)<br>• Xem Sổ tiêm chủng chính thức & khai báo mũi tiêm ngoài viện (Tự khai báo) |
+| **Đặt lịch & Lịch hẹn** | • Tìm kiếm không dấu & lọc bác sĩ theo chuyên khoa, trạng thái trực<br>• Đặt lịch Online (`Form KH-05` qua Trang chủ / Hồ sơ / KidBot AI) với **3 Loại lịch hẹn** (`Khám thường`, `Đích danh 1 hoặc >= 2 BS nối tiếp`, `Tái khám`) theo **3 ca động Admin** (khóa ca đang diễn ra; bỏ duyệt Online)<br>• Tài khoản chưa có hồ sơ bé vẫn cho đặt nhanh (`Chưa có thông tin bé`) hoặc bấm `[+ Thêm hồ sơ bé]` inline<br>• Kiểm soát theo lịch sử khám: TK `[Đã có lịch sử khám]` giới hạn **1 lịch mở / 1 bé** (đặt trùng bé bật popup xác nhận đổi lịch cũ); TK `[Chưa có lịch sử khám]` gắn nhãn đổ bộ lọc kiểm soát spam Lễ tân<br>• Xem toàn bộ lịch đồng bộ 2 chiều (tự đặt, Lễ tân đặt hộ, Tái khám) kèm đầy đủ trạng thái (`Đã đặt lịch`, `Đã hủy`, `Vắng mặt`, trạng thái Hàng đợi hôm nay & thay đổi BS/ngày từ Lễ tân)<br>• Tự đổi ngày/giờ, thêm ghi chú gửi BS & hủy lịch (`Form KH-06`, `KH-07`) khi còn `[ĐÃ ĐẶT LỊCH]`/`[CHƯA ĐẾN]` và **trước giờ hẹn >= 60 phút** (đồng bộ real-time sang TV2; tự khóa ngay khi quầy chuyển `[ĐÃ ĐẾN - THIẾU THÔNG TIN]` / `[CHỜ KHÁM]`) |
 | **Lịch sử khám & Tái khám** | • Xem chi tiết kết quả khám, CLS, đơn thuốc & lọc theo từng bé<br>• Theo dõi danh sách Lịch tái khám do bác sĩ hẹn |
 | **Hóa đơn & Thanh toán** | • Xem hóa đơn tách 3 nguồn (Khám, CLS & Vật tư, Thuốc)<br>• Thanh toán qua mã QR động VietQR & kích hoạt đơn thuốc |
-| **Trợ lý KidBot AI** | • Chat theo phiên tư vấn triệu chứng & tính liều hạ sốt theo cân nặng<br>• Đặt lịch khám từng bước qua chat AI |
+| **Trợ lý KidBot AI** | • Chat theo phiên tư vấn triệu chứng & tính liều hạ sốt theo cân nặng<br>• Đặt lịch khám 6 bước qua chat AI (`Chọn bé → Triệu chứng → Loại lịch/BS → Ngày → Giờ → Xác nhận`; gõ `"hủy"`/`"dừng"` thoát nhanh; tóm tắt triệu chứng AI tự đổ vào Ghi chú gửi Lễ tân & BS) |
 | **Thông báo** | • Xem danh sách thông báo thống nhất & đánh dấu đã đọc một hoặc tất cả |
 | **Đánh giá & Khiếu nại** | • Đánh giá 1–5 sao & nhận xét theo ca đã khám, xem duyệt & phản hồi<br>• Gửi phiếu Khiếu nại bảo mật gắn mã hóa đơn & theo dõi xử lý |
 
@@ -150,22 +150,22 @@ flowchart LR
 
     G1 --> F1["Xem tổng quan doanh thu Tiền mặt, VietQR & tình hình phòng khám"]
     G1 --> F2["Theo dõi cảnh báo thuốc tồn thấp, hết hạn & bác sĩ bị khóa / tạm nghỉ"]
-    G1 --> F3["Tra cứu hồ sơ không dấu (SĐT, Tên bé, Mã bé, Mã hẹn, Tên PH + Ngày sinh)"]
+    G1 --> F3["Tra cứu trực tiếp không dấu (Tên bé, SĐT, Tên PH) & Tra cứu chéo Tên+NS (Form LT-05)"]
 
-    G2 --> F4["Kiểm tra bệnh nhi trùng hồ sơ trước khi đăng ký mới tại quầy"]
-    G2 --> F5["Đăng ký mới & cập nhật hồ sơ bệnh nhi tại quầy"]
-    G2 --> F6["Check-in, nhập sinh hiệu & phân loại mức độ ưu tiên"]
-    G2 --> F7["Tự động cấp số thứ tự & ước lượng thời gian chờ theo ưu tiên"]
+    G2 --> F4["Tiếp nhận hẹn & Walk-in (LT-3/4): linh động đến sớm/muộn, dời nhầm ngày (LT-07)"]
+    G2 --> F5["Tạo/sửa Hồ sơ cố định & Thêm bé cho gia đình (LT-08 khớp KH-04; bổ sung khi Thiếu thông tin)"]
+    G2 --> F6["Đo & nhập MỚI sinh hiệu lần khám (LT-09: Cân nặng, Chiều cao, Thân nhiệt, Triệu chứng)"]
+    G2 --> F7["Chọn 1..N BS mở bệnh án nháp CHỜ KHÁM vào Hàng đợi (không phát phiếu STT; khóa sửa TV1)"]
 
-    G3 --> F8["Tìm kiếm, lọc hàng đợi theo trạng thái trong ngày"]
-    G3 --> F9["Xác nhận có mặt, gọi số, gọi lại & bắt đầu vào khám"]
-    G3 --> F10["Hoàn tất, hủy, đổi buồng/bác sĩ, gắn ưu tiên & xử lý vắng mặt"]
+    G3 --> F8["Xem/lọc DS Tiếp nhận & Hàng đợi đủ cột Trạng thái + Tab Vắng mặt (Form LT-10)"]
+    G3 --> F9["Gọi tên, gọi lại, tạm hoãn, đánh dấu cùng gia đình & vào phòng ĐANG KHÁM"]
+    G3 --> F10["Lúc CHỜ KHÁM: Chuyển 1 ca/hàng loạt BS & Hủy lượt (ĐÃ HỦY LƯỢT - khóa & ẩn bên BS, báo TV1)"]
 
     G4 --> F11["Gán bác sĩ vào buồng, xác nhận có mặt & đánh dấu Tạm nghỉ ca"]
     G4 --> F12["Quản lý ca làm việc, lịch trực & ngày nghỉ của bác sĩ"]
-    G4 --> F13["Tạo, sửa, xác nhận, dời, hủy & check-in lịch hẹn tại quầy"]
-    G4 --> F14["Kiểm tra trùng lịch, giới hạn slot & hỗ trợ ghi đè khi cần"]
-    G4 --> F15["Điều phối chuyển hàng loạt lịch hẹn, hàng đợi & EMR mở khi BS nghỉ"]
+    G4 --> F13["Quản lý DS Lịch hẹn (bỏ duyệt Online, ẩn cột trạng thái, Tab Lịch đã hủy + Hoàn tác/Đặt lại) & Đặt hộ 1..N BS (LT-06)"]
+    G4 --> F14["Bộ lọc Lịch sử khám (Chưa/Đã khám) + Xóa/Hủy hàng loạt lịch spam (LT-01/03); đồng bộ real-time TV1"]
+    G4 --> F15["Điều phối chuyển lịch khi BS nghỉ đột xuất (Form LT-04) & đồng bộ tức thời lên Cổng PH TV1"]
 
     G5 --> F16["Xem, tìm/lọc hóa đơn 3 nguồn & tạo hóa đơn lẻ theo đơn bác sĩ"]
     G5 --> F17["Bật/tắt thuốc mua tại phòng khám trước khi thanh toán"]
@@ -177,10 +177,10 @@ flowchart LR
 
 | Nhóm chức năng (2A) | Danh sách chức năng cụ thể |
 | :--- | :--- |
-| **Tổng quan & Cảnh báo** | • Xem tổng quan doanh thu Tiền mặt, VietQR & tình hình phòng khám trong ngày<br>• Theo dõi cảnh báo thuốc/vật tư tồn thấp, hết hạn & bác sĩ bị khóa / tạm nghỉ ca<br>• Tra cứu hồ sơ không dấu theo SĐT, Tên bé, Mã bé, Mã hẹn, Tên phụ huynh (+ Ngày sinh), lịch sử khám & thông tin người giám hộ |
-| **Tiếp nhận & Check-in** | • Kiểm tra bệnh nhi trùng hồ sơ trước khi đăng ký mới tại quầy<br>• Đăng ký mới & cập nhật hồ sơ bệnh nhi tại quầy<br>• Check-in, nhập sinh hiệu & phân loại mức độ ưu tiên<br>• Tự động cấp số thứ tự & ước lượng thời gian chờ theo ưu tiên |
-| **Điều phối Hàng đợi** | • Tìm kiếm & lọc hàng đợi theo thông tin liên quan và trạng thái trong ngày<br>• Xác nhận có mặt, gọi số, gọi lại & bắt đầu vào khám<br>• Đổi buồng/bác sĩ, gắn ưu tiên, hoàn tất, hủy lượt & xử lý bệnh nhân vắng mặt |
-| **Lịch hẹn & Phân buồng** | • Gán bác sĩ vào buồng & xác nhận có mặt hoặc đánh dấu Tạm nghỉ ca (không khóa tài khoản)<br>• Quản lý ca làm việc, lịch trực & ngày nghỉ của bác sĩ<br>• Tạo, sửa, xác nhận, dời, hủy & check-in lịch hẹn tại quầy<br>• Kiểm tra trùng lịch, giới hạn số bệnh nhân mỗi khung giờ (slot) & hỗ trợ ghi đè khi cần<br>• Điều phối chuyển hàng loạt lịch hẹn, hàng đợi & EMR mở khi bác sĩ nghỉ đột xuất |
+| **Tổng quan & Cảnh báo** | • Xem tổng quan doanh thu Tiền mặt, VietQR & tình hình phòng khám trong ngày<br>• Theo dõi cảnh báo thuốc/vật tư tồn thấp, hết hạn & bác sĩ bị khóa / tạm nghỉ ca<br>• **Tra cứu trực tiếp** (`Form LT-05`, gõ đâu hiện đó, không phân biệt dấu) theo **Tên bé, SĐT, Tên người giám hộ** + **Tra cứu chéo (Tên bé + Ngày sinh)** chống trùng hồ sơ (không dùng mã lịch hẹn hay mã bệnh nhi) |
+| **Tiếp nhận & Check-in (`LT-3`, `LT-4`)** | • Xác nhận khách có lịch hẹn (`[CHƯA ĐẾN]`) đã có mặt: linh động nhận khách **đến sớm** vào khám trước khung giờ, khách đến muộn còn trong ca, xử lý **đi nhầm ngày** (`Form LT-07`, đồng bộ TV1), nhận Walk-in ngay trong ca đang diễn ra<br>• Tạo mới, sửa & **Thêm bé cho gia đình** trên **Hồ sơ Bệnh nhi cố định** (`Form LT-08` khớp 1-1 `Form KH-04`; tự rơi vào `[ĐÃ ĐẾN - THIẾU THÔNG TIN]` & khóa ngay Đổi/Hủy TV1 với vãng lai hoặc TK chưa có bé)<br>• Đo & nhập **MỚI** chỉ số từng lần khám tại `Form LT-09` (`Cân nặng *`, `Chiều cao`, `Thân nhiệt 34-43°C *`, `Triệu chứng *`; tự đồng bộ Cân nặng/Chiều cao gần nhất chỉ đọc sang TV1)<br>• Chọn 1..N BS (hiện số ca chờ & báo thời gian chờ), mở bệnh án nháp `[CHỜ KHÁM]` đưa thẳng vào Hàng đợi (xếp theo giờ đặt / vào trước ở trên — **không cấp phiếu STT**; cột STT chỉ đếm dòng bảng UI) |
+| **Điều phối Hàng đợi (`LT-5`, `Form LT-10`)** | • Xem & lọc **Danh sách Tiếp nhận & Hàng đợi hôm nay** có đầy đủ cột Trạng thái (`[CHƯA ĐẾN]`, `[ĐÃ ĐẾN - THIẾU THÔNG TIN]`, `[CHỜ KHÁM]`, `[ĐANG KHÁM]`, `[CHỜ THANH TOÁN]`, `[ĐÃ THANH TOÁN]`, `[ĐÃ HỦY LƯỢT]` + Tab Khách vắng mặt; đồng bộ real-time lên Cổng Phụ huynh TV1)<br>• Gọi tên, gọi lại (đếm số lần), tạm hoãn `[Đề xuất]`, đánh dấu 2–3 bé cùng gia đình & xác nhận vào phòng `[ĐANG KHÁM]`<br>• Khi đang `[CHỜ KHÁM]`: Chuyển 1 ca lẻ hoặc chuyển ca hàng loạt BS; **Hủy lượt** chuyển `[ĐÃ HỦY LƯỢT]`, hủy bệnh án nháp, **KHÓA nút & ẨN hoàn toàn khỏi danh sách Bác sĩ**, đồng bộ sang TV1 (khóa từ `[ĐANG KHÁM]` trở đi) |
+| **Lịch hẹn & Phân buồng (`LT-1`, `LT-2`)** | • Gán bác sĩ vào buồng & xác nhận có mặt hoặc đánh dấu Tạm nghỉ ca (không khóa tài khoản); quản lý lịch trực & ngày nghỉ BS<br>• Quản lý **Danh sách Lịch hẹn** (**bỏ duyệt Online**, bảng chính ẩn cột trạng thái chỉ hiện lịch hiệu lực, tách **Tab `"Lịch đã hủy"`** kèm nút `[Hoàn tác / Đặt lại]` kiểm tra lại slot trống); tự chuyển lịch đến ngày sang DS Tiếp nhận hôm nay `[CHƯA ĐẾN]`<br>• **Bộ lọc theo Lịch sử khám (`[Chưa có lịch sử khám]` vs `[Đã có lịch sử khám]`)** + tích chọn **Xóa / Hủy hàng loạt** lịch ảo/spam (`Form LT-01`, `LT-03`); nhận cập nhật real-time khi khách tự đổi/hủy/thêm ghi chú từ TV1 và hỗ trợ khách vãng lai qua hotline<br>• Đặt lịch hộ (`Form LT-06`): 3 loại lịch (`Khám thường`, `Đích danh 1..N BS nối tiếp`, `Tái khám`), khóa ca đang diễn ra (hỏi khám ngay -> chuyển Walk-in `LT-4`), cảnh báo trùng lịch bé, ghi đè trùng giờ có lý do, in phiếu hẹn & đồng bộ lên Cổng Phụ huynh TV1<br>• Điều phối chuyển lịch khi BS nghỉ đột xuất (`Form LT-04`) & đồng bộ tức thời sang Cổng Phụ huynh TV1 |
 | **Thu ngân & Hóa đơn** | • Xem, tìm/lọc hóa đơn 3 nguồn & tạo hóa đơn lẻ tại quầy, thêm dịch vụ & thuốc theo đơn bác sĩ<br>• Bật/tắt thuốc mua tại phòng khám trước khi thanh toán<br>• Thu tiền mặt hoặc VietQR động, xác nhận thanh toán & kích hoạt đơn sang Quầy Dược<br>• Đối soát giao dịch, quản lý công nợ & thanh toán một phần<br>• Chỉnh giảm thuốc trên HĐ đã thu trước khi phát (gửi Admin duyệt hoàn)<br>• Gửi yêu cầu Hủy hóa đơn hoặc Hoàn tiền lên Admin phê duyệt<br>• In phiếu thu tiền, hóa đơn viện phí chi tiết & xem lịch sử thanh toán<br>• Thống kê doanh thu theo ngày, tháng, ca trực & phương thức thanh toán |
 
 #### 2B. Quầy Dược (Cấp phát FEFO)
@@ -222,7 +222,7 @@ flowchart LR
     R3 --> G4["Bước 3: Kê đơn & Hoàn tất bệnh án"]
     R3 --> G5["Tiện ích Demo & Kiểm thử"]
 
-    G1 --> F1["Xem & lọc ca khám hôm nay theo trạng thái, bác sĩ & mức ưu tiên"]
+    G1 --> F1["Xem & lọc ca khám đủ thông tin ở CHỜ KHÁM hôm nay (tự khóa & ẩn ca ĐÃ HỦY LƯỢT)"]
     G1 --> F2["Tự cập nhật trạng thái trực (Sẵn sàng, Đang khám, Báo nghỉ ca)"]
     G1 --> F3["Giải phóng buồng khám đồng bộ về trạng thái sẵn sàng"]
 
@@ -247,7 +247,7 @@ flowchart LR
 
 | Nhóm chức năng | Danh sách chức năng cụ thể |
 | :--- | :--- |
-| **Danh sách Ca khám** | • Xem & lọc ca khám hôm nay theo trạng thái, bác sĩ & mức ưu tiên<br>• Tự cập nhật trạng thái trực (Sẵn sàng, Đang khám, Báo nghỉ ca)<br>• Giải phóng buồng khám đồng bộ về trạng thái sẵn sàng |
+| **Danh sách Ca khám** | • Xem & lọc ca khám hôm nay (chỉ hiển thị ca đủ hồ sơ & sinh hiệu đã vào `[CHỜ KHÁM]`; tự khóa nút & ẩn hoàn toàn ca bị Lễ tân hủy sang `[ĐÃ HỦY LƯỢT]`)<br>• Tự cập nhật trạng thái trực (Sẵn sàng, Đang khám, Báo nghỉ ca)<br>• Giải phóng buồng khám đồng bộ về trạng thái sẵn sàng |
 | **Bước 1: Hồ sơ & Sổ tiêm chủng** | • Xem sinh hiệu, tiền sử dị ứng, bệnh nền & lịch sử các lần khám trước<br>• Cập nhật cân nặng, chiều cao, nhiệt độ, SpO2, nhịp thở & ghi chú BS<br>• Xem toàn bộ Sổ tiêm chủng & ghi nhận mũi tiêm chính thức tại KidCare |
 | **Bước 2: Khám lâm sàng & Chỉ định CLS** | • Ghi triệu chứng, chẩn đoán & dùng AI Scribe (Push-to-Talk/gõ nhanh) duyệt nháp<br>• Tìm kiếm nhanh không dấu & chỉ định dịch vụ kỹ thuật, CLS<br>• Tự gắn & kiểm tra tồn kho vật tư tiêu hao bắt buộc/gợi ý đi kèm<br>• Chuyển phiếu sang Hàng đợi Phòng CLS (PK202), lọc theo mã buồng<br>• Hủy mục CLS hoặc nhập & trả kết quả CLS về buồng khám chính |
 | **Bước 3: Kê đơn & Hoàn tất bệnh án** | • Tìm kiếm nhanh thuốc không dấu theo tên, hoạt chất hoặc nhóm thuốc<br>• Gợi ý liều Smart Dosing theo cân nặng & nạp nhanh đơn thuốc mẫu<br>• Kiểm tra CDSS dị ứng/trùng hoạt chất & tồn kho lô còn hạn (JS + PHP)<br>• Chặn chốt khi còn CLS chờ; khóa EMR, hẹn tái khám, đồng bộ HĐ 2A & đơn 2B |
@@ -294,7 +294,7 @@ flowchart LR
     M2 --> F6["Can thiệp Hủy lịch hẹn ngoại lệ bắt buộc nhập lý do & ghi log"]
 
     M9["M9. Phân quyền & Cấu hình"] --> F7["Bật/tắt RBAC nghiêm ngặt, xem vai trò gốc & nhật ký phân quyền"]
-    M9 --> F8["Cấu hình phòng khám, giờ khám, slot, ngưỡng kho, VietQR & thông báo nội bộ"]
+    M9 --> F8["Cấu hình phòng khám, khung giờ 3 ca động (Sáng/Chiều/Tối), slot, ngưỡng kho, VietQR & thông báo"]
     M9 --> F9["Khôi phục cấu hình hệ thống về mặc định có xác nhận"]
 ```
 
@@ -341,7 +341,7 @@ flowchart LR
 | :--- | :--- | :--- |
 | **Vận hành & Giám sát** | **M1. Tổng quan & Doanh thu** | • Xem doanh thu & lượt khám theo Ngày, Tuần, Tháng, Năm<br>• Xem thực thu 3 nguồn đã trừ hoàn tiền, tiền chờ thu & Tiền mặt/VietQR<br>• Xem biểu đồ ngày, kênh đặt lịch, hiệu suất BS & Top 5 dịch vụ<br>• Lọc báo cáo theo kỳ/khoảng ngày, cảnh báo tồn kho & xuất tệp CSV |
 | **Vận hành & Giám sát** | **M2. Giám sát Lịch khám** | • Xem, tìm kiếm & lọc toàn viện Lịch hẹn, Hàng đợi hôm nay & Tái khám<br>• Can thiệp Hủy lịch hẹn ngoại lệ bắt buộc nhập lý do & ghi log |
-| **Vận hành & Giám sát** | **M9. Phân quyền & Cấu hình** | • Bật/tắt RBAC nghiêm ngặt, xem vai trò gốc & nhật ký phân quyền<br>• Cấu hình phòng khám, giờ khám, slot, ngưỡng kho, VietQR & thông báo nội bộ<br>• Khôi phục cấu hình hệ thống về mặc định có xác nhận |
+| **Vận hành & Giám sát** | **M9. Phân quyền & Cấu hình** | • Bật/tắt RBAC nghiêm ngặt, xem vai trò gốc & nhật ký phân quyền<br>• Vai trò duy nhất cấu hình động **khung giờ 3 ca khám** (mặc định Sáng `08:00-11:00`, Chiều `14:00-17:00`, Tối `18:00-20:00` — áp dụng khóa ca đang diễn ra cho cả Khách & Lễ tân), độ dài slot, ngưỡng kho, VietQR & thông báo nội bộ<br>• Khôi phục cấu hình hệ thống về mặc định có xác nhận |
 | **Nhân sự & Khách hàng** | **M3. Nhân sự & Ca trực** | • Tìm kiếm, lọc vai trò, thêm & cập nhật hồ sơ nhân sự (4 vai trò nội bộ)<br>• Khóa/mở khóa tài khoản nhân sự & cảnh báo ca ảnh hưởng khi khóa BS<br>• Phân quyền động 4 nhóm (chặn xung đột SoD DEC-06) & xem nhật ký quyền<br>• Xếp Ma trận Ca trực tuần Sáng/Chiều theo buồng (liên kết slot đặt lịch) |
 | **Nhân sự & Khách hàng** | **M4. Khách hàng & Bệnh nhi** | • Tìm kiếm trực tiếp theo Tên phụ huynh, SĐT hoặc Tên bé<br>• Thêm, sửa & khóa/mở khóa tài khoản phụ huynh<br>• Thêm, sửa & xóa hồ sơ bệnh nhi liên kết (báo lỗi thật khi bị ràng buộc) |
 | **Kho, Danh mục & Kiểm duyệt** | **M5. Kho Dược FEFO** | • Xem tổng quan kho, cảnh báo lô cận hạn, hết hạn & thiếu định mức<br>• Tìm kiếm thuốc không dấu, thêm mới, sửa thông tin & ngưng lưu hành<br>• Nhập lô thuốc mới (Số lô, HSD, giá nhập), sửa lô & xuất hủy lô<br>• Theo dõi nhật ký xuất hủy kho dược |
@@ -368,13 +368,13 @@ flowchart LR
 | 8 | `3. Bác sĩ` | **SỬA** | Khóa chỉnh sửa/chốt đè bệnh án EMR đã hoàn tất | **P0** |
 | 9 | `3. Bác sĩ` | **SỬA** | Vá 3 lỗi phá vỡ chốt chặn CLS liên phòng (`PK202`) | **P0** |
 | 10 | `3. Bác sĩ` · `4. Admin (M2)` | **THÊM / SỬA** | Kiểm tra tồn kho/CDSS ở PHP khi kê đơn & vá Fatal Error tại Admin `M2` | **P0** |
-| 11 | `0. Khách vãng lai` | **SỬA** | Lưu thật yêu cầu CSKH & hoàn thiện `guest_booking` | **P1** |
-| 12 | `0. Khách vãng lai` · `1. Phụ huynh` | **SỬA** | Hợp nhất Tìm/lọc Bác sĩ & Quản lý Lịch hẹn | **P1** |
+| 11 | `0. Khách vãng lai` | **SỬA** | Lưu thật yêu cầu CSKH & hoàn thiện `guest_booking` (đồng bộ `Form KH-02`) | **P1** |
+| 12 | `0. Khách vãng lai` · `1. Phụ huynh` | **SỬA** | Hợp nhất Tìm/lọc Bác sĩ & Quản lý Lịch hẹn đồng bộ 2 chiều (`Form KH-05..07`) | **P1** |
 | 13 | `0. Khách vãng lai` · `1. Phụ huynh` | **SỬA / XÓA** | Gộp tính liều hạ sốt vào chat KidBot AI & xóa Lịch sử chat KidBot | **P1** |
 | 14 | `1. Phụ huynh` · `3. Bác sĩ` | **SỬA / THÊM** | Phân quyền lại Sổ tiêm chủng (Chính thức tại Phòng khám vs Tự khai báo phía PH) | **P1** |
 | 15 | `1. Phụ huynh` · `4. Admin (M8)` | **SỬA** | Chi tiết hóa Đánh giá gắn ca khám hoàn tất & chuẩn hóa Khiếu nại | **P1** |
-| 16 | `2A. Lễ tân` · `3. Bác sĩ` · `4. Admin (M3)` | **SỬA / THÊM** | Tách 2 lớp trạng thái Bác sĩ & mở rộng 5 tiêu chí tra cứu hồ sơ 2A | **P1** |
-| 17 | `2A. Lễ tân` | **THÊM** | Kiểm tra trùng hồ sơ trước khi đăng ký & Gọi lại / Xử lý bệnh nhân vắng mặt | **P1** |
+| 16 | `2A. Lễ tân` · `3. Bác sĩ` · `4. Admin (M3)` | **SỬA / THÊM** | Tách 2 lớp trạng thái Bác sĩ & chuẩn hóa Tra cứu trực tiếp / Tra cứu chéo 2A (`Form LT-05`) | **P1** |
+| 17 | `2A. Lễ tân` | **THÊM** | Chuẩn hóa DS Lịch hẹn (Lọc Lịch sử khám + Xóa hàng loạt, Tab Lịch đã hủy), Kiểm tra trùng hồ sơ & Xử lý Hàng đợi | **P1** |
 | 18 | `2A. Lễ tân & Thu ngân` · `2B. Quầy Dược` | **SỬA / THÊM** | Đồng bộ Sidebar/UI 2A vs 2B & vá lỗi Dashboard, Check-in, Billing, Dispensing | **P1** |
 | 19 | `2B. Quầy Dược` · `4. Admin (M8)` | **THÊM** | Quy trình xử lý cấp nhầm, hủy cấp phát & trả thuốc (qua duyệt Admin) | **P1** |
 | 20 | `2B. Quầy Dược` | **SỬA** | Chặn rò rỉ cảnh báo thiếu thuốc nội bộ sang hộp thư Phụ huynh | **P1** |
@@ -384,7 +384,7 @@ flowchart LR
 | 24 | `4. Admin (M3)` | **SỬA / THÊM** | Liên kết Ma trận Ca trực với slot đặt lịch & chuẩn hóa quản lý Nhân sự | **P1** |
 | 25 | `4. Admin (M4, M6, M7, M9)` | **THÊM / SỬA** | Báo lỗi trung thực ở `M4`, quản trị định mức `dich_vu_vat_tu` ở `M6`, thêm tìm kiếm & đồng bộ cấu hình `M9` | **P1** |
 | 26 | `1. Phụ huynh` | **THÊM / SỬA** | Hoàn thiện tiện ích hồ sơ Phụ huynh & chống double-encoding | **P2** |
-| 27 | `2A. Lễ tân` | **SỬA / XÓA** | Gỡ nút chốt khám ở quầy & thống nhất công thức ước lượng giờ chờ | **P2** |
+| 27 | `2A. Lễ tân` | **SỬA / XÓA** | Gỡ nút chốt khám ở quầy & thống nhất thứ tự Hàng đợi / ước lượng giờ chờ | **P2** |
 | 28 | `3. Bác sĩ` | **SỬA / THÊM** | Nối `KidCareSearch` bỏ dấu & tự lưu sinh hiệu Bước 1 | **P2** |
 | 29 | `4. Admin (M5, M8)` · Schema | **THÊM / SỬA** | Sửa danh mục thuốc, cập nhật điểm sao BS & chuẩn hóa Schema SQLite/MySQL | **P2** |
 | 30 | Toàn hệ thống | **XÓA** | Dọn các file view, route & mã thừa (dead code) | **P2** |
@@ -447,15 +447,15 @@ flowchart LR
 
 ### 3.3. Nhóm P1 — Đứt gãy vận hành cốt lõi & nghiệp vụ mới cần bổ sung (Ưu tiên cao)
 
-#### #11. `[SỬA]` Lưu thật yêu cầu CSKH & hoàn thiện `guest_booking`
+#### #11. `[SỬA]` Lưu thật yêu cầu CSKH & hoàn thiện `guest_booking` (đồng bộ `Form KH-02`)
 * **Đối tượng:** `0. Khách vãng lai` · **Ưu tiên:** `P1`
-* **Hiện trạng trong code `duan1`:** `HomeController::contact_submit()` chỉ trả JSON giả lập không ghi DB; `guest_booking()` làm rơi `child_weight`, dùng `LIKE` tìm SĐT, không chặn TK bị khóa/BS `off`, tự đẩy EMR nháp lên BS trước khi check-in và âm thầm đổi slot khi kín.
-* **Đề xuất cải thiện & Lý do:** Lưu thật liên hệ CSKH vào DB kèm `subject` + thông báo `2A/Admin`; `guest_booking()` so khớp `=`, chặn TK khóa/BS `off`, lưu đủ `child_weight`, chỉ tạo EMR khi `2A` check-in và báo rõ thông tin TK/giờ thay thế.
+* **Hiện trạng trong code `duan1`:** `HomeController::contact_submit()` chỉ trả JSON giả lập không ghi DB; `guest_booking()` tự tạo TK + hồ sơ bé tạm `"Bé của..."`, dùng `LIKE` tìm SĐT, không chặn TK bị khóa/BS `off`, tự đẩy EMR nháp lên BS trước khi check-in và âm thầm đổi slot khi kín.
+* **Đề xuất cải thiện & Lý do:** Lưu thật liên hệ CSKH vào DB kèm `subject` + thông báo `2A/Admin`; chuẩn hóa `guest_booking()` theo `Form KH-02`: so khớp `=`, chọn Loại lịch (`Khám thường` / `Đích danh 1..N BS nối tiếp`), áp dụng **3 ca động Admin & khóa ca đang diễn ra**, bỏ duyệt Online, **không tạo hồ sơ bé giả** (`Chưa có thông tin bé`, tách cân nặng sang `Form LT-09`), gắn nhãn `[Chưa có lịch sử khám]` đổ vào bộ lọc spam Lễ tân và hiện xác nhận trực tiếp (không dùng mã lịch).
 
-#### #12. `[SỬA]` Hợp nhất Tìm/lọc Bác sĩ & Quản lý Lịch hẹn
+#### #12. `[SỬA]` Hợp nhất Tìm/lọc Bác sĩ & Quản lý Lịch hẹn đồng bộ 2 chiều (`Form KH-05..07`)
 * **Đối tượng:** `0. Khách vãng lai` · `1. Phụ huynh` · **Ưu tiên:** `P1`
-* **Hiện trạng trong code `duan1`:** `home-doctors.php` (có lọc JS có dấu) bị mồ côi khỏi navbar trỏ sang `home/doctors.php` (không lọc, gộp sai BS `off`); `home-appointments.php` (có 3 tab lọc) bị menu trỏ sang `account.php` (bảng phẳng); modal dời giờ hardcode 11 mốc 30 phút; cho phép PH hủy/dời sau `checked_in`.
-* **Đề xuất cải thiện & Lý do:** Dùng 1 trang Đội ngũ BS chung có tìm không dấu + dropdown chuyên khoa + đủ 3 trạng thái; điều hướng menu Lịch hẹn vào luồng 3 tab + dời giờ theo `booking_slots` + chặn PH tự hủy/dời sau `DA_CHECK_IN`.
+* **Hiện trạng trong code `duan1`:** `home-doctors.php` (có lọc JS có dấu) bị mồ côi khỏi navbar trỏ sang `home/doctors.php` (không lọc, gộp sai BS `off`); `home-appointments.php` (có 3 tab lọc) bị menu trỏ sang `account.php` (bảng phẳng); modal dời giờ hardcode 11 mốc 30 phút; cho phép PH hủy/dời sau `checked_in`; khóa cứng nếu TK chưa có hồ sơ bé.
+* **Đề xuất cải thiện & Lý do:** Dùng 1 trang Đội ngũ BS chung có tìm không dấu + lọc chuyên khoa + 3 trạng thái; đồng bộ luồng đặt & quản lý lịch hẹn theo `Ket_qua_phan_tich_Gop_TV1_TV2_Dong_bo.txt`: hỗ trợ 3 loại lịch & chọn `1..N BS` nối tiếp theo 3 ca Admin (khóa ca đang chạy), cho TK chưa có bé đặt nhanh/thêm bé inline, áp dụng **1 lịch mở/bé kèm popup đổi lịch trùng bé** cho TK đã có lịch sử khám, đồng bộ 2 chiều real-time với TV2 và **khóa PH tự đổi/hủy khi `< 60p` hoặc đã vào `[ĐÃ ĐẾN - THIẾU THÔNG TIN]` / `[CHỜ KHÁM]`**.
 
 #### #13. `[SỬA / XÓA]` Gộp tính liều hạ sốt vào chat KidBot AI & xóa Lịch sử chat KidBot
 * **Đối tượng:** `0. Khách vãng lai` · `1. Phụ huynh` · **Ưu tiên:** `P1`
@@ -472,20 +472,20 @@ flowchart LR
 * **Hiện trạng trong code `duan1`:** `CustomerController::submit_feedback()` cho gửi đánh giá tự do bất kỳ BS nào (dễ spam); `submit_complaint()` nhận `$_POST['phone']` từ client; badge trạng thái hiển thị tiếng Anh (`new/processing/resolved`).
 * **Đề xuất cải thiện & Lý do:** Bắt buộc chọn **ca khám đã `HOAN_TAT`** (1 ca / 1 đánh giá sao 1–5 + nhận xét) → gửi `CHO_DUYET` sang `M8` → hiển thị công khai & phản hồi phòng khám; khóa cứng `phone` theo session, tự lấy `invoice_amount` và Việt hóa trạng thái.
 
-#### #16. `[SỬA / THÊM]` Tách 2 lớp trạng thái Bác sĩ & mở rộng 5 tiêu chí tra cứu hồ sơ 2A
+#### #16. `[SỬA / THÊM]` Tách 2 lớp trạng thái Bác sĩ & chuẩn hóa Tra cứu trực tiếp / Tra cứu chéo 2A (`Form LT-05`)
 * **Đối tượng:** `2A. Lễ tân` · `3. Bác sĩ` · `4. Admin (M3)` · **Ưu tiên:** `P1`
-* **Hiện trạng trong code `duan1`:** `DoctorModel::setStatus($id, 'off')` khi `2A` tắt trạng thái BS lại khóa luôn `nguoi_dung.trang_thai_hoat_dong = 0`; tra cứu quầy `2A` chỉ hỗ trợ SĐT hoặc Tên bé.
-* **Đề xuất cải thiện & Lý do:** Sửa `setStatus()` chỉ cập nhật `ho_so_bac_si.trang_thai_realtime` (chỉ Admin `M3` được khóa/mở tài khoản `nguoi_dung`); thêm nút BS tự báo tạm nghỉ ca; mở rộng 1 ô tìm không dấu ở `2A` theo **SĐT, Tên bé, Mã bé `PID`, Mã hẹn `BOOK`, Tên phụ huynh** + hiển thị **Ngày sinh**.
+* **Hiện trạng trong code `duan1`:** `DoctorModel::setStatus($id, 'off')` khi `2A` tắt trạng thái BS lại khóa luôn `nguoi_dung.trang_thai_hoat_dong = 0`; tra cứu quầy `2A` còn phụ thuộc mã `PID`/`BOOK` và thiếu tra cứu chéo chống trùng hồ sơ.
+* **Đề xuất cải thiện & Lý do:** Sửa `setStatus()` chỉ cập nhật `ho_so_bac_si.trang_thai_realtime` (chỉ Admin `M3` được khóa/mở tài khoản `nguoi_dung`); thêm nút BS tự báo tạm nghỉ ca; chuẩn hóa ô tìm trực tiếp không dấu (`Form LT-05`, gõ đâu hiện đó) theo **Tên bé, SĐT, Tên người giám hộ** + **Tra cứu chéo (Tên bé + Ngày sinh)** (không dùng mã lịch hẹn / mã bệnh nhi).
 
-#### #17. `[THÊM]` Kiểm tra trùng hồ sơ trước khi đăng ký & Gọi lại / Xử lý bệnh nhân vắng mặt
+#### #17. `[THÊM]` Chuẩn hóa DS Lịch hẹn (Lọc Lịch sử khám + Xóa hàng loạt, Tab Lịch đã hủy), Kiểm tra trùng hồ sơ & Xử lý Hàng đợi
 * **Đối tượng:** `2A. Lễ tân` · **Ưu tiên:** `P1`
-* **Hiện trạng trong code `duan1`:** `PatientModel::create()` chưa cảnh báo trùng khi đăng ký mới tại quầy (dễ tạo 2 hồ sơ cho 1 bé); `QueueModel` chưa có thao tác gọi lại lượt hoặc đánh dấu bệnh nhân vắng mặt (lùi lượt / hủy lượt quá giờ).
-* **Đề xuất cải thiện & Lý do:** Thêm kiểm tra trùng theo `SĐT + Tên bé + Ngày sinh` trước khi lưu hồ sơ mới; bổ sung nút **Gọi lại số** và **Đánh dấu vắng mặt** (lùi cuối lượt hoặc chuyển `cancelled` kèm lý do) trên màn hình Hàng đợi `2A`.
+* **Hiện trạng trong code `duan1`:** `PatientModel::create()` chưa cảnh báo trùng Tên+NS; DS Lịch hẹn vẫn còn bước duyệt Online, chưa có Bộ lọc Lịch sử khám + Xóa hàng loạt lịch spam và Tab `"Lịch đã hủy"` kèm `[Hoàn tác / Đặt lại]`; `QueueModel` chưa có `[ĐÃ ĐẾN - THIẾU THÔNG TIN]`, gọi lại lượt, tách mục Khách vắng mặt và khóa/ẩn bên BS khi `[ĐÃ HỦY LƯỢT]`.
+* **Đề xuất cải thiện & Lý do:** Bỏ bước duyệt Online, ẩn cột trạng thái trên bảng chính DS Lịch hẹn + tách Tab `"Lịch đã hủy"` (`Form LT-01..03`), bổ sung **Bộ lọc `[Chưa có lịch sử khám]` + Xóa/Hủy hàng loạt**; thêm kiểm tra trùng `Tên bé + Ngày sinh` tại `Form LT-08`; tách đo mới sinh hiệu tại `Form LT-09` (tự đồng bộ Cân nặng/Chiều cao gần nhất chỉ đọc sang TV1); bổ sung trạng thái `[ĐÃ ĐẾN - THIẾU THÔNG TIN]`, gọi lại, Tab Khách vắng mặt và hủy lượt `[ĐÃ HỦY LƯỢT]` tự **khóa & ẩn bên Bác sĩ** (`Form LT-10`).
 
 #### #18. `[SỬA / THÊM]` Đồng bộ Sidebar/UI 2A vs 2B & vá lỗi Dashboard, Check-in, Billing, Dispensing
 * **Đối tượng:** `2A. Lễ tân & Thu ngân` · `2B. Quầy Dược` · **Ưu tiên:** `P1`
-* **Hiện trạng trong code `duan1`:** Sidebar thiếu `Thu ngân (billing)` & `Hàng đợi`; Dashboard `2A` lộ nút cho `2B`, tiền mặt luôn = `0đ` (so `'cash'` vs `'Tiền mặt'`), lịch hẹn chưa check-in rỗng (`'pending'` vs `'waiting'`); popup thanh toán `reception.php` đọc sai key `services_detail`; `appointment_checkin()` không gọi `QueueModel::checkIn()`; `dispensing.php` chỉ hiện 1/3 tab; `billing.php` thiếu In/QR/tìm kiếm.
-* **Đề xuất cải thiện & Lý do:** Đưa `billing` lên sidebar kèm badge; ẩn khối UI theo `hasPermission()`; sửa lọc doanh thu Tiền mặt hôm nay & lịch `waiting`; sửa key `services/medications` ở `reception.php`; nối `appointment_checkin()` với `QueueModel::checkIn()` + lưu `ma_phieu_hen_id`; hiển thị đủ 3 tab ở `dispensing.php` và bổ sung In/VietQR/tìm kiếm trên `billing.php`.
+* **Hiện trạng trong code `duan1`:** Sidebar thiếu `Thu ngân (billing)` & `Hàng đợi`; Dashboard `2A` lộ nút cho `2B`, tiền mặt luôn = `0đ` (so `'cash'` vs `'Tiền mặt'`), lịch hẹn chưa check-in rỗng (`'pending'` vs `'waiting'`); popup thanh toán `reception.php` đọc sai key `services_detail`; `appointment_checkin()` không đẩy sang Hàng đợi; `dispensing.php` chỉ hiện 1/3 tab; `billing.php` thiếu In/QR/tìm kiếm.
+* **Đề xuất cải thiện & Lý do:** Đưa `billing` lên sidebar kèm badge; ẩn khối UI theo `hasPermission()`; sửa lọc doanh thu Tiền mặt hôm nay & lịch hẹn trong ngày; sửa key `services/medications` ở `reception.php`; gom mọi điểm tiếp nhận đi qua duy nhất `Form LT-09` để đưa thẳng vào Hàng đợi `[CHỜ KHÁM]` xếp theo giờ đặt / vào trước ở trên (không cấp phiếu STT); hiển thị đủ 3 tab ở `dispensing.php` và bổ sung In/VietQR/tìm kiếm trên `billing.php`.
 
 #### #19. `[THÊM]` Quy trình xử lý cấp nhầm, hủy cấp phát & trả thuốc (qua duyệt Admin)
 * **Đối tượng:** `2B. Quầy Dược` · `4. Admin (M8)` · **Ưu tiên:** `P1`
@@ -531,10 +531,10 @@ flowchart LR
 * **Hiện trạng trong code `duan1`:** Chưa có đổi mật khẩu, chưa lọc Lịch sử khám theo từng bé, chưa sửa được `dob/gender`/xóa dị ứng bé, chưa sửa/xóa mũi `Tự khai báo`; `aiReplyRuleBased`/`guest_ai_chat` gọi `htmlspecialchars()` trước khi lưu.
 * **Đề xuất cải thiện & Lý do:** Bổ sung đổi mật khẩu, lọc lịch sử khám theo bé, sửa đầy đủ hồ sơ bé & mũi tiêm tự khai báo; bỏ `htmlspecialchars()` trước khi lưu/xử lý dữ liệu (chỉ escape khi render HTML).
 
-#### #27. `[SỬA / XÓA]` Gỡ nút chốt khám ở quầy & thống nhất công thức ước lượng giờ chờ
+#### #27. `[SỬA / XÓA]` Gỡ nút chốt khám ở quầy & thống nhất thứ tự Hàng đợi / ước lượng giờ chờ
 * **Đối tượng:** `2A. Lễ tân` · **Ưu tiên:** `P2`
-* **Hiện trạng trong code `duan1`:** `queue.php` có nút *"Hoàn tất"* (`queue_complete`) chốt EMR thay Bác sĩ; `enrichQueueWithEstimates()` không tính `priority` và chưa lọc `hang_doi_kham_benh` theo ngày hôm nay.
-* **Đề xuất cải thiện & Lý do:** Gỡ `queue_complete` khỏi UI quầy để chỉ Bác sĩ chốt EMR; lọc hàng đợi theo `ngay_hang_doi = hôm nay` và thống nhất công thức `estimated_time` có tính độ ưu tiên.
+* **Hiện trạng trong code `duan1`:** `queue.php` có nút *"Hoàn tất"* (`queue_complete`) chốt EMR thay Bác sĩ; `enrichQueueWithEstimates()` chưa lọc `hang_doi_kham_benh` theo ngày hôm nay và còn phụ thuộc cơ chế phát phiếu `so_thu_tu`.
+* **Đề xuất cải thiện & Lý do:** Gỡ `queue_complete` khỏi UI quầy để chỉ Bác sĩ chốt EMR; lọc hàng đợi theo `ngay_hang_doi = hôm nay` và thống nhất sắp xếp Hàng đợi tự động theo **giờ đặt / thời điểm tiếp nhận** (cột STT 1, 2, 3... chỉ đếm dòng bảng UI, không cấp phiếu STT) kèm công thức `estimated_time` đồng bộ.
 
 #### #28. `[SỬA / THÊM]` Nối `KidCareSearch` bỏ dấu & tự lưu sinh hiệu Bước 1
 * **Đối tượng:** `3. Bác sĩ` · **Ưu tiên:** `P2`
