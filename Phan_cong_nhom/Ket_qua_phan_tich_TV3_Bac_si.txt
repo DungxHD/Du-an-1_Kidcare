@@ -1,0 +1,170 @@
+================================================================================
+KẾT QUẢ PHÂN TÍCH NGHIỆP VỤ - THÀNH VIÊN 3
+PHẦN VIỆC: LUỒNG PHÍA BÁC SĨ NHI KHOA (KHÁM BỆNH 3 BƯỚC, CLS & KẾT THÚC CA)
+================================================================================
+
+Dự án      : Hệ thống Quản lý Phòng khám Nhi khoa KidCare
+Căn cứ     : Luồng khám bệnh.md (Mục 3.1 Giai đoạn 3), Chức_năng.md (Vai trò 3 -
+             bỏ phần Demo) & Bàn giao từ TV2 (Ket_qua_phan_tich_TV2_Nhan_vien_Le_tan.txt)
+Ranh giới  : Từ lúc nhận ca bệnh nhi từ Danh sách Hàng đợi (TV2 đẩy sang) đến
+             khi khám xong 3 bước, xử lý CLS / chuyển tiếp BS và chốt chuyển
+             chi phí dịch vụ + đơn thuốc sang Nhân viên Thu ngân (Giai đoạn 4).
+Ký hiệu    : (*) Bắt buộc | [Tự động] Hệ thống tự điền | [Khóa] Chỉ xem, không sửa
+
+QUY TẮC CHUNG & GIAO TIẾP VỚI TV2 (HÀNG ĐỢI & CA ƯU TIÊN):
+  1. Thứ tự ca & Giao tiếp Hàng đợi TV2:
+     - Danh sách ca bên Bác sĩ nhận tự động đầy đủ dữ liệu từ Hàng đợi TV2:
+       Hồ sơ bé, giờ hẹn/giờ vào, sinh hiệu ban đầu, triệu chứng, dị ứng/bệnh
+       nền và thông tin nhóm nếu khám nhiều bác sĩ.
+     - Thứ tự hiển thị đồng bộ theo TV2 (bỏ tính năng tự gắn Ca ưu tiên): ai
+       đặt giờ sớm hơn / vào trước xếp ở trên.
+     - Nếu Nhân viên (TV2) bấm Hủy lượt lúc bé đang [CHỜ KHÁM] -> chuyển sang
+       [ĐÃ HỦY LƯỢT], hủy bệnh án nháp và KHÓA nút bắt đầu khám bên Bác sĩ.
+  2. Chu trình trạng thái ca khám:
+     [CHỜ KHÁM] -> [ĐANG KHÁM] -> [CHỜ KẾT QUẢ CLS] (nếu có CLS) -> [HOÀN TẤT]
+     (đồng thời hàng đợi bên TV2 chuyển sang [CHỜ THANH TOÁN]).
+  3. Khóa an toàn chuyên môn:
+     - Chặn kết thúc ca nếu còn chỉ định CLS chưa có kết quả hoặc chưa hủy.
+     - Ca khám nhiều bác sĩ: chỉ đẩy sang Giai đoạn 4 (Thanh toán) khi tất cả
+       bác sĩ trong nhóm đã hoàn tất; chốt xong bệnh án EMR tự động khóa.
+
+
+================================================================================
+1. DANH SÁCH CHỨC NĂNG PHÍA BÁC SĨ (9 CHỨC NĂNG THEO LUỒNG KHÁM)
+================================================================================
+
+NHÓM A - TRẠNG THÁI TRỰC & NHẬN CA TỪ HÀNG ĐỢI (Giao tiếp TV2)
+
+  1. Quản lý trạng thái trực & buồng khám:
+     Cho phép bác sĩ cập nhật trạng thái hoạt động (Sẵn sàng / Đang khám / Báo
+     nghỉ ca) và giải phóng buồng khám đồng bộ về sẵn sàng sau khi xong ca.
+
+  2. Xem, lọc & tiếp nhận ca từ Hàng đợi:
+     Theo dõi danh sách ca khám hôm nay theo bác sĩ/buồng/trạng thái; tiếp nhận
+     bệnh nhi đang [CHỜ KHÁM] sang [ĐANG KHÁM] (bị khóa thao tác nếu TV2 đã
+     chuyển ca sang [ĐÃ HỦY LƯỢT]).
+
+NHÓM B - BƯỚC 1: HỒ SƠ BỆNH NHI, SINH HIỆU & SỔ TIÊM CHỦNG
+
+  3. Xem hồ sơ & cập nhật sinh hiệu thực tế:
+     Kiểm tra hồ sơ bé, cảnh báo dị ứng, bệnh nền, lịch sử các lần khám cũ
+     (kể cả dịch vụ bác sĩ trước đã khám nếu là ca chuyển tiếp nhiều BS); cập
+     nhật cân nặng, chiều cao, thân nhiệt, nhịp thở, SpO2 và ghi chú Bước 1.
+
+  4. Xem Sổ tiêm chủng & ghi nhận mũi tiêm:
+     Tra cứu lịch sử các mũi vắc-xin của bé và ghi nhận mũi tiêm chính thức
+     nếu bé có thực hiện tiêm chủng tại KidCare trong đợt khám.
+
+NHÓM C - BƯỚC 2: KHÁM LÂM SÀNG, CHỈ ĐỊNH CLS & CHUYỂN TIẾP
+
+  5. Khám lâm sàng & ghi chẩn đoán (có AI Scribe):
+     Ghi triệu chứng thực thể, kết luận chẩn đoán (có thể dùng AI Scribe nhập
+     nhanh rồi bác sĩ kiểm duyệt bản nháp) và chỉ định dịch vụ làm tại chỗ.
+
+  6. Chỉ định & nhận kết quả Cận lâm sàng - CLS (Nhánh B):
+     - Tìm nhanh không dấu & chỉ định xét nghiệm/thủ thuật CLS (tự gắn và
+       kiểm tra tồn kho vật tư tiêu hao đi kèm); đẩy phiếu sang Hàng đợi phòng
+       CLS (PK202) và chuyển ca sang [CHỜ KẾT QUẢ].
+     - Hỗ trợ hủy mục CLS nếu đổi chỉ định, hoặc nhận kết quả từ phòng CLS
+       trả về để đọc kết quả và chuyển tiếp sang Bước 3.
+
+  7. Chuyển tiếp Bác sĩ / Chuyên khoa khác (Nhánh C):
+     Mở thêm bệnh án chung nhóm và chuyển bé sang bác sĩ/chuyên khoa khác đang
+     sẵn sàng; bác sĩ mới thực hiện lại chu trình Bước 1 -> 2 -> 3 và xem
+     được đầy đủ dịch vụ bác sĩ trước đã khám.
+
+NHÓM D - BƯỚC 3: KÊ ĐƠN THUỐC, TÁI KHÁM & KẾT THÚC CA
+
+  8. Kê đơn thuốc an toàn (Smart Dosing & CDSS):
+     Tìm nhanh thuốc theo tên/hoạt chất/nhóm hoặc nạp nhanh đơn thuốc mẫu;
+     gợi ý liều Smart Dosing theo cân nặng; tự kiểm tra cảnh báo dị ứng, trùng
+     hoạt chất và kiểm tra tồn kho lô thuốc còn hạn trước khi lưu đơn.
+
+  9. Hẹn tái khám & Chốt kết thúc ca (Đẩy Giai đoạn 4):
+     - Chọn ngày và khung giờ trống hẹn tái khám (nếu cần).
+     - Kiểm tra điều kiện (không còn CLS đang chờ), lưu & khóa bệnh án EMR:
+       + Còn bác sĩ khác trong nhóm chưa xong: chưa lập hóa đơn, chuyển bé
+         sang khám tiếp bác sĩ còn lại.
+       + Khám 1 BS hoặc tất cả BS trong nhóm đã xong: đẩy toàn bộ tiền khám,
+         dịch vụ/CLS và đơn thuốc về Nhân viên Thu ngân (Giai đoạn 4).
+
+
+================================================================================
+2 & 3. DANH SÁCH FORM VÀ CHI TIẾT TRƯỜNG DỮ LIỆU TRONG TỪNG FORM
+================================================================================
+
+Form 1: Bảng Danh sách Ca khám & Trạng thái trực (Màn hình chính Bác sĩ)
+  - Bộ lọc ca khám (Tùy chọn)     | Lọc theo bác sĩ, buồng, trạng thái; tìm tên/SĐT
+  - Thông tin dòng ca             | [Tự động], [Khóa]: Giờ hẹn/vào, Tên/Tuổi bé,
+                                    Sinh hiệu/Triệu chứng, Dị ứng, Nhóm nhiều BS
+  - Trạng thái trực BS (*)        | Sẵn sàng / Đang khám / Báo nghỉ ca
+  - Nút thao tác: [Bắt đầu khám] (khóa nếu TV2 đã hủy lượt), [Giải phóng buồng]
+
+Form 2: Hồ sơ Bệnh nhi, Sinh hiệu & Tiêm chủng (Bước 1 khám bệnh)
+  - Hồ sơ, Dị ứng, Bệnh nền,      | [Tự động], [Khóa] đối chiếu an toàn trước khám
+    Lịch sử khám & DV BS trước
+  - Cân nặng (kg), Chiều cao (cm),| (*) Số dương hợp lệ (cân nặng dùng tính liều)
+    Thân nhiệt (độ C)
+  - Nhịp thở, SpO2 (Tùy chọn)     | Chỉ số sinh tồn bổ sung nếu cần đo thêm
+  - Ghi chú Bước 1 (Tùy chọn)     | Ghi chú diễn biến khi tiếp nhận vào phòng
+  - Mũi tiêm mới (nếu có tiêm)    | Tên vắc-xin (*), Ngày tiêm [Tự động], Lô/Ghi chú
+  - Nút thao tác: [Lưu sinh hiệu / Mũi tiêm], [Sang Bước 2]
+
+Form 3: Khám lâm sàng & Chỉ định Dịch vụ / CLS (Bước 2 khám bệnh)
+  - Triệu chứng lâm sàng (*)      | Nhập tay hoặc duyệt nháp từ AI Scribe
+  - Chẩn đoán / Mã bệnh (*)       | Chuỗi chẩn đoán hoặc mã ICD-10, không rỗng
+  - Ghi chú khám (Tùy chọn)       | Ghi chú chuyên môn
+  - Dịch vụ / Chỉ định CLS        | (Tùy chọn) Chọn từ danh mục; tự gắn & kiểm
+                                    tra tồn kho vật tư tiêu hao đi kèm
+  - Nút thao tác: [AI Scribe], [Chuyển phòng CLS], [Hủy CLS], [Chuyển tiếp BS],
+                  [Sang Bước 3]
+
+Form 4: Trả Kết quả Phòng CLS (PK202)
+  - Thông tin bé & Mục CLS        | [Tự động], [Khóa] theo phiếu chỉ định
+  - Kết quả CLS (*)               | Chỉ số / kết luận cận lâm sàng, không rỗng
+  - Ghi chú / Tệp đính kèm        | (Tùy chọn) Mô tả hình ảnh, xét nghiệm bổ sung
+  - Nút thao tác: [Trả kết quả về Bác sĩ chính]
+
+Form 5: Chuyển tiếp Bác sĩ / Chuyên khoa khác (Nhánh C - Bước 2)
+  - Bác sĩ hiện tại & Mã nhóm khám| [Tự động], [Khóa]
+  - Bác sĩ / Chuyên khoa nhận (*) | Chọn BS đang Sẵn sàng (chặn BS đang nghỉ)
+  - Lý do & Tóm tắt đã khám (*)   | Không rỗng để bác sĩ mới tiếp nhận ngay
+  - Nút thao tác: [Xác nhận chuyển tiếp]
+
+Form 6: Kê đơn thuốc, Hẹn tái khám & Kết thúc ca (Bước 3 khám bệnh)
+  - Cân nặng bé & Cảnh báo dị ứng | [Tự động], [Khóa] dùng cho Smart Dosing / CDSS
+  - Nạp đơn thuốc mẫu (Tùy chọn)  | Nạp nhanh danh sách thuốc gợi ý theo bệnh
+  - Danh sách thuốc kê            | (Tùy chọn nếu không kê thuốc; (*) từng dòng:
+                                    Tên thuốc, Số lượng > 0 còn tồn lô, Liều dùng,
+                                    Số ngày uống - cảnh báo CDSS dị ứng/trùng chất)
+  - Hẹn tái khám (Tùy chọn)       | Ngày tái khám (>= hôm nay), Khung giờ trống,
+                                    Lời dặn dò bác sĩ gửi phụ huynh
+  - Nút thao tác: [Lưu nháp], [Kết thúc ca & Chốt bệnh án] (khóa nếu còn CLS chờ)
+
+
+================================================================================
+4. CÁC DỮ LIỆU & QUY TẮC CÒN THIẾU / CẦN CHỐT ĐỒNG BỘ
+================================================================================
+
+  1. Chốt bỏ "Ca ưu tiên" ngay trong Luồng khám bệnh.md:
+     File TV2 (Ket_qua_phan_tich_TV2_Nhan_vien_Le_tan.txt) đã chốt bỏ ưu tiên
+     Triage để xếp theo giờ hẹn/vào trước, nhưng tài liệu gốc Luồng khám bệnh.md
+     (mục 3.1) vẫn còn ghi [ƯU TIÊN TRIAGE] / "CA ƯU TIÊN NẰM TRÊN" -> cần cập
+     nhật bỏ nốt trong Luồng khám bệnh.md cho đồng nhất hai bên.
+
+  2. Phân quyền thao tác trả kết quả CLS (PK202):
+     Chưa chốt rõ phòng CLS có tài khoản Kỹ thuật viên riêng hay Bác sĩ kiêm
+     nhập/trả kết quả tại Form 4 để phân tách đúng quyền truy cập hệ thống.
+
+  3. Xử lý khi hết tồn kho thuốc hoặc vật tư tiêu hao tại Bước 2 & Bước 3:
+     Cần chốt rõ quy tắc khi lô thuốc/vật tư hết tồn: hệ thống CHẶN kê vào
+     đơn tại phòng khám hay chỉ hiện cảnh báo đỏ cho bác sĩ kê ra đơn mua ngoài.
+
+  4. Quy định mở khóa đính chính bệnh án sau khi đã chốt [HOÀN TẤT]:
+     Chưa quy định cơ chế xử lý nếu bác sĩ phát hiện kê thiếu/sai sau khi vừa
+     bấm Kết thúc ca (trước lúc Thu ngân bấm Đã thanh toán ở Giai đoạn 4).
+
+  5. Đồng bộ lịch tái khám nếu bác sĩ nghỉ đột xuất về sau:
+     Khi bác sĩ chọn khung giờ hẹn tái khám ở Bước 3 cho tuần/tháng sau, cần
+     đẩy thẳng vào danh sách Quản lý lịch hẹn của TV2 để tự động báo chuyển ca
+     nếu bác sĩ đó xin nghỉ vào ngày tái khám.
