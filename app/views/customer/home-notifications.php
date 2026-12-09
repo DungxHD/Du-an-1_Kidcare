@@ -9,11 +9,14 @@
 
     <main class="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         <div class="flex flex-wrap items-center justify-between gap-4">
-            <div>
+            <div class="space-y-2">
+                <a href="index.php?page=customer&action=account&tab=booking" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-dominant-border hover:border-secondary text-secondary text-xs font-bold shadow-sm transition">
+                    <i data-lucide="arrow-left" class="w-4 h-4"></i> Quay lại Đặt lịch
+                </a>
                 <h1 class="font-display font-extrabold text-2xl text-secondary">Thông Báo &amp; Nhắc Hẹn</h1>
-                <p class="text-xs sm:text-sm text-slate-500 mt-1">Cập nhật kết quả CLS, nhắc lịch tiêm chủng, lịch tái khám và hóa đơn VietQR.</p>
+                <p class="text-xs sm:text-sm text-slate-500">Cập nhật kết quả, nhắc lịch tái khám và hóa đơn VietQR.</p>
             </div>
-            <button type="button" onclick="kcMarkAllNotif()" class="px-4 py-2 rounded-xl border border-dominant-border bg-white text-xs font-bold text-secondary hover:bg-secondary-light transition">
+            <button type="button" onclick="kcMarkAllNotif()" class="px-4 py-2 rounded-xl border border-dominant-border bg-white text-xs font-bold text-secondary hover:bg-secondary-light transition cursor-pointer">
                 Đánh dấu tất cả đã đọc
             </button>
         </div>

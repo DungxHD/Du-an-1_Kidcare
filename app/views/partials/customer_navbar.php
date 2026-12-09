@@ -15,14 +15,12 @@ $publicNav = [
 ];
 
 $profileNav = [
-    ['index.php?page=customer&action=account&tab=overview', 'overview', 'Hồ sơ của tôi', 'user-circle'],
-    ['index.php?page=customer&action=account&tab=booking', 'booking', 'Đặt lịch', 'calendar-plus'],
-    ['index.php?page=customer&action=account&tab=appointments', 'appointments', 'Lịch hẹn', 'calendar-check'],
+    ['index.php?page=customer&action=account&tab=booking', 'booking', 'Đặt lịch khám', 'calendar-plus'],
+    ['index.php?page=customer&action=account&tab=appointments', 'appointments', 'Lịch hẹn của tôi', 'calendar-check'],
     ['index.php?page=customer&action=account&tab=children', 'children', 'Hồ sơ Bé', 'baby'],
-    ['index.php?page=customer&action=account&tab=records', 'records', 'Sổ Y bạ', 'file-text'],
-    ['index.php?page=customer&action=account&tab=invoices', 'invoices', 'Viện phí', 'credit-card'],
-    ['index.php?page=customer&action=account&tab=kidbot', 'kidbot', 'KidBot', 'bot'],
+    ['index.php?page=customer&action=account&tab=invoices', 'invoices', 'Viện phí & Chi tiêu', 'credit-card'],
     ['index.php?page=customer&action=account&tab=feedback', 'feedback', 'Đánh giá', 'star'],
+    ['index.php?page=customer&action=account&tab=info', 'info', 'Hồ sơ cá nhân', 'id-card'],
 ];
 ?>
 <!-- Top Utility Bar -->
@@ -35,7 +33,7 @@ $profileNav = [
             </span>
             <span class="hidden md:flex items-center gap-1.5 opacity-85">
                 <i data-lucide="clock" class="w-3.5 h-3.5"></i>
-                Giờ khám: <?= htmlspecialchars($settings['morning_hours'] ?? '07:30 - 11:30') ?> &amp; <?= htmlspecialchars($settings['afternoon_hours'] ?? '13:30 - 17:30') ?>
+                3 ca: <?= htmlspecialchars($settings['morning_hours'] ?? '08:00 - 11:00') ?> · <?= htmlspecialchars($settings['afternoon_hours'] ?? '14:00 - 17:00') ?> · <?= htmlspecialchars($settings['evening_hours'] ?? '18:00 - 20:00') ?>
             </span>
             <span class="hidden lg:flex items-center gap-1.5 opacity-85">
                 <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
@@ -100,7 +98,7 @@ $profileNav = [
                             <?php
                             $isProfileHost = ($currentPage === 'customer' && in_array($currentAction, ['account', 'dashboard', 'index'], true));
                             foreach ($profileNav as $idx => [$href, $key, $lbl, $ico]):
-                                $isProfActive = $isProfileHost && (($_GET['tab'] ?? 'overview') === $key);
+                                $isProfActive = $isProfileHost && (($_GET['tab'] ?? 'booking') === $key);
                                 $onClickAttr = $isProfileHost ? "onclick=\"switchProfileTab('{$key}'); kcToggleAccountMenu(); return false;\"" : '';
                             ?>
                                 <a href="<?= $href ?>" <?= $onClickAttr ?> class="px-4 py-2 text-xs font-semibold flex items-center gap-2.5 transition <?= $isProfActive ? 'bg-secondary-light text-secondary' : 'text-slate-700 hover:bg-dominant-bg hover:text-secondary' ?> <?= $idx === 0 ? 'border-b border-dominant-border mb-1 pb-2.5 text-secondary' : '' ?>">

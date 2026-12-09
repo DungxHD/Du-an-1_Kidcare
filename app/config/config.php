@@ -3,6 +3,8 @@
  * KidCare - Unified System Configuration
  */
 
+date_default_timezone_set('Asia/Ho_Chi_Minh');
+
 define('APP_NAME', 'KidCare');
 define('APP_TAGLINE', 'Phòng khám Chuyên khoa Nhi Thông minh');
 define('APP_VERSION', '2.0 Unified');

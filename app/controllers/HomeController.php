@@ -12,7 +12,29 @@ class HomeController
         $reviews = FeedbackModel::publicReviews();
         $settings = ClinicService::getSettings();
         $parent = (isLoggedIn() && getCurrentRole() === 'customer') ? ProfileModel::customer() : null;
-        $children = $parent ? PatientModel::childrenOf($parent['phone'] ?? '') : [];
+        $phone = $parent['phone'] ?? '';
+        $children = $parent ? PatientModel::childrenOf($phone) : [];
+        $pastVisits = $parent ? ClinicService::getCustomerMedicalRecords($phone) : [];
+        $allCustomerAppts = $parent ? AppointmentModel::byPhone($phone) : [];
+        $upcomingAppts = array_values(array_filter($allCustomerAppts, fn($a) => !in_array($a['workflow_status'] ?? '', ['da_thanh_toan', 'da_huy', 'da_huy_luot', 'khach_vang_mat'], true)));
+        $reexams = [];
+        foreach ($pastVisits as $rec) {
+            if (!empty($rec['re_visit']) && $rec['re_visit'] !== 'Không hẹn tái khám') {
+                $reexams[] = [
+                    'id' => $rec['id'],
+                    'patient_id' => $rec['patient_id'] ?? 0,
+                    'child_name' => $rec['child_name'],
+                    'doctor' => $rec['doctor'],
+                    'doctor_id' => $rec['doctor_id'] ?? 0,
+                    'room' => $rec['room'],
+                    'date' => $rec['re_visit'],
+                    'diagnosis' => $rec['diagnosis'],
+                    'advice' => $rec['advice'],
+                ];
+            }
+        }
+        $shiftsConfig = WorkflowStore::getShiftConfig($settings);
+        $specialties = ClinicService::getSpecialties();
 
         renderView('home/index', [
             'pageTitle' => 'KidCare - Phòng Khám Chuyên Khoa Nhi Thông Minh',
@@ -23,6 +45,11 @@ class HomeController
             'settings' => $settings,
             'parent' => $parent,
             'children' => $children,
+            'upcomingAppts' => $upcomingAppts,
+            'pastVisits' => $pastVisits,
+            'reexams' => $reexams,
+            'shiftsConfig' => $shiftsConfig,
+            'specialties' => $specialties,
         ]);
     }
 
@@ -72,99 +99,108 @@ class HomeController
         jsonResponse(['success' => true, 'message' => 'Cảm ơn ' . $name . '! Bộ phận CSKH KidCare đã tiếp nhận thông tin và sẽ liên hệ lại qua số ' . $phone . ' trong vòng 15 phút.']);
     }
 
+    public function slots_schedule()
+    {
+        $date = trim((string)($_GET['date'] ?? $_POST['date'] ?? date('Y-m-d')));
+        $rawDocs = $_GET['doctors'] ?? $_POST['doctors'] ?? [];
+        if (is_string($rawDocs)) {
+            $rawDocs = array_filter(array_map('trim', explode(',', $rawDocs)));
+        }
+        $specialty = trim((string)($_GET['specialty'] ?? $_POST['specialty'] ?? ''));
+        $excludeId = (int)($_GET['exclude_id'] ?? $_POST['exclude_id'] ?? 0);
+        $payload = WorkflowStore::buildShiftSchedule($date, (array)$rawDocs, $specialty, $excludeId);
+        jsonResponse(['success' => true] + $payload);
+    }
+
     /**
-     * Đặt lịch nhanh từ form Landing Page (Khách vãng lai / Phụ huynh chưa đăng nhập)
+     * Đặt lịch nhanh Website cho Khách vãng lai (KH-02: không tạo tài khoản ảo, không tạo hồ sơ bé ảo hiển thị trước)
      */
     public function guest_booking()
     {
+        if (!empty($_POST['website'])) {
+            jsonResponse(['success' => false, 'message' => 'Yêu cầu không hợp lệ.'], 422);
+        }
+
         $parentName = trim((string)($_POST['parent_name'] ?? ''));
-        $phone = preg_replace('/\s+/', '', trim((string)($_POST['phone'] ?? '')));
-        $childName = trim((string)($_POST['child_name'] ?? ''));
-        $childDob = trim((string)($_POST['child_dob'] ?? ''));
-        $childWeight = trim((string)($_POST['child_weight'] ?? '12'));
-        $doctorId = (int)($_POST['doctor_id'] ?? 0);
-        $date = trim((string)($_POST['date'] ?? date('Y-m-d', strtotime('+1 day'))));
-        $time = trim((string)($_POST['time'] ?? '09:00'));
+        $phone = preg_replace('/\D+/', '', trim((string)($_POST['phone'] ?? '')));
+        $date = trim((string)($_POST['date'] ?? ''));
+        $time = trim((string)($_POST['time'] ?? ''));
         $notes = trim((string)($_POST['notes'] ?? ''));
-        $reason = trim((string)($_POST['reason'] ?? '')) ?: ($notes !== '' ? $notes : 'Khám Nhi chuyên khoa');
+        $specialty = trim((string)($_POST['specialty'] ?? ''));
+        $apptType = trim((string)($_POST['appointment_type'] ?? 'Đặt thường'));
+        $reason = trim((string)($_POST['reason'] ?? '')) ?: $notes;
 
         if ($parentName === '' || $phone === '') {
             jsonResponse(['success' => false, 'message' => 'Vui lòng nhập đầy đủ Họ tên phụ huynh và Số điện thoại.'], 422);
         }
-
-        $existingChildren = PatientModel::searchByPhone($phone);
-        if ($childName === '') {
-            $childName = !empty($existingChildren[0]['name']) ? $existingChildren[0]['name'] : ('Bé của ' . $parentName);
+        if (!preg_match('/^0\d{9}$/', $phone)) {
+            jsonResponse(['success' => false, 'message' => 'Số điện thoại phụ huynh phải gồm đúng 10 chữ số và bắt đầu bằng số 0.'], 422);
+        }
+        if ($date === '' || $time === '') {
+            jsonResponse(['success' => false, 'message' => 'Vui lòng chọn Ngày khám và Khung giờ dự kiến trong ca đang mở.'], 422);
         }
 
-        // Tìm hoặc tạo tài khoản phụ huynh (Role = 5)
-        $userRow = Database::fetchOne("SELECT * FROM nguoi_dung WHERE so_dien_thoai = ? LIMIT 1", [$phone]);
-        if (!$userRow) {
-            ClinicService::registerCustomerAccount([
-                'full_name' => $parentName,
-                'phone' => $phone,
-                'child_name' => $childName,
-                'child_dob' => $childDob ?: date('Y-m-d', strtotime('-2 years')),
-            ]);
+        $rate = WorkflowStore::checkGuestRateLimit($phone, (string)($_SERVER['REMOTE_ADDR'] ?? ''));
+        if (empty($rate['allowed'])) {
+            jsonResponse(['success' => false, 'message' => $rate['message']], 429);
         }
 
-        // Tìm hoặc tạo hồ sơ bé
-        $childId = null;
-        foreach ($existingChildren as $c) {
-            if (mb_strtolower(trim($c['name']), 'UTF-8') === mb_strtolower($childName, 'UTF-8')) {
-                $childId = (int)$c['id'];
-                break;
-            }
-        }
-        if (!$childId) {
-            $pat = PatientModel::create([
-                'name' => $childName,
-                'dob' => $childDob ?: date('Y-m-d', strtotime('-2 years')),
-                'weight' => $childWeight ?: '12.0',
-                'guardian' => $parentName,
-                'guardian_phone' => $phone,
-                'condition' => $reason,
-            ]);
-            $childId = (int)($pat['id'] ?? 0);
+        if ($locked = WorkflowStore::isUserAccountLocked($phone)) {
+            jsonResponse(['success' => false, 'message' => 'Tài khoản gắn với SĐT này đang bị khóa quyền đặt lịch online: ' . $locked['reason']], 403);
         }
 
-        $autoAssigned = ($doctorId <= 0);
-        $doc = !$autoAssigned ? DoctorModel::find($doctorId) : null;
-        if (!$doc) {
-            $doc = DoctorModel::available()[0] ?? DoctorModel::all()[0];
-        }
-        $vnDate = ClinicService::toVnDate($date);
-        if (AppointmentModel::isSlotTaken($doc['name'], $vnDate, $time)) {
-            $time = AppointmentModel::findFirstAvailableSlot($doc['name'], $vnDate);
+        $doctorIds = [];
+        if (!empty($_POST['doctor_ids'])) {
+            $doctorIds = is_array($_POST['doctor_ids']) ? $_POST['doctor_ids'] : array_filter(explode(',', (string)$_POST['doctor_ids']));
+        } elseif (!empty($_POST['doctors']) && is_array($_POST['doctors'])) {
+            $doctorIds = $_POST['doctors'];
+        } elseif (!empty($_POST['doctor_id']) && (int)$_POST['doctor_id'] > 0) {
+            $doctorIds = [(int)$_POST['doctor_id']];
         }
 
-        $fullNotes = $autoAssigned
-            ? trim('Khách chưa chọn bác sĩ (Nhân viên tự sắp xếp). ' . $notes)
-            : $notes;
+        $hinhThuc = !empty($doctorIds) ? 'Đặt đích danh' : 'Khám thường';
 
-        $appt = AppointmentModel::create([
-            'patient_id' => $childId,
-            'patient' => $childName,
+        $appt = AppointmentModel::createBookingGroup([
+            'patient_id' => 0,
+            'allow_placeholder' => true,
+            'is_guest' => true,
             'parent_name' => $parentName,
             'phone' => $phone,
-            'weight' => $childWeight,
-            'doctor' => $doc['name'],
-            'room' => $doc['current_room'] ?? 'PK101',
-            'date' => $vnDate,
+            'doctors' => $doctorIds,
+            'specialty' => $specialty,
+            'date' => $date,
             'time' => $time,
-            'type' => 'Khách vãng lai',
-            'reason' => $reason,
-            'notes' => $fullNotes,
+            'channel_label' => 'Website - Đặt nhanh',
+            'appointment_type' => $hinhThuc,
+            'reason' => $reason !== '' ? $reason : 'Khám Nhi chuyên khoa',
+            'notes' => $notes,
         ]);
 
-        if (isset($appt['error'])) {
+        if (!empty($appt['error'])) {
             jsonResponse(['success' => false, 'message' => $appt['error']], 422);
         }
 
-        $docMsg = $autoAssigned ? 'Nhân viên sẽ liên hệ sắp xếp bác sĩ phù hợp' : ('Bác sĩ ' . $appt['doctor']);
+        WorkflowStore::recordGuestRateHit($phone, (string)($_SERVER['REMOTE_ADDR'] ?? ''));
+
+        $legs = $appt['group_appointments'] ?? [$appt];
+        $doctorSummary = !empty($doctorIds)
+            ? implode(' → ', array_map(fn($l) => $l['doctor'] . ' (' . $l['time_range'] . ')', $legs))
+            : ('Nhân viên tự sắp xếp bác sĩ (' . $appt['time_range'] . ')' . ($specialty !== '' ? ' · Chuyên khoa ' . $specialty : ''));
+
         jsonResponse([
             'success' => true,
-            'message' => 'Đặt lịch thành công! Mã lịch hẹn: ' . $appt['id'] . ' lúc ' . $appt['time'] . ' ngày ' . $appt['date'] . ' (' . $docMsg . ').',
+            'message' => 'Đặt lịch thành công! Đến phòng khám bạn chỉ cần đọc Tên phụ huynh & Số điện thoại tại quầy Lễ tân để hoàn tất tiếp nhận.',
+            'confirmation' => [
+                'parent_name' => $parentName,
+                'phone' => $phone,
+                'date' => $appt['date'],
+                'shift_label' => $appt['shift_label'],
+                'time_range' => $appt['time_range'],
+                'appointment_type' => $appt['appointment_type'],
+                'doctor_summary' => $doctorSummary,
+                'notes' => $notes,
+                'status_label' => 'Đã đặt lịch',
+            ],
             'appointment' => $appt,
         ]);
     }
@@ -184,7 +220,8 @@ class HomeController
         $lower = mb_strtolower($message, 'UTF-8');
         $reply = null;
         if (str_contains($lower, 'giờ') || str_contains($lower, 'mở cửa') || str_contains($lower, 'lịch')) {
-            $reply = 'Dạ KidCare mở cửa từ 07:30 - 20:30 tất cả các ngày (kể cả Thứ 7 & Chủ Nhật). Phụ huynh có thể đặt lịch ngay tại mục Đặt lịch nhanh để chọn bác sĩ và khung giờ trống 15 phút ạ!';
+            $sh = WorkflowStore::getShiftConfig()['shifts'];
+            $reply = "Dạ KidCare làm việc 3 ca: Ca sáng ({$sh['morning']['range']}), Ca chiều ({$sh['afternoon']['range']}) và Ca tối ({$sh['evening']['range']}). Phụ huynh có thể đặt lịch ngay ở các ca chưa bắt đầu; nếu muốn khám ngay trong ca đang chạy vui lòng đến trực tiếp quầy Lễ tân ạ!";
         } elseif (str_contains($lower, 'sốt')) {
             $reply = 'Dạ khi bé sốt ≥ 38.5°C, phụ huynh dùng Paracetamol liều chuẩn 10-15 mg/kg/lần (cách 4-6 giờ), chườm ấm và theo dõi dấu hiệu cảnh báo (co giật, li bì, thở nhanh) để đưa bé đến khám kịp thời ạ.';
         } elseif (preg_match('/\bho\b|khò khè|đờm/u', $lower)) {

@@ -39,4 +39,5 @@ tailwind.config = {
 <script src="https://unpkg.com/lucide@latest"></script>
 <link rel="stylesheet" href="public/css/style.css">
 <script src="public/js/kidcare-ui.js" defer></script>
+<script src="public/js/booking-flow.js" defer></script>
 <script src="public/js/app.js" defer></script>

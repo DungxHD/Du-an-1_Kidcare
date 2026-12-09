@@ -505,27 +505,49 @@ class ClinicService
         return ['ok' => true, 'user' => self::formatStaffRow($row)];
     }
 
+    public static function getSpecialties(): array
+    {
+        return Database::fetchAll("SELECT ma_chuyen_khoa_id AS id, ten_chuyen_khoa AS name, mo_ta_chuyen_khoa AS description FROM chuyen_khoa ORDER BY ma_chuyen_khoa_id ASC");
+    }
+
     public static function registerCustomerAccount(array $post): array
     {
         $name = trim((string)($post['full_name'] ?? $post['name'] ?? ''));
-        $phone = preg_replace('/\s+/', '', trim((string)($post['phone'] ?? '')));
+        $phone = preg_replace('/\D+/', '', trim((string)($post['phone'] ?? '')));
         $email = trim((string)($post['email'] ?? ''));
-        $address = trim((string)($post['address'] ?? 'TP. Hồ Chí Minh'));
+        $address = trim((string)($post['address'] ?? ''));
+        $relation = trim((string)($post['relation'] ?? 'Cha/Mẹ'));
+        $secondaryPhone = preg_replace('/\D+/', '', trim((string)($post['secondary_phone'] ?? '')));
+        $cccd = trim((string)($post['cccd'] ?? ''));
         $password = (string)($post['password'] ?? '123456');
 
         if ($name === '' || $phone === '') {
-            return ['ok' => false, 'err' => 'missing_fields'];
+            return ['ok' => false, 'err' => 'missing_fields', 'message' => 'Vui lòng nhập họ tên phụ huynh và số điện thoại.'];
+        }
+        if (!preg_match('/^0\d{9}$/', $phone)) {
+            return ['ok' => false, 'err' => 'invalid_phone', 'message' => 'Số điện thoại phải gồm đúng 10 chữ số và bắt đầu bằng số 0.'];
         }
         $exists = Database::fetchOne("SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE so_dien_thoai = ? LIMIT 1", [$phone]);
         if ($exists) {
-            return ['ok' => false, 'err' => 'phone_exists'];
+            return ['ok' => false, 'err' => 'phone_exists', 'message' => 'Số điện thoại này đã được đăng ký tài khoản.'];
         }
-        $uname = 'ph_' . preg_replace('/\D+/', '', $phone);
+        $uname = 'ph_' . $phone;
         $permsJson = json_encode(self::getDefaultPermissionsForRole('customer'), JSON_UNESCAPED_UNICODE);
         $newId = Database::insert(
             "INSERT INTO nguoi_dung (ten_dang_nhap, so_dien_thoai, mat_khau_ma_hoa, ho_va_ten, email_lien_he, dia_chi, gioi_tinh, ma_vai_tro_id, chuc_danh_hien_thi, quyen_han_json, trang_thai_hoat_dong)
              VALUES (?, ?, ?, ?, ?, ?, 'KHAC', 5, 'Phụ huynh', ?, 1)",
             [$uname, $phone, password_hash($password ?: '123456', PASSWORD_BCRYPT), $name, $email, $address, $permsJson]
+        );
+        WorkflowStore::setMeta('wf_user_' . (int)$newId, [
+            'relation' => $relation ?: 'Cha/Mẹ',
+            'secondary_phone' => $secondaryPhone,
+            'cccd' => $cccd,
+            'address' => $address,
+        ]);
+        // Tự động liên kết hồ sơ bé cũ có cùng SĐT về tài khoản vừa tạo
+        Database::execute(
+            "UPDATE ho_so_benh_nhi SET ma_phu_huynh_nguoi_dung_id = ?, ho_ten_nguoi_giam_ho = CASE WHEN ho_ten_nguoi_giam_ho = '' THEN ? ELSE ho_ten_nguoi_giam_ho END WHERE so_dien_thoai_tra_cuu = ? AND (ma_phu_huynh_nguoi_dung_id IS NULL OR ma_phu_huynh_nguoi_dung_id = 0)",
+            [(int)$newId, $name, $phone]
         );
         // Nếu form đăng ký có kèm thông tin bé đầu tiên
         $childName = trim((string)($post['child_name'] ?? ''));
@@ -534,13 +556,61 @@ class ClinicService
             PatientModel::create([
                 'name' => $childName,
                 'dob' => $childDob,
-                'gender' => ($post['child_gender'] ?? 'Nam') === 'Nữ' ? 'Nữ' : 'Nam',
+                'gender' => str_contains(mb_strtolower((string)($post['child_gender'] ?? '')), 'nữ') ? 'Nữ' : 'Nam',
                 'guardian' => $name,
                 'guardian_phone' => $phone,
+                'parent_user_id' => (int)$newId,
             ]);
         }
         $user = self::getStaffById($newId);
         return ['ok' => true, 'user' => $user];
+    }
+
+    public static function changeUserPassword(int $userId, string $oldPassword, string $newPassword): array
+    {
+        if ($userId <= 0 || trim($newPassword) === '') {
+            return ['error' => 'Vui lòng nhập đầy đủ mật khẩu mới.'];
+        }
+        if (strlen($newPassword) < 6) {
+            return ['error' => 'Mật khẩu mới phải có ít nhất 6 ký tự.'];
+        }
+        $row = Database::fetchOne("SELECT ma_nguoi_dung_id, mat_khau_ma_hoa FROM nguoi_dung WHERE ma_nguoi_dung_id = ?", [$userId]);
+        if (!$row) {
+            return ['error' => 'Không tìm thấy tài khoản.'];
+        }
+        $hash = (string)($row['mat_khau_ma_hoa'] ?? '');
+        $validOld = $hash !== '' && (password_verify($oldPassword, $hash) || $oldPassword === $hash || ($oldPassword === '123456' && $hash === ''));
+        if (!$validOld) {
+            return ['error' => 'Mật khẩu hiện tại không chính xác.'];
+        }
+        Database::execute(
+            "UPDATE nguoi_dung SET mat_khau_ma_hoa = ? WHERE ma_nguoi_dung_id = ?",
+            [password_hash($newPassword, PASSWORD_BCRYPT), $userId]
+        );
+        return ['ok' => true, 'message' => 'Đã đổi mật khẩu thành công.'];
+    }
+
+    public static function resetCustomerPassword(string $phone, string $newPassword): array
+    {
+        $cleanPhone = preg_replace('/\D+/', '', trim($phone));
+        if (!preg_match('/^0\d{9}$/', $cleanPhone)) {
+            return ['error' => 'Số điện thoại không hợp lệ (10 chữ số bắt đầu bằng 0).'];
+        }
+        if (strlen($newPassword) < 6) {
+            return ['error' => 'Mật khẩu mới phải từ 6 ký tự trở lên.'];
+        }
+        $row = Database::fetchOne(
+            "SELECT ma_nguoi_dung_id, ma_vai_tro_id FROM nguoi_dung WHERE so_dien_thoai = ? AND ma_vai_tro_id = 5 LIMIT 1",
+            [$cleanPhone]
+        );
+        if (!$row) {
+            return ['error' => 'Không tìm thấy tài khoản phụ huynh với số điện thoại này.'];
+        }
+        Database::execute(
+            "UPDATE nguoi_dung SET mat_khau_ma_hoa = ? WHERE ma_nguoi_dung_id = ?",
+            [password_hash($newPassword, PASSWORD_BCRYPT), (int)$row['ma_nguoi_dung_id']]
+        );
+        return ['ok' => true, 'message' => 'Đã đặt lại mật khẩu thành công. Bạn có thể đăng nhập bằng mật khẩu mới ngay bây giờ.'];
     }
 
     public static function getCurrentStaff(): ?array
@@ -1583,11 +1653,12 @@ class ClinicService
             'email' => 'cskh@KidCare.vn',
             'address' => 'Số 86 Hoa Lan, Phường 2, Quận Phú Nhuận, TP. Hồ Chí Minh',
             'exam_fee' => '200000',
-            'morning_hours' => '07:30 - 11:30',
-            'afternoon_hours' => '13:30 - 17:30',
-            'evening_hours' => '17:30 - 20:30',
-            'slot_minutes' => '15',
+            'morning_hours' => '08:00 - 11:00',
+            'afternoon_hours' => '14:00 - 17:00',
+            'evening_hours' => '18:00 - 20:00',
+            'slot_minutes' => '60',
             'max_per_slot' => '2',
+            'no_show_grace_minutes' => '30',
             'fefo_alert_days' => '60',
             'low_stock_threshold' => '20',
             'vietqr_enabled' => '1',
@@ -1604,8 +1675,19 @@ class ClinicService
     public static function getSettings(): array
     {
         $res = self::defaultSettings();
+        $rawRows = [];
         foreach (Database::fetchAll("SELECT khoa_cau_hinh, gia_tri FROM cau_hinh_he_thong") as $r) {
-            $res[$r['khoa_cau_hinh']] = $r['gia_tri'];
+            $k = (string)$r['khoa_cau_hinh'];
+            $rawRows[$k] = $r['gia_tri'];
+            if (!str_starts_with($k, 'wf_')) {
+                $res[$k] = $r['gia_tri'];
+            }
+        }
+        $migrated = WorkflowStore::migrateSettingsIfNeeded(array_merge($res, $rawRows));
+        foreach (array_keys($res) as $k) {
+            if (isset($migrated[$k])) {
+                $res[$k] = $migrated[$k];
+            }
         }
         return $res;
     }
@@ -1627,6 +1709,7 @@ class ClinicService
                 self::upsertSetting($cb, '0');
             }
         }
+        WorkflowStore::bumpSyncTick('admin_settings_updated');
     }
 
     public static function resetSettings(): void
@@ -1905,12 +1988,12 @@ class ClinicService
             $pid = (int)($created['id'] ?? 1);
         }
 
-        $apptDbId = null;
-        if (!empty($info['appointment_id'])) {
+        $apptDbId = !empty($info['phieu_hen_id']) ? (int)$info['phieu_hen_id'] : null;
+        if (!$apptDbId && !empty($info['appointment_id'])) {
             $apptDbId = Database::fetchValue("SELECT ma_phieu_hen_id FROM phieu_hen_kham WHERE ma_dat_lich_checkin = ?", [$info['appointment_id']]);
         }
 
-        $emr = Database::fetchOne("SELECT * FROM benh_an_dien_tu_emr WHERE ma_benh_nhi_id = ? AND trang_thai_ca != 'HOAN_TAT' ORDER BY ma_benh_an_id DESC LIMIT 1", [$pid]);
+        $emr = Database::fetchOne("SELECT * FROM benh_an_dien_tu_emr WHERE ma_benh_nhi_id = ? AND trang_thai_ca NOT IN ('HOAN_TAT','DA_HUY') ORDER BY ma_benh_an_id DESC LIMIT 1", [$pid]);
         $docProf = self::resolveDoctorProfile($info['doctor'] ?? '');
         $roomId = self::getRoomIdByLabel($info['room'] ?? $docProf['room']);
         $symVal = trim((string)($info['symptoms'] ?? ($info['reason'] ?? '')));
@@ -3095,10 +3178,16 @@ class ClinicService
     {
         $parents = Database::fetchAll("SELECT * FROM nguoi_dung WHERE ma_vai_tro_id = 5 ORDER BY ma_nguoi_dung_id ASC");
         $childrenRows = Database::fetchAll("SELECT * FROM ho_so_benh_nhi ORDER BY ma_benh_nhi_id ASC");
+        $placeholders = WorkflowStore::getPlaceholderIds();
+        $userMetas = WorkflowStore::getMetaByPrefix('wf_user_');
         $childrenByPhone = [];
         foreach ($childrenRows as $c) {
+            $cid = (int)$c['ma_benh_nhi_id'];
+            if (!empty($placeholders[$cid])) {
+                continue;
+            }
             $childrenByPhone[$c['so_dien_thoai_tra_cuu']][] = [
-                'id' => (int)$c['ma_benh_nhi_id'],
+                'id' => $cid,
                 'code' => $c['ma_dinh_danh_y_te_pid'],
                 'name' => $c['ho_va_ten_cua_be'],
                 'dob' => self::toVnDate($c['ngay_thang_nam_sinh']),
@@ -3110,18 +3199,26 @@ class ClinicService
                 'condition' => $c['benh_nen'] ?? 'Không có',
             ];
         }
-        return array_map(fn($p) => [
-            'id' => (int)$p['ma_nguoi_dung_id'],
-            'code' => 'KH' . sprintf('%03d', (int)$p['ma_nguoi_dung_id']),
-            'full_name' => $p['ho_va_ten'],
-            'phone' => $p['so_dien_thoai'],
-            'email' => $p['email_lien_he'] ?? '',
-            'address' => $p['dia_chi'] ?? '',
-            'gender' => ($p['gioi_tinh'] ?? 'NAM') === 'NU' ? 'Nữ' : 'Nam',
-            'status' => !empty($p['trang_thai_hoat_dong']) ? 'active' : 'locked',
-            'created_at' => self::formatVnDateTime($p['ngay_tao_tai_khoan']),
-            'children' => $childrenByPhone[$p['so_dien_thoai']] ?? [],
-        ], $parents);
+        return array_map(function ($p) use ($childrenByPhone, $userMetas) {
+            $uid = (int)$p['ma_nguoi_dung_id'];
+            $uMeta = $userMetas[(string)$uid] ?? [];
+            return [
+                'id' => $uid,
+                'code' => 'KH' . sprintf('%03d', $uid),
+                'full_name' => $p['ho_va_ten'],
+                'phone' => $p['so_dien_thoai'],
+                'email' => $p['email_lien_he'] ?? '',
+                'address' => $uMeta['address'] ?? ($p['dia_chi'] ?? ''),
+                'relation' => $uMeta['relation'] ?? 'Cha/Mẹ',
+                'secondary_phone' => $uMeta['secondary_phone'] ?? '',
+                'cccd' => $uMeta['cccd'] ?? '',
+                'lock_reason' => $uMeta['lock_reason'] ?? '',
+                'gender' => ($p['gioi_tinh'] ?? 'NAM') === 'NU' ? 'Nữ' : 'Nam',
+                'status' => !empty($p['trang_thai_hoat_dong']) ? 'active' : 'locked',
+                'created_at' => self::formatVnDateTime($p['ngay_tao_tai_khoan']),
+                'children' => $childrenByPhone[$p['so_dien_thoai']] ?? [],
+            ];
+        }, $parents);
     }
 
     public static function addCustomer(array $post): void
@@ -3263,6 +3360,9 @@ class ClinicService
 
             $records[] = [
                 'id' => $r['ma_dinh_danh_dot_kham'],
+                'emr_id' => $emrId,
+                'patient_id' => (int)$r['ma_benh_nhi_id'],
+                'doctor_id' => (int)$r['ma_bac_si_id'],
                 'date' => self::toVnDate(substr((string)$r['thoi_diem_kham'], 0, 10)),
                 'child_name' => $r['ho_va_ten_cua_be'],
                 'doctor' => $r['doctor_name'],

@@ -1,9 +1,81 @@
 <?php
 $queueList = $queueList ?? [];
-$unconfirmedList = array_values(array_filter($queueList, fn($q) => ($q['status'] ?? '') === 'waiting' && empty($q['confirmed'])));
-$activeQueueList = array_values(array_filter($queueList, fn($q) => !in_array($q['status'] ?? '', ['waiting'], true) || !empty($q['confirmed'])));
-$waitingCount = count(array_filter($activeQueueList, fn($q) => ($q['status'] ?? '') === 'waiting'));
-$waitingPayCount = count(array_filter($activeQueueList, fn($q) => ($q['status'] ?? '') !== 'cancelled' && (($q['status'] ?? '') === 'waiting_payment' || ($q['invoice_status'] ?? '') === 'pending')));
+$todayAppointments = $todayAppointments ?? [];
+$noShowAppointments = $noShowAppointments ?? [];
+$doctors = $doctors ?? [];
+$doctorWaitCounts = $doctorWaitCounts ?? [];
+$rooms = $rooms ?? [];
+$specialties = $specialties ?? [];
+$shiftsConfig = $shiftsConfig ?? WorkflowStore::getShiftConfig();
+$todayIso = date('Y-m-d');
+
+// Fallback hợp nhất nếu view được render trực tiếp ngoài StaffController::reception()
+if (!isset($unifiedCases) || !isset($sectionCounts)) {
+    $unifiedCases = [];
+    $linkedApptIds = [];
+    $seenApptIds = [];
+    foreach ($queueList as $q) {
+        $apptId = (int)($q['appointment_id'] ?? 0);
+        if ($apptId > 0) $linkedApptIds[$apptId] = true;
+        $wfKey = (string)($q['workflow_status'] ?? 'cho_kham');
+        $shiftKey = WorkflowStore::detectShiftKey(substr((string)($q['time'] ?? '08:00'), 0, 5));
+        $secs = ['all'];
+        if ($wfKey === 'cho_kham') $secs[] = 'waiting';
+        elseif ($wfKey === 'da_thanh_toan') $secs[] = 'paid';
+        elseif ($wfKey === 'da_huy_luot') $secs[] = 'cancelled';
+        $unifiedCases[] = [
+            'uid' => 'q_' . (int)($q['id'] ?? 0),
+            'source' => 'queue',
+            'wf_key' => $wfKey,
+            'shift_key' => $shiftKey,
+            'sections' => $secs,
+            'search_text' => mb_strtolower(trim(($q['patient_name'] ?? '') . ' ' . ($q['parent_name'] ?? '') . ' ' . ($q['phone'] ?? '') . ' ' . implode(' ', $q['doctors_list'] ?? [$q['doctor'] ?? '']) . ' ' . ($q['symptoms'] ?? '')), 'UTF-8'),
+            'raw' => $q,
+        ];
+    }
+    foreach ($todayAppointments as $ap) {
+        $apId = (int)($ap['db_id'] ?? 0);
+        if ($apId > 0 && isset($linkedApptIds[$apId])) continue;
+        if ($apId > 0) $seenApptIds[$apId] = true;
+        $wfKey = (string)($ap['workflow_status'] ?? 'chua_den');
+        $shiftKey = (string)($ap['shift_key'] ?? WorkflowStore::detectShiftKey((string)($ap['time'] ?? '08:00')));
+        $secs = ['all'];
+        if (in_array($wfKey, ['chua_den', 'da_dat_lich'], true)) $secs[] = 'not_arrived';
+        elseif ($wfKey === 'da_thanh_toan') $secs[] = 'paid';
+        elseif (in_array($wfKey, ['da_huy', 'da_huy_luot', 'khach_vang_mat'], true)) $secs[] = 'cancelled';
+        elseif ($wfKey === 'cho_kham') $secs[] = 'waiting';
+        $unifiedCases[] = [
+            'uid' => 'a_' . $apId,
+            'source' => 'appt',
+            'wf_key' => $wfKey,
+            'shift_key' => $shiftKey,
+            'sections' => $secs,
+            'search_text' => mb_strtolower(trim(($ap['patient'] ?? '') . ' ' . ($ap['parent_name'] ?? '') . ' ' . ($ap['phone'] ?? '') . ' ' . ($ap['doctor'] ?? '') . ' ' . ($ap['reason'] ?? '')), 'UTF-8'),
+            'raw' => $ap,
+        ];
+    }
+    foreach ($noShowAppointments as $ns) {
+        $nsId = (int)($ns['db_id'] ?? 0);
+        if ($nsId > 0 && (isset($linkedApptIds[$nsId]) || isset($seenApptIds[$nsId]))) continue;
+        $shiftKey = (string)($ns['shift_key'] ?? WorkflowStore::detectShiftKey((string)($ns['time'] ?? '08:00')));
+        $unifiedCases[] = [
+            'uid' => 'ns_' . $nsId,
+            'source' => 'appt',
+            'wf_key' => 'khach_vang_mat',
+            'shift_key' => $shiftKey,
+            'sections' => ['cancelled'],
+            'search_text' => mb_strtolower(trim(($ns['patient'] ?? '') . ' ' . ($ns['parent_name'] ?? '') . ' ' . ($ns['phone'] ?? '') . ' ' . ($ns['doctor'] ?? '') . ' ' . ($ns['cancel_reason'] ?? '')), 'UTF-8'),
+            'raw' => $ns,
+        ];
+    }
+    $sectionCounts = ['all' => 0, 'waiting' => 0, 'not_arrived' => 0, 'paid' => 0, 'cancelled' => 0];
+    foreach ($unifiedCases as $uc) {
+        foreach ($uc['sections'] as $sec) {
+            if (isset($sectionCounts[$sec])) $sectionCounts[$sec]++;
+        }
+    }
+}
+
 $medCatalog = array_map(fn($m) => [
     'med_id' => (int)$m['id'],
     'name' => $m['name'],
@@ -19,337 +91,432 @@ $medCatalog = array_map(fn($m) => [
             <div class="text-xs text-amber-900 space-y-1">
                 <div class="font-bold text-sm flex items-center gap-2"><i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600"></i> Cảnh báo Bác sĩ đang tạm nghỉ nhưng còn ca hẹn mở</div>
                 <?php foreach ($lockedDoctorAlerts as $al): ?>
-                    <div>• <strong><?= htmlspecialchars($al['doctor_name']) ?></strong> còn <?= (int)$al['appointment_count'] ?> lịch hẹn và <?= (int)$al['queue_count'] ?> số hàng đợi chưa điều phối.</div>
+                    <div>• <strong><?= htmlspecialchars($al['doctor_name']) ?></strong> còn <?= (int)$al['appointment_count'] ?> lịch hẹn và <?= (int)$al['queue_count'] ?> lượt khám chưa điều phối.</div>
                 <?php endforeach; ?>
             </div>
             <a href="index.php?page=staff&action=appointments" class="px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold">Điều phối tại Lịch hẹn →</a>
         </div>
     <?php endif; ?>
 
-    <!-- Thanh Tab tích hợp: Hàng đợi & Thu ngân vs Chờ xác nhận -->
-    <div class="bg-white rounded-3xl p-3 border border-dominant-border shadow-sm flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-2">
-            <button type="button" id="rec-tab-btn-queue" onclick="kcSwitchRecTab('queue')" class="rec-tab-btn px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold bg-secondary text-white shadow-sm flex items-center gap-2 transition cursor-pointer">
-                <i data-lucide="list-ordered" class="w-4 h-4"></i>
-                <span>Hàng đợi &amp; Thu ngân (<?= count($activeQueueList) ?>)</span>
-            </button>
-            <button type="button" id="rec-tab-btn-unconfirmed" onclick="kcSwitchRecTab('unconfirmed')" class="rec-tab-btn px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-secondary-light hover:text-secondary flex items-center gap-2 transition cursor-pointer">
-                <i data-lucide="clock" class="w-4 h-4"></i>
-                <span>Chờ xác nhận (<?= count($unconfirmedList) ?>)</span>
-            </button>
-        </div>
-        <div class="flex items-center gap-2 text-xs px-2">
-            <span class="px-3 py-1 rounded-full bg-secondary-light text-secondary font-bold">Chờ khám: <?= $waitingCount ?></span>
-            <?php if ($waitingPayCount > 0): ?>
-                <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 font-bold">Chờ thanh toán: <?= $waitingPayCount ?></span>
-            <?php endif; ?>
-        </div>
-    </div>
-
-    <!-- PANEL 1: THANH TRA CỨU Ở TRÊN + HÀNG ĐỢI & THU NGÂN BÊN DƯỚI -->
+    <!-- DANH SÁCH KHÁM (5 mục chọn + Tìm kiếm theo mục + Lọc ca khi Chưa đến + Nút Thêm ca khám mới + Phân trang) -->
     <div id="rec-panel-queue" class="rec-panel space-y-5">
-        <!-- Thanh Tra cứu Bệnh nhi (gõ tự động sổ danh sách, bấm Tiếp nhận / Xem lịch hẹn / Xem hồ sơ) -->
-        <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <h2 class="font-display font-bold text-base text-secondary flex items-center gap-2">
-                    <i data-lucide="search" class="w-4 h-4 text-accent"></i> Tra Cứu Hồ Sơ Bệnh Nhi Để Tiếp Nhận
-                </h2>
-                <button type="button" onclick="openModal('modal-rec-register')" class="px-3.5 py-2 rounded-xl border border-dashed border-secondary text-xs font-bold text-secondary hover:bg-secondary-light flex items-center gap-1.5 cursor-pointer">
-                    <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> + Tạo hồ sơ bệnh nhi mới
-                </button>
-            </div>
-            <form id="rec-search-form" class="flex flex-wrap gap-2.5">
-                <input type="text" id="rec-search-input" value="<?= htmlspecialchars($_GET['phone'] ?? '') ?>" placeholder="Gõ tên bé hoặc SĐT phụ huynh để tìm nhanh..." class="flex-1 min-w-[220px] px-4 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
-                <button type="submit" class="px-5 py-2.5 rounded-xl bg-secondary hover:bg-secondary-dark text-white text-xs sm:text-sm font-bold transition cursor-pointer">Tra cứu</button>
-            </form>
-            <div id="rec-search-results" class="space-y-2.5"></div>
-        </div>
+        <div class="bg-white rounded-3xl p-5 sm:p-6 border border-dominant-border shadow-md space-y-4">
+            <!-- Hàng 1: 5 mục lọc danh sách ngày hôm đó + Nút chuyển sang trang Thêm ca khám mới -->
+            <div class="flex flex-wrap items-center justify-between gap-3.5">
+                <div class="inline-flex flex-wrap rounded-2xl bg-dominant-bg p-1.5 border border-dominant-border gap-1.5">
+                    <button type="button" id="rec-mode-btn-all" onclick="kcSetUnifiedSection('all')" class="px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-bold bg-secondary text-white shadow-sm transition cursor-pointer">
+                        Tất cả (<?= (int)$sectionCounts['all'] ?>)
+                    </button>
+                    <button type="button" id="rec-mode-btn-waiting" onclick="kcSetUnifiedSection('waiting')" class="px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:text-secondary transition cursor-pointer">
+                        Chờ khám (<?= (int)$sectionCounts['waiting'] ?>)
+                    </button>
+                    <button type="button" id="rec-mode-btn-not_arrived" onclick="kcSetUnifiedSection('not_arrived')" class="px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:text-secondary transition cursor-pointer">
+                        Chưa đến (<?= (int)$sectionCounts['not_arrived'] ?>)
+                    </button>
+                    <button type="button" id="rec-mode-btn-paid" onclick="kcSetUnifiedSection('paid')" class="px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:text-secondary transition cursor-pointer">
+                        Đã khám &amp; Thanh toán (<?= (int)$sectionCounts['paid'] ?>)
+                    </button>
+                    <button type="button" id="rec-mode-btn-cancelled" onclick="kcSetUnifiedSection('cancelled')" class="px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:text-secondary transition cursor-pointer">
+                        Hủy lịch (<?= (int)$sectionCounts['cancelled'] ?>)
+                    </button>
+                </div>
 
-        <!-- Thanh lọc Hàng đợi & Thu ngân -->
-        <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm flex flex-wrap items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-2 flex-1">
-                <input type="text" id="rec-q-search" oninput="kcFilterRecQueue()" placeholder="Lọc trong hàng đợi theo STT, tên bé, SĐT, bác sĩ..." class="w-full sm:w-72 px-4 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
-                <select id="rec-q-status" onchange="kcFilterRecQueue()" class="px-3.5 py-2.5 rounded-xl border border-dominant-border text-xs font-semibold bg-white">
-                    <option value="">Tất cả trạng thái</option>
-                    <option value="waiting">Chờ khám</option>
-                    <option value="in-progress">Đang khám</option>
-                    <option value="waiting_payment">Chờ thanh toán</option>
-                    <option value="paid">Đã thanh toán</option>
+                <a href="index.php?page=staff&action=new_visit" id="rec-btn-new-visit" class="px-5 py-3 rounded-2xl bg-accent hover:bg-accent-hover text-white text-sm sm:text-base font-bold shadow-md flex items-center gap-2 transition cursor-pointer shrink-0">
+                    <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                    <span>Thêm ca khám mới</span>
+                </a>
+            </div>
+
+            <!-- Hàng 2: Tìm kiếm trong mục đang chọn + Bộ lọc ca (chỉ hiện khi chọn Chưa đến) -->
+            <div class="flex flex-wrap items-center gap-3">
+                <input type="text" id="rec-q-search" value="<?= htmlspecialchars($_GET['phone'] ?? '') ?>" oninput="kcApplyUnifiedFilters(true)" placeholder="Tìm kiếm tên bé, phụ huynh, SĐT, bác sĩ, triệu chứng trong mục đang chọn..." class="flex-1 min-w-[240px] px-4 py-3 rounded-2xl border border-dominant-border text-sm sm:text-base focus:outline-none focus:border-secondary">
+
+                <!-- Bộ lọc ca chỉ hiện khi chọn mục Chưa đến -->
+                <select id="rec-shift-filter" onchange="kcApplyUnifiedFilters(true)" class="hidden px-4 py-3 rounded-2xl border border-dominant-border text-xs sm:text-sm font-bold bg-white">
+                    <option value="">Tất cả ca</option>
+                    <option value="morning">Ca sáng</option>
+                    <option value="afternoon">Ca chiều</option>
+                    <option value="evening">Ca tối</option>
                 </select>
             </div>
         </div>
 
+        <!-- Bảng Hợp Nhất Có Phân Trang (10 dòng / trang) -->
         <div class="bg-white rounded-3xl border border-dominant-border shadow-sm overflow-hidden">
             <div class="overflow-x-auto">
                 <table class="w-full text-sm">
                     <thead class="bg-dominant-bg text-slate-600 text-xs uppercase border-b border-dominant-border">
                         <tr>
-                            <th class="px-4 py-3.5 text-left">STT</th>
-                            <th class="px-4 py-3.5 text-left">Bệnh nhi &amp; SĐT</th>
-                            <th class="px-4 py-3.5 text-left">Bác sĩ / Buồng</th>
-                            <th class="px-4 py-3.5 text-left">Dự kiến khám</th>
+                            <th class="px-4 py-3.5 text-left w-12">STT</th>
+                            <th class="px-4 py-3.5 text-left">Bệnh nhi &amp; Phụ huynh</th>
+                            <th class="px-4 py-3.5 text-left">Bác sĩ &amp; Chi tiết</th>
+                            <th class="px-4 py-3.5 text-left">Giờ hẹn / Dự kiến</th>
                             <th class="px-4 py-3.5 text-left">Trạng thái</th>
-                            <th class="px-4 py-3.5 text-right">Điều phối &amp; Thanh toán</th>
+                            <th class="px-4 py-3.5 text-right">Thao tác</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-dominant-border">
-                        <?php if (empty($activeQueueList)): ?>
-                            <tr><td colspan="6" class="px-4 py-8 text-center text-slate-400 text-xs">Chưa có lượt nào đã xác nhận trong hàng đợi.</td></tr>
-                        <?php else: foreach ($activeQueueList as $q):
-                            $st = $q['status'] ?? 'waiting';
-                            $invSt = $q['invoice_status'] ?? '';
-                            $stBadge = match ($st) {
-                                'in-progress' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
-                                'waiting_payment' => 'bg-amber-100 text-amber-800 border-amber-300',
-                                'paid', 'done' => 'bg-slate-100 text-slate-600 border-slate-200',
-                                'cancelled' => 'bg-red-50 text-red-600 border-red-200',
-                                default => 'bg-secondary-light text-secondary border-dominant-border',
-                            };
-                            $searchStr = mb_strtolower(($q['display_stt'] ?? $q['number'] ?? '') . ' ' . ($q['patient_name'] ?? '') . ' ' . ($q['phone'] ?? '') . ' ' . ($q['doctor'] ?? ''), 'UTF-8');
-                        ?>
-                            <tr class="rec-queue-row hover:bg-dominant-bg/40 transition" data-search="<?= htmlspecialchars($searchStr) ?>" data-status="<?= htmlspecialchars($st) ?>">
-                                <td class="px-4 py-3.5 whitespace-nowrap">
-                                    <span class="px-3 py-1 rounded-xl bg-secondary text-white font-display font-bold text-xs"><?= htmlspecialchars($q['display_stt'] ?? $q['number']) ?></span>
-                                </td>
-                                <td class="px-4 py-3.5">
-                                    <div class="font-bold text-slate-900"><?= htmlspecialchars($q['patient_name']) ?></div>
-                                    <div class="text-xs text-slate-500"><?= htmlspecialchars($q['phone']) ?> · <?= htmlspecialchars($q['type'] ?? 'Tại quầy') ?></div>
-                                </td>
-                                <td class="px-4 py-3.5">
-                                    <div class="font-semibold text-slate-800"><?= htmlspecialchars($q['doctor']) ?></div>
-                                    <div class="text-xs text-secondary font-medium"><?= htmlspecialchars($q['room']) ?></div>
-                                </td>
-                                <td class="px-4 py-3.5 text-xs whitespace-nowrap">
-                                    <div class="font-bold text-slate-800"><?= htmlspecialchars($q['estimated_time'] ?? $q['time']) ?></div>
-                                    <div class="text-slate-400"><?= htmlspecialchars($q['wait_time'] ?? '') ?></div>
-                                </td>
-                                <td class="px-4 py-3.5">
-                                    <span class="px-2.5 py-1 rounded-full text-xs font-bold border whitespace-nowrap <?= $stBadge ?>"><?= htmlspecialchars($q['status_text']) ?></span>
-                                </td>
-                                <td class="px-4 py-3.5 text-right">
-                                    <div class="flex flex-wrap justify-end gap-1.5">
-                                        <?php if ($st !== 'cancelled'): ?>
-                                            <button type="button" onclick="kcOpenVisitProgress('<?= htmlspecialchars($q['number']) ?>')" class="px-3 py-1.5 rounded-xl border border-secondary/30 bg-secondary-light text-secondary text-xs font-bold hover:bg-secondary hover:text-white transition cursor-pointer">Xem trạng thái</button>
-                                        <?php endif; ?>
-                                        <?php if ($st === 'waiting'): ?>
-                                            <button type="button" onclick='kcOpenRecSwap(<?= json_encode($q, JSON_UNESCAPED_UNICODE) ?>)' class="px-3 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold hover:bg-secondary-light cursor-pointer">Đổi BS</button>
-                                            <button type="button" onclick="kcRecQueueAction('queue_cancel', {number:'<?= htmlspecialchars($q['number']) ?>'})" class="px-3 py-1.5 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold cursor-pointer">Hủy</button>
-                                        <?php elseif ($st === 'in-progress'): ?>
-                                            <button type="button" onclick='kcOpenRecSwap(<?= json_encode($q, JSON_UNESCAPED_UNICODE) ?>)' class="px-3 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold hover:bg-secondary-light cursor-pointer">Đổi BS</button>
-                                        <?php endif; ?>
+                    <tbody id="rec-unified-tbody" class="divide-y divide-dominant-border">
+                        <?php foreach ($unifiedCases as $idx => $uc):
+                            $wfKey = $uc['wf_key'];
+                            $secsAttr = implode(',', $uc['sections']);
+                            $shiftKey = $uc['shift_key'];
+                            $searchText = $uc['search_text'];
 
-                                        <?php if ($st !== 'cancelled' && ($st === 'waiting_payment' || $invSt === 'pending')): ?>
-                                            <button type="button" onclick='kcOpenPaymentPopup(<?= json_encode($q, JSON_UNESCAPED_UNICODE) ?>)' class="px-3.5 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-sm cursor-pointer">Thanh toán</button>
-                                        <?php elseif ($st !== 'cancelled' && $invSt === 'paid'): ?>
-                                            <button type="button" onclick='kcOpenPaymentPopup(<?= json_encode($q, JSON_UNESCAPED_UNICODE) ?>)' class="px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 text-xs font-bold cursor-pointer">Đã thu / In</button>
+                            if ($uc['source'] === 'queue'):
+                                $q = $uc['raw'];
+                                $st = $q['status'] ?? 'waiting';
+                                $wfLabel = $q['workflow_status_label'] ?? $q['status_text'];
+                                $invSt = $q['invoice_status'] ?? '';
+                                $stBadge = match ($wfKey) {
+                                    'dang_kham' => 'bg-indigo-50 text-indigo-700 border-indigo-200',
+                                    'cho_thanh_toan' => 'bg-amber-100 text-amber-800 border-amber-300',
+                                    'da_thanh_toan' => 'bg-emerald-100 text-emerald-800 border-emerald-300',
+                                    'da_huy_luot' => 'bg-rose-50 text-rose-700 border-rose-200',
+                                    default => 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                                };
+                        ?>
+                                <tr class="rec-unified-row hover:bg-dominant-bg/40 transition"
+                                    data-sections="<?= htmlspecialchars($secsAttr) ?>"
+                                    data-wf="<?= htmlspecialchars($wfKey) ?>"
+                                    data-shift="<?= htmlspecialchars($shiftKey) ?>"
+                                    data-search="<?= htmlspecialchars($searchText) ?>">
+                                    <td class="rec-stt-cell px-4 py-3.5 font-display font-bold text-secondary"><?= $idx + 1 ?></td>
+                                    <td class="px-4 py-3.5">
+                                        <div class="font-bold text-slate-900"><?= htmlspecialchars($q['patient_name']) ?></div>
+                                        <div class="text-xs text-slate-500 mt-0.5">PH: <?= htmlspecialchars($q['parent_name']) ?> · <?= htmlspecialchars($q['phone']) ?> · <?= htmlspecialchars($q['appointment_type'] ?? 'Khám thường') ?></div>
+                                        <?php if (!empty($q['symptoms'])): ?>
+                                            <div class="text-[11px] text-slate-500 mt-0.5">Triệu chứng: <?= htmlspecialchars($q['symptoms']) ?></div>
                                         <?php endif; ?>
-                                    </div>
-                                </td>
-                            </tr>
-                        <?php endforeach; endif; ?>
+                                        <?php if ($wfKey === 'da_huy_luot' && !empty($q['cancel_reason'])): ?>
+                                            <div class="text-[11px] text-rose-600 mt-0.5">Lý do: <?= htmlspecialchars($q['cancel_reason']) ?></div>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="px-4 py-3.5 text-xs">
+                                        <div class="font-semibold text-slate-800"><?= htmlspecialchars(implode(', ', $q['doctors_list'] ?? [$q['doctor']])) ?></div>
+                                        <div class="text-secondary font-medium"><?= htmlspecialchars($q['room']) ?></div>
+                                        <?php if (!empty($q['visit_weight']) || !empty($q['visit_height']) || !empty($q['visit_temp'])): ?>
+                                            <div class="text-[11px] text-slate-500 mt-0.5">
+                                                <?= !empty($q['visit_weight']) ? htmlspecialchars($q['visit_weight']) . 'kg' : '' ?>
+                                                <?= !empty($q['visit_height']) ? ' · ' . htmlspecialchars($q['visit_height']) . 'cm' : '' ?>
+                                                <?= !empty($q['visit_temp']) ? ' · ' . htmlspecialchars($q['visit_temp']) . '°C' : '' ?>
+                                            </div>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="px-4 py-3.5 text-xs whitespace-nowrap">
+                                        <div class="font-bold text-slate-800"><?= htmlspecialchars($q['estimated_time'] ?? $q['time']) ?></div>
+                                        <div class="text-slate-400"><?= htmlspecialchars($q['wait_time'] ?? '') ?></div>
+                                    </td>
+                                    <td class="px-4 py-3.5">
+                                        <span class="px-2.5 py-1 rounded-full text-xs font-bold border whitespace-nowrap <?= $stBadge ?>"><?= htmlspecialchars($wfLabel) ?></span>
+                                    </td>
+                                    <td class="px-4 py-3.5 text-right">
+                                        <div class="flex flex-wrap justify-end gap-1.5">
+                                            <?php if ($st === 'waiting'): ?>
+                                                <button type="button" onclick='kcOpenRecSwap(<?= json_encode($q, JSON_UNESCAPED_UNICODE) ?>)' class="px-2.5 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold hover:bg-secondary-light cursor-pointer">Đổi BS</button>
+                                                <button type="button" onclick='kcOpenCancelTurnModal(<?= json_encode($q, JSON_UNESCAPED_UNICODE) ?>)' class="px-2.5 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold cursor-pointer">Hủy lượt</button>
+                                            <?php elseif ($st === 'in-progress'): ?>
+                                                <span class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-400 text-[11px] font-semibold border border-slate-200" title="Bác sĩ đang khám trực tiếp — khóa Đổi BS &amp; Hủy lượt">🔒 Đang khám</span>
+                                            <?php endif; ?>
+
+                                            <?php if ($st !== 'cancelled' && ($wfKey === 'cho_thanh_toan' || $invSt === 'pending')): ?>
+                                                <button type="button" onclick='kcOpenPaymentPopup(<?= json_encode($q, JSON_UNESCAPED_UNICODE) ?>)' class="px-3.5 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-sm cursor-pointer">Thanh toán</button>
+                                            <?php elseif ($st !== 'cancelled' && ($wfKey === 'da_thanh_toan' || $invSt === 'paid')): ?>
+                                                <button type="button" onclick='kcOpenPaymentPopup(<?= json_encode($q, JSON_UNESCAPED_UNICODE) ?>)' class="px-3.5 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold transition cursor-pointer">Xem hóa đơn</button>
+                                            <?php endif; ?>
+                                        </div>
+                                    </td>
+                                </tr>
+                            <?php else:
+                                $ap = $uc['raw'];
+                                $apWfCls = $ap['workflow_badge_class'] ?? 'bg-sky-50 text-sky-700 border-sky-200';
+                                $apWfLbl = $ap['workflow_status_label'] ?? 'Chưa đến';
+                                $missLt08 = !empty($ap['is_placeholder_child']) || empty($ap['dob']);
+                                $missLt09 = empty($ap['vitals_completed']);
+                            ?>
+                                <tr class="rec-unified-row hover:bg-dominant-bg/40 transition"
+                                    data-sections="<?= htmlspecialchars($secsAttr) ?>"
+                                    data-wf="<?= htmlspecialchars($wfKey) ?>"
+                                    data-shift="<?= htmlspecialchars($shiftKey) ?>"
+                                    data-search="<?= htmlspecialchars($searchText) ?>">
+                                    <td class="rec-stt-cell px-4 py-3.5 font-display font-bold text-secondary"><?= $idx + 1 ?></td>
+                                    <td class="px-4 py-3.5">
+                                        <div class="font-bold <?= !empty($ap['is_placeholder_child']) ? 'text-amber-700 italic' : 'text-slate-900' ?>"><?= htmlspecialchars($ap['patient']) ?></div>
+                                        <div class="text-xs text-slate-500 mt-0.5">PH: <?= htmlspecialchars($ap['parent_name']) ?> · <?= htmlspecialchars($ap['phone']) ?> · <?= htmlspecialchars($ap['channel_label'] ?? $ap['type']) ?></div>
+                                        <?php if (!empty($ap['reason'])): ?>
+                                            <div class="text-[11px] text-slate-500 mt-0.5">Ghi chú: <?= htmlspecialchars($ap['reason']) ?></div>
+                                        <?php endif; ?>
+                                        <?php if (in_array($wfKey, ['da_huy', 'da_huy_luot', 'khach_vang_mat'], true) && !empty($ap['cancel_reason'])): ?>
+                                            <div class="text-[11px] text-rose-600 mt-0.5">Lý do: <?= htmlspecialchars($ap['cancel_reason']) ?></div>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="px-4 py-3.5 text-xs">
+                                        <div class="font-semibold text-slate-800"><?= htmlspecialchars($ap['doctor']) ?></div>
+                                        <div class="text-slate-500"><?= htmlspecialchars($ap['appointment_type']) ?></div>
+                                    </td>
+                                    <td class="px-4 py-3.5 text-xs whitespace-nowrap">
+                                        <div class="font-bold text-secondary"><?= htmlspecialchars($ap['time_range']) ?></div>
+                                        <div class="text-slate-400"><?= htmlspecialchars($ap['shift_label'] ?? '') ?></div>
+                                    </td>
+                                    <td class="px-4 py-3.5">
+                                        <span class="inline-block px-2.5 py-1 rounded-full text-xs font-bold border whitespace-nowrap <?= htmlspecialchars($apWfCls) ?>"><?= htmlspecialchars($apWfLbl) ?></span>
+                                        <?php if ($wfKey === 'da_den_thieu_thong_tin'): ?>
+                                            <div class="text-[10px] text-orange-700 mt-0.5 font-semibold">
+                                                <?= $missLt08 ? 'Thiếu hồ sơ bé · ' : '' ?><?= $missLt09 ? 'Thiếu sinh hiệu lần khám' : '' ?>
+                                            </div>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="px-4 py-3.5 text-right">
+                                        <div class="flex flex-wrap justify-end gap-1.5">
+                                            <?php if ($wfKey === 'chua_den' || $wfKey === 'da_dat_lich'): ?>
+                                                <button type="button" onclick='kcMarkArrivedAndContinue(<?= json_encode($ap, JSON_UNESCAPED_UNICODE) ?>)' class="px-3 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-sm cursor-pointer">Khách đã đến</button>
+                                                <button type="button" onclick="kcMarkNoShow(<?= (int)$ap['db_id'] ?>)" class="px-3 py-1.5 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-100 text-xs font-semibold cursor-pointer">Vắng mặt</button>
+                                            <?php elseif ($wfKey === 'da_den_thieu_thong_tin'): ?>
+                                                <button type="button" onclick='kcContinueIncompleteAppt(<?= json_encode($ap, JSON_UNESCAPED_UNICODE) ?>)' class="px-3 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold shadow-sm cursor-pointer">
+                                                    <?= $missLt08 ? 'Bổ sung hồ sơ bé' : 'Đo chỉ số khám' ?>
+                                                </button>
+                                            <?php elseif ($wfKey === 'khach_vang_mat'): ?>
+                                                <button type="button" onclick="kcReopenNoShow(<?= (int)$ap['db_id'] ?>)" class="px-3 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold cursor-pointer">Tiếp nhận lại</button>
+                                            <?php else: ?>
+                                                <span class="text-xs text-slate-400 italic"><?= htmlspecialchars($apWfLbl) ?></span>
+                                            <?php endif; ?>
+                                        </div>
+                                    </td>
+                                </tr>
+                            <?php endif; endforeach; ?>
+
+                        <tr id="rec-unified-empty" class="hidden">
+                            <td colspan="6" class="px-4 py-8 text-center text-slate-400 text-xs">Không có bản ghi nào phù hợp trong mục đang chọn.</td>
+                        </tr>
                     </tbody>
                 </table>
             </div>
-        </div>
-    </div>
-
-    <!-- PANEL 2: CHỜ XÁC NHẬN (XÁC NHẬN TRƯỚC KHI VÀO HÀNG ĐỢI) -->
-    <div id="rec-panel-unconfirmed" class="rec-panel hidden bg-white rounded-3xl border border-dominant-border shadow-sm overflow-hidden">
-        <div class="px-6 py-4 border-b border-dominant-border font-display font-bold text-base text-secondary">
-            Danh Sách Chờ Xác Nhận Trước Khi Vào Hàng Đợi (<?= count($unconfirmedList) ?>)
-        </div>
-        <div class="overflow-x-auto">
-            <table class="w-full text-sm">
-                <thead class="bg-dominant-bg text-slate-600 text-xs uppercase border-b border-dominant-border">
-                    <tr>
-                        <th class="px-4 py-3 text-left">STT</th>
-                        <th class="px-4 py-3 text-left">Bệnh nhi &amp; SĐT</th>
-                        <th class="px-4 py-3 text-left">Bác sĩ / Buồng</th>
-                        <th class="px-4 py-3 text-left">Giờ tiếp nhận</th>
-                        <th class="px-4 py-3 text-right">Thao tác</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-dominant-border">
-                    <?php if (empty($unconfirmedList)): ?>
-                        <tr><td colspan="5" class="px-4 py-8 text-center text-slate-400 text-xs">Không có lượt nào đang chờ xác nhận.</td></tr>
-                    <?php else: foreach ($unconfirmedList as $uq): ?>
-                        <tr>
-                            <td class="px-4 py-3"><span class="px-3 py-1 rounded-xl bg-amber-500 text-white font-bold text-xs"><?= htmlspecialchars($uq['display_stt'] ?? $uq['number']) ?></span></td>
-                            <td class="px-4 py-3">
-                                <div class="font-bold text-slate-900"><?= htmlspecialchars($uq['patient_name']) ?></div>
-                                <div class="text-xs text-slate-500"><?= htmlspecialchars($uq['phone']) ?></div>
-                            </td>
-                            <td class="px-4 py-3 text-xs"><strong><?= htmlspecialchars($uq['doctor']) ?></strong> · <?= htmlspecialchars($uq['room']) ?></td>
-                            <td class="px-4 py-3 text-xs"><?= htmlspecialchars($uq['time'] ?? '') ?></td>
-                            <td class="px-4 py-3 text-right">
-                                <div class="inline-flex gap-2">
-                                    <button type="button" onclick="kcRecQueueAction('queue_confirm', {number:'<?= htmlspecialchars($uq['number']) ?>'})" class="px-3.5 py-1.5 rounded-xl bg-secondary hover:bg-secondary-dark text-white text-xs font-bold cursor-pointer">Xác nhận</button>
-                                    <button type="button" onclick="kcRecQueueAction('queue_cancel', {number:'<?= htmlspecialchars($uq['number']) ?>'})" class="px-3.5 py-1.5 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold cursor-pointer">Hủy</button>
-                                </div>
-                            </td>
-                        </tr>
-                    <?php endforeach; endif; ?>
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-<!-- Modal Tiếp Nhận (chỉ hiện khi bấm nút Tiếp nhận — khóa thông tin hồ sơ bé/phụ huynh/SĐT) -->
-<div id="modal-rec-checkin" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-2xl w-full p-6 space-y-4 shadow-2xl border border-dominant-border max-h-[90vh] overflow-y-auto">
-        <div class="flex items-center justify-between">
-            <h2 class="font-display font-bold text-lg text-secondary flex items-center gap-2">
-                <i data-lucide="ticket" class="w-5 h-5 text-accent"></i> Tiếp Nhận Bệnh Nhi
-            </h2>
-            <button type="button" data-modal-close="modal-rec-checkin" class="p-1 rounded-xl hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
-        </div>
-        <form id="rec-checkin-form" class="space-y-4">
-            <input type="hidden" name="patient_id" id="ci-patient-id">
-            <input type="hidden" name="appointment_id" id="ci-appt-id">
-            <div class="grid sm:grid-cols-2 gap-3 text-xs">
-                <div>
-                    <label class="font-bold block mb-1">Họ tên Bé (Không chỉnh sửa)</label>
-                    <input type="text" name="patient_name" id="ci-patient-name" readonly required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-slate-100 text-slate-600 cursor-not-allowed">
-                </div>
-                <div>
-                    <label class="font-bold block mb-1">Số điện thoại (Không chỉnh sửa)</label>
-                    <input type="tel" name="phone" id="ci-phone" readonly required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-slate-100 text-slate-600 cursor-not-allowed">
-                </div>
-                <div>
-                    <label class="font-bold block mb-1">Phụ huynh (Không chỉnh sửa)</label>
-                    <input type="text" name="parent_name" id="ci-parent" readonly class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-slate-100 text-slate-600 cursor-not-allowed">
-                </div>
-                <div>
-                    <label class="font-bold block mb-1">Thân nhiệt (°C) *</label>
-                    <input type="number" step="0.1" name="temp" id="ci-temp" placeholder="37.5°C" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
-                </div>
-                <div class="sm:col-span-2">
-                    <label class="font-bold block mb-1 flex items-center justify-between">
-                        <span>Bác sĩ phụ trách <span class="text-slate-400 font-normal">— chọn 1 hoặc nhiều bác sĩ khám</span></span>
-                        <span id="ci-doctor-count" class="px-2 py-0.5 rounded-full bg-secondary-light text-secondary font-bold">Tự động</span>
-                    </label>
-                    <div class="grid sm:grid-cols-2 gap-2">
-                        <?php foreach ($doctors as $d): $off = $d['status'] === 'off'; ?>
-                            <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-dominant-border <?= $off ? 'opacity-50 cursor-not-allowed bg-slate-50' : 'bg-white hover:border-accent cursor-pointer' ?> transition">
-                                <input type="checkbox" name="doctors[]" value="<?= htmlspecialchars($d['name']) ?>" <?= $off ? 'disabled' : '' ?>
-                                       onchange="kcUpdateDoctorPick()" class="ci-doctor-pick w-4 h-4 accent-emerald-600 <?= $off ? '' : 'cursor-pointer' ?>">
-                                <span class="flex-1 min-w-0">
-                                    <span class="block font-bold text-slate-800 truncate"><?= htmlspecialchars($d['name']) ?></span>
-                                    <span class="block text-slate-500"><?= htmlspecialchars($d['current_room']) ?> · <?= formatMoney($d['price'] ?? 0) ?><?= $off ? ' · Tạm nghỉ' : '' ?></span>
-                                </span>
-                            </label>
-                        <?php endforeach; ?>
-                    </div>
-                    <p class="text-slate-400 mt-1.5">Không chọn bác sĩ nào = hệ thống tự phân theo lịch hẹn / bác sĩ đang sẵn sàng.</p>
-                </div>
-                <div class="sm:col-span-2">
-                    <label class="font-bold block mb-1">Triệu chứng lâm sàng ban đầu</label>
-                    <input type="text" name="symptoms" id="ci-symptoms" placeholder="VD: Bé sốt 38.6°C, ho khan về đêm..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
-                </div>
+            <div id="rec-pagination-bar" class="px-5 py-3.5 bg-dominant-bg/60 border-t border-dominant-border flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+                <div id="rec-pagination-info" class="font-semibold">Hiển thị 0–0 / 0 bản ghi</div>
+                <div id="rec-pagination-controls" class="flex flex-wrap items-center gap-1.5"></div>
             </div>
-            <button type="submit" class="w-full py-3 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm transition cursor-pointer">Xác Nhận Tiếp Nhận Ngay</button>
-        </form>
-    </div>
+        </div>
 </div>
 
-<!-- Modal Tạo Hồ Sơ Bệnh Nhi Mới -->
-<div id="modal-rec-register" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-dominant-border max-h-[90vh] overflow-y-auto">
-        <div class="flex items-center justify-between">
-            <h2 class="font-display font-bold text-lg text-secondary flex items-center gap-2"><i data-lucide="user-plus" class="w-5 h-5 text-accent"></i> Tạo Hồ Sơ Bệnh Nhi Mới</h2>
-            <button type="button" data-modal-close="modal-rec-register" class="p-1 rounded-xl hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
-        </div>
-        <form id="rec-register-form" class="space-y-3.5 text-xs">
-            <div class="grid sm:grid-cols-2 gap-3.5">
-                <div><label class="font-bold block mb-1">Họ tên Bé *</label><input type="text" name="patient_name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Ngày sinh *</label><input type="date" name="dob" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Giới tính</label><select name="gender" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="male">Nam</option><option value="female">Nữ</option></select></div>
-                <div><label class="font-bold block mb-1">Phụ huynh *</label><input type="text" name="parent_name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div class="sm:col-span-2"><label class="font-bold block mb-1">SĐT liên hệ *</label><input type="tel" name="phone" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-            </div>
-            <div><label class="font-bold block mb-1">Tiền sử dị ứng</label><input type="text" name="allergies" placeholder="Không ghi nhận / Penicillin..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-            <div><label class="font-bold block mb-1">Triệu chứng ban đầu</label><input type="text" name="reason" placeholder="Ho, sốt, sổ mũi..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-            <button type="submit" class="w-full py-3 rounded-2xl bg-secondary hover:bg-secondary-dark text-white font-bold text-sm transition cursor-pointer">Lưu Hồ Sơ Bệnh Nhi</button>
-        </form>
-    </div>
-</div>
-
-<!-- Modal Đổi Bác sĩ -->
+<!-- Modal Đổi Bác sĩ / Phòng khám -->
 <div id="modal-rec-swap" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-dominant-border">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-dominant-border max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between">
-            <h3 class="font-display font-bold text-lg text-secondary">Điều Chuyển Bác Sĩ — <span id="rec-swap-num"></span></h3>
-            <button type="button" data-modal-close="modal-rec-swap" class="p-1 rounded-xl hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+            <h3 class="font-display font-bold text-lg text-secondary">Điều Chuyển Bác Sĩ / Buồng Khám <span id="rec-swap-num" class="hidden"></span></h3>
+            <button type="button" data-modal-close="modal-rec-swap" class="p-1 rounded-xl hover:bg-slate-100 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
         <form id="rec-swap-form" class="space-y-3 text-xs">
             <input type="hidden" name="number" id="rec-swap-number-input">
+            <input type="hidden" name="old_doctor" id="rec-swap-old-doc-input">
+            <div class="p-3 rounded-2xl bg-dominant-bg border border-dominant-border text-slate-700">
+                <div><strong>Bệnh nhi:</strong> <span id="rec-swap-patient-ro"></span></div>
+                <div><strong>Bác sĩ hiện tại [Khóa]:</strong> <span id="rec-swap-doc-ro"></span></div>
+            </div>
             <div>
-                <label class="font-bold block mb-1.5">Chọn 1 hoặc nhiều Bác sĩ mới</label>
-                <div class="space-y-1.5 max-h-56 overflow-y-auto pr-1">
-                    <?php foreach ($doctors as $d): $off = ($d['status'] ?? '') === 'off'; ?>
+                <label class="font-bold block mb-1">Phạm vi chuyển *</label>
+                <select name="scope" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white font-semibold">
+                    <option value="single">Chỉ lượt khám này</option>
+                    <option value="all_for_doctor">Tất cả lượt đang chờ của Bác sĩ hiện tại</option>
+                </select>
+            </div>
+            <div>
+                <label class="font-bold block mb-1.5">Chọn 1 hoặc nhiều Bác sĩ mới đang trực *</label>
+                <div class="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                    <?php foreach ($doctors as $d):
+                        $off = ($d['status'] ?? '') === 'off';
+                        $wCnt = (int)($doctorWaitCounts[$d['name']] ?? 0);
+                    ?>
                         <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-dominant-border <?= $off ? 'opacity-50 cursor-not-allowed bg-slate-50' : 'bg-white hover:border-secondary cursor-pointer' ?>">
                             <input type="checkbox" name="doctors[]" value="<?= htmlspecialchars($d['name']) ?>" <?= $off ? 'disabled' : '' ?> class="rec-swap-doc-cb w-4 h-4 accent-emerald-600">
                             <span class="min-w-0 flex-1">
                                 <span class="block font-bold text-slate-900 truncate"><?= htmlspecialchars($d['name']) ?></span>
-                                <span class="block text-[11px] text-slate-500"><?= htmlspecialchars($d['current_room']) ?> · <?= formatMoney($d['price'] ?? 0) ?></span>
+                                <span class="block text-[11px] text-slate-500"><?= htmlspecialchars($d['current_room']) ?> · <?= htmlspecialchars($d['specialty']) ?> · <strong class="<?= $wCnt > 0 ? 'text-amber-700' : 'text-emerald-700' ?>">Chờ: <?= $wCnt ?> ca</strong><?= $off ? ' · Nghỉ ca' : '' ?></span>
                             </span>
                         </label>
                     <?php endforeach; ?>
                 </div>
+            </div>
+            <div>
+                <label class="font-bold block mb-1">Lý do chuyển bác sĩ *</label>
+                <input type="text" name="reason" required value="Điều phối giảm tải / theo yêu cầu phụ huynh" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm bg-white">
             </div>
             <button type="submit" class="w-full py-3 rounded-2xl bg-secondary text-white font-bold text-sm cursor-pointer">Xác nhận Điều chuyển</button>
         </form>
     </div>
 </div>
 
+<!-- Modal Hủy Lượt Khám -->
+<div id="modal-cancel-turn" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-rose-200">
+        <div class="flex items-center justify-between">
+            <h3 class="font-display font-bold text-lg text-rose-700">Xác Nhận Hủy Lượt Khám</h3>
+            <button type="button" data-modal-close="modal-cancel-turn" class="p-1 rounded-xl hover:bg-slate-100 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <form id="cancel-turn-form" class="space-y-3 text-xs">
+            <input type="hidden" name="number" id="ct-number">
+            <div id="ct-summary" class="p-3 rounded-2xl bg-dominant-bg border border-dominant-border space-y-1 text-slate-700"></div>
+            <div class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-[11px] font-semibold leading-relaxed">
+                ⚠️ Cảnh báo: Hủy lượt sẽ chuyển ca sang trạng thái <strong>[Đã hủy lượt]</strong>, <strong>khóa và ẩn hoàn toàn khỏi danh sách ca khám của Bác sĩ</strong>, đồng thời cập nhật trạng thái lên Cổng Phụ huynh.
+            </div>
+            <div>
+                <label class="font-bold block mb-1">Lý do hủy lượt *</label>
+                <div class="flex flex-wrap gap-1.5 mb-2">
+                    <?php foreach (['Khách vắng mặt không phản hồi', 'Khách tự bỏ về', 'Hẹn khám hôm khác', 'Đặt nhầm thông tin'] as $rs): ?>
+                        <button type="button" onclick="document.getElementById('ct-reason').value = this.textContent" class="px-2.5 py-1 rounded-lg bg-dominant-bg hover:bg-rose-50 border border-dominant-border text-[11px] font-semibold cursor-pointer"><?= htmlspecialchars($rs) ?></button>
+                    <?php endforeach; ?>
+                </div>
+                <input type="text" name="reason" id="ct-reason" required placeholder="Chọn hoặc nhập lý do..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm">
+            </div>
+            <div>
+                <label class="font-bold block mb-1">Ghi chú thêm</label>
+                <input type="text" id="ct-notes" placeholder="Ghi chú thêm (nếu có)..." class="w-full px-3.5 py-2 rounded-xl border border-dominant-border text-sm">
+            </div>
+            <div class="flex gap-2">
+                <button type="button" data-modal-close="modal-cancel-turn" class="flex-1 py-3 rounded-2xl border border-dominant-border text-slate-600 font-bold cursor-pointer">Quay lại</button>
+                <button type="submit" class="flex-1 py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm cursor-pointer">Xác nhận Hủy lượt</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<?php
+$afterIntakeRedirect = '';
+require __DIR__ . '/_intake_modals.php';
+?>
+
 <script>
-function kcSwitchRecTab(tab) {
-    document.querySelectorAll('.rec-panel').forEach(p => p.classList.add('hidden'));
-    document.querySelectorAll('.rec-tab-btn').forEach(b => {
-        b.className = 'rec-tab-btn px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-secondary-light hover:text-secondary flex items-center gap-2 transition cursor-pointer';
+let _staffRecSyncTick = <?= (int)($syncTick ?? 1) ?>;
+
+const _recModes = ['all', 'waiting', 'not_arrived', 'paid', 'cancelled'];
+let _recSection = 'all';
+let _recPage = 1;
+const _recPageSize = 10;
+
+function kcSetUnifiedSection(sec) {
+    _recSection = _recModes.includes(sec) ? sec : 'all';
+    _recModes.forEach(m => {
+        const b = document.getElementById('rec-mode-btn-' + m);
+        if (!b) return;
+        b.className = (m === _recSection)
+            ? 'px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-bold bg-secondary text-white shadow-sm transition cursor-pointer'
+            : 'px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:text-secondary transition cursor-pointer';
     });
-    document.getElementById('rec-panel-' + tab)?.classList.remove('hidden');
-    const activeBtn = document.getElementById('rec-tab-btn-' + tab);
-    if (activeBtn) activeBtn.className = 'rec-tab-btn px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold bg-secondary text-white shadow-sm flex items-center gap-2 transition cursor-pointer';
+
+    const shiftSel = document.getElementById('rec-shift-filter');
+    if (shiftSel) shiftSel.classList.toggle('hidden', _recSection !== 'not_arrived');
+
+    kcApplyUnifiedFilters(true);
+}
+
+function kcGoRecPage(page) {
+    _recPage = Math.max(1, page || 1);
+    kcApplyUnifiedFilters(false);
+}
+
+function kcApplyUnifiedFilters(resetPage = true) {
+    if (resetPage) _recPage = 1;
+    const q = (document.getElementById('rec-q-search')?.value || '').trim().toLowerCase();
+    const shift = _recSection === 'not_arrived' ? (document.getElementById('rec-shift-filter')?.value || '') : '';
+
+    const rows = Array.from(document.querySelectorAll('.rec-unified-row'));
+    const matched = [];
+
+    rows.forEach(row => {
+        row.classList.add('hidden');
+        const secs = (row.dataset.sections || '').split(',');
+        if (!secs.includes(_recSection)) return;
+        const matchQ = !q || (row.dataset.search || '').includes(q);
+        if (!matchQ) return;
+
+        if (_recSection === 'not_arrived' && shift) {
+            if ((row.dataset.shift || '') !== shift) return;
+        }
+        matched.push(row);
+    });
+
+    const total = matched.length;
+    const totalPages = Math.max(1, Math.ceil(total / _recPageSize));
+    if (_recPage > totalPages) _recPage = totalPages;
+    const startIdx = (_recPage - 1) * _recPageSize;
+    const endIdx = Math.min(total, startIdx + _recPageSize);
+
+    for (let i = startIdx; i < endIdx; i++) {
+        const row = matched[i];
+        row.classList.remove('hidden');
+        const sttCell = row.querySelector('.rec-stt-cell');
+        if (sttCell) sttCell.textContent = i + 1;
+    }
+
+    document.getElementById('rec-unified-empty')?.classList.toggle('hidden', total > 0);
+    const infoEl = document.getElementById('rec-pagination-info');
+    if (infoEl) {
+        infoEl.textContent = total > 0
+            ? `Hiển thị ${startIdx + 1}–${endIdx} / ${total} bản ghi (Trang ${_recPage}/${totalPages})`
+            : 'Hiển thị 0–0 / 0 bản ghi';
+    }
+
+    const ctrlEl = document.getElementById('rec-pagination-controls');
+    if (ctrlEl) {
+        if (total <= _recPageSize) {
+            ctrlEl.innerHTML = '';
+        } else {
+            let btns = `<button type="button" onclick="kcGoRecPage(${_recPage - 1})" ${_recPage <= 1 ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg border border-dominant-border bg-white font-bold ${_recPage <= 1 ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-50 cursor-pointer'}">Trước</button>`;
+            for (let p = 1; p <= totalPages; p++) {
+                btns += `<button type="button" onclick="kcGoRecPage(${p})" class="px-2.5 py-1.5 rounded-lg border font-bold cursor-pointer ${p === _recPage ? 'bg-secondary text-white border-secondary' : 'bg-white border-dominant-border text-slate-600 hover:bg-slate-50'}">${p}</button>`;
+            }
+            btns += `<button type="button" onclick="kcGoRecPage(${_recPage + 1})" ${_recPage >= totalPages ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg border border-dominant-border bg-white font-bold ${_recPage >= totalPages ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-50 cursor-pointer'}">Sau</button>`;
+            ctrlEl.innerHTML = btns;
+        }
+    }
 }
 
 function kcFilterRecQueue() {
-    const needle = (document.getElementById('rec-q-search')?.value || '').trim().toLowerCase();
-    const st = document.getElementById('rec-q-status')?.value || '';
-    document.querySelectorAll('.rec-queue-row').forEach(r => {
-        const okText = needle === '' || r.dataset.search.includes(needle);
-        const okSt = st === '' || r.dataset.status === st;
-        r.classList.toggle('hidden', !(okText && okSt));
-    });
+    kcApplyUnifiedFilters(true);
 }
 
-async function kcRecQueueAction(act, payload) {
-    try {
-        const res = await kcPost('index.php?page=staff&action=' + act, payload);
-        showToast('Thành công', res.message || 'Đã cập nhật hàng đợi.', 'success');
-        setTimeout(() => location.reload(), 600);
-    } catch (err) { showToast('Thông báo', err.message, 'warning'); }
+function kcOpenCancelTurnModal(q) {
+    document.getElementById('ct-number').value = q.number;
+    document.getElementById('ct-reason').value = '';
+    document.getElementById('ct-notes').value = '';
+    document.getElementById('ct-summary').innerHTML = `
+        <div><strong>Bệnh nhi [Khóa]:</strong> ${escapeHtml(q.patient_name || '')} · SĐT: ${escapeHtml(q.phone || '')}</div>
+        <div><strong>Bác sĩ:</strong> ${escapeHtml((q.doctors_list || [q.doctor]).join(', '))}</div>
+        <div><strong>Thời gian chờ:</strong> ${escapeHtml(q.wait_time || '—')}</div>`;
+    openModal('modal-cancel-turn');
 }
+
+document.getElementById('cancel-turn-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const num = document.getElementById('ct-number').value;
+    const base = document.getElementById('ct-reason').value.trim();
+    const note = document.getElementById('ct-notes').value.trim();
+    if (!base) return;
+    await kcRecQueueAction('queue_cancel', { number: num, reason: note ? `${base} — ${note}` : base });
+});
 
 function kcOpenRecSwap(q) {
-    document.getElementById('rec-swap-num').textContent = q.display_stt || q.number;
+    document.getElementById('rec-swap-num').textContent = q.patient_name || '';
+    document.getElementById('rec-swap-patient-ro').textContent = `${q.patient_name || ''} (${q.phone || ''})`;
+    document.getElementById('rec-swap-doc-ro').textContent = (q.doctors_list || [q.doctor]).join(', ');
+    document.getElementById('rec-swap-old-doc-input').value = q.doctor || '';
     document.getElementById('rec-swap-number-input').value = q.number;
-    const curDocs = String(q.doctor || '').split(',').map(s => s.trim().toLowerCase());
+    const activeDocs = Array.isArray(q.doctors_list) && q.doctors_list.length ? q.doctors_list : [q.doctor];
     document.querySelectorAll('.rec-swap-doc-cb').forEach(cb => {
-        cb.checked = curDocs.some(cd => cd !== '' && (cb.value.toLowerCase().includes(cd) || cd.includes(cb.value.toLowerCase())));
+        cb.checked = !cb.disabled && activeDocs.includes(cb.value);
     });
     openModal('modal-rec-swap');
 }
+
 document.getElementById('rec-swap-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const picked = e.target.querySelectorAll('.rec-swap-doc-cb:checked');
-    if (!picked.length) {
+    const picked = document.querySelectorAll('.rec-swap-doc-cb:checked').length;
+    if (!picked) {
         showToast('Chưa chọn bác sĩ', 'Vui lòng chọn ít nhất 1 bác sĩ.', 'warning');
         return;
     }
     await kcRecQueueAction('queue_reassign_doctor', new FormData(e.target));
 });
 
+/* ---------- THU NGÂN THANH TOÁN & IN PHIẾU ---------- */
 const KC_MED_CATALOG = <?= json_encode($medCatalog, JSON_UNESCAPED_UNICODE) ?>;
 let kcLastInvoiceData = null;
 let kcPayState = null;
@@ -397,7 +564,6 @@ async function kcOpenPaymentPopup(q) {
                 </div>
 
                 <div class="grid lg:grid-cols-2 gap-4 items-start">
-                    <!-- MỤC 1: Thanh toán phí khám -->
                     <section class="border border-dominant-border rounded-2xl overflow-hidden flex flex-col">
                         <header class="px-4 py-3 bg-secondary text-white flex items-center justify-between">
                             <span class="font-display font-bold text-sm">1 · Thanh toán phí khám</span>
@@ -424,7 +590,6 @@ async function kcOpenPaymentPopup(q) {
                         </table>
                     </section>
 
-                    <!-- MỤC 2: Thanh toán thuốc -->
                     <section class="border border-dominant-border rounded-2xl overflow-hidden flex flex-col">
                         <header class="px-4 py-3 bg-accent text-white flex items-center justify-between">
                             <span class="font-display font-bold text-sm">2 · Thanh toán thuốc</span>
@@ -476,15 +641,12 @@ function kcPayExamSubtotal() {
     const inv = kcPayState.inv;
     return (Number(inv.exam_fee) || 0) + (Number(inv.service_fee) || 0);
 }
-
 function kcPayMedSubtotal() {
     return kcPayState.meds.reduce((sum, m) => sum + (m.selected ? m.unit_price * m.qty : 0), 0);
 }
-
 function kcPayFindMed(medId, name) {
     return kcPayState.meds.findIndex(m => (medId > 0 && m.med_id === medId) || (medId <= 0 && m.name === name));
 }
-
 function kcPayToggleCatalog(catalogIdx) {
     const c = KC_MED_CATALOG[catalogIdx];
     if (!c) return;
@@ -496,7 +658,6 @@ function kcPayToggleCatalog(catalogIdx) {
         kcPayRender();
     }
 }
-
 function kcPayToggleSelected(idx) {
     const m = kcPayState.meds[idx];
     if (!m) return;
@@ -505,14 +666,12 @@ function kcPayToggleSelected(idx) {
     kcPayRenderSearch();
     kcPayRender();
 }
-
 function kcPaySetQty(idx, value) {
     const m = kcPayState.meds[idx];
     if (!m) return;
     m.qty = Math.max(1, parseInt(value, 10) || 1);
     kcPayRender();
 }
-
 function kcPayRenderSearch() {
     const box = document.getElementById('kc-pay-med-search-results');
     if (!box) return;
@@ -541,7 +700,6 @@ function kcPayRenderSearch() {
     }).join('');
     refreshLucideIcons();
 }
-
 function kcPayRender() {
     const editable = kcPayState.editable;
     const list = document.getElementById('kc-pay-med-list');
@@ -565,7 +723,6 @@ function kcPayRender() {
                 </div>`;
             }).join('');
     }
-
     const examSub = kcPayExamSubtotal();
     const medSub = kcPayMedSubtotal();
     const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = formatMoney(val); };
@@ -575,7 +732,6 @@ function kcPayRender() {
     set('kc-pay-sum-med', medSub);
     set('kc-pay-sum-total', examSub + medSub);
 }
-
 function kcPrintDoc(type) {
     if (!kcLastInvoiceData) return;
     const { inv, q } = kcLastInvoiceData;
@@ -598,7 +754,6 @@ function kcPrintDoc(type) {
     <script>window.print();<\/script></body></html>`);
     w.document.close();
 }
-
 async function kcPayFromRec(id, method) {
     if (kcPayState && kcPayState.editable) {
         const meds = kcPayState.meds.filter(m => m.selected).map(m => ({
@@ -616,235 +771,26 @@ async function kcPayFromRec(id, method) {
     await kcRecQueueAction('invoice_pay', { id, method });
 }
 
-let kcPatientSearchTimer = null;
-let kcPatientSearchSeq = 0;
-
-async function kcRunPatientSearch() {
-    const q = document.getElementById('rec-search-input').value.trim();
-    const box = document.getElementById('rec-search-results');
-    if (!q) {
-        box.innerHTML = '';
+document.addEventListener('DOMContentLoaded', () => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('tab') === 'create') {
+        const ph = params.get('phone') || '';
+        window.location.href = 'index.php?page=staff&action=new_visit' + (ph ? '&phone=' + encodeURIComponent(ph) : '');
         return;
     }
-    const seq = ++kcPatientSearchSeq;
-    const isPhone = /^[\d\s+]+$/.test(q);
-    const param = isPhone ? ('phone=' + encodeURIComponent(q)) : ('name=' + encodeURIComponent(q));
-    try {
-        const resp = await fetch('index.php?page=staff&action=search_patient&' + param);
-        const res = await resp.json();
-        if (seq !== kcPatientSearchSeq) return; // một tìm kiếm mới hơn đã bắt đầu, bỏ kết quả cũ
-        const pats = res.patients || [];
-        if (pats.length === 0) {
-            box.innerHTML = '<div class="p-4 rounded-2xl bg-amber-50 text-xs text-amber-800">Không tìm thấy hồ sơ bé. Bấm "Chưa có hồ sơ? Tạo hồ sơ bệnh nhi mới" bên dưới để tạo hồ sơ.</div>';
-            return;
-        }
-        box.innerHTML = pats.map(p => {
-            const pJson = JSON.stringify(p).replace(/'/g, '&#39;');
-            const apptBtn = p.pending_appointment
-                ? `<button type="button" onclick='event.stopPropagation(); kcOpenApptReadonlyModal(${pJson})' class="px-3 py-1.5 rounded-xl border border-secondary bg-white text-secondary hover:bg-secondary-light font-bold cursor-pointer">Xem lịch hẹn</button>`
-                : '';
-            return `
-            <div onclick='kcViewPatientProfile(${p.id}, ${pJson})' class="p-4 rounded-2xl bg-dominant-bg border border-dominant-border flex flex-wrap items-center justify-between gap-3 text-xs cursor-pointer hover:border-accent transition">
-                <div>
-                    <div class="font-bold text-sm text-slate-900">${escapeHtml(p.name)} <span class="text-secondary">(${escapeHtml(p.code)})</span></div>
-                    <div class="text-slate-500 mt-0.5">PH: ${escapeHtml(p.guardian)} · SĐT: ${escapeHtml(p.phone)}</div>
-                    ${p.pending_appointment ? `<div class="text-emerald-700 font-bold mt-1">Có lịch hẹn: ${escapeHtml(p.pending_appointment.id)} lúc ${escapeHtml(p.pending_appointment.time_range || p.pending_appointment.time)} (${escapeHtml(p.pending_appointment.date || '')})</div>` : ''}
-                </div>
-                <div class="flex flex-wrap gap-2">
-                    ${apptBtn}
-                    <button type="button" onclick='event.stopPropagation(); kcFillCheckin(${pJson})' class="px-3.5 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white font-bold cursor-pointer">Tiếp nhận</button>
-                </div>
-            </div>`;
-        }).join('');
-    } catch (err) { showToast('Lỗi', err.message, 'error'); }
-}
-
-document.getElementById('rec-search-input')?.addEventListener('input', () => {
-    clearTimeout(kcPatientSearchTimer);
-    kcPatientSearchTimer = setTimeout(kcRunPatientSearch, 300);
-});
-document.getElementById('rec-search-form')?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    clearTimeout(kcPatientSearchTimer);
-    kcRunPatientSearch();
+    kcSetUnifiedSection(params.get('tab') === 'noshow' ? 'cancelled' : 'all');
 });
 
-function kcToggleRegisterForm() {
-    document.getElementById('rec-register-card')?.classList.toggle('hidden');
-}
-
-function kcOpenApptReadonlyModal(p) {
-    const a = p.pending_appointment;
-    if (!a) return;
-    const pJson = JSON.stringify(p).replace(/'/g, '&#39;');
-    openModal('Thông Tin Lịch Hẹn — ' + (a.id || ''), `
-        <div class="space-y-4 text-xs">
-            <div class="grid sm:grid-cols-2 gap-3 bg-dominant-bg p-4 rounded-2xl border border-dominant-border">
-                <div><label class="font-bold text-slate-500 block mb-1">Mã lịch hẹn</label><input type="text" readonly value="${escapeHtml(a.id || '')}" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-slate-100 text-slate-700 cursor-not-allowed font-bold"></div>
-                <div><label class="font-bold text-slate-500 block mb-1">Loại lịch hẹn</label><input type="text" readonly value="${escapeHtml(a.appointment_type || a.type || '')}" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-slate-100 text-slate-700 cursor-not-allowed"></div>
-                <div><label class="font-bold text-slate-500 block mb-1">Họ tên Bé</label><input type="text" readonly value="${escapeHtml(p.name || a.patient || '')}" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-slate-100 text-slate-700 cursor-not-allowed font-bold"></div>
-                <div><label class="font-bold text-slate-500 block mb-1">Phụ huynh</label><input type="text" readonly value="${escapeHtml(p.guardian || a.parent_name || '')}" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-slate-100 text-slate-700 cursor-not-allowed"></div>
-                <div><label class="font-bold text-slate-500 block mb-1">Số điện thoại</label><input type="text" readonly value="${escapeHtml(p.phone || a.phone || '')}" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-slate-100 text-slate-700 cursor-not-allowed"></div>
-                <div><label class="font-bold text-slate-500 block mb-1">Bác sĩ &amp; Buồng</label><input type="text" readonly value="${escapeHtml((a.doctor || '') + (a.room ? ' (' + a.room + ')' : ''))}" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-slate-100 text-slate-700 cursor-not-allowed"></div>
-                <div><label class="font-bold text-slate-500 block mb-1">Ngày hẹn</label><input type="text" readonly value="${escapeHtml(a.date || '')}" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-slate-100 text-slate-700 cursor-not-allowed"></div>
-                <div><label class="font-bold text-slate-500 block mb-1">Khung giờ</label><input type="text" readonly value="${escapeHtml(a.time_range || a.time || '')}" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-slate-100 text-slate-700 cursor-not-allowed"></div>
-                <div class="sm:col-span-2"><label class="font-bold text-slate-500 block mb-1">Triệu chứng / Lý do khám</label><input type="text" readonly value="${escapeHtml(a.reason || '')}" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-slate-100 text-slate-700 cursor-not-allowed"></div>
-            </div>
-            <button type="button" onclick='closeModal(); kcFillCheckin(${pJson})' class="w-full py-3 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm cursor-pointer">Tiếp nhận</button>
-        </div>
-    `, 'max-w-xl');
-}
-
-async function kcViewPatientProfile(id, patObj = null) {
+// Polling đồng bộ 2 chiều real-time (không reload nếu đang mở modal hoặc nhập liệu)
+setInterval(async () => {
+    const anyModal = Array.from(document.querySelectorAll('.kc-modal')).some(m => !m.classList.contains('hidden'))
+        || (document.getElementById('kc-dynamic-modal') && !document.getElementById('kc-dynamic-modal').classList.contains('hidden'));
+    const activeEl = document.activeElement;
+    if (anyModal || (activeEl && ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName))) return;
     try {
-        const resp = await fetch('index.php?page=staff&action=patient_profile&id=' + encodeURIComponent(id));
-        const res = await resp.json();
-        if (!res.success) throw new Error(res.message || 'Không tải được hồ sơ.');
-        const p = res.patient;
-        const visits = res.visits || [];
-        const visitRows = visits.slice(0, 8).map(v => `
-            <div class="flex items-center gap-3 p-2.5 rounded-xl border border-dominant-border bg-white">
-                <span class="w-20 shrink-0 text-slate-500">${escapeHtml(v.date)}</span>
-                <span class="flex-1 min-w-0">
-                    <span class="block font-bold text-slate-800 truncate">${escapeHtml(v.doctor)}</span>
-                    <span class="block text-slate-500 truncate">${escapeHtml(v.diagnosis || v.symptoms || '')}</span>
-                </span>
-            </div>`).join('') || '<div class="p-3 rounded-xl bg-dominant-bg text-slate-400 text-center">Chưa có lượt khám nào.</div>';
-
-        openModal('Hồ Sơ Bệnh Nhi — ' + p.name, `
-            <div class="space-y-4 text-xs">
-                <div class="bg-dominant-bg rounded-2xl p-4 border border-dominant-border grid sm:grid-cols-2 gap-x-4 gap-y-2">
-                    <div><span class="text-slate-500">Mã hồ sơ:</span> <strong class="text-slate-800">${escapeHtml(p.code)}</strong></div>
-                    <div><span class="text-slate-500">Giới tính / Tuổi:</span> <strong class="text-slate-800">${escapeHtml(p.gender)} · ${escapeHtml(p.age)}</strong></div>
-                    <div><span class="text-slate-500">Ngày sinh:</span> <strong class="text-slate-800">${escapeHtml(p.dob)}</strong></div>
-                    <div><span class="text-slate-500">Cân nặng / Chiều cao:</span> <strong class="text-slate-800">${escapeHtml(p.weight)} kg · ${escapeHtml(p.height)} cm</strong></div>
-                    <div><span class="text-slate-500">Phụ huynh:</span> <strong class="text-slate-800">${escapeHtml(p.guardian)}</strong></div>
-                    <div><span class="text-slate-500">SĐT:</span> <strong class="text-slate-800">${escapeHtml(p.phone)}</strong></div>
-                    <div><span class="text-slate-500">Dị ứng:</span> <strong class="text-slate-800">${escapeHtml(p.allergy)}</strong></div>
-                    <div><span class="text-slate-500">Bệnh nền:</span> <strong class="text-slate-800">${escapeHtml(p.condition)}</strong></div>
-                </div>
-                <div>
-                    <div class="font-bold text-slate-700 mb-2">Lịch sử khám gần đây (${visits.length})</div>
-                    <div class="space-y-2 max-h-72 overflow-y-auto">${visitRows}</div>
-                </div>
-                <div class="flex flex-wrap gap-2">
-                    ${patObj && patObj.pending_appointment ? `<button type="button" onclick='closeModal(); kcOpenApptReadonlyModal(${JSON.stringify(patObj).replace(/'/g, '&#39;')})' class="flex-1 py-2.5 rounded-xl border border-secondary text-secondary hover:bg-secondary-light font-bold cursor-pointer">Xem lịch hẹn</button>` : ''}
-                    <button type="button" onclick='closeModal(); kcFillCheckin(${JSON.stringify(patObj || p).replace(/'/g, '&#39;')})' class="flex-1 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-white font-bold cursor-pointer">Tiếp nhận bé này</button>
-                </div>
-            </div>
-        `, 'max-w-lg');
-    } catch (err) { showToast('Lỗi', err.message, 'error'); }
-}
-
-async function kcOpenVisitProgress(number) {
-    try {
-        const resp = await fetch('index.php?page=staff&action=visit_progress&number=' + encodeURIComponent(number));
-        const res = await resp.json();
-        if (!res.success) throw new Error(res.message || 'Không đọc được trạng thái.');
-        const d = res.data;
-        const done = d.progress.filter(p => p.status === 'done').length;
-
-        const rows = d.progress.map((p, i) => {
-            const tone = p.status === 'done'
-                ? 'border-emerald-200 bg-emerald-50'
-                : (p.status === 'in-progress' ? 'border-amber-200 bg-amber-50' : 'border-dominant-border bg-white');
-            const dot = p.status === 'done'
-                ? '<span class="w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center font-bold shrink-0">✓</span>'
-                : `<span class="w-6 h-6 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center font-bold shrink-0">${i + 1}</span>`;
-            return `
-            <div class="flex items-center gap-3 p-3 rounded-2xl border ${tone}">
-                ${dot}
-                <span class="flex-1 min-w-0">
-                    <span class="block font-bold text-slate-800 truncate">${escapeHtml(p.doctor)}</span>
-                    <span class="block text-slate-500">${escapeHtml(p.room || '')}${p.diagnosis ? ' · ' + escapeHtml(p.diagnosis) : ''}</span>
-                </span>
-                <span class="text-right shrink-0">
-                    <span class="block font-bold ${p.status === 'done' ? 'text-emerald-700' : 'text-slate-600'}">${escapeHtml(p.status_text)}</span>
-                    <span class="block text-slate-400 tabular-nums">${formatMoney(p.exam_fee)}</span>
-                </span>
-            </div>`;
-        }).join('');
-
-        openModal('Trạng thái khám — STT ' + d.display_stt, `
-            <div class="space-y-4 text-xs">
-                <div class="flex flex-wrap items-center justify-between gap-3 bg-dominant-bg rounded-2xl p-4 border border-dominant-border">
-                    <div>
-                        <div class="font-display font-bold text-base text-slate-900">${escapeHtml(d.patient_name)}</div>
-                        <div class="text-slate-500">Số thứ tự <strong class="text-slate-700">${escapeHtml(d.display_stt)}</strong> · Đã khám ${done}/${d.progress.length} bác sĩ</div>
-                    </div>
-                    ${d.all_done
-                        ? '<span class="px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-800 font-bold border border-emerald-300">Đã khám xong tất cả</span>'
-                        : '<span class="px-3 py-1.5 rounded-full bg-amber-100 text-amber-800 font-bold border border-amber-300">Đang khám</span>'}
-                </div>
-                <div class="space-y-2">${rows}</div>
-                ${d.all_done
-                    ? '<div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800">Đã gộp chi phí khám và đơn thuốc của tất cả bác sĩ vào một hóa đơn, có thể thu tiền.</div>'
-                    : '<div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800">Hóa đơn chỉ được lập sau khi tất cả bác sĩ bấm kết thúc ca khám.</div>'}
-            </div>
-        `, 'max-w-xl');
-    } catch (err) { showToast('Lỗi', err.message, 'error'); }
-}
-
-function kcUpdateDoctorPick() {
-    const picked = document.querySelectorAll('.ci-doctor-pick:checked').length;
-    const badge = document.getElementById('ci-doctor-count');
-    if (!badge) return;
-    badge.textContent = picked === 0 ? 'Tự động' : (picked + ' bác sĩ');
-    badge.className = picked > 1
-        ? 'px-2 py-0.5 rounded-full bg-accent-light text-accent font-bold'
-        : 'px-2 py-0.5 rounded-full bg-secondary-light text-secondary font-bold';
-}
-
-function kcFillCheckin(p) {
-    document.getElementById('ci-patient-id').value = p.id || '';
-    document.getElementById('ci-patient-name').value = p.name || '';
-    document.getElementById('ci-phone').value = p.phone || '';
-    document.getElementById('ci-parent').value = p.guardian || '';
-    document.getElementById('ci-appt-id').value = p.pending_appointment ? p.pending_appointment.id : '';
-    const ciTemp = document.getElementById('ci-temp');
-    if (ciTemp) ciTemp.value = '';
-    const ciSym = document.getElementById('ci-symptoms');
-    if (ciSym) {
-        ciSym.value = (p.pending_appointment && p.pending_appointment.reason) ? p.pending_appointment.reason : '';
-    }
-    document.querySelectorAll('.ci-doctor-pick').forEach(cb => { cb.checked = false; });
-    if (p.pending_appointment && p.pending_appointment.doctor) {
-        const want = p.pending_appointment.doctor;
-        document.querySelectorAll('.ci-doctor-pick').forEach(cb => {
-            if (cb.value === want) cb.checked = true;
-        });
-    }
-    kcUpdateDoctorPick();
-    openModal('modal-rec-checkin');
-}
-
-document.getElementById('rec-checkin-form')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    try {
-        const res = await kcPost('index.php?page=staff&action=checkin_patient', new FormData(e.target));
-        showToast('Check-in thành công!', res.message, 'success');
-        setTimeout(() => location.reload(), 650);
-    } catch (err) { showToast('Lỗi check-in', err.message, 'error'); }
-});
-
-document.getElementById('rec-register-form')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    try {
-        const res = await kcPost('index.php?page=staff&action=register_patient', new FormData(e.target));
-        showToast('Tạo hồ sơ thành công!', res.message, 'success');
-        document.getElementById('modal-rec-register')?.classList.add('hidden');
-        document.getElementById('modal-rec-register')?.classList.remove('flex');
-        e.target.reset();
-        kcFillCheckin(res.data);
-    } catch (err) { showToast('Lỗi', err.message, 'error'); }
-});
-
-document.addEventListener('DOMContentLoaded', () => {
-    const params = new URLSearchParams(location.search);
-    const phone = params.get('phone');
-    if (phone) {
-        document.getElementById('rec-search-input').value = phone;
-        document.getElementById('rec-search-form')?.requestSubmit();
-    }
-});
+        const r = await fetch(`index.php?page=staff&action=sync_tick&since=${_staffRecSyncTick}`);
+        const j = await r.json();
+        if (j.changed) location.reload();
+    } catch (e) {}
+}, 6000);
 </script>

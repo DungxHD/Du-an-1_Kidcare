@@ -36,8 +36,9 @@
                 <ul class="space-y-2.5 text-sm">
                     <li class="flex items-center gap-2"><i data-lucide="phone" class="w-4 h-4 text-accent"></i> <span><?= htmlspecialchars($settings['phone'] ?? '1900 8668') ?></span></li>
                     <li class="flex items-center gap-2"><i data-lucide="mail" class="w-4 h-4 text-accent"></i> <span><?= htmlspecialchars($settings['email'] ?? 'cskh@KidCare.vn') ?></span></li>
-                    <li class="flex items-center gap-2"><i data-lucide="clock" class="w-4 h-4 text-accent"></i> <span>Sáng: <?= htmlspecialchars($settings['morning_hours'] ?? '07:30 - 11:30') ?></span></li>
-                    <li class="flex items-center gap-2"><i data-lucide="moon" class="w-4 h-4 text-accent"></i> <span>Chiều - Tối: <?= htmlspecialchars($settings['afternoon_hours'] ?? '13:30 - 17:30') ?></span></li>
+                    <li class="flex items-center gap-2"><i data-lucide="clock" class="w-4 h-4 text-accent"></i> <span>Sáng: <?= htmlspecialchars($settings['morning_hours'] ?? '08:00 - 11:00') ?></span></li>
+                    <li class="flex items-center gap-2"><i data-lucide="sun" class="w-4 h-4 text-accent"></i> <span>Chiều: <?= htmlspecialchars($settings['afternoon_hours'] ?? '14:00 - 17:00') ?></span></li>
+                    <li class="flex items-center gap-2"><i data-lucide="moon" class="w-4 h-4 text-accent"></i> <span>Tối: <?= htmlspecialchars($settings['evening_hours'] ?? '18:00 - 20:00') ?></span></li>
                 </ul>
             </div>
         </div>

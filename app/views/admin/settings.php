@@ -25,9 +25,24 @@
                 <div><label class="font-bold block mb-1">Email</label><input type="email" name="email" value="<?= htmlspecialchars($settings['email'] ?? '') ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             </div>
             <div><label class="font-bold block mb-1">Địa chỉ</label><input type="text" name="address" value="<?= htmlspecialchars($settings['address'] ?? '') ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-dominant-border">
+            <div class="grid sm:grid-cols-3 gap-3 pt-3 border-t border-dominant-border">
+                <div>
+                    <label class="font-bold block mb-1">Khung giờ Ca sáng</label>
+                    <input type="text" name="morning_hours" value="<?= htmlspecialchars($settings['morning_hours'] ?? '08:00 - 11:00') ?>" placeholder="08:00 - 11:00" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm font-semibold">
+                </div>
+                <div>
+                    <label class="font-bold block mb-1">Khung giờ Ca chiều</label>
+                    <input type="text" name="afternoon_hours" value="<?= htmlspecialchars($settings['afternoon_hours'] ?? '14:00 - 17:00') ?>" placeholder="14:00 - 17:00" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm font-semibold">
+                </div>
+                <div>
+                    <label class="font-bold block mb-1">Khung giờ Ca tối</label>
+                    <input type="text" name="evening_hours" value="<?= htmlspecialchars($settings['evening_hours'] ?? '18:00 - 20:00') ?>" placeholder="18:00 - 20:00" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm font-semibold">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-3 border-t border-dominant-border">
                 <div><label class="font-bold block mb-1">Phí khám mặc định</label><input type="number" name="exam_fee" value="<?= htmlspecialchars($settings['exam_fee'] ?? '200000') ?>" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Slot đặt lịch (phút)</label><input type="number" name="slot_minutes" value="<?= htmlspecialchars($settings['slot_minutes'] ?? '15') ?>" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Độ dài slot (phút)</label><input type="number" name="slot_minutes" value="<?= htmlspecialchars($settings['slot_minutes'] ?? '60') ?>" min="15" max="120" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Tự vắng mặt sau (phút)</label><input type="number" name="no_show_grace_minutes" value="<?= htmlspecialchars($settings['no_show_grace_minutes'] ?? '30') ?>" min="5" max="120" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm"></div>
                 <div><label class="font-bold block mb-1">Báo cận date (ngày)</label><input type="number" name="fefo_alert_days" value="<?= htmlspecialchars($settings['fefo_alert_days'] ?? '60') ?>" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm"></div>
                 <div><label class="font-bold block mb-1">Ngưỡng tồn kho thấp</label><input type="number" name="low_stock_threshold" value="<?= htmlspecialchars($settings['low_stock_threshold'] ?? '20') ?>" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm"></div>
             </div>
