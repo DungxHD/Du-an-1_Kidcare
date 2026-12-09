@@ -18,28 +18,35 @@ QUY ƯỚC CHUNG (DÙNG CHO CẢ 5 LUỒNG):
                          lực lịch hẹn, thu thập/đối chiếu hồ sơ, đo sinh hiệu và
                          đưa vào Hàng đợi. Từ lúc này khóa đổi giờ hẹn, NHƯNG
                          vẫn có thể hủy lịch khi bé đang [CHỜ KHÁM] (khi hủy thì
-                         bên Bác sĩ sẽ khóa, không click bắt đầu khám được nữa).
+                         bên Bác sĩ sẽ khóa, không click bắt đầu khám được nữa và cung không hiển thị lên danh sách khám các ca khám của các sĩ nữa).
      - [ĐÃ HỦY]        : Khách hủy hoặc nhân viên hủy (có ghi lý do).
-     - [HỦY VẮNG]      : Quá giờ hẹn 30 phút khách không đến, nhả khung giờ.
+     - [CHuyển vào mục danh sách hiển thị các khách hàng không có mặt trong khung giờ đã đặt]      : Quá giờ quá khung giờ hẹn khách không đến, chuyển vào mục khách vắng mặt.
 
   2. Năm trạng thái Hàng đợi & quy tắc sắp xếp:
      - Trạng thái: [CHỜ KHÁM] -> [ĐANG KHÁM] -> [CHỜ THANH TOÁN]
                    -> [ĐÃ THANH TOÁN] | [ĐÃ HỦY LƯỢT].
-     - Sắp xếp (không dùng cấp STT): Đưa thẳng vào Hàng đợi; ai đặt khung giờ
-       sớm hơn thì xếp ở trên, trong hàng đợi ai đặt / tiếp nhận trước ở trên.
+     - Sắp xếp & hiển thị STT: Không cấp số thứ tự hay phát phiếu thứ tự cho
+       khách; đưa thẳng vào Hàng đợi (ai đặt giờ sớm hơn ở trên, trong hàng đợi
+       ai đặt / tiếp nhận trước ở trên). Cột STT (1, 2, 3...) chỉ hiển thị trên
+       các bảng danh sách để nhìn rõ số hàng / số ca (không dùng mã lịch hẹn).
 
-  3. Quy tắc khung giờ khám & điều kiện đặt Online theo buổi:
-     - Giờ khám: Buổi sáng 07:00 - 12:00 | Nghỉ trưa 12:00 - 13:00 |
-                 Buổi chiều 13:00 - 21:00 (mỗi khung 1 tiếng). Khóa BS nghỉ và
-                 không đặt hoặc đổi sang giờ đã qua.
-     - Điều kiện đặt Online (áp dụng chung với Thành viên 1):
-       + Đặt trong ngày hôm nay: Chỉ được đặt khung giờ BUỔI CHIỀU khi hiện tại
-         đang ở khung giờ BUỔI SÁNG (chưa chuyển sang giờ chiều). Đang buổi sáng
-         thì KHÓA đặt Online buổi sáng hôm nay; đang buổi chiều thì KHÓA đặt
-         Online buổi chiều hôm nay (muốn khám ngay buổi đó thì đến trực tiếp
-         phòng khám đăng ký và chờ khám luôn theo Luồng 4).
-       + Đặt khung giờ BUỔI SÁNG của một ngày: Chỉ được đặt khi chưa bước vào
-         khung giờ buổi sáng ngày đó (tức đặt từ hôm trước trở về trước).
+  3. Quy tắc khung giờ khám (linh hoạt theo Admin) & điều kiện đặt lịch theo ca:
+     - Không khóa cứng khung giờ: Admin là vai trò duy nhất được chỉnh sửa / đổi
+       khung giờ bắt đầu và kết thúc các ca khám. Khách và nhân viên đặt theo
+       các khung giờ có sẵn hiện hành (VD: từng khung 1 tiếng như 08:00-09:00,
+       09:00-10:00...). Khóa BS nghỉ và không đặt/đổi ngoài khung giờ cấu hình.
+     - Khung giờ mặc định (khi Admin chưa chỉnh sửa) gồm 3 ca:
+       + Ca sáng  : 08:00 - 11:00
+       + Ca chiều : 14:00 - 17:00
+       + Ca tối   : 18:00 - 20:00
+     - Điều kiện đặt lịch theo ca (áp dụng cho CẢ Khách hàng VÀ Nhân viên):
+       + Chỉ được đặt lịch hẹn cho một ca khi CHƯA ĐẾN giờ bắt đầu của ca đó
+         (VD mặc định: Ca sáng đặt trước 08:00 hoặc hôm trước; Ca chiều đặt
+         trước 14:00; Ca tối đặt trước 18:00).
+       + Khi đang ở trong ca khám đang diễn ra: KHÓA không cho đặt lịch cho ca
+         đó nữa (cả khách tự đặt lẫn nhân viên đặt hộ). Nếu khách muốn khám luôn
+         trong ca hiện tại thì KHÔNG đặt lịch mà chuyển sang Luồng 4 (nhân viên
+         tiếp nhận trực tiếp trong ca và đưa thẳng vào Hàng đợi).
 
 
 ================================================================================
@@ -49,7 +56,7 @@ LUỒNG LỚN TỔNG QUÁT CỦA NHÂN VIÊN LỄ TÂN (GỒM 5 LUỒNG HOẠT �
   [CÔNG VIỆC NHÂN VIÊN LỄ TÂN]
    |
    |-- LUỒNG 1: Quản lý danh sách lịch hẹn khách tự đặt Online (đặt trong ngày
-   |            cho buổi chiều / đặt ngày khác -> theo dõi, sửa, đổi, hủy,
+   |            cho ca chưa bắt đầu / đặt ngày khác -> theo dõi, sửa, đổi, hủy,
    |            xử lý bác sĩ nghỉ đột xuất & hủy vắng)
    |-- LUỒNG 2: Tiếp nhận khách hàng đặt lịch hẹn khám vào một ngày nào đó
    |            (khách gọi điện hoặc đến quầy nhờ nhân viên đặt hộ)
@@ -84,10 +91,10 @@ LUỒNG 1: NHÂN VIÊN QUẢN LÝ DANH SÁCH LỊCH HẸN KHÁCH TỰ ĐẶT ONL
 
 [LUỒNG MẪU - LUỒNG 1]
 
-  [Khách tự đặt Online (Website / KidBot AI) theo đúng quy tắc buổi Sáng/Chiều]
+  [Khách tự đặt Online (Website / KidBot AI) theo khung giờ 3 ca của Admin]
    |
    |-- Phân loại 2 nhóm lịch đổ về Danh sách quản lý của Nhân viên:
-   |    |-- Nhóm A: Đặt khám TRONG NGÀY (đang buổi sáng đặt cho buổi chiều)
+   |    |-- Nhóm A: Đặt khám TRONG NGÀY (cho ca CHƯA ĐẾN giờ bắt đầu: Sáng/Chiều/Tối)
    |    +-- Nhóm B: Đặt khám NGÀY KHÁC ngày hôm nay (đặt trước từ ngày mai)
    |
    +-- Cả 2 nhóm lưu thẳng trạng thái [CHỜ KHÁCH ĐẾN]:
@@ -117,9 +124,10 @@ LUỒNG 1: NHÂN VIÊN QUẢN LÝ DANH SÁCH LỊCH HẸN KHÁCH TỰ ĐẶT ONL
    Sửa / Đổi lịch / Chuyển BS / Hủy lịch / Hủy vắng.
 
 2. Chức năng chính:
-   - Xem bảng danh sách lịch hẹn (Phân loại Trong ngày / Ngày khác, Ngày giờ,
-     Buổi Sáng/Chiều, Tên bé hoặc "Chưa có thông tin bé", Người giám hộ, SĐT,
-     Bác sĩ, Loại lịch, Kênh đặt, Trạng thái, Ghi chú) & xem chi tiết.
+   - Xem bảng danh sách lịch hẹn (STT đếm dòng 1, 2, 3..., Phân loại Trong ngày
+     / Ngày khác, Ngày giờ, Ca khám Sáng/Chiều/Tối, Tên bé hoặc "Chưa có thông
+     tin bé", Người giám hộ, SĐT, Bác sĩ, Loại lịch, Kênh đặt, Trạng thái, Ghi
+     chú) & xem chi tiết.
    - Lọc đa điều kiện & tìm kiếm trực tiếp (gõ đâu hiện đó theo tên bé, tên
      người giám hộ và SĐT).
    - Sửa thông tin, Đổi ngày/giờ/BS (theo lưới giờ trống), Thêm ghi chú & Hủy lịch.
@@ -136,8 +144,8 @@ LUỒNG 1: NHÂN VIÊN QUẢN LÝ DANH SÁCH LỊCH HẸN KHÁCH TỰ ĐẶT ONL
 
 4. Form & Thông tin cần có trong Luồng 1:
    - [Form 1] Bộ lọc danh sách lịch: Ô tìm nhanh (tên bé / tên người giám hộ /
-     SĐT), Từ-Đến ngày, Phân loại (Đặt trong ngày / Đặt ngày khác), Buổi (Sáng
-     / Chiều), Trạng thái, Bác sĩ, Chuyên khoa, Loại lịch, Kênh đặt.
+     SĐT), Từ-Đến ngày, Phân loại (Đặt trong ngày / Đặt ngày khác), Ca khám
+     (Sáng / Chiều / Tối), Trạng thái, Bác sĩ, Chuyên khoa, Loại lịch, Kênh đặt.
    - [Form 2] Form Xem / Sửa / Đổi lịch hẹn:
        + [Khóa]: Kênh đặt, Phân loại (Trong ngày / Ngày khác), Thời điểm đặt,
          Thông tin lịch cũ (khi đổi).
@@ -172,11 +180,13 @@ LUỒNG 2: NHÂN VIÊN TIẾP NHẬN KHÁCH HÀNG ĐẶT LỊCH HẸN KHÁM VÀO
    |    +-- Chưa có trên hệ thống    -> Mở Form Tạo mới lịch hẹn
    |
    +-- Bước 2: Chọn Loại lịch hẹn, Ngày hẹn, Bác sĩ/Chuyên khoa & Khung giờ trống
-   |    |-- [Ngoại lệ] BS đang nghỉ / giờ đã qua -> CHẶN, yêu cầu chọn lại
+   |    |-- [Ngoại lệ] BS đang nghỉ / giờ đã qua / ca ĐÃ BẮT ĐẦU -> CHẶN không
+   |    |              cho đặt lịch (chỉ đặt ca chưa đến giờ bắt đầu / ngày khác)
    |    |-- [Ngoại lệ] Trùng giờ BS  -> Chọn giờ khác (hoặc Ghi đè có lý do)
    |    |-- [Ngoại lệ] Bé đã có lịch ngày đó -> Cảnh báo hỏi dời lịch cũ
-   |    |-- [Ngoại lệ] Hỏi "qua khám ngay được không?" -> Xem số ca chờ, báo giờ
-   |    |                                 chờ (nếu đang ở quầy -> sang Luồng 4)
+   |    |-- [Ngoại lệ] Khách muốn khám ngay trong ca đang diễn ra -> KHÔNG đặt
+   |    |              lịch; xem số ca chờ báo thời gian chờ, mời đến quầy tiếp
+   |    |              nhận trực tiếp vào Hàng đợi theo Luồng 4
    |    +-- [Ngoại lệ] Đặt nhiều BS / đặt cho 2-3 bé -> Chọn nhiều BS / đặt tiếp
    |
    +-- Bước 3: Bấm Lưu -> Vào thẳng [CHỜ KHÁCH ĐẾN] (CHƯA đẩy lên Bác sĩ)
@@ -192,12 +202,13 @@ LUỒNG 2: NHÂN VIÊN TIẾP NHẬN KHÁCH HÀNG ĐẶT LỊCH HẸN KHÁM VÀO
 2. Chức năng chính:
    - Tra cứu thông tin khách hàng trên hệ thống (kiểm tra khách đã tồn tại chưa;
      chưa có thì tiến hành tạo mới lịch hẹn cho người đó).
-   - Xem danh sách các khách hàng (bảng có phân trang: Tên bé, Ngày sinh, Giới
-     tính, Người giám hộ, SĐT, Số lần khám, Lần khám cuối).
+   - Xem danh sách các khách hàng (bảng có phân trang: STT đếm dòng 1, 2, 3...,
+     Tên bé, Ngày sinh, Giới tính, Người giám hộ, SĐT, Số lần khám, Lần khám cuối).
    - Tìm kiếm khách hàng: tìm kiếm tương đối theo tên bệnh nhi, SĐT người giám
      hộ (và tên người giám hộ); tìm trực tiếp, điền đến đâu hiển thị kết quả
      đến đó, không phân biệt dấu.
-   - Xem khung giờ trống của bác sĩ (làm mờ giờ qua, 12h-13h, BS nghỉ, giờ kín).
+   - Xem khung giờ trống của bác sĩ (theo khung giờ 3 ca do Admin cấu hình; tự
+     làm mờ ca đã bắt đầu, giờ ngoài ca, BS nghỉ và giờ đã kín).
    - Tạo mới lịch hẹn (lưu trạng thái Chờ khách đến, chưa đẩy lên Bác sĩ).
 
 3. Chức năng phụ:
@@ -310,7 +321,7 @@ LUỒNG 3: NHÂN VIÊN TIẾP NHẬN KHÁCH ĐÃ CÓ LỊCH HẸN (VÀ TÁI KHÁ
 
 ================================================================================
 LUỒNG 4: NHÂN VIÊN TIẾP NHẬN KHÁCH HÀNG ĐẾN KHÁM TRỰC TIẾP TRONG NGÀY
-(Khách không đặt lịch trước — hoặc muốn khám ngay buổi sáng/chiều đang diễn ra)
+(Khách không đặt lịch trước — hoặc muốn khám luôn trong ca Sáng/Chiều/Tối hiện tại)
 ================================================================================
 
 [LUỒNG MẪU - LUỒNG 4]
@@ -337,8 +348,8 @@ LUỒNG 4: NHÂN VIÊN TIẾP NHẬN KHÁCH HÀNG ĐẾN KHÁM TRỰC TIẾP TRO
         |-- [Ngoại lệ] BS đang nghỉ / Bé đã có lượt chờ hôm nay -> CHẶN
         |-- [Ngoại lệ] Khám thêm chuyên khoa khác -> Chọn >= 2 BS gom 1 nhóm
         |-- [Ngoại lệ] Đưa cùng lúc 2-3 bé -> Tách mỗi bé 1 lượt liền nhau cùng BS
-        |-- [Ngoại lệ] Quá tải / giờ nghỉ trưa / sát giờ đóng cửa
-        |    -> Cảnh báo & chuyển sang Luồng 2 đặt lịch buổi sau -> [KẾT THÚC]
+        |-- [Ngoại lệ] Quá tải / giờ nghỉ giữa các ca / sát giờ hết ca
+        |    -> Cảnh báo & chuyển sang Luồng 2 đặt lịch ca sau -> [KẾT THÚC]
         +-- Đủ điều kiện -> Mở bệnh án nháp [CHỜ KHÁM] & đưa vào Hàng đợi (xếp
              theo giờ đặt / ai vào trước ở trên) -> Sang Luồng 5
 
@@ -363,7 +374,7 @@ LUỒNG 4: NHÂN VIÊN TIẾP NHẬN KHÁCH HÀNG ĐẾN KHÁM TRỰC TIẾP TRO
    - Hiện nổi bật dị ứng & cảnh báo TK bị khóa kèm lý do; hiện số ca chờ & thời
      gian chờ dự kiến cạnh tên BS.
    - Nút "Lưu và Tiếp nhận ngay"; nút "Xác nhận và tiếp nhận thêm bé cùng gia
-     đình"; cảnh báo quá tải/nghỉ trưa/sát giờ đóng cửa + chuyển đặt lịch hẹn.
+     đình"; cảnh báo quá tải/nghỉ giữa các ca/sát giờ hết ca + chuyển đặt lịch.
 
 4. Form & Thông tin cần có trong Luồng 4:
    - [Form 5] Thanh tra cứu nhanh & Ô Tra cứu chéo (Họ tên bé *, Ngày sinh *).
@@ -445,8 +456,8 @@ LUỒNG 5: NHÂN VIÊN QUẢN LÝ DANH SÁCH HÀNG ĐỢI & CHUYỂN BỆNH NHI 
    - [Form 10 - Bảng Hàng đợi & 2 Hộp thao tác]:
        + Bảng & Bộ lọc: Lọc BS, Phòng, 5 Trạng thái (Chờ khám / Đang khám / Chờ
          thanh toán / Đã thanh toán / Đã hủy lượt), Ô tìm Tên bé / SĐT; Cột hiện
-         Thứ tự xếp, Giờ hẹn/Giờ vào, Tên/Tuổi, SĐT, BS/Phòng, Thời gian chờ,
-         Số lần gọi, Trạng thái.
+         STT (số dòng 1, 2, 3... chỉ để đếm số ca trên bảng), Giờ hẹn/Giờ vào,
+         Tên/Tuổi, SĐT, BS/Phòng, Thời gian chờ, Số lần gọi, Trạng thái.
        + Hộp Chuyển BS/Phòng: BS hiện tại [Khóa], BS mới (*) đang trực kèm số ca
          chờ, Phạm vi (*) (Chỉ ca này / Tất cả ca đang chờ của BS này), Lý do (*).
        + Hộp Hủy lượt: Tên bé/SĐT/BS/Thời gian chờ/Số lần gọi [Khóa], Lý do hủy
@@ -466,20 +477,22 @@ A. 11 ĐIỂM CÒN THIẾU / ĐỀ XUẤT CẦN NHÓM CHỐT SỚM:
      tối đa số lịch đang [CHỜ KHÁCH ĐẾN] cho mỗi SĐT (VD: tối đa 2 lịch) [Đề xuất].
   4. Tách riêng trạng thái [HỦY VẮNG] khỏi [ĐÃ HỦY].
   5. Gom về CHỈ MỘT điểm tiếp nhận đi qua Form 9 để luôn tự đưa vào Hàng đợi
-     đúng thứ tự (xếp theo giờ đặt / đặt trước ở trên, không dùng cấp STT).
+     đúng thứ tự (không cấp số hay phát phiếu STT cho khách; cột STT 1, 2, 3...
+     chỉ dùng hiển thị đếm số dòng trên các bảng danh sách).
   6. Cho Form đặt tại quầy (Form 6) chọn nhiều BS giống Online + thêm in phiếu.
   7. Thêm ô tích tạo tài khoản phụ huynh tại quầy (cấp trực tiếp cho khách).
   8. Hiện lý do tài khoản phụ huynh bị khóa & chốt quy định có cho khám không.
-  9. Chốt ngưỡng "quá tải" (VD: > 10 ca/BS, < 30p tới giờ nghỉ/đóng cửa), cách
-     tính thời gian chờ & hiển thị số ca chờ cạnh tên BS ở Form 9.
+  9. Chốt ngưỡng "quá tải" (VD: > 10 ca/BS, < 30p tới giờ hết ca / nghỉ giữa
+     ca), cách tính thời gian chờ & hiển thị số ca chờ cạnh tên BS ở Form 9.
  10. Chốt thêm số lần gọi tối đa trước khi hủy lượt (VD: 3 lần), nút tạm hoãn
      & cách xử lý khi khách bị hủy lượt rồi ít phút sau quay lại.
  11. Lưu Nhật ký thao tác nhân viên (ai sửa/hủy/ghi đè/chuyển BS, lúc nào).
 
 B. 5 ĐIỂM THỐNG NHẤT CHUNG VỚI THÀNH VIÊN 1 (QUAN TRỌNG - CẦN BÁO ĐỒNG BỘ TV1):
-  1. Quy tắc đặt Online theo buổi: Đang sáng khóa đặt sáng hôm nay (chỉ cho đặt
-     chiều hôm nay hoặc ngày sau); đang chiều khóa đặt chiều hôm nay (chỉ cho
-     đặt từ sáng mai). Đặt buổi sáng chỉ được khi chưa bước vào sáng ngày đó.
+  1. Khung giờ 3 ca linh hoạt do Admin cấu hình (không khóa cứng; mặc định: Ca
+     sáng 08:00-11:00, Ca chiều 14:00-17:00, Ca tối 18:00-20:00). Chỉ đặt lịch
+     được cho ca CHƯA ĐẾN giờ bắt đầu (áp dụng cho cả Khách hàng & Nhân viên;
+     đang trong ca hiện tại thì tiếp nhận trực tiếp vào Hàng đợi theo Luồng 4).
   2. Dùng chung 4 trạng thái lịch hẹn:
      [CHỜ KHÁCH ĐẾN] - [ĐÃ TIẾP NHẬN] - [ĐÃ HỦY] - [HỦY VẮNG]
      và 5 trạng thái Hàng đợi:
