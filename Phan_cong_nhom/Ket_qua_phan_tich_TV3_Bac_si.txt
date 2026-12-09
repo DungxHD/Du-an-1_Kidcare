@@ -51,14 +51,10 @@ NHÓM B - BƯỚC 1: HỒ SƠ BỆNH NHI, SINH HIỆU & SỔ TIÊM CHỦNG
      (kể cả dịch vụ bác sĩ trước đã khám nếu là ca chuyển tiếp nhiều BS); cập
      nhật cân nặng, chiều cao, thân nhiệt, nhịp thở, SpO2 và ghi chú Bước 1.
 
-  4. Xem Sổ tiêm chủng & ghi nhận mũi tiêm:
-     Tra cứu lịch sử các mũi vắc-xin của bé và ghi nhận mũi tiêm chính thức
-     nếu bé có thực hiện tiêm chủng tại KidCare trong đợt khám.
-
 NHÓM C - BƯỚC 2: KHÁM LÂM SÀNG, CHỈ ĐỊNH CLS & CHUYỂN TIẾP
 
-  5. Khám lâm sàng & ghi chẩn đoán (có AI Scribe):
-     Ghi triệu chứng thực thể, kết luận chẩn đoán (có thể dùng AI Scribe nhập
+  5. Khám lâm sàng & ghi chẩn đoán (có AI Hỗ trợ giọng nói):
+     Ghi triệu chứng thực thể, kết luận chẩn đoán (có thể dùng AI Hỗ trợ giọng nói nhập
      nhanh rồi bác sĩ kiểm duyệt bản nháp) và chỉ định dịch vụ làm tại chỗ.
 
   6. Chỉ định & nhận kết quả Cận lâm sàng - CLS (Nhánh B):
@@ -82,7 +78,7 @@ NHÓM D - BƯỚC 3: KÊ ĐƠN THUỐC, TÁI KHÁM & KẾT THÚC CA
 
   9. Hẹn tái khám & Chốt kết thúc ca (Đẩy Giai đoạn 4):
      - Chọn ngày và khung giờ trống hẹn tái khám (nếu cần).
-     - Kiểm tra điều kiện (không còn CLS đang chờ), lưu & khóa bệnh án EMR:
+     - Kiểm tra điều kiện (không còn CLS đang chờ), lưu & khóa bệnh án điện tử (EMR):
        + Còn bác sĩ khác trong nhóm chưa xong: chưa lập hóa đơn, chuyển bé
          sang khám tiếp bác sĩ còn lại.
        + Khám 1 BS hoặc tất cả BS trong nhóm đã xong: đẩy toàn bộ tiền khám,
@@ -107,7 +103,6 @@ Form 2: Hồ sơ Bệnh nhi, Sinh hiệu & Tiêm chủng (Bước 1 khám bệnh
     Thân nhiệt (độ C)
   - Nhịp thở, SpO2 (Tùy chọn)     | Chỉ số sinh tồn bổ sung nếu cần đo thêm
   - Ghi chú Bước 1 (Tùy chọn)     | Ghi chú diễn biến khi tiếp nhận vào phòng
-  - Mũi tiêm mới (nếu có tiêm)    | Tên vắc-xin (*), Ngày tiêm [Tự động], Lô/Ghi chú
   - Nút thao tác: [Lưu sinh hiệu / Mũi tiêm], [Sang Bước 2]
 
 Form 3: Khám lâm sàng & Chỉ định Dịch vụ / CLS (Bước 2 khám bệnh)
