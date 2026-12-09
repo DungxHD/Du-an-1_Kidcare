@@ -11,7 +11,7 @@ Ký hiệu    : (*) Bắt buộc | [Tự động] Hệ thống tự điền | [K
 
 QUY TẮC CHUNG ÁP DỤNG CHO TOÀN LUỒNG KHÁCH HÀNG:
   1. Khung giờ khám: 08:00 - 20:00 (nghỉ trưa 12:00 - 13:00). Đặt trong ngày ca sáng sẽ từ 8h00-12h00 và ca chiều 13h00 - 17h00 (nghỉ 17h00 đến 18h00) tối 18h00-20h00
-     hôm nay: ẩn khung giờ đã qua, nếu đang ở buồi sáng sẽ ko cho đặt lịch vào buổi sáng mà sẽ cho đặt vào buổi chiều .
+     hôm nay: ẩn khung giờ đã qua, nếu đang ở buổi sáng sẽ ko cho đặt lịch vào buổi sáng mà sẽ cho đặt vào buổi chiều .
 
 
 ================================================================================
@@ -28,9 +28,6 @@ NHÓM A - KHÁCH VÃNG LAI (Chưa có tài khoản / Chưa đăng nhập - Nhán
      Cho phép đặt lịch không cần đăng nhập với thông tin tối thiểu (có thể chọn 1 hoặc nhiều
      bác sĩ hoặc để nhân viên tự sắp xếp);
 
-  3. Hỏi đáp thông tin qua Trợ lý KidBot AI (Ngả C):
-     Giải đáp nhanh triệu chứng thường gặp, liều hạ sốt tham khảo, giờ làm việc
-     và hướng dẫn khách chuyển về Đăng ký hoặc Đặt lịch nhanh Trang chủ.
 
 NHÓM B - KHÁCH ĐÃ CÓ TÀI KHOẢN (Cổng Phụ huynh - Nhánh 1.3)
 
@@ -45,7 +42,7 @@ NHÓM B - KHÁCH ĐÃ CÓ TÀI KHOẢN (Cổng Phụ huynh - Nhánh 1.3)
 
   6. Đặt lịch Online (Trang chủ / Giao diện Hồ sơ / KidBot AI):
      - Form Trang chủ / Tab Đặt lịch trong Hồ sơ: Chọn bé, 1 hoặc nhiều bác sĩ,
-       ngày khám, khung giờ, lý do khám -> tạo phiếu [CHỜ XÁC NHẬN].
+       ngày khám, khung giờ, ghi chú -> Xem và quản .
      - giao diện hồ sơ đặt lịch như giao diện trang chủ nếu khách chưa có hồ sơ Bé, nếu có hồ sơ bé có thể chọn và bé muốn khám để đặt lịch.  
      - KidBot AI (6 bước): Chọn bé -> Triệu chứng -> Bác sĩ -> Ngày -> Giờ ->
        Xác nhận (gõ "hủy"/"dừng" ở bất kỳ bước nào để thoát).
