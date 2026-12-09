@@ -1,0 +1,718 @@
+================================================================================
+PHÂN TÍCH NGHIỆP VỤ - THÀNH VIÊN 2B
+LUỒNG NHÂN VIÊN LỄ TÂN - PHẦN 2 (TIẾP NHẬN QUẦY, HỒ SƠ BỆNH NHI & HÀNG ĐỢI)
+================================================================================
+
+Dự án          : Hệ thống Quản lý Phòng khám Nhi khoa KidCare
+Giai đoạn      : Phân tích nghiệp vụ (CHƯA lập trình / CHƯA sinh mã nguồn)
+Phụ trách      : Thành viên 2B (tách từ phần việc TV2 - Cụm B, tỷ trọng ~53%)
+Tài liệu nguồn : Mục 2.3 (Nhánh 2.1, 2.2, 2.3, 2.4 & Bước chốt tiếp nhận) và
+                 đầu Mục 3.1 (Hàng đợi & Bàn giao Bác sĩ) - "Luồng khám bệnh.md"
+Ranh giới việc : Chỉ phân tích toàn bộ nghiệp vụ từ thời điểm KHÁCH ĐÃ CÓ MẶT
+                 TRỰC TIẾP TẠI QUẦY LỄ TÂN đến khi Bác sĩ tiếp nhận ca khám từ
+                 Danh sách Hàng đợi. Phần duyệt đơn Online, đặt hộ Offline và
+                 điều phối lịch trước giờ khám do Thành viên 2A phụ trách.
+
+[NGUYÊN TẮC SỐNG CÒN CỦA LUỒNG 2B]
+  Hệ thống CHỈ mở bệnh án nháp ở trạng thái [CHỜ KHÁM], cấp Số thứ tự (STT) và
+  đẩy ca khám lên màn hình Danh sách ca khám của Bác sĩ SAU KHI lễ tân hoàn tất
+  bước chốt Tiếp nhận tại quầy (đủ hồ sơ + sinh hiệu tối thiểu + chọn BS hợp lệ).
+  Mọi lịch hẹn trước đó (kể cả đã [ĐÃ XÁC NHẬN] từ TV2A) chỉ giữ chỗ, CHƯA đẩy
+  lên màn hình Bác sĩ.
+
+
+--------------------------------------------------------------------------------
+PHẦN A. TỔNG QUAN LUỒNG NGHIỆP VỤ (SƠ ĐỒ VĂN BẢN)
+--------------------------------------------------------------------------------
+
+  [Khách có mặt tại quầy lễ tân]
+               |
+               v
+  [Form 0A: Tra cứu thông minh (SĐT / Tên bé / Mã bé / Mã hẹn)]
+      |
+      +-- Có phiếu hẹn / tái khám -> [NHÁNH 2.4]
+      |    +-- Hôm nay [ĐÃ XÁC NHẬN]   : Xử lý đúng giờ (±15p) / sớm (>30p) / trễ
+      |    +-- Hôm nay [CHỜ XÁC NHẬN]  : Check-in gộp 1 bước -> [ĐÃ TIẾP NHẬN]
+      |    +-- Nhầm ngày hẹn           : Dời về hôm nay (khám ngay) HOẶC giữ cũ
+      |    +-- Thiếu hồ sơ (Vãng lai)  : Mở [Form 5] bổ sung hồ sơ bé
+      |
+      +-- Chưa có phiếu hẹn (Walk-in):
+           +-- Không thấy SĐT -> Tra chéo (Họ tên bé + Ngày sinh):
+           |    +-- Trùng hồ sơ cũ     : Mở hồ sơ cũ + ghi SĐT người đưa đi
+           |    +-- Không trùng        : [NHÁNH 2.1] -> [Form 5] tạo PH + bé mới
+           |                             (Checkbox tạo TK Cổng Phụ huynh tùy chọn)
+           +-- Thấy SĐT phụ huynh:
+                +-- TK bị khóa         : Hiện Lý do khóa -> Chặn thường
+                |                        (Có cơ chế Mở ngoại lệ cấp cứu ghi log)
+                +-- Đã có hồ sơ bé này : [NHÁNH 2.2] -> Đối chiếu Tên + Ngày sinh
+                +-- Đưa BÉ MỚI đi khám : [NHÁNH 2.3] -> [Form 5] gắn bé vào TK cũ
+               |
+               v
+  [Form 6: Tiếp nhận & Đo sinh hiệu tối giản -> Cấp STT]
+    - Tách 2-3 bé cùng gia đình thành STT độc lập, gắn chung [Mã nhóm gia đình]
+    - Sinh hiệu tối giản: Thân nhiệt (*), Triệu chứng (*), Cân nặng/Chiều cao (TC)
+      (Không đo Mạch/Nhịp thở/SpO2 tại quầy -> để Bác sĩ đo ở Bước 1)
+    - Chọn 1..N BS đang hoạt động (chặn BS nghỉ; >=2 BS gom 1 Mã nhóm khám)
+    - Cảnh báo mềm quá tải (>10 ca chờ/BS hoặc <30p trước 12:00 / 21:00)
+      -> Nút chuyển Đặt hộ buổi sau (TV2A), luôn miễn chặn ca ưu tiên
+               |
+               v
+  ==== ĐIỂM HỘI TỤ: MỞ BỆNH ÁN NHÁP [CHỜ KHÁM] + CẤP STT VÀO HÀNG ĐỢI ====
+               |
+               v
+  [Form 0B & Form 7: Vận hành Hàng đợi -> Bàn giao Bác sĩ]
+    - Xếp 3 tầng: Ưu tiên > Hẹn đúng giờ (±15p) > Walk-in/Trễ (xen kẽ tối đa 2:1)
+    - Form 7.1: Bật Ưu tiên (chọn nhanh triệu chứng nguy hiểm + lý do)
+    - Form 7.2: Đổi BS lẻ / Chuyển hàng loạt các ca ĐÃ CẤP STT khi BS nghỉ
+    - Form 7.3: Hủy STT + Đồng bộ hủy bệnh án nháp & cập nhật phiếu hẹn ngày
+    - Gọi số / Gọi lại (tối đa 3 lần) -> [ĐANG KHÁM] -> Bàn giao sang Bác sĩ
+
+
+--------------------------------------------------------------------------------
+PHẦN B. ĐẦU VIỆC 1 - PHÂN TÍCH ĐẦY ĐỦ CÁC CHỨC NĂNG (THEO MẪU 1)
+--------------------------------------------------------------------------------
+
+=== NHÓM 1: TRA CỨU THÔNG MINH TẠI QUẦY ===
+
+Chức năng 01 (CN-01): Tra cứu đa tiêu chí & Tra chéo chống trùng hồ sơ
+- Mục đích          : Giúp lễ tân tìm nhanh phụ huynh, danh sách bệnh nhi và
+                      phiếu hẹn khi khách đứng tại quầy; ngăn tạo trùng hồ sơ
+                      khi ông/bà/người nhà khác dùng SĐT khác đưa bé đi khám.
+
+- Đối tượng sử dụng : Nhân viên Lễ tân tại quầy.
+
+- Thông tin đầu vào : Từ khóa chính (SĐT PH / Tên bé / Mã bé / Mã đặt lịch);
+                      bộ đôi tra chéo (Họ tên bé + Ngày sinh) khi không thấy SĐT.
+
+- Các trường hợp xử lý / rẽ nhánh:
+    + Tìm thấy theo Mã đặt lịch hoặc SĐT có phiếu hẹn: Hiển thị hồ sơ gia đình
+      và danh sách phiếu hẹn (ưu tiên phiếu hôm nay, cảnh báo nếu nhầm ngày).
+    + Tìm thấy SĐT nhưng không có lịch hẹn: Hiển thị trạng thái tài khoản và
+      toàn bộ các bé thuộc gia đình kèm Ngày sinh để đối chiếu tránh chọn nhầm.
+    + Không tìm thấy SĐT: Gợi ý chạy Tra chéo (Họ tên bé + Ngày sinh):
+      * Trùng hồ sơ bé cũ thuộc SĐT khác -> Cảnh báo, xác minh và mở hồ sơ cũ
+        (bảo toàn lịch sử dị ứng) + ghi nhận thêm SĐT người đưa đi hôm nay.
+      * Không trùng hồ sơ nào -> Kết luận khách mới hoàn toàn -> Nhánh 2.1.
+
+- Kết quả đầu ra    : Kết quả tra cứu chính xác và gợi ý nhánh thao tác kế tiếp.
+
+- Thông tin / Quy tắc còn thiếu (nếu có): Cần tách riêng trường SĐT Phụ huynh
+  chính với SĐT Người đưa đi hôm nay để không ghi đè SĐT tài khoản gốc.
+
+Chức năng 02 (CN-02): Tự động nhận diện 4 nhánh tiếp nhận & Cảnh báo ngoại lệ
+- Mục đích          : Tự động phân loại khách vào đúng Nhánh 2.1, 2.2, 2.3 hoặc
+                      2.4 và bật cảnh báo sớm cho tài khoản bị khóa / đi nhầm ngày.
+
+- Đối tượng sử dụng : Nhân viên Lễ tân (và Quản lý khi duyệt ngoại lệ TK khóa).
+
+- Thông tin đầu vào : Kết quả từ CN-01 và ngày hiện tại của hệ thống.
+
+- Các trường hợp xử lý / rẽ nhánh:
+    + Nhận diện 4 nhánh:
+      * 2.1 (Walk-in, chưa có TK & hồ sơ) -> Nút [Tạo hồ sơ mới & Tiếp nhận].
+      * 2.2 (Walk-in, đã có TK & hồ sơ bé) -> Chọn đúng bé, [Tiếp nhận ngay].
+      * 2.3 (Walk-in, đã có TK, đưa bé mới) -> Nút [Thêm bé mới cho gia đình].
+      * 2.4 (Có lịch hẹn / lịch tái khám) -> [Check-in] hoặc [Check-in gộp].
+    + Ngoại lệ 1 - Tài khoản bị khóa: Hiện cảnh báo đỏ kèm [Lý do bị khóa] và
+      chặn tiếp nhận thường. Nếu không gấp -> Báo Quản lý mở khóa. Nếu bé cấp
+      cứu / Quản lý đồng ý -> Bấm [Mở tiếp nhận ngoại lệ] (nhập lý do + ghi log).
+    + Ngoại lệ 2 - Khách đi nhầm ngày hẹn: Hiện cảnh báo vàng ngày/giờ phiếu cũ.
+      * Muốn khám hôm nay -> Đóng/dời phiếu cũ về hôm nay (tránh trùng lịch).
+      * Quay lại đúng ngày hẹn -> Giữ nguyên phiếu cũ -> Kết thúc.
+
+- Kết quả đầu ra    : Nhãn nhánh tiếp nhận, trạng thái cho phép/chặn, log ngoại lệ.
+
+- Thông tin / Quy tắc còn thiếu (nếu có): Cần lưu Lý do bị khóa tài khoản và
+  cơ chế Mở ngoại lệ cấp cứu có Audit Log (xem Mẫu 3 - Mục 1 & Mục 7).
+
+
+=== NHÓM 2: TẠO MỚI & BỔ SUNG HỒ SƠ BỆNH NHI TẠI QUẦY ===
+
+Chức năng 03 (CN-03): Tạo mới Hồ sơ Phụ huynh & Bệnh nhi (Nhánh 2.1)
+- Mục đích          : Tạo hồ sơ chính thức cho khách lần đầu đến khám trực tiếp
+                      (bỏ qua đặt lịch giữ chỗ) và tạo tài khoản nếu khách muốn.
+
+- Đối tượng sử dụng : Nhân viên Lễ tân.
+
+- Thông tin đầu vào : Phụ huynh (Họ tên *, SĐT *); Bệnh nhi (Họ tên *, Ngày
+                      sinh *, Giới tính *, Cân nặng, Chiều cao, Dị ứng, Bệnh
+                      nền); Checkbox Tạo tài khoản Cổng Phụ huynh (Email TC).
+
+- Các trường hợp xử lý / rẽ nhánh:
+    + Chặn lưu nếu thiếu trường (*), SĐT sai 10 số, hoặc Ngày sinh > hôm nay.
+    + Chặn nếu SĐT đã tồn tại trên hệ thống -> Báo lỗi, chuyển sang Nhánh 2.2/2.3.
+    + Không tích tạo TK (Mặc định): Chỉ lưu hồ sơ chính thức để khám ngay.
+    + Có tích "Tạo tài khoản Cổng Phụ huynh": Dùng SĐT làm tên đăng nhập, sinh
+      mật khẩu tạm gửi qua SMS/Zalo (Email tùy chọn).
+
+- Kết quả đầu ra    : Hồ sơ bệnh nhi được cấp Mã bệnh nhi (và TK nếu chọn),
+                      chuyển thẳng sang Form 6 (Tiếp nhận & Đo sinh hiệu).
+
+- Thông tin / Quy tắc còn thiếu (nếu có): Cần quy định rõ cơ chế sinh mật khẩu
+  tạm, gửi SMS/Zalo và yêu cầu đổi mật khẩu lần đầu (xem Mẫu 3 - Mục 2).
+
+Chức năng 04 (CN-04): Gắn thêm Hồ sơ Bệnh nhi mới vào Tài khoản cũ (Nhánh 2.3)
+- Mục đích          : Tạo hồ sơ cho bé mới cùng gia đình đã có tài khoản mà
+                      không tạo trùng tài khoản và không ghi đè hồ sơ bé cũ.
+
+- Đối tượng sử dụng : Nhân viên Lễ tân.
+
+- Thông tin đầu vào : Tài khoản phụ huynh đã chọn (khóa sửa Tên PH & SĐT PH) +
+                      thông tin bé mới (Họ tên *, Ngày sinh *, Giới tính *...).
+
+- Các trường hợp xử lý / rẽ nhánh:
+    + Chặn nếu trùng (Họ tên bé + Ngày sinh) với bé đã có trong cùng gia đình
+      -> Gợi ý mở hồ sơ bé cũ (Nhánh 2.2).
+    + Chặn nếu tài khoản phụ huynh đang bị khóa và chưa có duyệt ngoại lệ.
+    + Hợp lệ -> Tạo hồ sơ bé mới và tự động gắn vào chung ID tài khoản cũ.
+
+- Kết quả đầu ra    : Hồ sơ bé mới gắn chung tài khoản gia đình, chuyển Form 6.
+
+- Thông tin / Quy tắc còn thiếu (nếu có): Ghi Audit Log nhân viên & thời điểm.
+
+Chức năng 05 (CN-05): Bổ sung Hồ sơ cho Khách vãng lai đặt hẹn trước (Nhánh 2.4)
+- Mục đích          : Hoàn thiện hồ sơ chính thức cho khách vãng lai đã đặt hẹn
+                      (1.1 / 1.2) chưa có hồ sơ bệnh nhi trước khi chốt STT.
+
+- Đối tượng sử dụng : Nhân viên Lễ tân.
+
+- Thông tin đầu vào : Thông tin nạp sẵn từ phiếu hẹn + các trường còn thiếu của
+                      bệnh nhi + tùy chọn tạo tài khoản Cổng Phụ huynh.
+
+- Các trường hợp xử lý / rẽ nhánh:
+    + Nếu SĐT hoặc (Tên bé + Ngày sinh) trùng hồ sơ cũ -> Gợi ý gắn phiếu hẹn
+      vào hồ sơ cũ thay vì tạo mới.
+    + Hợp lệ -> Lưu hồ sơ chính thức và gắn Mã bệnh nhi vào phiếu lịch hẹn.
+
+- Kết quả đầu ra    : Phiếu hẹn đủ hồ sơ bệnh nhi, chuyển thẳng sang Form 6.
+
+- Thông tin / Quy tắc còn thiếu (nếu có): Cần có ô SĐT người đưa đi hôm nay nếu
+  người đưa đi khác người đã đặt lịch.
+
+
+=== NHÓM 3: TIẾP NHẬN, ĐO SINH HIỆU & CẤP STT VÀO HÀNG ĐỢI ===
+
+Chức năng 06 (CN-06): Xử lý Tiếp nhận 4 nhánh, Check-in gộp, Nhóm nhiều BS &
+                      Tách nhiều bé cùng gia đình
+- Mục đích          : Xử lý trọn vẹn mọi kịch bản khách có mặt tại quầy (2.1-
+                      2.4), Check-in gộp 1 bước, lịch tái khám, nhóm nhiều BS
+                      và tách lượt khi đưa 2-3 bé cùng lúc.
+
+- Đối tượng sử dụng : Nhân viên Lễ tân.
+
+- Thông tin đầu vào : Hồ sơ bé + Phiếu hẹn/tái khám (nếu có) + Giờ thực tế.
+
+- Các trường hợp xử lý / rẽ nhánh:
+    + Nhánh 2.4 phiếu [ĐÃ XÁC NHẬN] (kể cả tái khám):
+      * Đúng giờ (±15p): Tiếp nhận ngay, xếp Tầng 2 (Hẹn đúng giờ).
+      * Đến sớm (>30p): BS rảnh -> nhận luôn; BS đông -> hẹn chờ gần giờ hẹn.
+      * Đến trễ khung hẹn: Xếp Tầng 3 (cuối hàng thực tế) hoặc đổi BS trống.
+      * Nhóm >= 2 BS: Nạp đủ toàn bộ BS vào cùng 1 Mã nhóm khám.
+    + Nhánh 2.4 phiếu Online sát giờ [CHỜ XÁC NHẬN]:
+      * Check-in gộp 1 bước: Xác nhận + kiểm tra/bổ sung hồ sơ + tiếp nhận ngay,
+        đổi thẳng [CHỜ XÁC NHẬN] -> [ĐÃ TIẾP NHẬN] (không tạo ca trùng).
+    + Đưa 2-3 bé cùng gia đình: Bấm [+ Thêm bé cùng gia đình] -> Tách mỗi bé 1
+      hồ sơ, 1 bệnh án nháp, 1 STT độc lập và gán chung [Mã nhóm gia đình].
+    + Walk-in (2.1, 2.2, 2.3): Mặc định xếp Tầng 3 (trừ khi bật Ưu tiên).
+
+- Kết quả đầu ra    : Ngữ cảnh tiếp nhận hoàn chỉnh để chuyển sang CN-07.
+
+- Thông tin / Quy tắc còn thiếu (nếu có): Bổ sung Mã nhóm gia đình (Mẫu 3 - #7).
+
+Chức năng 07 (CN-07): Đo sinh hiệu tối giản, Kiểm tra buồng khám & Chốt cấp STT
+- Mục đích          : Đo sinh hiệu tối thiểu tại quầy, chọn 1..N BS hợp lệ,
+                      kiểm tra quá tải/nghỉ trưa, chốt mở bệnh án nháp
+                      [CHỜ KHÁM] và cấp STT vào Hàng đợi.
+
+- Đối tượng sử dụng : Nhân viên Lễ tân.
+
+- Thông tin đầu vào : Thân nhiệt (*), Triệu chứng (*), Cân nặng (TC), Chiều cao
+                      (TC), chọn 1..N BS (*), ghi chú hẹn, tùy chọn Ưu tiên.
+
+- Các trường hợp xử lý / rẽ nhánh:
+    + Chặn nếu Thân nhiệt ngoài 34.0-43.0 độ C, Cân nặng <=0/>100 kg, Chiều cao
+      <=0/>200 cm, hoặc thiếu Triệu chứng.
+    + Thân nhiệt >= 39.0 độ C -> Cảnh báo đỏ gợi ý bật Ưu tiên ngay.
+    + Chặn chọn BS đang tạm nghỉ/khóa; nếu BS trên lịch hẹn vừa nghỉ -> Yêu cầu
+      đổi BS thay thế cùng chuyên khoa trước khi chốt.
+    + Cảnh báo mềm quá tải (>10 ca chờ/BS hoặc còn <30 phút trước 12:00 / 21:00):
+      Hiện thời gian chờ dự kiến + nút [Chuyển sang Đặt lịch buổi sau (TV2A)].
+      Nếu khách đồng ý dời (và không phải cấp cứu) -> Chuyển TV2A, kết thúc.
+      Nếu khách chờ hoặc là ca ưu tiên (luôn miễn chặn) -> Cho phép chốt tiếp.
+    + Chọn >= 2 BS -> Mở N bệnh án nháp chung 1 Mã nhóm khám.
+
+- Kết quả đầu ra    : Mở bệnh án nháp [CHỜ KHÁM], cấp STT vào Hàng đợi, đổi
+                      phiếu hẹn -> [ĐÃ TIẾP NHẬN], báo STT & thời gian chờ dự
+                      kiến cho phụ huynh, ghi Audit Log.
+
+- Thông tin / Quy tắc còn thiếu (nếu có): Công thức Thời gian chờ dự kiến và
+  nhắc nhẹ Bác sĩ nếu bỏ trống Cân nặng (Smart Dosing) (Mẫu 3 - #3, #6, #11).
+
+
+=== NHÓM 4: VẬN HÀNH DANH SÁCH HÀNG ĐỢI ===
+
+Chức năng 08 (CN-08): Quản lý Hàng đợi 3 tầng ưu tiên & Gọi số thứ tự
+- Mục đích          : Hiển thị hàng đợi theo BS/phòng, xếp thứ tự công bằng theo
+                      3 tầng ưu tiên và gọi bệnh nhi vào phòng khám.
+
+- Đối tượng sử dụng : Nhân viên Lễ tân.
+
+- Thông tin đầu vào : Danh sách lượt đã cấp STT trong ngày + bộ lọc (Form 0B).
+
+- Các trường hợp xử lý / rẽ nhánh:
+    + Xếp thứ tự 3 tầng ưu tiên:
+      * Tầng 1: Ưu tiên (đẩy đầu hàng, FIFO theo thời điểm bật ưu tiên).
+      * Tầng 2: Hẹn đúng giờ (±15p).
+      * Tầng 3: Walk-in & Hẹn đến trễ.
+      * Xen kẽ công bằng: Tối đa 2 ca Hẹn đúng giờ : 1 ca Walk-in (tránh Walk-in
+        chờ vô hạn vào giờ cao điểm). Ca cùng Mã nhóm gia đình hiển thị liền kề.
+
+    + Gọi số: Xác nhận có mặt -> Chuyển [CHỜ KHÁM] sang [ĐANG KHÁM].
+    + Gọi lại: Tăng bộ đếm Số lần gọi; quá 3 lần (cách nhau 3-5p) vẫn vắng mặt
+      -> Gợi ý đẩy lùi cuối khung hoặc Hủy lượt STT (CN-11).
+
+- Kết quả đầu ra    : Thứ tự gọi số minh bạch, cập nhật trạng thái [ĐANG KHÁM].
+
+- Thông tin / Quy tắc còn thiếu (nếu có): Công thức xen kẽ 2:1 và giới hạn 3
+  lần gọi vắng mặt (xem Mẫu 3 - Mục 5 & Mục 8).
+
+Chức năng 09 (CN-09): Bật Ưu tiên khẩn cấp tại sảnh chờ
+- Mục đích          : Đẩy ngay ca bệnh nhi có dấu hiệu trở nặng tại sảnh lên đầu
+                      hàng đợi của Bác sĩ.
+
+- Đối tượng sử dụng : Nhân viên Lễ tân.
+
+- Thông tin đầu vào : Lượt STT [CHỜ KHÁM] + Chọn nhanh Dấu hiệu nguy hiểm (*) +
+                      Lý do/Ghi chú chi tiết (*).
+
+- Các trường hợp xử lý / rẽ nhánh:
+    + Khóa nút Ưu tiên nếu lượt STT đã [ĐANG KHÁM] hoặc [ĐÃ HỦY].
+    + Chặn lưu nếu không chọn ít nhất 1 dấu hiệu nguy hiểm hoặc trống lý do.
+    + Hợp lệ -> Gắn nhãn đỏ [ƯU TIÊN], đẩy lên Tầng 1, đồng bộ tức thì
+      lên màn hình Bác sĩ và ghi Audit Log.
+
+- Kết quả đầu ra    : Ca bệnh nhi đứng đầu hàng đợi cả ở Quầy và Phòng khám BS.
+
+- Thông tin / Quy tắc còn thiếu (nếu có): Danh mục chọn nhanh dấu hiệu nguy hiểm
+  chuẩn nhi khoa (xem Mẫu 3 - Mục 4).
+
+Chức năng 10 (CN-10): Đổi Bác sĩ lẻ & Chuyển Bác sĩ hàng loạt (BS nghỉ đột xuất)
+- Mục đích          : Chuyển 1 ca lẻ theo yêu cầu hoặc chuyển hàng loạt toàn bộ
+                      các ca ĐÃ CẤP STT đang [CHỜ KHÁM] sang BS thay thế khi BS
+                      bị quá tải hoặc nghỉ đột xuất.
+
+- Đối tượng sử dụng : Nhân viên Lễ tân.
+
+- Thông tin đầu vào : BS hiện tại (khóa sửa) + 1 hoặc nhiều ca [CHỜ KHÁM] +
+                      BS đích cùng chuyên khoa (*) + Lý do chuyển (*).
+
+- Các trường hợp xử lý / rẽ nhánh:
+    + Ranh giới TV2A: Chỉ xử lý ca ĐÃ CẤP STT trên Hàng đợi (lịch chưa đến do
+      TV2A điều phối).
+    + Chỉ cho chọn ca [CHỜ KHÁM] (khóa ca [ĐANG KHÁM] và [ĐÃ HỦY]).
+    + Chặn BS đích đang nghỉ/khóa hoặc trùng BS hiện tại.
+    + Khi sang hàng đợi BS mới: Bảo toàn Tầng ưu tiên và Thời điểm check-in gốc.
+    + Nếu khách không đồng ý đổi BS -> Hủy STT (CN-11) & hẹn lại qua TV2A.
+    
+- Kết quả đầu ra    : Cập nhật BS trên STT & bệnh án nháp, chuyển hàng đợi,
+                      ghi Audit Log.
+
+- Thông tin / Quy tắc còn thiếu (nếu có): Quy tắc bảo toàn vị trí theo giờ
+  check-in gốc và xử lý nhóm >= 2 BS (xem Mẫu 3 - Mục 1 & Mục 9).
+
+Chức năng 11 (CN-11): Hủy lượt STT & Đồng bộ ngược dữ liệu
+- Mục đích          : Hủy lượt chờ khi khách bỏ về / vắng mặt quá số lần gọi và
+                      đồng bộ làm sạch bệnh án nháp + phiếu lịch hẹn trong ngày.
+
+- Đối tượng sử dụng : Nhân viên Lễ tân.
+
+- Thông tin đầu vào : Lượt STT [CHỜ KHÁM] + Lý do hủy (*) + Phạm vi hủy (nếu
+                      thuộc nhóm >= 2 BS).
+
+- Các trường hợp xử lý / rẽ nhánh:
+    + Chặn hủy nếu lượt STT đã sang [ĐANG KHÁM].
+    + Chặn xác nhận nếu bỏ trống Lý do hủy.
+    + Đồng bộ ngược bắt buộc:
+      (1) Đổi lượt STT sang [ĐÃ HỦY], gỡ khỏi Hàng đợi.
+      (2) Đồng bộ hủy bệnh án nháp [CHỜ KHÁM] tương ứng.
+      (3) Nếu có phiếu hẹn trong ngày ([ĐÃ TIẾP NHẬN]) -> Đổi sang [ĐÃ HỦY].
+      (4) Nếu thuộc nhóm >= 2 BS -> Cho chọn "Chỉ hủy BS này" hoặc "Hủy cả nhóm".
+
+- Kết quả đầu ra    : Hủy sạch STT, bệnh án nháp, đồng bộ phiếu hẹn, ghi log.
+
+- Thông tin / Quy tắc còn thiếu (nếu có): Phân tách phạm vi hủy với nhóm >= 2 BS
+  (xem Mẫu 3 - Mục 9).
+
+
+=== NHÓM 5: TỔNG HỢP THÔNG TIN BÀN GIAO SANG BÁC SĨ ===
+
+Chức năng 12 (CN-12): Đóng gói & Bàn giao dữ liệu ca khám sang màn hình Bác sĩ
+- Mục đích          : Chuẩn hóa dữ liệu từ quầy thành gói thông tin đầy đủ hiển
+                      thị ngay ở Bước 1 trên màn hình Danh sách ca khám Bác sĩ.
+
+- Đối tượng sử dụng : Hệ thống tự động đồng bộ; Bác sĩ là người sử dụng đầu ra.
+
+- Thông tin đầu vào : Hồ sơ bé + Sinh hiệu/Triệu chứng + Hàng đợi/Ưu tiên + Ghi
+                      chú từ lịch hẹn.
+
+- Các trường hợp xử lý / rẽ nhánh:
+    + Chỉ đẩy sang Bác sĩ sau khi chốt Form 6 (có STT & bệnh án nháp CHỜ KHÁM).
+    + Đồng bộ thời gian thực mọi thay đổi từ Hàng đợi (Ưu tiên, đổi BS, hủy STT).
+    + Tô đỏ/ghim đầu thẻ: Tiền sử dị ứng, Bệnh nền, Nhãn Ưu tiên, Thân nhiệt >=39.
+    + Gắn cờ nhắc nhẹ "Chưa đo cân nặng tại quầy" nếu lễ tân bỏ trống Cân nặng
+      (hỗ trợ Smart Dosing ở Bước 3 của Bác sĩ).
+
+- Kết quả đầu ra    : Gói dữ liệu ca khám đầy đủ trên màn hình Bác sĩ (Phần E.3).
+
+- Thông tin / Quy tắc còn thiếu (nếu có): Cờ nhắc thiếu Cân nặng cho Smart Dosing.
+
+
+--------------------------------------------------------------------------------
+PHẦN C. ĐẦU VIỆC 2 & ĐẦU VIỆC 3 - DANH SÁCH 5 FORM & CHI TIẾT TRƯỜNG (MẪU 2)
+--------------------------------------------------------------------------------
+
+Tổng hợp 5 mục Form trong luồng TV2B:
+  1. Form 0A (Bổ sung)    : Thanh / Form Tra cứu thông minh tại quầy
+  2. Form 5  (Gốc Form 5) : Form Tạo mới / Bổ sung Hồ sơ Bệnh nhi tại quầy
+  3. Form 6  (Gốc Form 6) : Form Tiếp nhận & Đo sinh hiệu (Cấp STT vào Hàng đợi)
+  4. Form 0B (Bổ sung)    : Bộ lọc & Thanh điều phối Danh sách Hàng đợi
+  5. Form 7  (Gốc Form 7) : Form Thao tác trên Danh sách Hàng đợi
+                            (tách 3 Popup: 7.1 Ưu tiên, 7.2 Đổi/Chuyển BS, 7.3 Hủy)
+
+--------------------------------------------------------------------------------
+Form 0A: Thanh / Form Tra cứu thông minh tại quầy (Màn hình: Tiếp nhận quầy)
+--------------------------------------------------------------------------------
+- Trường 1: Từ khóa tra cứu chính | Bắt buộc (*) khi tìm | Chuỗi 3-50 ký tự
+  (SĐT / Tên bé / Mã bé / Mã đặt lịch). Lỗi: "Vui lòng nhập tối thiểu 3 ký tự."
+
+- Trường 2: Họ tên bé (Tra chéo) | Tùy chọn (Bắt buộc khi tra chéo) | Chuỗi
+  2-100 ký tự. Lỗi: "Nhập đầy đủ Họ tên bé và Ngày sinh để kiểm tra trùng."
+
+- Trường 3: Ngày sinh bé (Tra chéo) | Tùy chọn (Bắt buộc khi tra chéo) | Ngày
+  DD/MM/YYYY <= hôm nay. Lỗi: "Ngày sinh không được lớn hơn ngày hiện tại."
+
+- Trường 4: Kết quả nhận diện Nhánh (2.1/2.2/2.3/2.4) | Tự hiển thị (Khóa sửa).
+
+- Trường 5: Trạng thái TK Phụ huynh & Lý do bị khóa | Tự hiển thị (Khóa sửa).
+  Cảnh báo: "Tài khoản đang bị khóa - Lý do: [...]. Báo Quản lý hoặc Mở ngoại lệ."
+
+- Trường 6: Banner Cảnh báo đi nhầm ngày hẹn | Tự hiển thị (Khóa sửa).
+  Cảnh báo: "Phát hiện phiếu hẹn ngày [DD/MM/YYYY] [HH:mm]. Dời về hôm nay?"
+
+- Các nút thao tác: [Tìm kiếm], [Tra chéo Tên+Ngày sinh], [Tạo hồ sơ mới (2.1)],
+  [Thêm bé mới (2.3)], [Tiếp nhận (2.2)], [Check-in / Check-in gộp (2.4)],
+  [Dời phiếu nhầm ngày về hôm nay], [Mở ngoại lệ cấp cứu (TK khóa)].
+
+- Thông tin còn thiếu cần bổ sung: Hiển thị Lý do bị khóa & nút Mở ngoại lệ.
+
+--------------------------------------------------------------------------------
+Form 5 (Gốc Form 5): Form Tạo mới / Bổ sung Hồ sơ Bệnh nhi tại quầy
+                     (Màn hình: Tiếp nhận quầy / Modal Hồ sơ)
+                     [3 chế độ: 2.1 Tạo mới | 2.3 Thêm bé | 2.4 Bổ sung]
+--------------------------------------------------------------------------------
+- Trường 1: Họ tên Phụ huynh | Bắt buộc (*) ở 2.1 & 2.4; Khóa sửa ở 2.3 |
+  Chuỗi 2-100 ký tự. Lỗi: "Vui lòng nhập họ tên phụ huynh."
+  
+- Trường 2: SĐT Phụ huynh chính | Bắt buộc (*) ở 2.1; Khóa sửa ở 2.3 (tự điền
+  ở 2.4) | 10 chữ số bắt đầu bằng 0; không trùng TK khác ở 2.1. Lỗi: "SĐT không
+  đúng 10 số" / "SĐT đã tồn tại - Chuyển sang Nhánh 2.2/2.3."
+
+- Trường 3: SĐT Người đưa đi hôm nay (nếu khác) | Tùy chọn | 10 chữ số bắt đầu
+  bằng 0. Lỗi: "SĐT người đưa đi không đúng định dạng 10 số."
+
+- Trường 4: Họ tên Bệnh nhi | Bắt buộc (*) | Chuỗi 2-100 ký tự. Lỗi: "Vui lòng
+  nhập họ tên bệnh nhi."
+
+- Trường 5: Ngày sinh Bệnh nhi | Bắt buộc (*) | DD/MM/YYYY <= hôm nay (cảnh báo
+  nếu >16 tuổi; chặn nếu trùng Tên + Ngày sinh trong gia đình). Lỗi: "Ngày sinh
+  không hợp lệ." / "Hồ sơ trùng (Họ tên bé + Ngày sinh) đã tồn tại."
+
+- Trường 6: Giới tính | Bắt buộc (*) | Chọn đơn: Nam / Nữ. Lỗi: "Chọn giới tính."
+
+- Trường 7: Cân nặng ban đầu (kg) | Tùy chọn | Số thập phân >0 và <=100.
+  Lỗi: "Cân nặng phải > 0 và <= 100 kg."
+  
+- Trường 8: Chiều cao ban đầu (cm) | Tùy chọn | Số thập phân >0 và <=200.
+  Lỗi: "Chiều cao phải > 0 và <= 200 cm."
+
+- Trường 9: Tiền sử dị ứng (thuốc/thức ăn) | Tùy chọn (khuyến nghị hỏi kỹ) |
+  Chuỗi <=500 ký tự hoặc chọn "Chưa ghi nhận". (Ghim cảnh báo đỏ nếu có).
+
+- Trường 10: Bệnh nền | Tùy chọn | Chuỗi <=500 ký tự. (Ghim cảnh báo cam nếu có).
+
+- Trường 11: Checkbox "Tạo tài khoản Cổng Phụ huynh" | Tùy chọn (hiện ở 2.1 &
+  2.4 chưa có TK; mặc định bỏ chọn) | Nếu tích: dùng SĐT PH chính, gửi mật khẩu
+  tạm qua SMS/Zalo.
+
+- Trường 12: Email Phụ huynh | Tùy chọn | Định dạng email hợp lệ. Lỗi: "Email
+  không đúng định dạng."
+
+- Trường 13: Mã bệnh nhi | Tự sinh & Khóa sửa (VD: BN-YYYYMMDD-XXXX).
+
+- Các nút thao tác: [Lưu & Chuyển sang Tiếp nhận (Form 6)], [Chỉ lưu hồ sơ], [Hủy].
+
+- Thông tin còn thiếu cần bổ sung: Checkbox tạo TK, Email tùy chọn, SĐT người
+  đưa đi hôm nay, cơ chế gửi mật khẩu tạm SMS/Zalo.
+
+--------------------------------------------------------------------------------
+Form 6 (Gốc Form 6): Form Tiếp nhận & Đo sinh hiệu - Cấp STT vào Hàng đợi
+                     (Màn hình: Tiếp nhận quầy)
+--------------------------------------------------------------------------------
+- Trường 1: Thông tin định danh (Mã bé, Tên bé, Ngày sinh, Tên PH, SĐT PH) |
+  Tự điền & Khóa sửa.
+
+- Trường 2: Cảnh báo Dị ứng & Bệnh nền (kế thừa hồ sơ) | Tự hiển thị (Khóa sửa).
+
+- Trường 3: Nhãn Ngữ cảnh Tiếp nhận | Tự hiển thị (Khóa sửa): Walk-in / Hẹn đúng
+  giờ (±15p) / Hẹn sớm / Hẹn trễ / Check-in gộp 1 bước / Tái khám / Nhầm ngày.
+
+- Trường 4: Ghi chú từ lịch hẹn | Tự điền, cho phép bổ sung | Chuỗi <=500 ký tự.
+
+- Trường 5: Thân nhiệt (độ C) | Bắt buộc (*) | Số thập phân 34.0 - 43.0 độ C.
+  Lỗi: "Thân nhiệt hợp lệ từ 34.0 đến 43.0 độ C." Cảnh báo đỏ nếu >= 39.0 độ C:
+  "Bé sốt cao >= 39°C! Cân nhắc bật Ưu tiên ngay."
+
+- Trường 6: Triệu chứng chính / Lý do khám | Bắt buộc (*) | Chuỗi 3-500 ký tự.
+  Lỗi: "Vui lòng nhập triệu chứng chính của bé."
+
+- Trường 7: Cân nặng hiện tại (kg) | Tùy chọn | Số >0 và <=100.
+  Lỗi: "Cân nặng phải > 0 và <= 100 kg."
+
+- Trường 8: Chiều cao hiện tại (cm) | Tùy chọn | Số >0 và <=200.
+  Lỗi: "Chiều cao phải > 0 và <= 200 cm."
+  (Lưu ý: KHÔNG thêm Mạch, Nhịp thở, SpO2 tại quầy; để Bác sĩ đo ở Bước 1).
+
+- Trường 9: Chọn Bác sĩ khám (1..N BS) | Bắt buộc (*) | Chọn >=1 BS đang hoạt
+  động (hiển thị Chuyên khoa, Phòng, Số ca đang chờ). Chặn chọn BS đang nghỉ/khóa.
+  Lỗi: "Chọn ít nhất 1 BS." / "BS [Tên] đang nghỉ - Chọn BS cùng chuyên khoa."
+
+- Trường 10: Tầng ưu tiên & Bật nhanh Ưu tiên tại quầy | Tự động (cho tích Ưu tiên)
+  | Nếu tích Ưu tiên -> bắt buộc chọn Dấu hiệu nguy hiểm (*) & Lý do (*).
+
+- Trường 11: Banner Cảnh báo mềm Quá tải / Cận giờ nghỉ trưa / Đóng cửa |
+  Tự hiển thị (Khóa sửa) khi >10 ca chờ/BS hoặc còn <30p trước 12:00 / 21:00;
+  kèm Thời gian chờ dự kiến. Miễn chặn đối với ca ưu tiên.
+
+- Trường 12: Mã nhóm gia đình | Tự sinh & Khóa sửa khi dùng [+ Thêm bé cùng GĐ].
+- Các nút thao tác: [Xác nhận Tiếp nhận & Cấp STT], [+ Thêm bé cùng gia đình],
+  [Chuyển sang Đặt lịch buổi sau (TV2A)], [Quay lại / Hủy].
+
+- Thông tin còn thiếu cần bổ sung: Ghi ngầm Nhân viên & Thời gian tiếp nhận,
+  Mã nhóm gia đình, Thời gian chờ dự kiến, Banner cảnh báo mềm quá tải.
+
+--------------------------------------------------------------------------------
+Form 0B: Bộ lọc & Thanh điều phối Danh sách Hàng đợi (Màn hình: Hàng đợi)
+--------------------------------------------------------------------------------
+- Trường 1: Lọc theo Bác sĩ / Phòng khám | Tùy chọn (Mặc định: Tất cả).
+
+- Trường 2: Lọc theo Trạng thái STT | Tùy chọn (Mặc định: [CHỜ KHÁM]):
+  Tất cả / [CHỜ KHÁM] / [ĐANG KHÁM] / [ĐÃ HỦY].
+
+- Trường 3: Lọc theo Tầng ưu tiên | Tùy chọn (Mặc định: Tất cả):
+  Tất cả / Tầng 1-Ưu tiên / Tầng 2-Hẹn đúng giờ / Tầng 3-Walk-in & Trễ.
+
+- Trường 4: Tìm nhanh (STT / Tên bé / SĐT / Mã nhóm gia đình) | Tùy chọn.
+
+- Trường 5: Ngày vận hành | Tự hiển thị (Khóa sửa) - Ngày hiện tại.
+
+- Các nút thao tác: [Gọi số], [Gọi lại (Đếm số lần)], [Bật Ưu tiên],
+  [Đổi BS lẻ], [Chuyển BS hàng loạt], [Hủy lượt STT].
+
+- Thông tin còn thiếu cần bổ sung: Bộ đếm Số lần đã gọi & huy hiệu Nhóm gia đình.
+
+--------------------------------------------------------------------------------
+Form 7 (Gốc Form 7): Form Thao tác trên Danh sách Hàng đợi (3 Popup con)
+--------------------------------------------------------------------------------
+
+[Form 7.1 - Popup Bật Ưu tiên] (Màn hình: Danh sách Hàng đợi)
+- Trường 1: Mã STT & Họ tên bé | Tự điền & Khóa sửa (chỉ mở khi [CHỜ KHÁM]).
+
+- Trường 2: Thân nhiệt đã đo | Tự hiển thị (Khóa sửa, tô đỏ nếu >= 39.0 độ C).
+
+- Trường 3: Dấu hiệu nguy hiểm (Chọn nhanh) | Bắt buộc (*) | Chọn >= 1 mục:
+  Sốt cao >=39°C, Khó thở/Tím tái, Co giật, Nôn ói nhiều/Mất nước, Li bì/Quấy
+  khóc bất thường, Trẻ sơ sinh <2 tháng, Khác. Lỗi: "Chọn ít nhất 1 dấu hiệu."
+
+- Trường 4: Lý do / Ghi chú chi tiết | Bắt buộc (*) | Chuỗi 5-300 ký tự.
+  Lỗi: "Ghi rõ tình trạng bé (tối thiểu 5 ký tự) để Bác sĩ nắm ngay."
+
+- Trường 5: Nhân viên thực hiện & Thời điểm | Tự ghi ngầm (Khóa sửa).
+
+- Các nút thao tác: [Xác nhận Bật Ưu tiên & Đẩy đầu hàng], [Hủy].
+
+[Form 7.2 - Popup Đổi BS lẻ & Chuyển BS hàng loạt] (Màn hình: Hàng đợi)
+- Trường 1: Bác sĩ hiện tại (nguồn) | Tự điền & Khóa sửa.
+
+- Trường 2: Danh sách ca [CHỜ KHÁM] cần chuyển | Bắt buộc (*) | Lẻ: khóa 1 ca;
+  Hàng loạt: Checkbox chọn nhiều/tất cả ca [CHỜ KHÁM] (khóa ca [ĐANG KHÁM]).
+  Lỗi: "Vui lòng chọn ít nhất 1 ca đang CHỜ KHÁM."
+
+- Trường 3: Bác sĩ đích thay thế | Bắt buộc (*) | BS đang hoạt động, khác BS
+  nguồn, ưu tiên cùng chuyên khoa (kèm số ca chờ). Lỗi: "BS đích không hợp lệ."
+
+- Trường 4: Lý do điều chuyển | Bắt buộc (*) | Chọn nhanh (BS nghỉ đột xuất /
+  Quá tải / Phụ huynh yêu cầu / Khác) + Ghi chú. Lỗi: "Nhập lý do đổi BS."
+
+- Trường 5: Lưu ý phạm vi TV2A | Tự hiển thị (Khóa sửa): "Chỉ chuyển các bé ĐÃ
+  CẤP STT. Lịch hẹn chưa check-in báo TV2A điều phối ở Trang quản lý lịch đặt."
+
+- Các nút thao tác: [Xác nhận Chuyển Bác sĩ], [Hủy].
+
+[Form 7.3 - Popup Hủy lượt STT] (Màn hình: Danh sách Hàng đợi)
+- Trường 1: Mã STT, Họ tên bé & Bác sĩ | Tự điền & Khóa sửa (chặn nếu ĐANG KHÁM).
+
+- Trường 2: Lý do hủy lượt STT | Bắt buộc (*) | Chọn nhanh (Khách tự bỏ về /
+  Gọi quá 3 lần vắng mặt / BS nghỉ - khách không đổi BS / Nhập nhầm / Khác) +
+  Ghi chú. Lỗi: "Vui lòng chọn lý do hủy lượt STT."
+
+- Trường 3: Phạm vi hủy (chỉ hiện nếu nhóm >= 2 BS) | Bắt buộc (*) có điều kiện |
+  Radio: "Chỉ hủy lượt của BS này" / "Hủy toàn bộ các lượt trong nhóm khám".
+
+- Trường 4: Cảnh báo đồng bộ ngược | Tự hiển thị (Khóa sửa): "CẢNH BÁO: Hủy STT
+  sẽ đồng thời hủy bệnh án nháp [CHỜ KHÁM] và đổi phiếu hẹn ngày sang [ĐÃ HỦY]."
+
+- Trường 5: Nhân viên hủy & Thời điểm hủy | Tự ghi ngầm (Khóa sửa).
+
+- Các nút thao tác: [Xác nhận Hủy STT & Đồng bộ], [Đóng].
+
+
+--------------------------------------------------------------------------------
+PHẦN D. ĐẦU VIỆC 4 - BẢNG TỔNG HỢP ĐIỂM CÒN THIẾU & ĐỀ XUẤT (THEO MẪU 3)
+--------------------------------------------------------------------------------
+
+1. Điểm thiếu : Truy vết trách nhiệm nhân viên tại quầy & Hàng đợi (Audit Log).
+   Ảnh hưởng  : Không truy ngược được ai đã cấp STT, bật Ưu tiên, đổi BS, mở
+                ngoại lệ hay hủy STT khi xảy ra khiếu nại nhảy số / mất lượt.
+
+   Đề xuất    : Tự động lưu Staff_ID, Timestamp, Action_Type, Reason (khóa sửa)
+                cho mọi thao tác nhạy cảm tại Quầy & Hàng đợi.
+
+2. Điểm thiếu : Quy tắc tạo tài khoản Cổng Phụ huynh cho khách mới (Nhánh 2.1).
+   Ảnh hưởng  : Lễ tân lúng túng khi khách muốn xem Sổ Y bạ sau khám, dễ thiếu
+                thông tin hoặc tạo tài khoản không đồng nhất.
+
+   Đề xuất    : Mặc định Form 5 chỉ tạo Hồ sơ + thêm Checkbox tùy chọn "Tạo tài
+                khoản Cổng Phụ huynh" và ô Email (TC). Khi tích, dùng SĐT làm
+                tên đăng nhập, sinh mật khẩu tạm gửi SMS/Zalo, bắt đổi lần đầu.
+
+3. Điểm thiếu : Tiêu chí định lượng cho "Quá tải buổi khám / Cận giờ nghỉ".
+   Ảnh hưởng  : Lễ tân nhận ca cảm tính sát 12:00 hoặc 21:00 gây ùn tắc buồng
+                khám và bức xúc cho khách hàng.
+
+   Đề xuất    : Áp dụng Cảnh báo mềm (Soft Warning) khi BS có >10 ca chờ HOẶC
+                còn <30 phút trước 12:00 / 21:00, kèm nút chuyển nhanh sang Form
+                Đặt hộ buổi sau (TV2A); luôn miễn chặn đối với ca ưu tiên.
+
+4. Điểm thiếu : Bộ tiêu chí chọn nhanh chuẩn nhi khoa cho chế độ Ưu tiên.
+   Ảnh hưởng  : Dễ lạm dụng bật Ưu tiên cảm tính hoặc mô tả mơ hồ khiến Bác sĩ
+                khó nhận diện ngay tình trạng nguy kịch.
+
+   Đề xuất    : Bắt buộc chọn >=1 dấu hiệu nguy hiểm chuẩn (Sốt >=39°C, khó thở,
+                co giật, nôn nhiều, li bì, sơ sinh <2 tháng) + ghi chú trên Form
+                7.1; tự gợi ý bật Ưu tiên tại Form 6 khi Thân nhiệt >= 39.0 độ C.
+
+5. Điểm thiếu : Công thức xếp thứ tự xen kẽ giữa 3 nhóm trong Hàng đợi.
+   Ảnh hưởng  : Giờ cao điểm nhiều lịch hẹn liên tiếp khiến khách Walk-in phải
+                chờ vô hạn, gây tranh cãi tại sảnh.
+
+   Đề xuất    : Áp dụng 3 tầng (Tầng 1: Ưu tiên -> Tầng 2: Hẹn đúng giờ ±15p ->
+                Tầng 3: Walk-in & Hẹn trễ) với tỷ lệ xen kẽ tối đa 2 ca Hẹn :
+                1 ca Walk-in để đảm bảo công bằng.
+
+6. Điểm thiếu : Phạm vi sinh hiệu tại quầy (Mạch, Nhịp thở, SpO2) & liên kết
+                Cân nặng với Smart Dosing của Bác sĩ.
+   Ảnh hưởng  : Ép lễ tân đo thêm Mạch/Nhịp thở/SpO2 gây chậm quầy và sai số;
+                ngược lại bỏ trống Cân nặng mà không báo khiến Bác sĩ bị thiếu
+                dữ liệu lúc kê đơn Smart Dosing (mg/kg) ở Bước 3.
+
+   Đề xuất    : Giữ sinh hiệu tối giản tại quầy (chỉ bắt buộc Thân nhiệt & Triệu
+                chứng; Cân nặng & Chiều cao tùy chọn; KHÔNG thêm Mạch/Nhịp thở/
+                SpO2 -> để Bác sĩ đo ở Bước 1). Gắn cờ nhắc nhẹ "Chưa đo cân
+                nặng tại quầy" trên màn hình Bước 1 Bác sĩ nếu lễ tân bỏ trống.
+
+7. Điểm thiếu : Xử lý Tài khoản bị khóa (2.2) & Gia đình đưa 2-3 bé cùng lúc.
+   Ảnh hưởng  : Chặn cứng TK khóa gây nguy hiểm khi bé cấp cứu; thiếu mã nhóm
+                gia đình khiến anh/chị/em bị gọi rải rác hoặc chuyển lệch phòng.
+
+   Đề xuất    : (a) Hiện Lý do bị khóa, chặn thường nhưng có nút "Mở ngoại lệ
+                cấp cứu / Quản lý duyệt" ghi Audit Log; (b) Tự sinh Mã nhóm gia
+                đình (FAM-...) khi thêm bé cùng nhà để hiển thị & gọi liền kề.
+
+8. Điểm thiếu : (Phát hiện thêm) Giới hạn số lần gọi vắng mặt trước khi hủy STT.
+   Ảnh hưởng  : Dễ hủy oan khi khách vừa rời ghế, hoặc để ca treo làm tắc hàng.
+
+   Đề xuất    : Thêm bộ đếm Số lần gọi trên Form 0B; gọi tối đa 3 lần (cách
+                nhau 3-5 phút) mới bật gợi ý đẩy lùi cuối khung hoặc Hủy STT.
+
+9. Điểm thiếu : (Phát hiện thêm) Quy tắc gọi số & hủy STT cho nhóm >= 2 Bác sĩ.
+   Ảnh hưởng  : Có nguy cơ gọi trùng 1 bé vào 2 phòng cùng lúc hoặc hủy nhầm cả
+                nhóm khi khách chỉ muốn bỏ 1 chuyên khoa.
+
+   Đề xuất    : Hiện trạng thái "Đang khám ở Phòng X" cho BS còn lại trong cùng
+                Mã nhóm khám; trên Form 7.3 cho chọn hủy 1 BS hay hủy cả nhóm.
+
+10. Điểm thiếu: (Phát hiện thêm) Tách SĐT Phụ huynh chính & SĐT Người đưa đi.
+    Ảnh hưởng : Sửa đè SĐT khi ông/bà đưa đi làm mất tài khoản bố/mẹ.
+
+    Đề xuất   : Tách riêng ô "SĐT Người đưa đi hôm nay (tùy chọn)" trên Form 5.
+
+11. Điểm thiếu: (Phát hiện thêm) Quy tắc tính "Thời gian chờ dự kiến" tại quầy.
+    Ảnh hưởng : Lễ tân ước lượng cảm tính dễ sai lệch gây bức xúc cho khách.
+
+    Đề xuất   : Tự ước tính trên Form 6 = (Số ca chờ trước cùng BS) x (Thời gian
+                khám trung bình 10-12 phút/ca), kèm ghi chú thời gian tham khảo.
+
+
+--------------------------------------------------------------------------------
+PHẦN E. KHỚP RANH GIỚI (BƯỚC 4: TV2A <-> TV2B <-> BÁC SĨ GIAI ĐOẠN 3)
+--------------------------------------------------------------------------------
+
+1. Bộ 5 trạng thái Phiếu lịch hẹn thống nhất với TV2A:
+   - [CHỜ XÁC NHẬN] : Khách đặt Online (1.1, 1.3), nằm ở TV2A. Chưa lên Bác sĩ.
+   - [ĐÃ XÁC NHẬN]  : TV2A duyệt Online hoặc đặt hộ Offline. Chỉ giữ chỗ.
+   - [ĐÃ TIẾP NHẬN] : TV2B chốt Form 6 / Check-in gộp -> Đã cấp STT & bệnh án.
+   - [ĐÃ HỦY]       : TV2A hủy trước giờ HOẶC TV2B đồng bộ ngược khi Hủy STT.
+   - [HỦY VẮNG]     : TV2A đánh dấu khi khách trễ quá khung hẹn + 30 phút.
+
+2. Chốt 3 điểm giao thoa nghiệp vụ TV2A <-> TV2B:
+   - Check-in gộp 1 bước: Phiếu [CHỜ XÁC NHẬN] khi khách đã có mặt tại quầy được
+     TV2B tiếp nhận thẳng -> [ĐÃ TIẾP NHẬN] trên Form 6 (không tạo ca trùng).
+
+   - Đồng bộ ngược Hủy STT: Hủy STT (Form 7.3) bắt buộc hủy bệnh án nháp
+     [CHỜ KHÁM] + đổi phiếu lịch ngày tương ứng về [ĐÃ HỦY] + ghi Audit Log.
+
+   - Ranh giới BS nghỉ đột xuất: TV2A xử lý lịch hẹn chưa đến khám; TV2B chỉ xử
+     lý các bé ĐÃ CẤP STT trên Hàng đợi bằng Form 7.2 (Chuyển BS hàng loạt).
+
+3. Gói dữ liệu bàn giao sang Màn hình Danh sách ca khám Bác sĩ (GĐ3 - Bước 1):
+   - Định danh & Ưu tiên: Mã STT, Trạng thái, Tầng ưu tiên, Nhãn đỏ [ƯU TIÊN] +
+     Dấu hiệu nguy hiểm + Lý do, Mã nhóm gia đình, Mã nhóm nhiều BS.
+
+   - Hồ sơ Bệnh nhi & PH: Mã bé, Tên bé, Ngày sinh (tự tính tháng tuổi), Giới
+     tính, Tên PH, SĐT PH chính, SĐT người đưa đi hôm nay (nếu khác).
+
+   - Cảnh báo Y khoa    : Tiền sử dị ứng (ghim đỏ), Bệnh nền (ghim cam), link
+     Lịch sử khám cũ.
+
+   - Sinh hiệu tại quầy : Thân nhiệt (tô đỏ nếu >=39°C), Triệu chứng chính,
+     Cân nặng (hoặc cờ nhắc "Chưa đo cân nặng" cho Smart Dosing), Chiều cao.
+     
+   - Ngữ cảnh & Truy vết: Mã bệnh án nháp [CHỜ KHÁM], Ghi chú từ lịch hẹn,
+     Loại lượt (Walk-in/Hẹn/Tái khám), Thời điểm check-in.
+
+
+--------------------------------------------------------------------------------
+PHẦN F. CHECKLIST TỰ RÀ SOÁT TRƯỚC KHI NỘP (PHẦN 6)
+--------------------------------------------------------------------------------
+
+[x] Đã phủ 100% nhánh 2.1, 2.2, 2.3, 2.4, Tạo/Bổ sung hồ sơ, Đo sinh hiệu,
+    Cấp STT, Vận hành Hàng đợi và gói bàn giao sang Bác sĩ.
+[x] Đã nêu rõ nguyên tắc: CHỈ khi chốt Tiếp nhận & cấp STT mới mở bệnh án nháp
+    [CHỜ KHÁM] và đẩy ca sang màn hình Bác sĩ.
+[x] Mỗi chức năng (CN-01..CN-12) trình bày đủ theo Mẫu 1.
+[x] Mỗi Form (Form 0A, 5, 6, 0B, 7.1-7.3) ghi rõ Bắt buộc (*), Tùy chọn, Khóa
+    sửa, điều kiện hợp lệ và thông báo lỗi theo Mẫu 2.
+[x] Đã chỉ ra đầy đủ 11 điểm thiếu (7 nghi vấn gốc + 4 phát hiện thêm) và đề
+    xuất cụ thể theo Mẫu 3.
+[x] Đã khớp thống nhất bộ 5 trạng thái phiếu, 3 điểm giao thoa với TV2A và gói
+    dữ liệu bàn giao Bác sĩ Giai đoạn 3.
