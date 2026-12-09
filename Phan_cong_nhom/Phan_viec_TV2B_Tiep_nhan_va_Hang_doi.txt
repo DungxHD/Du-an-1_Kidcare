@@ -1,0 +1,261 @@
+================================================================================
+PHÂN CÔNG PHÂN TÍCH NGHIỆP VỤ - THÀNH VIÊN 2B
+PHẦN VIỆC: LUỒNG NHÂN VIÊN LỄ TÂN - PHẦN 2 (TIẾP NHẬN QUẦY, HỒ SƠ & HÀNG ĐỢI)
+================================================================================
+
+Dự án           : Hệ thống Quản lý Phòng khám Nhi khoa KidCare
+Giai đoạn       : Phân tích nghiệp vụ (CHƯA lập trình / CHƯA sinh mã nguồn)
+Phụ trách       : Thành viên 2B (tách từ phần việc TV2 - Cụm B, tỷ trọng ~53%)
+Tài liệu nguồn  : Đọc mục 2.3 (Tiếp nhận tại quầy: Nhánh 2.1, 2.2, 2.3, 2.4 &
+                  Hàng đợi) và đầu mục 3.1 (Bàn giao sang Bác sĩ) trong tệp
+                  "Luồng khám bệnh.md"
+Ranh giới việc  : Bạn chỉ phân tích toàn bộ nghiệp vụ khi KHÁCH ĐÃ CÓ MẶT TẠI
+                  QUẦY: tra cứu thông minh, tạo/bổ sung hồ sơ bệnh nhi, xử lý
+                  4 nhánh tiếp nhận 2.1-2.4, đo sinh hiệu, mở bệnh án nháp, cấp
+                  STT và vận hành Hàng đợi đến lúc bàn giao sang Bác sĩ.
+                  Phần duyệt đơn Online, đặt hộ Offline & điều phối lịch trước
+                  giờ khám do Thành viên 2A phụ trách.
+
+
+--------------------------------------------------------------------------------
+PHẦN 1. MỤC TIÊU CẦN ĐẠT
+--------------------------------------------------------------------------------
+
+Giai đoạn này CHƯA viết code. Sản phẩm bạn cần nộp lại là một bản phân tích rõ
+ràng, đầy đủ cho toàn bộ phần Tiếp nhận tại Quầy, Hồ sơ Bệnh nhi & Hàng đợi,
+trả lời trọn vẹn 4 câu hỏi sau:
+
+1. Trong phần luồng này cần có BAO NHIÊU CHỨC NĂNG? Mỗi chức năng để làm gì?
+2. Trong phần luồng này xuất hiện những FORM (biểu mẫu / popup thao tác) nào?
+3. Bên trong từng Form cần chứa những THÔNG TIN (trường dữ liệu) gì? Ô nào bắt
+   buộc, ô nào tùy chọn, ô nào tự hiển thị hoặc khóa không cho sửa?
+4. Đối chiếu với thực tế tại quầy lễ tân, từng chức năng và từng Form đang THIẾU
+   dữ liệu, thông tin hoặc quy tắc xử lý nào cần bổ sung trước khi thiết kế?
+
+
+--------------------------------------------------------------------------------
+PHẦN 2. PHẠM VI LUỒNG BẠN CẦN PHÂN TÍCH
+--------------------------------------------------------------------------------
+
+  [ĐẦU VÀO: Khách đến trực tiếp quầy (Walk-in) HOẶC có phiếu hẹn từ TV2A
+            ở trạng thái (ĐÃ XÁC NHẬN) / (CHỜ XÁC NHẬN - Check-in gộp 1 bước)]
+                           |
+                           v
+  [PHẦN BẠN PHÂN TÍCH - THÀNH VIÊN 2B: TIẾP NHẬN QUẦY, HỒ SƠ & HÀNG ĐỢI]
+    1. Tra cứu thông minh tại quầy:
+       - Tìm theo SĐT, tên bé, mã bé, mã hẹn + tra chéo (Tên bé + Ngày sinh)
+       - Nhận diện đúng 4 nhánh: 2.1, 2.2, 2.3, 2.4
+       - Cảnh báo đi nhầm ngày hẹn, cảnh báo tài khoản phụ huynh đang bị khóa
+    2. Tạo mới / Bổ sung hồ sơ bệnh nhi tại quầy:
+       - Khách mới hoàn toàn (Nhánh 2.1)
+       - Khách cũ đưa bé mới đi khám -> tự gắn bé mới chung tài khoản cũ (2.3)
+       - Bổ sung thông tin còn thiếu cho khách vãng lai đặt hẹn trước
+    3. Xử lý Tiếp nhận & Chốt cấp STT vào Hàng đợi:
+       - Phủ đủ 4 nhánh 2.1-2.4 (đúng giờ/sớm/trễ, nhóm nhiều BS, Check-in gộp
+         1 bước, lịch tái khám, đưa 2-3 bé cùng gia đình đến cùng lúc)
+       - Đo sinh hiệu, ghi triệu chứng, chọn 1..N BS, xử lý quá tải/nghỉ trưa
+       - Chốt mở bệnh án nháp [CHỜ KHÁM] & Cấp STT vào Hàng đợi
+    4. Vận hành Danh sách Hàng đợi & Bàn giao Bác sĩ:
+       - Gọi số thứ tự, bật ưu tiên Triage (khẩn cấp)
+       - Đổi bác sĩ lẻ / chuyển hàng loạt các ca ĐÃ CÓ STT khi BS nghỉ đột xuất
+       - Hủy lượt STT (đồng bộ hủy bệnh án nháp & cập nhật phiếu lịch ngày)
+       - Tổng hợp gói dữ liệu bàn giao sang màn hình Danh sách ca khám Bác sĩ
+                           |
+                           | (Điểm bàn giao sang Giai đoạn 3:
+                           |  Bệnh nhi đủ hồ sơ + sinh hiệu + bệnh án nháp
+                           |  [CHỜ KHÁM] + STT trong Hàng đợi của Bác sĩ)
+                           v
+  [GIAI ĐOẠN 3: BÁC SĨ TIẾP NHẬN CA KHÁM TỪ DANH SÁCH HÀNG ĐỢI]
+
+
+--------------------------------------------------------------------------------
+PHẦN 3. CỤ THỂ CÔNG VIỆC BẠN CẦN THỰC HIỆN (4 ĐẦU VIỆC)
+--------------------------------------------------------------------------------
+
+=== ĐẦU VIỆC 1: PHÂN TÍCH ĐẦY ĐỦ CÁC CHỨC NĂNG TRONG LUỒNG ===
+
+Từ phạm vi ở Phần 2, bạn liệt kê toàn bộ chức năng cần có và giải thích rõ:
+  - Tên chức năng
+  - Chức năng này dùng để làm gì? Diễn ra ở bước nào?
+  - Cần những thông tin đầu vào nào? Tạo ra kết quả gì?
+  - Có những trường hợp rẽ nhánh / điều kiện chặn nào xảy ra?
+
+Khung 5 nhóm chức năng gợi ý để bạn bám theo, tách chi tiết và rà soát thêm:
+
+  1. Tra cứu thông minh tại quầy
+     - Tra cứu đa tiêu chí (SĐT, tên bé, mã bé, mã hẹn) và tra chéo Tên + Ngày
+       sinh phòng trường hợp đổi SĐT hoặc ông/bà đưa đi khám.
+     - Tự động nhận diện khách thuộc Nhánh 2.1, 2.2, 2.3 hay 2.4.
+     - Cảnh báo khách đi nhầm ngày hẹn (hẹn ngày khác), cảnh báo tài khoản bị
+       khóa (chặn hay cho khám tiếp theo quy định).
+  2. Tạo mới & Bổ sung Hồ sơ Bệnh nhi tại quầy
+     - Tạo mới hồ sơ phụ huynh + bệnh nhi cho khách lần đầu (Nhánh 2.1).
+     - Gắn thêm hồ sơ bé mới vào tài khoản phụ huynh đã có (Nhánh 2.3).
+     - Cập nhật/hoàn thiện hồ sơ còn thiếu cho khách vãng lai đã đặt hẹn trước.
+  3. Tiếp nhận & Cấp STT vào Hàng đợi
+     - Xử lý trọn vẹn Walk-in, có lịch hẹn (đúng giờ/sớm/trễ), lịch tái khám,
+       Check-in gộp 1 bước (với đơn [CHỜ XÁC NHẬN] chưa kịp duyệt ở TV2A).
+     - Tách tiếp nhận khi phụ huynh đưa 2-3 bé cùng lúc; hỗ trợ chọn >= 2 BS.
+     - Kiểm tra quá tải buổi khám / giờ nghỉ trưa (12:00-13:00); nếu quá tải
+       chuyển hướng khách đặt lịch buổi sau (chuyển về nghiệp vụ Đặt hộ TV2A).
+     - Mở bệnh án nháp [CHỜ KHÁM], chuyển phiếu hẹn sang [ĐÃ TIẾP NHẬN] & cấp
+       STT vào Hàng đợi.
+  4. Vận hành Danh sách Hàng đợi
+     - Hiển thị hàng đợi theo từng phòng/bác sĩ và gọi số thứ tự.
+     - Bật ưu tiên Triage (đẩy lên đầu hàng đợi khi bé có dấu hiệu nguy hiểm).
+     - Đổi BS cho 1 ca hoặc chuyển BS hàng loạt cho các bé ĐÃ CẤP STT khi BS
+       bận/nghỉ đột xuất.
+     - Hủy lượt STT và đồng bộ ngược: hủy bệnh án nháp + cập nhật trạng thái
+       phiếu lịch hẹn trong ngày (nếu ca này đi từ lịch hẹn TV2A).
+  5. Tổng hợp thông tin bàn giao sang màn hình Danh sách ca khám của Bác sĩ
+     - Quy định rõ gói dữ liệu hiển thị ngay trên màn hình Bác sĩ (hồ sơ bé,
+       cảnh báo dị ứng/bệnh nền, sinh hiệu vừa đo, triệu chứng, nhãn Triage,
+       STT, ghi chú từ lịch hẹn).
+
+
+=== ĐẦU VIỆC 2: LIỆT KÊ TẤT CẢ CÁC FORM CÓ TRONG LUỒNG ===
+
+Từ các chức năng ở Đầu việc 1, bạn xác định chính xác có bao nhiêu Form (biểu
+mẫu nhập liệu, ô tra cứu hoặc popup thao tác) cần xuất hiện.
+
+Danh sách 3 Form chính gợi ý (tương ứng Form 5, 6, 7 của bản gốc) để bạn đối
+chiếu và bổ sung thêm nếu cần tách nhỏ:
+  - Form 1 (gốc Form 5): Form Tạo mới / Bổ sung Hồ sơ Bệnh nhi tại quầy
+  - Form 2 (gốc Form 6): Form Tiếp nhận & Đo sinh hiệu (Cấp STT vào Hàng đợi)
+  - Form 3 (gốc Form 7): Form Thao tác trên Danh sách Hàng đợi (Triage / Đổi BS
+                         / Chuyển hàng loạt / Hủy lượt)
+  (Gợi ý rà thêm: Có cần mô tả riêng Thanh/Form Tra cứu nhanh tại quầy và Bộ lọc
+   Danh sách Hàng đợi theo Bác sĩ / Trạng thái để tránh thiếu trường tra cứu?)
+
+
+=== ĐẦU VIỆC 3: PHÂN TÍCH CHI TIẾT THÔNG TIN TRONG TỪNG FORM ===
+
+Với MỖI Form ở Đầu việc 2, bạn phải liệt kê đủ từng ô thông tin gồm:
+  - Tên trường thông tin (VD: Thân nhiệt, Triệu chứng, Bác sĩ, Lý do Triage...)
+  - Bắt buộc nhập (*) hay tùy chọn? Hay tự hiển thị / khóa không cho sửa?
+  - Kiểu dữ liệu & điều kiện hợp lệ (VD: thân nhiệt hợp lệ 34-43 độ C, cân nặng
+    > 0, chặn chọn BS đang nghỉ, bắt buộc nhập lý do khi bật Triage/hủy STT...)
+  - Thông báo lỗi hoặc cảnh báo cụ thể khi nhân viên thao tác.
+
+Gợi ý kiểm tra nhanh các thông tin quan trọng dễ sót:
+  - Form 1 (Hồ sơ bé quầy): Tên PH (*), SĐT PH (*), SĐT người đưa đi (nếu khác),
+    Tên bé (*), Ngày sinh (*), Giới tính (*), Cân nặng, Chiều cao, Tiền sử dị
+    ứng, Bệnh nền.
+  - Form 2 (Tiếp nhận & STT): Tên bé / SĐT / Tên PH (tự điền, khóa sửa), Thân
+    nhiệt (*), Cân nặng, Chiều cao, Triệu chứng (*), Chọn 1..N BS (*) (kèm số
+    ca đang chờ), Nhãn Check-in gộp (hiện nếu từ đơn [CHỜ XÁC NHẬN]), Nút thêm
+    bé cùng gia đình.
+  - Form 3 (Thao tác Hàng đợi):
+      + Popup Bật Triage: Mã STT / Tên bé (khóa sửa), Mức độ/Lý do ưu tiên (*).
+      + Popup Đổi BS / Chuyển hàng loạt: BS hiện tại (khóa sửa), Danh sách ca
+        đang chờ, BS đích cùng chuyên khoa (*), Lý do đổi (*).
+      + Popup Hủy lượt STT: Mã STT / Tên bé (khóa sửa), Lý do hủy (*), Cảnh báo
+        đồng bộ hủy bệnh án nháp & cập nhật lịch hẹn ngày.
+
+
+=== ĐẦU VIỆC 4: RÀ SOÁT CÁC DỮ LIỆU & THÔNG TIN CÒN THIẾU TRONG LUỒNG ===
+
+Đây là phần RẤT QUAN TRỌNG. Bạn cần đọc kỹ từng thao tác tại quầy & hàng đợi
+và đặt câu hỏi: "Trong thực tế vận hành phòng khám, luồng hiện tại còn THIẾU dữ
+liệu, thông tin hay quy tắc xử lý nào chưa rõ?"
+
+Gợi ý 7 điểm nghi vấn bạn cần kiểm tra và đề xuất bổ sung:
+  1. Truy vết trách nhiệm nhân viên tại quầy & Hàng đợi: Khi tiếp nhận cấp STT,
+     Check-in gộp, bật Triage, đổi BS hoặc hủy STT có cần lưu thêm "Nhân viên
+     thực hiện" và "Thời gian thực hiện" để đối chiếu khi có khiếu nại không?
+  2. Quy tắc tạo tài khoản cho khách mới tại quầy (Nhánh 2.1): Nếu khách lần
+     đầu đến quầy muốn có tài khoản xem Sổ Y bạ sau khám thì Form Hồ sơ bé cần
+     thêm những ô gì (Email? Mật khẩu mặc định? Gửi SMS thông tin đăng nhập?)?
+  3. Tiêu chí định lượng cho "Quá tải buổi khám": Bao nhiêu ca đang chờ hoặc
+     còn cách giờ nghỉ trưa / giờ đóng cửa bao nhiêu phút thì hệ thống cảnh báo
+     quá tải và đề nghị chuyển sang đặt lịch buổi sau (bàn giao qua Form Đặt hộ
+     của TV2A)?
+  4. Tiêu chí rõ ràng cho Ưu tiên Triage: Có cần danh sách chọn nhanh mức độ /
+     triệu chứng ưu tiên (VD: Sốt >= 39 độ, khó thở, co giật, nôn nhiều) thay
+     vì chỉ để nhân viên gõ tay tự do không?
+  5. Quy tắc xếp thứ tự xen kẽ trong Hàng đợi: Giữa "Ca ưu tiên Triage", "Khách
+     đặt hẹn đúng giờ" và "Khách đến trực tiếp Walk-in" thì công thức sắp xếp
+     thứ tự gọi số cụ thể như thế nào để công bằng?
+  6. Dữ liệu sinh hiệu bổ sung: Ngoài Thân nhiệt, Cân nặng, Chiều cao, khám nhi
+     khoa có cần thêm các chỉ số như Mạch, Nhịp thở, SpO2 (tùy chọn) không?
+  7. Xử lý tài khoản bị khóa & Gia đình đưa 2-3 bé cùng lúc:
+     - Với TK bị khóa (Nhánh 2.2): Cần hiển thị rõ "Lý do bị khóa" và quy trình
+       báo quản lý mở khóa hay cho khám ngoại lệ.
+     - Với 2-3 bé cùng gia đình: Cần lưu/hiển thị thông tin gì (Mã nhóm gia
+       đình?) để lễ tân & bác sĩ nhận biết gọi các bé vào liền nhau?
+
+
+--------------------------------------------------------------------------------
+PHẦN 4. CÁCH THỨC THỰC HIỆN (4 BƯỚC LÀM VIỆC ĐƠN GIẢN)
+--------------------------------------------------------------------------------
+
+Bước 1 (Đọc kỹ luồng gốc):
+  - Đọc kỹ mục 2.3 (Nhánh 2.1-2.4, Tiếp nhận & Hàng đợi) và đầu mục 3.1 trong
+    tệp "Luồng khám bệnh.md", tập trung vào mọi thao tác từ lúc khách đứng
+    trước quầy đến lúc Bác sĩ nhận ca khám.
+
+Bước 2 (Lập danh sách Chức năng & Form):
+  - Liệt kê đủ các chức năng (Đầu việc 1) và các Form tương ứng (Đầu việc 2),
+    điền theo đúng mẫu ở Phần 5.
+
+Bước 3 (Điền chi tiết từng ô thông tin & Rà điểm thiếu):
+  - Chi tiết hóa từng ô nhập liệu, ô khóa sửa và điều kiện hợp lệ của các Form
+    (Đầu việc 3).
+  - Rà theo 7 câu hỏi gợi ý ở Đầu việc 4 (và bổ sung thêm các lỗ hổng bạn tự
+    phát hiện) để hoàn thiện bảng "Thông tin / Dữ liệu đang thiếu & Đề xuất".
+
+Bước 4 (Họp khớp ranh giới 15 phút với Thành viên 2A và người làm Giai đoạn 3):
+  - Khớp với TV2A (theo tệp "Tong_hop_phan_tach_TV2A_TV2B.txt"):
+      + Thống nhất bộ 5 trạng thái phiếu ([CHỜ XÁC NHẬN], [ĐÃ XÁC NHẬN],
+        [ĐÃ TIẾP NHẬN], [ĐÃ HỦY], [HỦY VẮNG]).
+      + Chốt cơ chế Check-in gộp 1 bước (từ [CHỜ XÁC NHẬN] -> [ĐÃ TIẾP NHẬN])
+        và đồng bộ ngược khi hủy lượt STT có gắn phiếu lịch hẹn.
+      + Chốt ranh giới BS nghỉ đột xuất: TV2B chỉ xử lý các bé ĐÃ CẤP STT trên
+        Hàng đợi; lịch chưa đến khám do TV2A chuyển.
+  - Khớp đầu ra sang Giai đoạn 3 (Bác sĩ):
+      + Xác nhận gói dữ liệu bàn giao (hồ sơ + sinh hiệu + bệnh án nháp + STT)
+        đã đủ để Bác sĩ bắt đầu Bước 1 khám lâm sàng chưa.
+
+
+--------------------------------------------------------------------------------
+PHẦN 5. MẪU TRÌNH BÀY KẾT QUẢ NỘP LẠI (ĐỂ NHÓM DỄ GHÉP BÀI)
+--------------------------------------------------------------------------------
+
+Khi nộp bài phân tích, bạn trình bày theo đúng 3 mẫu đơn giản sau (giống mẫu của
+TV1 và TV2A để nhóm trưởng dễ ghép lại thành 1 tài liệu chung):
+
+[Mẫu 1 - Mô tả từng Chức năng]
+  Chức năng [Số]: [Tên chức năng]
+  - Mục đích          : ...
+  - Đối tượng sử dụng : ...
+  - Thông tin đầu vào : ...
+  - Các trường hợp xử lý / rẽ nhánh:
+      + ...
+  - Kết quả đầu ra    : ...
+  - Thông tin / Quy tắc còn thiếu (nếu có): ...
+
+[Mẫu 2 - Mô tả từng Form]
+  Form [Số]: [Tên Form] (dùng ở màn hình: ...)
+  - Trường 1: [Tên trường] | [Bắt buộc / Tùy chọn / Khóa sửa] | [Điều kiện hợp lệ]
+  - Trường 2: ...
+  - Các nút thao tác trên Form: [Lưu / Tiếp nhận & Cấp STT / Bật Triage / Hủy...]
+  - Thông tin còn thiếu cần bổ sung vào Form (nếu có): ...
+
+[Mẫu 3 - Bảng tổng hợp các điểm còn thiếu toàn phần việc]
+  1. Điểm thiếu : ...
+     Ảnh hưởng  : (Nếu không có thì bị lỗi gì khi vận hành tại quầy?)
+     Đề xuất    : (Nên thêm trường dữ liệu / chức năng / quy tắc gì?)
+
+
+--------------------------------------------------------------------------------
+PHẦN 6. CHECKLIST TỰ RÀ SOÁT TRƯỚC KHI NỘP BÀI PHÂN TÍCH
+--------------------------------------------------------------------------------
+
+[ ] Đã phủ hết 100% nhánh 2.1, 2.2, 2.3, 2.4, Tạo/Bổ sung hồ sơ bé, Đo sinh
+    hiệu, Cấp STT, Vận hành Hàng đợi và gói bàn giao sang Bác sĩ?
+[ ] Đã nêu rõ nguyên tắc: CHỈ khi chốt Tiếp nhận & cấp STT mới mở bệnh án nháp
+    [CHỜ KHÁM] và đẩy ca sang màn hình Bác sĩ?
+[ ] Mỗi chức năng đều nêu rõ: Làm gì, cần thông tin gì, rẽ nhánh và kết quả?
+[ ] Mỗi Form đều ghi rõ từng ô: Bắt buộc (*), Tùy chọn, hay Khóa không cho sửa?
+[ ] Đã chỉ ra đầy đủ các dữ liệu/quy tắc còn thiếu tại quầy và có đề xuất cụ thể?
+[ ] Đã khớp thống nhất 3 điểm giao thoa với TV2A và dữ liệu bàn giao Bác sĩ?
