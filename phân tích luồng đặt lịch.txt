@@ -1,0 +1,559 @@
+================================================================================
+
+            PHÂN TÍCH NGHIỆP VỤ - THÀNH VIÊN 2A 
+
+     TRANG QUẢN LÝ LỊCH ĐẶT & ĐIỀU PHỐI TRƯỚC GIỜ KHÁM
+
+================================================================================
+
+\--------------------------------------------------------------------------------
+
+NGUYÊN TẮC XƯƠNG SỐNG & QUY ƯỚC CHUNG
+
+\--------------------------------------------------------------------------------
+
+1\. Ranh giới giữ chỗ: Duyệt lịch hoặc Đặt hộ Offline CHỈ có tác dụng giữ chỗ
+
+   ở trạng thái \[ĐÃ XÁC NHẬN\], TUYỆT ĐỐI chưa cấp số thứ tự (STT) và chưa đẩy
+
+   lên màn hình Bác sĩ. Việc cấp STT & đưa vào Hàng đợi thuộc TV2B.
+
+2\. Không sử dụng mã hiển thị: Hệ thống KHÔNG dùng Mã hẹn, Mã đặt lịch hay Mã
+
+   lô trên giao diện. Mọi thao tác tra cứu, nhận diện đơn lẻ hay gom nhóm nhiều
+
+   bác sĩ đều dựa trên tổ hợp: (SĐT phụ huynh + Tên/ID bệnh nhi + Ngày khám).
+
+3\. Bộ 5 trạng thái dùng chung:
+
+   - CHỜ XÁC NHẬN (PENDING_CONFIRM) : Đơn Online từ TV1 gửi sang chờ duyệt.
+
+   - ĐÃ XÁC NHẬN  (CONFIRMED)       : Đã duyệt đơn Online hoặc Đặt hộ Offline.
+
+   - ĐÃ TIẾP NHẬN (CHECKED_IN)      : Khách đã tới quầy & cấp STT (do TV2B set).
+
+   - ĐÃ HỦY       (CANCELLED)       : Hủy trước giờ khám hoặc từ chối đơn.
+
+   - HỦY VẮNG     (NO_SHOW)         : Khách trễ > 30p không tới & đã xác nhận hủy.
+
+================================================================================
+
+MẪU 1 - MÔ TẢ CHI TIẾT CÁC CHỨC NĂNG (8 CHỨC NĂNG CỐT LÕI)
+
+================================================================================
+
+\--------------------------------------------------------------------------------
+
+Chức năng 01: Hiển thị danh sách, lọc, tìm kiếm và xem chi tiết lịch đặt
+
+\--------------------------------------------------------------------------------
+
+\- Mục đích
+
+  Là màn hình làm việc chính của lễ tân, cho phép theo dõi toàn cảnh lịch hẹn
+
+  trong ngày, tìm kiếm nhanh khi khách gọi điện và phân biệt rõ đơn lẻ với đơn
+
+  nhóm (đặt >= 2 bác sĩ) trước khi thao tác.
+
+\- Đối tượng sử dụng
+
+  Lễ tân (R2 - xem toàn bộ phòng khám), Quản trị (R1 - xem toàn hệ thống),
+
+  Bác sĩ (chỉ đọc lịch của mình, ẩn SĐT đầy đủ và ghi chú nội bộ).
+
+\- Thông tin đầu vào
+
+  Từ khóa tìm kiếm (SĐT phụ huynh, Tên phụ huynh, Tên bé), Khoảng ngày khám
+
+  (mặc định = hôm nay theo giờ server Asia/Ho_Chi_Minh), Ca/Khung giờ, Trạng
+
+  thái (chọn nhiều), Bác sĩ, Chuyên khoa, Kênh đặt (Online/Offline), Loại khách
+
+  (Vãng lai/Có tài khoản), Các cờ lọc nhanh (Chờ duyệt, Sắp tới <60p, Quá 30p,
+
+  Ảnh hưởng BS nghỉ, Có ghi đè, Gửi tin lỗi).
+
+\- Các trường hợp xử lý / rẽ nhánh
+
+  + Mặc định tải danh sách theo Ngày hẹn tăng dần, ưu tiên ghim các đơn
+
+    \[CHỜ XÁC NHẬN\] và các cảnh báo (Sắp tới <60p / Quá 30p / BS nghỉ) lên đầu.
+
+  + Chuẩn hóa tìm kiếm: Chuỗi số >= 4 ký tự ưu tiên khớp SĐT (chuẩn hóa đầu số
+
+    0/+84, bỏ dấu chấm/khoảng trắng); tìm tên tiếng Việt hỗ trợ cả có dấu và
+
+    không dấu (unaccent).
+
+  + Nhận diện đơn nhóm (>= 2 bác sĩ): Hệ thống tự động gom nhóm hiển thị các
+
+    lịch hẹn có cùng (SĐT + Tên bé + Ngày khám) nhưng khác chuyên khoa/bác sĩ,
+
+    gắn nhãn "Đơn nhóm (N bác sĩ)" và hiển thị tiến độ duyệt (VD: Chờ duyệt 2/2).
+
+  + Phân quyền hiển thị theo trạng thái khi mở chi tiết: Phiếu \[ĐÃ TIẾP NHẬN\],
+
+    \[ĐÃ HỦY\], \[HỦY VẮNG\] tự động chuyển sang chế độ chỉ đọc (khóa toàn bộ nút
+
+    sửa/duyệt/hủy), hiển thị người và thời điểm xử lý cuối cùng.
+
+  + Không có kết quả khớp bộ lọc: Hiển thị trạng thái rỗng kèm nút \[Xóa lọc\]
+
+    hoặc \[Đặt lịch hộ\] để thao tác nhanh.
+
+\- Kết quả đầu ra
+
+  Danh sách phiếu hẹn kèm badge trạng thái, cờ cảnh báo, bộ đếm tổng quan theo
+
+  từng trạng thái trong ngày, và cửa sổ chi tiết kèm lịch sử thao tác (Audit Log).
+
+\- Thông tin / Quy tắc còn thiếu (nếu có)
+
+  Chưa chốt giới hạn khoảng ngày tối đa cho 1 lần truy vấn (đề xuất tối đa 31
+
+  ngày) và phân quyền cụ thể cho nút \[Xuất Excel\] để bảo vệ dữ liệu cá nhân.
+
+\--------------------------------------------------------------------------------
+
+Chức năng 02: Kiểm soát, bổ sung thông tin và duyệt đơn đặt Online (Đơn lẻ & Nhóm)
+
+\--------------------------------------------------------------------------------
+
+\- Mục đích
+
+  Kiểm tra lại tính hợp lệ tại thời điểm duyệt, hoàn thiện thông tin còn thiếu
+
+  của khách vãng lai (Ngả B), phân bổ bác sĩ nếu khách để trống và chốt giữ
+
+  chỗ \[ĐÃ XÁC NHẬN\] cho cả đơn lẻ lẫn đơn nhóm nhiều bác sĩ.
+
+\- Đối tượng sử dụng: Nhân viên Lễ tân (R2), Quản trị (R1).
+
+\- Thông tin đầu vào
+
+  Bản ghi lịch đặt Online, thông tin bổ sung (Tên bé, Ngày sinh/Tuổi, Giới tính,
+
+  Chuyên khoa, Bác sĩ chỉ định), lựa chọn duyệt đơn lẻ hoặc duyệt trọn bộ nhóm,
+
+  ghi chú nội bộ, cờ gửi thông báo (Zalo ZNS/SMS).
+
+\- Các trường hợp xử lý / rẽ nhánh
+
+  + Kiểm tra hợp lệ tự động (Validation Preview) ngay khi mở đơn:
+
+    1\. Thiếu thông tin bắt buộc (khách vãng lai chưa nhập Tên bé, Ngày sinh,
+
+       Chuyên khoa): Khóa nút \[Duyệt\], yêu cầu lễ tân gọi xác minh và nhập đủ.
+
+    2\. Khách chọn "Để nhân viên sắp xếp" bác sĩ: Lễ tân chọn BS cùng chuyên
+
+       khoa; hệ thống gợi ý BS ít ca chờ nhất (cân bằng tải) và chặn BS đang nghỉ.
+
+    3\. Slot đã bị chiếm hoặc BS vừa báo nghỉ / Giờ hẹn đã trôi qua: Chặn duyệt,
+
+       cảnh báo đỏ và gợi ý khung giờ hoặc bác sĩ thay thế ngay trên form.
+
+  + Xử lý Đơn nhóm (khách đặt từ 2 bác sĩ trở lên trong cùng ngày):
+
+    - Duyệt trọn bộ (tất cả đều hợp lệ): Hệ thống kiểm tra cùng lúc toàn bộ các
+
+      lịch khám trong nhóm. Nếu tất cả đều còn chỗ và bác sĩ đều đi làm, hệ thống
+
+      sẽ duyệt đồng loạt sang \[ĐÃ XÁC NHẬN\] và chỉ gửi 1 tin nhắn xác nhận chung
+
+      cho phụ huynh (tránh làm phiền khách bằng nhiều tin nhắn rời rạc).
+
+    - Chặn duyệt nửa chừng (khi có ít nhất 1 lịch bị lỗi): Nếu 1 lịch trong nhóm
+
+      bị hết chỗ hoặc bác sĩ đột xuất nghỉ, hệ thống sẽ tạm khóa nút "Duyệt trọn
+
+      bộ" để tránh trường hợp phụ huynh đưa bé tới nơi nhưng chỉ khám được một
+
+      nửa số chuyên khoa đã đặt. Lúc này, lễ tân cần dời giờ/đổi bác sĩ cho lịch
+
+      bị kẹt trước rồi mới duyệt cả nhóm, hoặc chọn "Duyệt riêng lẻ từng lịch"
+
+      (bắt buộc nhập lý do sau khi đã gọi thống nhất với phụ huynh).
+
+  + Chống bấm đúp & xung đột tương tranh: Sử dụng Idempotency Key và Optimistic
+
+    Lock (cột \`version\`) để đảm bảo nếu 2 lễ tân cùng bấm duyệt hoặc mạng lag,
+
+    khách chỉ nhận đúng 1 tin nhắn và không sinh log trùng.
+
+\- Kết quả đầu ra
+
+  Phiếu chuyển sang \[ĐÃ XÁC NHẬN\] (chỉ giữ chỗ, chưa cấp STT), gửi thông báo
+
+  xác nhận qua ZNS/SMS và lưu vết Audit Log.
+
+\- Thông tin / Quy tắc còn thiếu (nếu có)
+
+  Chưa chốt thời hạn tối đa được phép treo đơn \[CHỜ XÁC NHẬN\] (đề xuất 4 giờ
+
+  làm việc hoặc 24 giờ) và cơ chế tự động nhắc lễ tân trước khi quá hạn.
+
+\--------------------------------------------------------------------------------
+
+Chức năng 03: Chỉnh sửa thông tin lịch hẹn trước giờ khám
+
+\--------------------------------------------------------------------------------
+
+\- Mục đích
+
+  Cập nhật thay đổi theo yêu cầu của phụ huynh (đổi ngày/giờ khám, đổi bác sĩ,
+
+  cập nhật triệu chứng/ghi chú) trước khi khách tới quầy mà vẫn bảo toàn toàn
+
+  bộ lịch sử thay đổi.
+
+\- Đối tượng sử dụng: Nhân viên Lễ tân (R2), Quản trị (R1).
+
+\- Thông tin đầu vào
+
+  Bản ghi lịch hẹn, thông tin mới (Ngày khám, Khung giờ, Bác sĩ, Chuyên khoa,
+
+  Ghi chú), Lý do thay đổi (bắt buộc khi đổi giờ hoặc đổi bác sĩ).
+
+\- Các trường hợp xử lý / rẽ nhánh
+
+  + Điều kiện chặn trạng thái: Chỉ cho sửa phiếu ở trạng thái \[CHỜ XÁC NHẬN\]
+
+    hoặc \[ĐÃ XÁC NHẬN\]. Nếu TV2B vừa tiếp nhận (\[ĐÃ TIẾP NHẬN\]) thì chặn cứng.
+
+  + Áp dụng bộ quy tắc chuẩn (Validation Engine): Chặn giờ quá khứ (theo giờ
+
+    server), chặn giờ nghỉ trưa (12:00-13:00), chặn ngoài giờ khám (07:00-21:00),
+
+    chặn ngày nghỉ lễ của phòng khám và chặn BS đang nghỉ.
+
+  + Nếu khung giờ mới đã có lịch của BS đó: Cảnh báo trùng và gợi ý 3 slot
+
+    trống gần nhất; chỉ cho vượt nếu bật Ghi đè có lý do (Chức năng 05).
+
+  + Sau khi lưu: Gửi thông báo cập nhật lịch cho khách và ghi rõ giá trị trước
+
+    -> sau (\`old_value\` -> \`new_value\`) vào Audit Log.
+
+\- Kết quả đầu ra
+
+  Bản ghi lịch hẹn cập nhật thông tin mới, nhả slot cũ, giữ slot mới và lưu
+
+  lịch sử chỉnh sửa.
+
+\- Thông tin / Quy tắc còn thiếu (nếu có)
+
+  Chưa quy định mốc thời gian sát giờ khám không cho phép sửa (đề xuất chặn
+
+  đổi lịch trong vòng 30 phút trước giờ hẹn) và giới hạn số lần đổi lịch/phiếu.
+
+\--------------------------------------------------------------------------------
+
+Chức năng 04: Từ chối đơn Online / Hủy phiếu đặt (Bảo toàn lịch sử - Hủy mềm)
+
+\--------------------------------------------------------------------------------
+
+\- Mục đích
+
+  Đóng các đơn Online không thể phục vụ hoặc hủy lịch hẹn theo yêu cầu của
+
+  phụ huynh trước giờ khám, giải phóng slot trống nhưng tuyệt đối không xóa
+
+  vĩnh viễn dữ liệu khỏi hệ thống.
+
+\- Đối tượng sử dụng: Nhân viên Lễ tân (R2), Quản trị (R1).
+
+\- Thông tin đầu vào
+
+  Bản ghi lịch hẹn, Mã lý do hủy/từ chối (bắt buộc), Ghi chú bổ sung, Cờ gửi
+
+  thông báo cho khách, Phạm vi hủy (1 phiếu lẻ hoặc cả nhóm nếu là đơn nhóm).
+
+\- Các trường hợp xử lý / rẽ nhánh
+
+  + Hủy mềm (Soft-Delete): Không bao giờ chạy lệnh \`DELETE\` trong DB; chỉ cập
+
+    nhật trạng thái sang \[ĐÃ HỦY\], lưu lý do, người hủy và thời điểm hủy.
+
+  + Giải phóng slot ngay lập tức trong cùng transaction để người khác đặt được.
+
+  + Nếu là đơn thuộc nhóm (>= 2 bác sĩ): Bắt buộc hỏi lễ tân chọn "Hủy riêng
+
+    lịch này" hay "Hủy toàn bộ nhóm lịch của bé trong ngày".
+
+  + Ngoại lệ hủy phiếu \[ĐÃ TIẾP NHẬN\]: Lễ tân bị khóa quyền; chỉ Quản trị (R1)
+
+    mới được hủy kèm lý do và hệ thống tự động bắn sự kiện sang TV2B để đóng
+
+    lượt STT trên Hàng đợi.
+
+  + Khách đổi ý muốn đặt lại sau khi đã \[ĐÃ HỦY\]: Không hồi sinh phiếu cũ;
+
+    bắt buộc tạo bản ghi mới để giữ nguyên lịch sử đối soát.
+
+\- Kết quả đầu ra
+
+  Phiếu chuyển sang \[ĐÃ HỦY\], giải phóng slot bác sĩ, gửi tin nhắn báo hủy
+
+  cho phụ huynh và ghi Audit Log.
+
+\- Thông tin / Quy tắc còn thiếu (nếu có)
+
+  Chưa chuẩn hóa bảng danh mục mã lý do hủy/từ chối (\`reason_code\`) phục vụ
+
+  báo cáo thống kê nguyên nhân mất lịch.
+
+\--------------------------------------------------------------------------------
+
+Chức năng 05: Đặt lịch hộ Offline (Qua điện thoại hoặc tại quầy) & Ghi đè trùng giờ
+
+\--------------------------------------------------------------------------------
+
+\- Mục đích
+
+  Tạo mới lịch hẹn cho phụ huynh gọi điện đặt trước (Nhánh 1.2 & 1.4) hoặc hẹn
+
+  lịch tại quầy, bỏ qua bước duyệt để chốt thẳng trạng thái \[ĐÃ XÁC NHẬN\], đồng
+
+  thời kiểm soát chặt chẽ ngoại lệ ghi đè trùng giờ.
+
+\- Đối tượng sử dụng: Nhân viên Lễ tân (R2), Quản trị (R1).
+
+\- Thông tin đầu vào
+
+  Kênh tiếp nhận (Điện thoại / Tại quầy), SĐT phụ huynh, Tên phụ huynh, Hồ sơ
+
+  bé (chọn bé có sẵn theo SĐT hoặc nhập bé mới), Chuyên khoa, Bác sĩ, Ngày
+
+  khám, Khung giờ, Triệu chứng, Cờ ghi đè trùng giờ, Lý do ghi đè.
+
+\- Các trường hợp xử lý / rẽ nhánh
+
+  + Tra cứu & chống trùng hồ sơ (Nhánh 1.4 vs 1.2): Khi nhập SĐT, tự động tìm
+
+    phụ huynh và danh sách bé liên kết để chọn lại hồ sơ cũ; nếu SĐT mới thì
+
+    cho nhập mới và kiểm tra ngưỡng tuổi khám nhi (<= 16 tuổi).
+
+  + Đặt cho nhiều bé hoặc nhiều chuyên khoa cùng lúc: Hỗ trợ thêm nhanh lịch
+
+    thứ 2 trong cùng phiên làm việc, kiểm tra slot toàn bộ trước khi lưu
+
+    (all-or-nothing) để tránh đặt được cho bé 1 nhưng bé 2 hết chỗ.
+
+  + Kiểm tra điều kiện chặn: Giờ quá khứ, khung nghỉ trưa (12:00-13:00), ngoài
+
+    giờ (07:00-21:00), ngày nghỉ lễ, BS đang nghỉ -> Chặn tuyệt đối (không cho
+
+    ghi đè).
+
+  + Xử lý trùng khung giờ & Ghi đè có kiểm soát:
+
+    - Nếu slot đã đầy: Cảnh báo và gợi ý slot trống gần nhất.
+
+    - Nếu lễ tân bật "Ghi đè trùng giờ": Bắt buộc nhập Lý do ghi đè (tối thiểu
+
+      20 ký tự). Nếu vượt hạn mức ghi đè/slot hoặc vượt số lần ghi đè/ngày của
+
+      nhân viên -> yêu cầu Quản trị (R1) phê duyệt.
+
+\- Kết quả đầu ra
+
+  Tạo mới lịch hẹn kênh \`Offline\` ở trạng thái \[ĐÃ XÁC NHẬN\] (chưa cấp STT),
+
+  gửi tin nhắn xác nhận (hoặc in phiếu hẹn tại quầy) và lưu Audit Log.
+
+\- Thông tin / Quy tắc còn thiếu (nếu có)
+
+  Chưa chốt cấu hình công suất tối đa (\`capacity\`) theo từng khung giờ của mỗi
+
+  bác sĩ và hạn mức số ca ghi đè tối đa cho phép trên 1 slot.
+
+\--------------------------------------------------------------------------------
+
+Chức năng 06: Điều phối chuyển lịch hàng loạt khi Bác sĩ nghỉ đột xuất
+
+\--------------------------------------------------------------------------------
+
+\- Mục đích
+
+  Xử lý sự cố bác sĩ báo nghỉ đột xuất bằng cách lọc đúng các lịch hẹn chưa
+
+  tiếp nhận tại quầy (thuộc phạm vi TV2A) và chuyển hàng loạt sang bác sĩ thay
+
+  thế cùng chuyên khoa một cách an toàn.
+
+\- Đối tượng sử dụng: Nhân viên Lễ tân (R2), Quản trị (R1).
+
+\- Thông tin đầu vào
+
+  Bác sĩ nghỉ đột xuất, Khoảng thời gian nghỉ (Từ ngày/giờ - Đến ngày/giờ),
+
+  Lý do nghỉ, Danh sách lịch hẹn được tick chọn chuyển, Bác sĩ thay thế cùng
+
+  chuyên khoa, Chiến lược xử lý ca không đủ slot, Cờ gửi thông báo cho khách.
+
+\- Các trường hợp xử lý / rẽ nhánh
+
+  + Tách bạch đúng ranh giới TV2A & TV2B:
+
+    - Chỉ cho phép tick chọn chuyển các lịch ở trạng thái \[CHỜ XÁC NHẬN\] hoặc
+
+      \[ĐÃ XÁC NHẬN\].
+
+    - Các ca \[ĐÃ TIẾP NHẬN\] (đã cấp STT) được tách ra hiển thị ở khu vực chỉ
+
+      đọc với nhãn \*"Thuộc TV2B - Chuyển trên Hàng đợi"\*, cấm TV2A can thiệp.
+
+  + Chạy xem trước (Dry-run) trước khi áp dụng: Hệ thống đối chiếu sức chứa của
+
+    bác sĩ thay thế và báo cáo rõ: bao nhiêu ca chuyển được ngay, bao nhiêu ca
+
+    bị trùng slot cần chia lô hoặc chuyển sang phương án Dời giờ / Hủy lịch.
+
+  + Thực thi an toàn & Hoàn tác (Rollback): Chạy trong 1 transaction; kiểm tra
+
+    lại trạng thái từng phiếu ngay trước khi commit (nếu TV2B vừa check-in ca
+
+    nào thì tự động loại ca đó khỏi lô). Cho phép Quản trị hoàn tác cả lô trong
+
+    vòng 30 phút nếu chuyển nhầm bác sĩ.
+
+\- Kết quả đầu ra
+
+  Cập nhật bác sĩ mới cho các lịch được chọn (giữ nguyên trạng thái hiện tại),
+
+  gửi tin nhắn thông báo đổi bác sĩ cho phụ huynh và ghi log lô điều phối.
+
+\- Thông tin / Quy tắc còn thiếu (nếu có)
+
+  Chưa chốt quy tắc ngoại lệ cho phép chuyển sang bác sĩ khác chuyên khoa tương
+
+  đương (VD: Nhi tổng quát <-> Tai Mũi Họng) khi chuyên khoa gốc chỉ có 1 BS.
+
+\--------------------------------------------------------------------------------
+
+Chức năng 07: Nhắc lịch trước 60 phút & Xử lý hủy vắng / gia hạn chờ quá 30 phút
+
+\--------------------------------------------------------------------------------
+
+\- Mục đích
+
+  Giảm tỷ lệ khách quên lịch thông qua nhắc hẹn trước 60 phút, đồng thời xử lý
+
+  linh hoạt các ca trễ giờ quá 30 phút (Hủy vắng để nhả slot hoặc Gia hạn chờ
+
+  khi khách gọi báo kẹt xe).
+
+\- Đối tượng sử dụng: Hệ thống chạy nền (Worker/Cronjob) & Nhân viên Lễ tân (R2).
+
+\- Thông tin đầu vào
+
+  Danh sách lịch \[ĐÃ XÁC NHẬN\] thỏa mãn điều kiện thời gian (\`now + 60p\` để
+
+  nhắc lịch; \`now - 30p\` để cảnh báo quá hạn), thao tác xác nhận của lễ tân.
+
+\- Các trường hợp xử lý / rẽ nhánh
+
+  + Luồng Nhắc lịch trước 60 phút:
+
+    - Tự động quét định kỳ (5-10 phút/lần) và gửi tin nhắn ZNS/SMS cho các ca
+
+      \[ĐÃ XÁC NHẬN\] chưa nhắc lịch (dùng Idempotency để không gửi trùng).
+
+    - Nếu gửi thất bại (lỗi mạng, khách chặn Zalo): Đánh dấu trạng thái "Gửi lỗi"
+
+      để lễ tân gọi điện trực tiếp và bấm \[Đánh dấu đã gọi\] hoặc \[Gửi lại\].
+
+    - Không gửi nhắc cho ca đã hủy hoặc đã được TV2B check-in sớm.
+
+  + Luồng Xử lý quá giờ hẹn > 30 phút (Cơ chế Bán tự động):
+
+    - Hệ thống KHÔNG tự động hủy vắng ngầm (tránh hủy oan khách đang kẹt xe),
+
+      mà bật cảnh báo đỏ \*"Quá 30p - Chưa tới"\* trên màn hình lễ tân.
+
+    - Trường hợp 1 – Khách không tới / không liên lạc được: Lễ tân bấm \[Xác nhận
+
+      Hủy vắng\] kèm lý do -> chuyển sang \[HỦY VẮNG\], giải phóng slot và cộng 1
+
+      lần vào lịch sử no-show của khách.
+
+    - Trường hợp 2 – Khách gọi báo kẹt xe xin đến muộn 10-20 phút: Lễ tân chọn
+
+      \[Gia hạn chờ\], hệ thống lùi mốc cảnh báo thêm đúng số phút gia hạn.
+
+    - Trường hợp 3 – Đã \[HỦY VẮNG\] nhưng khách tới muộn: Cho phép Quản trị/Lễ
+
+      tân khôi phục có lý do nếu slot còn trống, hoặc đẩy thẳng sang TV2B tiếp
+
+      nhận mới theo luồng khách vãng lai (Walk-in).
+
+\- Kết quả đầu ra
+
+  Cập nhật trạng thái nhắc lịch, trạng thái \[HỦY VẮNG\] (hoặc gia hạn chờ), giải
+
+  phóng slot trống và lưu Audit Log.
+
+\- Thông tin / Quy tắc còn thiếu (nếu có)
+
+  Chưa chốt giới hạn số lần gia hạn chờ tối đa (đề xuất tối đa 1 lần/phiếu) và
+
+  ngưỡng số lần no-show để hạn chế quyền đặt lịch Online của phụ huynh.
+
+\--------------------------------------------------------------------------------
+
+Chức năng 08: Đồng bộ trạng thái 2 chiều & Đối soát với TV2B (Tiếp nhận tại quầy)
+
+\--------------------------------------------------------------------------------
+
+\- Mục đích
+
+  Đảm bảo dữ liệu trên Trang Quản lý Lịch đặt (TV2A) và Màn hình Tiếp nhận /
+
+  Hàng đợi (TV2B) luôn nhất quán theo thời gian thực tại các điểm giao thoa.
+
+\- Đối tượng sử dụng: Hệ thống (Event/Polling) & Nhân viên Lễ tân (TV2A/TV2B).
+
+\- Thông tin đầu vào
+
+  Các sự kiện trạng thái phát sinh từ module TV2B (\`CHECK_IN_COMBINED\`,
+
+  \`CANCEL_QUEUE_TICKET\`) và dữ liệu phiên bản (\`version\`) của phiếu hẹn.
+
+\- Các trường hợp xử lý / rẽ nhánh
+
+  + Sự kiện 1 – Khách có đơn \[CHỜ XÁC NHẬN\] tới quầy sớm và TV2B làm Check-in
+
+    gộp 1 bước: Phiếu lập tức chuyển sang \[ĐÃ TIẾP NHẬN\], màn hình TV2A hiển
+
+    thị nhãn \*"Đã check-in gộp tại quầy"\* và khóa toàn bộ nút duyệt/sửa/hủy.
+
+  + Sự kiện 2 – TV2B hủy lượt STT của một lịch hẹn trong ngày: Bản ghi gốc
+
+    trên màn hình TV2A đồng bộ sang trạng thái \[ĐÃ HỦY\] kèm ghi chú từ quầy
+
+    tiếp nhận (không quay ngược về \[ĐÃ XÁC NHẬN\]).
+
+  + Xử lý xung đột đồng thời (Race Condition): Áp dụng nguyên tắc \*"Ai commit
+
+    trước người đó thắng"\*. Nếu TV2B vừa cấp STT xong mà cùng giây đó TV2A bấm
+
+    Hủy hoặc Đổi BS, hệ thống chặn thao tác của TV2A và thông báo \*"Khách đã
+
+    vào hàng đợi, vui lòng phối hợp trực tiếp với quầy tiếp nhận"\*.
+
+\- Kết quả đầu ra
+
+  Trạng thái phiếu đồng nhất trên cả 2 phân hệ, ngăn chặn tuyệt đối việc hủy
+
+  nhầm hoặc đổi nhầm bác sĩ của khách đang ngồi chờ khám.
+
+\- Thông tin / Quy tắc còn thiếu (nếu có)
+
+  Chưa chốt cơ chế cập nhật giao diện (WebSocket thời gian thực hay Polling
+
+  30 giây/lần) và bộ mã lý do khi TV2B hủy lượt STT.
+
+================================================================================

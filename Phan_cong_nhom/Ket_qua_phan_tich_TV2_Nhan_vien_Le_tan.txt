@@ -11,14 +11,20 @@ Ký hiệu   : (*) Bắt buộc nhập | [Khóa] Chỉ xem, không sửa | [Tự
 QUY ƯỚC CHUNG (DÙNG CHO CẢ 5 LUỒNG):
   1. Bốn trạng thái Lịch hẹn (thống nhất với Thành viên 1):
      - [CHỜ KHÁCH ĐẾN] : Lịch đã đặt thành công (khách tự đặt Online hoặc nhân
-                         viên đặt hộ), nằm trên danh sách quản lý để chờ khách
-                         đến quầy. Không cần bước kiểm tra/duyệt trước và CHƯA
-                         đẩy lên màn hình Bác sĩ.
-     - [ĐÃ TIẾP NHẬN]  : Khách ĐÃ CÓ MẶT tại quầy, được nhân viên xác nhận hiệu
-                         lực lịch hẹn, thu thập/đối chiếu hồ sơ, đo sinh hiệu và
-                         đưa vào Hàng đợi. Từ lúc này khóa đổi giờ hẹn, NHƯNG
-                         vẫn có thể hủy lịch khi bé đang [CHỜ KHÁM] (khi hủy thì
-                         bên Bác sĩ sẽ khóa, không click bắt đầu khám được nữa và cung không hiển thị lên danh sách khám các ca khám của các sĩ nữa).
+                         viên đặt hộ) chỉ cần các thông tin cơ bản để tạo lịch.
+                         Khi ĐẾN NGÀY KHÁM, hệ thống tự động chuyển vào mục
+                         "Danh sách ca khám dự kiến trong ngày" (chỉ mang tính
+                         dự kiến, không cần duyệt trước và CHƯA đẩy lên Bác sĩ).
+     - [ĐÃ TIẾP NHẬN]  : Khách ĐÃ CÓ MẶT tại quầy tương tác với nhân viên, được
+                         nhân viên xác nhận đã đến (kể cả đến trước khung giờ
+                         hẹn vẫn có thể tiếp nhận vào khám sớm), bổ sung hồ sơ
+                         nếu thiếu, đo cập nhật mới các chỉ số thay đổi theo
+                         từng lần khám (cân nặng, chiều cao, thân nhiệt, triệu
+                         chứng) và đưa vào Hàng đợi. Từ lúc này khóa đổi giờ
+                         hẹn, NHƯNG vẫn có thể hủy lịch khi bé đang [CHỜ KHÁM]
+                         (khi hủy thì bên Bác sĩ sẽ khóa, không click bắt đầu
+                         khám được nữa và cũng không hiển thị lên danh sách các
+                         ca khám của bác sĩ nữa).
      - [ĐÃ HỦY]        : Khách hủy hoặc nhân viên hủy (có ghi lý do).
      - [CHuyển vào mục danh sách hiển thị các khách hàng không có mặt trong khung giờ đã đặt]      : Quá giờ quá khung giờ hẹn khách không đến, chuyển vào mục khách vắng mặt.
 
@@ -97,9 +103,10 @@ LUỒNG 1: NHÂN VIÊN QUẢN LÝ DANH SÁCH LỊCH HẸN KHÁCH TỰ ĐẶT ONL
    |    |-- Nhóm A: Đặt khám TRONG NGÀY (cho ca CHƯA ĐẾN giờ bắt đầu: Sáng/Chiều/Tối)
    |    +-- Nhóm B: Đặt khám NGÀY KHÁC ngày hôm nay (đặt trước từ ngày mai)
    |
-   +-- Cả 2 nhóm lưu thẳng trạng thái [CHỜ KHÁCH ĐẾN]:
-   |    (Nhân viên KHÔNG cần kiểm tra hay xác nhận trước; chỉ quản lý danh sách
-   |     và chờ khách tới quầy ở Luồng 3 mới xác nhận hiệu lực lịch hẹn)
+   +-- Cả 2 nhóm lưu thẳng trạng thái [CHỜ KHÁCH ĐẾN] với thông tin cơ bản:
+   |    (Khi đến ngày khám, lịch TỰ ĐỘNG chuyển vào "Danh sách ca khám dự kiến
+   |     trong ngày hôm đó"; chỉ mang tính dự kiến, chờ khách tới quầy ở Luồng 3
+   |     gặp nhân viên mới xác nhận đã đến và hoàn thiện hồ sơ)
    |
    +-- Các xử lý của Nhân viên trên Danh sách quản lý lịch hẹn:
         |-- Theo dõi, lọc & tìm nhanh lịch theo ngày / buổi / bác sĩ / trạng thái
@@ -124,10 +131,11 @@ LUỒNG 1: NHÂN VIÊN QUẢN LÝ DANH SÁCH LỊCH HẸN KHÁCH TỰ ĐẶT ONL
    Sửa / Đổi lịch / Chuyển BS / Hủy lịch / Hủy vắng.
 
 2. Chức năng chính:
-   - Xem bảng danh sách lịch hẹn (STT đếm dòng 1, 2, 3..., Phân loại Trong ngày
-     / Ngày khác, Ngày giờ, Ca khám Sáng/Chiều/Tối, Tên bé hoặc "Chưa có thông
-     tin bé", Người giám hộ, SĐT, Bác sĩ, Loại lịch, Kênh đặt, Trạng thái, Ghi
-     chú) & xem chi tiết.
+   - Xem bảng danh sách lịch hẹn & "Danh sách ca khám dự kiến trong ngày" (tự
+     động chuyển các lịch đến ngày khám vào mục dự kiến hôm nay; gồm STT đếm
+     dòng 1, 2, 3..., Phân loại Trong ngày / Ngày khác, Ngày giờ, Ca khám
+     Sáng/Chiều/Tối, Tên bé hoặc "Chưa có thông tin bé", Người giám hộ, SĐT,
+     Bác sĩ, Loại lịch, Kênh đặt, Trạng thái, Ghi chú) & xem chi tiết.
    - Lọc đa điều kiện & tìm kiếm trực tiếp (gõ đâu hiện đó theo tên bé, tên
      người giám hộ và SĐT).
    - Sửa thông tin, Đổi ngày/giờ/BS (theo lưới giờ trống), Thêm ghi chú & Hủy lịch.
@@ -137,10 +145,7 @@ LUỒNG 1: NHÂN VIÊN QUẢN LÝ DANH SÁCH LỊCH HẸN KHÁCH TỰ ĐẶT ONL
 3. Chức năng phụ:
    - Thống kê nhanh đầu trang (Tổng hôm nay / Chờ khách đến / Đã tiếp nhận / Đã
      hủy / Hủy vắng); tô màu lịch sắp tới giờ (xanh) và quá giờ chưa đến (đỏ).
-   - Hiện SĐT khách cỡ chữ lớn để nhân viên gọi trực tiếp khi BS nghỉ đột xuất;
-     theo dõi phản hồi khách (Đồng ý / Không đồng ý / Chưa liên lạc được) [Đề xuất].
    - Đếm số lần khách đổi lịch hoặc bỏ hẹn; xem lịch dạng bảng theo cột bác sĩ;
-     lưu nhật ký thao tác nhân viên & xuất danh sách lịch ra Excel [Đề xuất].
 
 4. Form & Thông tin cần có trong Luồng 1:
    - [Form 1] Bộ lọc danh sách lịch: Ô tìm nhanh (tên bé / tên người giám hộ /
@@ -189,8 +194,9 @@ LUỒNG 2: NHÂN VIÊN TIẾP NHẬN KHÁCH HÀNG ĐẶT LỊCH HẸN KHÁM VÀO
    |    |              nhận trực tiếp vào Hàng đợi theo Luồng 4
    |    +-- [Ngoại lệ] Đặt nhiều BS / đặt cho 2-3 bé -> Chọn nhiều BS / đặt tiếp
    |
-   +-- Bước 3: Bấm Lưu -> Vào thẳng [CHỜ KHÁCH ĐẾN] (CHƯA đẩy lên Bác sĩ)
-        +-- Xác nhận lại ngày giờ hẹn với khách / In phiếu hẹn (nếu tại quầy)
+   +-- Bước 3: Bấm Lưu -> Vào thẳng [CHỜ KHÁCH ĐẾN] (chỉ cần thông tin cơ bản;
+        đến ngày khám tự chuyển sang "Danh sách ca khám dự kiến trong ngày",
+        CHƯA đẩy lên Bác sĩ) -> Xác nhận lại ngày giờ hẹn / In phiếu hẹn
 
 [ĐỐI CHIẾU NGAY BÊN DƯỚI - THAO TÁC, CHỨC NĂNG & FORM CỦA LUỒNG 2]
 
@@ -216,8 +222,7 @@ LUỒNG 2: NHÂN VIÊN TIẾP NHẬN KHÁCH HÀNG ĐẶT LỊCH HẸN KHÁM VÀO
    - Gợi ý bác sĩ đã khám cho bé lần trước [Đề xuất]; xem số ca đang chờ của
      từng BS (khi khách hỏi qua khám ngay).
    - Cảnh báo trùng lịch trong ngày; cho phép ghi đè trùng giờ có lý do; nút
-     "Lưu và đặt thêm cho bé khác cùng gia đình" [Đề xuất]; in phiếu hẹn giấy
-     đưa khách tại quầy [Đề xuất].
+     "Lưu và đặt thêm cho bé khác cùng gia đình" [Đề xuất].
 
 4. Form & Thông tin cần có trong Luồng 2:
    - [Form 5] Thanh tra cứu khách hàng: Một ô gõ tìm trực tiếp (Tên bé / SĐT /
@@ -247,76 +252,86 @@ LUỒNG 3: NHÂN VIÊN TIẾP NHẬN KHÁCH ĐÃ CÓ LỊCH HẸN (VÀ TÁI KHÁ
 
 [LUỒNG MẪU - LUỒNG 3]
 
-  [Khách có lịch hẹn (Online / Đặt hộ / Tái khám) đến quầy gặp nhân viên đầu tiên]
+  [Lịch đến ngày tự vào "Danh sách ca khám dự kiến hôm nay" -> Khách đến quầy
+   tương tác với nhân viên đầu tiên]
    |
-   +-- Bước 1: Tra cứu Tên bé / SĐT -> Khớp phiếu [CHỜ KHÁCH ĐẾN]:
-   |    |-- Đúng giờ (+/- 15p)           -> Tiếp nhận ngay, xếp theo giờ đặt
-   |    |-- [Ngoại lệ] Đến sớm (> 30p)   -> BS rảnh khám luôn; đông hẹn chờ gần giờ
-   |    |-- [Ngoại lệ] Đến trễ khung giờ -> Xếp cuối khung thực tế / đổi BS trống
-   |    |-- [Ngoại lệ] Nhóm nhiều BS     -> Nạp đủ toàn bộ BS trong nhóm vào 1 lượt
-   |    |-- [Ngoại lệ] Lịch tái khám     -> Hiện lần khám trước để nhận đúng BS cũ
+   +-- Bước 1: Tra cứu Tên bé / SĐT trên Danh sách ca dự kiến -> Xác nhận khách
+   |           ĐÃ CÓ MẶT tại phòng khám (xử lý linh động theo giờ đến):
+   |    |-- Đến TRƯỚC khung giờ hẹn (sớm) -> Linh động cho phép tiếp nhận và BẮT
+   |    |                                    ĐẦU VÀO KHÁM NGAY trước khung giờ đó
+   |    |-- Đến ĐÚNG GIỜ                  -> Tiếp nhận ngay, xếp theo giờ đặt
+   |    |-- [Ngoại lệ] Đến MUỘN (sau khung) -> Linh động tiếp nhận nếu còn trong
+   |    |    ca (xếp cuối khung thực tế / đổi BS trống); quá khung không đến thì
+   |    |    chuyển mục danh sách khách vắng mặt
+   |    |-- [Ngoại lệ] Nhóm nhiều BS      -> Nạp đủ toàn bộ BS trong nhóm vào 1 lượt
+   |    |-- [Ngoại lệ] Lịch tái khám      -> Hiện lần khám trước để nhận đúng BS cũ
    |    |-- [Ngoại lệ] Khách đi NHẦM NGÀY hẹn:
    |    |    -> Muốn khám hôm nay: dời lịch về hôm nay | Về đúng ngày: giữ lịch cũ
    |    +-- [Ngoại lệ chặn]: BS vừa nghỉ (buộc đổi BS cùng chuyên khoa) | Lịch đã
-   |         [ĐÃ TIẾP NHẬN] (chặn đưa trùng vào Hàng đợi) | [HỦY VẮNG] (Luồng 4)
+   |         [ĐÃ TIẾP NHẬN] (chặn đưa trùng vào Hàng đợi) | Vắng mặt (Luồng 4)
    |
-   +-- Bước 2: Kiểm tra hồ sơ bệnh nhi trên hệ thống (phân 2 trường hợp):
-   |    |-- Khách MỚI (chưa có hồ sơ bé chính thức):
-   |    |    -> Thu thập đầy đủ thông tin bệnh nhi & người giám hộ -> Tạo hồ sơ bé
-   |    |       (kèm tra cứu chéo Tên+NS nếu nghi từng khám bằng SĐT khác)
-   |    +-- Khách CŨ (đã từng khám / đã tồn tại hồ sơ trên hệ thống):
-   |         -> RÚT GỌN bước thu thập hồ sơ: chỉ đối chiếu đúng (Tên bé + Ngày
-   |            sinh), cập nhật nếu có thay đổi thông tin
+   +-- Bước 2: Kiểm tra & hoàn thiện hồ sơ bệnh nhi (thông tin cố định):
+   |    |-- Thiếu hồ sơ (khách mới) -> Bổ sung đầy đủ thông tin bệnh nhi & người
+   |    |    giám hộ để hoàn thành hồ sơ (tra cứu chéo Tên+NS nếu nghi khác SĐT)
+   |    +-- Đã có hồ sơ (khách cũ)  -> RÚT GỌN: chỉ đối chiếu (Tên bé + Ngày
+   |         sinh), sửa nhanh nếu có thay đổi thông tin cố định
    |
-   +-- Bước 3: Đo sinh hiệu (Thân nhiệt *, Cân nặng, Chiều cao) & nhập Triệu chứng *
+   +-- Bước 3: Đo & cập nhật MỚI các chỉ số thay đổi theo từng lần khám:
+        Cân nặng (*), Chiều cao, Thân nhiệt (*) & Triệu chứng (*) của lần này
         -> Bấm Xác nhận tiếp nhận:
-           + Lịch hẹn chính thức có hiệu lực -> chuyển [ĐÃ TIẾP NHẬN]
-           + Mở bệnh án nháp [CHỜ KHÁM] & đưa vào Hàng đợi (sắp xếp theo giờ
-             đặt, ai đặt sớm hơn ở trên) -> Sang Luồng 5
+           + Xác nhận khách đã có mặt -> lịch chuyển [ĐÃ TIẾP NHẬN]
+           + Mở bệnh án nháp [CHỜ KHÁM] & đưa vào Hàng đợi -> Sang Luồng 5
 
 [ĐỐI CHIẾU NGAY BÊN DƯỚI - THAO TÁC, CHỨC NĂNG & FORM CỦA LUỒNG 3]
 
 1. Thao tác của nhân viên:
-   Khách đến quầy đọc Tên bé / SĐT -> nhân viên gõ tra cứu kiểm tra trên hệ
-   thống -> xử lý lệch giờ/nhầm ngày nếu có -> thu thập tạo hồ sơ bé (nếu khách
-   mới) hoặc đối chiếu nhanh (nếu khách cũ) -> đo sinh hiệu & bấm Xác nhận tiếp
-   nhận để kích hoạt hiệu lực lịch hẹn và đưa vào Hàng đợi.
+   Khách đến quầy gặp nhân viên -> tra cứu trên Danh sách ca khám dự kiến hôm
+   nay -> xác nhận khách đã có mặt (linh động nhận cả khách đến trước giờ hẹn
+   vào khám sớm) -> bổ sung hồ sơ nếu thiếu -> đo và nhập MỚI cân nặng, chiều
+   cao, thân nhiệt, triệu chứng cho lần khám hôm nay -> bấm Xác nhận đưa vào
+   Hàng đợi.
 
 2. Chức năng chính:
-   - Tra cứu lịch hẹn & khách hàng tại quầy (tìm trực tiếp gõ đâu hiện đó).
-   - Xác nhận khách đã có mặt (kích hoạt hiệu lực lịch hẹn sang [ĐÃ TIẾP NHẬN]).
+   - Xem & tra cứu trên Danh sách ca khám dự kiến trong ngày (tìm trực tiếp gõ
+     đâu hiện đó theo Tên bé / SĐT).
+   - Xác nhận khách đã đến / đã có mặt tại phòng khám (hỗ trợ linh động cho
+     khách đến sớm vào khám trước khung giờ hẹn; chuyển lịch sang [ĐÃ TIẾP NHẬN]).
    - Xử lý khách đi nhầm ngày hẹn (dời về hôm nay hoặc giữ ngày cũ).
-   - Thu thập thông tin tạo hồ sơ bệnh nhi (khách mới) hoặc đối chiếu rút gọn
-     hồ sơ có sẵn (khách cũ đã từng khám).
-   - Đo sinh hiệu, xác nhận 1..N BS, mở bệnh án nháp & đưa vào Hàng đợi (tự xếp
-     theo giờ đặt / đặt trước ở trên).
+   - Bổ sung tạo hoàn chỉnh hồ sơ bệnh nhi (nếu thiếu) hoặc đối chiếu rút gọn
+     thông tin cố định (nếu đã có hồ sơ).
+   - Đo và lưu mới các chỉ số thay đổi theo từng lần khám (Cân nặng, Chiều cao,
+     Thân nhiệt, Triệu chứng), xác nhận 1..N BS & đưa vào Hàng đợi.
 
 3. Chức năng phụ:
    - Tự hiện khách đến sớm/trễ bao nhiêu phút; hiện lần khám trước với lịch tái
      khám; cảnh báo đỏ nếu BS vừa nghỉ, lịch đã tiếp nhận trùng, lịch đã hủy /
-     hủy vắng hoặc có tiền sử dị ứng.
+     vắng mặt hoặc có tiền sử dị ứng.
 
 4. Form & Thông tin cần có trong Luồng 3:
-   - [Form 5] Thanh tra cứu tại quầy (hiện Phân loại Trong ngày / Ngày khác,
-     Giờ hẹn, Sớm/trễ mấy phút, Loại lịch, Trạng thái, BS, Tên bé hoặc "Chưa có
-     hồ sơ bé", SĐT, Cảnh báo dị ứng).
+   - [Form 5] Thanh tra cứu trên Danh sách ca dự kiến hôm nay (hiện Phân loại
+     Trong ngày / Ngày khác, Giờ hẹn, Sớm/trễ mấy phút, Loại lịch, Trạng thái,
+     BS, Tên bé hoặc "Chưa có hồ sơ bé", SĐT, Cảnh báo dị ứng).
    - [Form 7] Hộp xử lý lịch nhầm ngày: Thông tin lịch cũ [Khóa], chọn Dời về
      hôm nay / Giữ lịch cũ (*), Lý do.
-   - [Form 8] Form Hồ sơ bệnh nhi (bắt buộc nhập đủ với khách mới; khách cũ rút
-     gọn chỉ đối chiếu hoặc bấm Sửa nếu đổi thông tin):
+   - [Form 8] Form Hồ sơ bệnh nhi (chứa thông tin cố định — bổ sung đủ khi thiếu
+     hồ sơ; khách cũ chỉ đối chiếu hoặc bấm Sửa nếu đổi thông tin):
        + Người giám hộ: Họ tên (*), SĐT (*) (tự điền từ lịch), Mối quan hệ
          [Đề xuất], SĐT phụ [Đề xuất], Email, Địa chỉ nhà, Số CCCD (12 số).
-       + Bệnh nhi: Họ tên bé (*), Ngày sinh (*), Giới tính (*), Cân nặng, Chiều
-         cao, Nhóm máu, Tiền sử dị ứng, Bệnh nền, Ghi chú.
-   - [Form 9] Form Tiếp nhận, đo sinh hiệu & đưa vào Hàng đợi:
+       + Bệnh nhi: Họ tên bé (*), Ngày sinh (*), Giới tính (*), Nhóm máu, Tiền
+         sử dị ứng, Bệnh nền, Ghi chú (lưu ý: Cân nặng & Chiều cao thay đổi mỗi
+         lần khám nên nhập mới theo từng ca ở Form 9).
+   - [Form 9] Form Tiếp nhận, cập nhật chỉ số lần khám & đưa vào Hàng đợi:
        + [Khóa]: Tên bé, Ngày sinh/tuổi, Giới tính, Người giám hộ, SĐT, Cảnh
          báo dị ứng, Bệnh nền, Loại lịch hẹn, Giờ hẹn.
-       + Bắt buộc (*): Thân nhiệt 34-43 độ C (*), Triệu chứng (*), 1..N BS (*)
-         (kèm số ca đang chờ cạnh từng BS).
-       + Bổ sung: Cân nặng, Chiều cao, Mạch/Nhịp thở/SpO2 [Đề xuất], Tên & SĐT
-         người đưa đi nếu khác [Đề xuất], Ghi chú gửi BS.
+       + Chỉ số thay đổi theo từng lần khám (nhập mới mỗi lần đến khám):
+           * Cân nặng lần khám này (kg) (*), Chiều cao lần khám này (cm)
+           * Thân nhiệt 34-43 độ C (*), Triệu chứng hôm nay (*)
+           * Mạch / Nhịp thở / SpO2 [Đề xuất]
+       + Điều phối khám: 1..N BS (*) (kèm số ca đang chờ cạnh từng BS), Tên &
+         SĐT người đưa đi nếu khác [Đề xuất], Ghi chú gửi BS.
        + [Tự động]: Vị trí tự xếp trong Hàng đợi (theo giờ đặt / đặt trước ở
-         trên), Giờ tiếp nhận, Nhân viên, Thời gian chờ dự kiến.
+         trên; khách đến sớm được phép nhận vào khám trước khung giờ), Giờ tiếp
+         nhận, Nhân viên, Thời gian chờ dự kiến.
 
 
 ================================================================================
@@ -383,17 +398,20 @@ LUỒNG 4: NHÂN VIÊN TIẾP NHẬN KHÁCH HÀNG ĐẾN KHÁM TRỰC TIẾP TRO
          (10 số), Mối quan hệ [Đề xuất], SĐT phụ [Đề xuất], Email, Địa chỉ nhà,
          Số CCCD (12 số).
        + Bệnh nhi: Họ tên bé (*), Ngày sinh (*) (<= hôm nay, tự tính tuổi), Giới
-         tính (*), Cân nặng, Chiều cao, Nhóm máu, Tiền sử dị ứng, Bệnh nền, Số
-         định danh cá nhân [Đề xuất], Ghi chú.
+         tính (*), Nhóm máu, Tiền sử dị ứng, Bệnh nền, Số định danh cá nhân
+         [Đề xuất], Ghi chú (Cân nặng & Chiều cao thay đổi mỗi lần khám nên cập
+         nhật mới theo từng lần khám ở Form 9).
        + Hệ thống: Tự gắn chung TK phụ huynh cũ theo SĐT, Ô tích "Tạo tài khoản
          đăng nhập cho phụ huynh" [Đề xuất].
        + Nút: Lưu / Lưu & Tiếp nhận ngay / Lưu & Đặt lịch / Hủy.
-   - [Form 9] Form Tiếp nhận, đo sinh hiệu & đưa vào Hàng đợi:
+   - [Form 9] Form Tiếp nhận, cập nhật chỉ số lần khám & đưa vào Hàng đợi:
        + [Khóa]: Tên bé, Ngày sinh/tuổi, Giới tính, Người giám hộ, SĐT, Cảnh
          báo dị ứng, Bệnh nền.
-       + Bắt buộc (*): Thân nhiệt 34-43 độ C (*), Triệu chứng (*), 1..N BS (*)
-         (hiện số ca chờ cạnh từng BS).
-       + Bổ sung: Cân nặng, Chiều cao, Mạch/Nhịp thở/SpO2 [Đề xuất], Người đưa
+       + Chỉ số thay đổi theo từng lần khám (nhập mới mỗi lần đến khám):
+           * Cân nặng lần khám này (kg) (*), Chiều cao lần khám này (cm)
+           * Thân nhiệt 34-43 độ C (*), Triệu chứng hôm nay (*)
+           * Mạch / Nhịp thở / SpO2 [Đề xuất]
+       + Điều phối khám: 1..N BS (*) (hiện số ca chờ cạnh từng BS), Người đưa
          bé đi hôm nay nếu khác [Đề xuất], Ghi chú gửi BS.
        + [Tự động]: Vị trí tự xếp trong Hàng đợi (theo giờ đặt / vào trước ở
          trên), Giờ tiếp nhận, Nhân viên, Thời gian chờ dự kiến.
