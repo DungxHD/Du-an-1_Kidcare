@@ -235,6 +235,10 @@ class Database
                 if ($colEmrSt && stripos((string)($colEmrSt['Type'] ?? ''), 'DA_HUY') === false) {
                     $pdo->exec("ALTER TABLE benh_an_dien_tu_emr MODIFY trang_thai_ca ENUM('CHO_KHAM','DANG_KHAM','CHO_CLS','DA_CO_KQ_CLS','HOAN_TAT','DA_HUY') NOT NULL DEFAULT 'CHO_KHAM'");
                 }
+                $colPatFk = $pdo->query("SHOW COLUMNS FROM `phieu_hen_kham` LIKE 'ma_benh_nhi_id'")->fetch(PDO::FETCH_ASSOC);
+                if ($colPatFk && strtoupper((string)($colPatFk['Null'] ?? '')) === 'NO') {
+                    $pdo->exec("ALTER TABLE phieu_hen_kham MODIFY ma_benh_nhi_id BIGINT NULL");
+                }
             }
             if (!$hasCol('phieu_hen_kham', 'ghi_chu_khach_hang')) {
                 $pdo->exec("ALTER TABLE phieu_hen_kham ADD COLUMN ghi_chu_khach_hang TEXT NULL");

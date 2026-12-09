@@ -13,35 +13,28 @@
             <div class="space-y-2">
                 <span class="px-3 py-1 rounded-full bg-white/15 text-xs font-semibold">Cổng Phụ Huynh KidCare · <?= htmlspecialchars($parent['phone'] ?? '') ?></span>
                 <h1 class="font-display font-extrabold text-2xl sm:text-3xl">Xin chào, <?= htmlspecialchars($parent['name'] ?? 'Phụ huynh') ?>!</h1>
-                <p class="text-sm text-sky-100 max-w-xl">Theo dõi lịch hẹn, hồ sơ tiêm chủng, bệnh án điện tử và thanh toán viện phí VietQR chỉ trên một màn hình.</p>
+                <p class="text-sm text-sky-100 max-w-xl">Theo dõi lịch hẹn, hồ sơ các bé và thanh toán viện phí VietQR chỉ trên một màn hình.</p>
             </div>
             <div class="flex flex-wrap gap-3">
                 <a href="index.php?page=customer&action=booking" class="px-5 py-3 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm shadow-lg transition flex items-center gap-2">
                     <i data-lucide="calendar-plus" class="w-4 h-4"></i> Đặt lịch khám mới
                 </a>
-                <a href="index.php?page=customer&action=ai_assistant" class="px-5 py-3 rounded-2xl bg-white/15 hover:bg-white/25 text-white font-bold text-sm border border-white/25 transition flex items-center gap-2">
-                    <i data-lucide="bot" class="w-4 h-4"></i> Hỏi KidBot AI
-                </a>
             </div>
         </section>
 
         <!-- Quick KPI Cards -->
-        <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <a href="index.php?page=customer&action=children" class="bg-white rounded-3xl p-5 border border-dominant-border hover:border-secondary transition shadow-sm">
+        <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <a href="index.php?page=customer&action=account&tab=children" class="bg-white rounded-3xl p-5 border border-dominant-border hover:border-secondary transition shadow-sm">
                 <div class="flex items-center justify-between text-slate-500 text-xs font-semibold"><span>Hồ sơ Bé liên kết</span><i data-lucide="baby" class="w-5 h-5 text-secondary"></i></div>
                 <div class="font-display font-extrabold text-2xl text-slate-900 mt-2"><?= count($children ?? []) ?> bé</div>
             </a>
-            <a href="index.php?page=customer&action=home_appointments" class="bg-white rounded-3xl p-5 border border-dominant-border hover:border-secondary transition shadow-sm">
+            <a href="index.php?page=customer&action=account&tab=appointments" class="bg-white rounded-3xl p-5 border border-dominant-border hover:border-secondary transition shadow-sm">
                 <div class="flex items-center justify-between text-slate-500 text-xs font-semibold"><span>Lịch hẹn sắp tới</span><i data-lucide="calendar-check" class="w-5 h-5 text-accent"></i></div>
                 <div class="font-display font-extrabold text-2xl text-accent mt-2"><?= count($upcomingAppts ?? []) ?> lịch</div>
             </a>
-            <a href="index.php?page=customer&action=payments" class="bg-white rounded-3xl p-5 border border-dominant-border hover:border-secondary transition shadow-sm">
+            <a href="index.php?page=customer&action=account&tab=invoices" class="bg-white rounded-3xl p-5 border border-dominant-border hover:border-secondary transition shadow-sm">
                 <div class="flex items-center justify-between text-slate-500 text-xs font-semibold"><span>Hóa đơn chờ thanh toán</span><i data-lucide="credit-card" class="w-5 h-5 text-red-500"></i></div>
                 <div class="font-display font-extrabold text-2xl text-red-600 mt-2"><?= count($pendingInvoices ?? []) ?> đơn</div>
-            </a>
-            <a href="index.php?page=customer&action=medical_records" class="bg-white rounded-3xl p-5 border border-dominant-border hover:border-secondary transition shadow-sm">
-                <div class="flex items-center justify-between text-slate-500 text-xs font-semibold"><span>Bệnh án đã lưu</span><i data-lucide="file-text" class="w-5 h-5 text-accent-teal"></i></div>
-                <div class="font-display font-extrabold text-2xl text-accent-teal mt-2"><?= count($medicalRecords ?? []) ?> hồ sơ</div>
             </a>
         </section>
 
@@ -60,13 +53,14 @@
                             <?php foreach (array_slice($upcomingAppts, 0, 4) as $a): ?>
                                 <div class="p-4 rounded-2xl border border-dominant-border bg-dominant-bg/40 flex flex-wrap items-center justify-between gap-3">
                                     <div>
-                                        <div class="flex items-center gap-2">
-                                            <span class="px-2.5 py-0.5 rounded-full bg-secondary-light text-secondary text-xs font-bold"><?= htmlspecialchars($a['id']) ?></span>
+                                        <div class="flex items-center gap-2 flex-wrap">
                                             <span class="font-bold text-sm text-slate-900"><?= htmlspecialchars($a['patient']) ?></span>
+                                            <span class="px-2.5 py-0.5 rounded-full bg-secondary-light text-secondary text-[11px] font-bold"><?= htmlspecialchars($a['appointment_type'] ?? 'Khám thường') ?></span>
+                                            <span class="text-[11px] text-slate-500"><?= htmlspecialchars($a['channel_label'] ?? $a['type']) ?></span>
                                         </div>
-                                        <div class="text-xs text-slate-600 mt-1"><?= htmlspecialchars($a['doctor']) ?> · <?= htmlspecialchars($a['room']) ?> · <strong><?= htmlspecialchars($a['time']) ?> ngày <?= htmlspecialchars($a['date']) ?></strong></div>
+                                        <div class="text-xs text-slate-600 mt-1"><?= htmlspecialchars($a['doctor']) ?><?= !empty($a['room']) && $a['room'] !== 'Chờ điều phối' ? ' · ' . htmlspecialchars($a['room']) : '' ?> · <strong><?= htmlspecialchars($a['time_range'] ?? $a['time']) ?> ngày <?= htmlspecialchars($a['date']) ?></strong></div>
                                     </div>
-                                    <span class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold"><?= htmlspecialchars($a['status_text']) ?></span>
+                                    <span class="px-3 py-1 rounded-full border text-xs font-bold <?= htmlspecialchars($a['workflow_badge_class'] ?? 'bg-emerald-50 text-emerald-700 border-emerald-200') ?>"><?= htmlspecialchars($a['workflow_status_label'] ?? $a['status_text']) ?></span>
                                 </div>
                             <?php endforeach; ?>
                         </div>
@@ -76,7 +70,7 @@
                 <div class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm">
                     <div class="flex items-center justify-between mb-4">
                         <h2 class="font-display font-bold text-lg text-secondary">Hồ Sơ Các Bé</h2>
-                        <a href="index.php?page=customer&action=children" class="text-xs font-bold text-accent hover:underline">Quản lý &amp; Sổ tiêm</a>
+                        <a href="index.php?page=customer&action=account&tab=children" class="text-xs font-bold text-accent hover:underline">Quản lý hồ sơ bé</a>
                     </div>
                     <div class="grid sm:grid-cols-2 gap-4">
                         <?php foreach ($children ?? [] as $c): ?>

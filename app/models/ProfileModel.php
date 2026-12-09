@@ -26,14 +26,21 @@ class ProfileModel
                 'avatar' => 'PH',
             ];
         }
+        $id = (int)$row['ma_nguoi_dung_id'];
+        $uMeta = WorkflowStore::getMeta('wf_user_' . $id, []);
         return [
-            'id' => (int)$row['ma_nguoi_dung_id'],
+            'id' => $id,
             'name' => $row['ho_va_ten'],
             'phone' => $row['so_dien_thoai'],
             'email' => $row['email_lien_he'] ?? '',
-            'address' => $row['dia_chi'] ?? '',
+            'address' => ($uMeta['address'] ?? '') !== '' ? (string)$uMeta['address'] : ($row['dia_chi'] ?? ''),
+            'relation' => (string)($uMeta['relation'] ?? 'Cha/Mẹ'),
+            'secondary_phone' => (string)($uMeta['secondary_phone'] ?? ''),
+            'cccd' => (string)($uMeta['cccd'] ?? ''),
             'gender' => ($row['gioi_tinh'] ?? 'NU') === 'NAM' ? 'Nam' : 'Nữ',
             'dob' => '',
+            'is_locked' => empty($row['trang_thai_hoat_dong']),
+            'lock_reason' => (string)($uMeta['lock_reason'] ?? ''),
             'avatar' => ClinicService::makeInitials((string)$row['ho_va_ten']),
         ];
     }
@@ -45,8 +52,8 @@ class ProfileModel
             return ['error' => 'Không tìm thấy hồ sơ phụ huynh.'];
         }
         $name = trim((string)($data['name'] ?? '')) ?: $cur['name'];
-        $email = trim((string)($data['email'] ?? '')) ?: $cur['email'];
-        $address = trim((string)($data['address'] ?? '')) ?: $cur['address'];
+        $email = array_key_exists('email', $data) ? trim((string)$data['email']) : $cur['email'];
+        $address = array_key_exists('address', $data) ? trim((string)$data['address']) : $cur['address'];
         $genderRaw = trim((string)($data['gender'] ?? $cur['gender']));
         $dbGender = (stripos($genderRaw, 'Nam') !== false) ? 'NAM' : 'NU';
 
@@ -54,10 +61,17 @@ class ProfileModel
             "UPDATE nguoi_dung SET ho_va_ten=?, email_lien_he=?, dia_chi=?, gioi_tinh=? WHERE ma_nguoi_dung_id=?",
             [$name, $email, $address, $dbGender, $cur['id']]
         );
+        WorkflowStore::patchMeta('wf_user_' . (int)$cur['id'], [
+            'relation' => array_key_exists('relation', $data) ? trim((string)$data['relation']) : ($cur['relation'] ?? 'Cha/Mẹ'),
+            'secondary_phone' => array_key_exists('secondary_phone', $data) ? preg_replace('/\D+/', '', trim((string)$data['secondary_phone'])) : ($cur['secondary_phone'] ?? ''),
+            'address' => $address,
+            'cccd' => array_key_exists('cccd', $data) ? trim((string)$data['cccd']) : ($cur['cccd'] ?? ''),
+        ]);
         if (!empty($_SESSION['user']['id']) && (int)$_SESSION['user']['id'] === (int)$cur['id']) {
             $_SESSION['user']['name'] = $name;
             $_SESSION['user']['email'] = $email;
         }
+        WorkflowStore::bumpSyncTick('customer_profile_updated');
         return self::customer();
     }
 

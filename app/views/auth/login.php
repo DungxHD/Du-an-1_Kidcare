@@ -7,8 +7,11 @@ foreach ($staffAccounts ?? [] as $st) {
     }
 }
 $err = $_GET['err'] ?? '';
+$errMsg = trim((string)($_GET['msg'] ?? ''));
 $errUser = $_GET['u'] ?? ($_GET['name'] ?? '');
-$activeTab = ($_GET['tab'] ?? 'login') === 'register' ? 'register' : 'login';
+$resetOk = !empty($_GET['reset_ok']);
+$reqTab = $_GET['tab'] ?? 'login';
+$activeTab = in_array($reqTab, ['login', 'register', 'forgot'], true) ? $reqTab : 'login';
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -20,35 +23,51 @@ $activeTab = ($_GET['tab'] ?? 'login') === 'register' ? 'register' : 'login';
     <?php include VIEW_PATH . '/partials/customer_navbar.php'; ?>
 
     <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
+        <?php if ($resetOk): ?>
+            <div class="mb-6 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center gap-3">
+                <i data-lucide="check-circle-2" class="w-5 h-5 shrink-0"></i>
+                <div>Đã đặt lại mật khẩu thành công cho SĐT <strong><?= htmlspecialchars($errUser) ?></strong>. Bạn có thể đăng nhập ngay bên dưới.</div>
+            </div>
+        <?php endif; ?>
+
         <?php if ($err !== ''): ?>
             <div class="mb-6 p-4 rounded-2xl bg-red-50 border border-red-200 text-red-800 text-sm flex items-center gap-3">
                 <i data-lucide="alert-circle" class="w-5 h-5 shrink-0"></i>
                 <div>
                     <?php
-                    echo match ($err) {
-                        'not_found' => 'Không tìm thấy tài khoản <strong>' . htmlspecialchars($errUser) . '</strong> trong hệ thống.',
-                        'wrong_password' => 'Mật khẩu chưa chính xác cho tài khoản <strong>' . htmlspecialchars($errUser) . '</strong>.',
-                        'inactive' => 'Tài khoản <strong>' . htmlspecialchars($errUser) . '</strong> đang bị tạm khóa / nghỉ ca.',
-                        'phone_exists' => 'Số điện thoại này đã được đăng ký tài khoản phụ huynh.',
-                        'missing_fields' => 'Vui lòng nhập đầy đủ họ tên và số điện thoại.',
-                        default => 'Đăng nhập hoặc đăng ký chưa thành công. Vui lòng thử lại.',
-                    };
+                    if ($errMsg !== '') {
+                        echo htmlspecialchars($errMsg);
+                    } else {
+                        echo match ($err) {
+                            'not_found' => 'Không tìm thấy tài khoản <strong>' . htmlspecialchars($errUser) . '</strong> trong hệ thống.',
+                            'wrong_password' => 'Mật khẩu chưa chính xác cho tài khoản <strong>' . htmlspecialchars($errUser) . '</strong>.',
+                            'inactive' => 'Tài khoản <strong>' . htmlspecialchars($errUser) . '</strong> đang bị tạm khóa quyền truy cập. Vui lòng liên hệ Lễ tân.',
+                            'phone_exists' => 'Số điện thoại này đã được đăng ký tài khoản phụ huynh.',
+                            'invalid_phone' => 'Số điện thoại phải gồm đúng 10 chữ số và bắt đầu bằng số 0.',
+                            'missing_fields' => 'Vui lòng nhập đầy đủ họ tên và số điện thoại.',
+                            default => 'Đăng nhập hoặc đăng ký chưa thành công. Vui lòng thử lại.',
+                        };
+                    }
                     ?>
                 </div>
             </div>
         <?php endif; ?>
 
         <div class="grid lg:grid-cols-12 gap-8 items-start">
-            <!-- Left Login/Register Card -->
+            <!-- Left Login/Register/Forgot Card -->
             <div class="lg:col-span-5 bg-white rounded-3xl border border-dominant-border shadow-xl overflow-hidden">
-                <div class="flex border-b border-dominant-border bg-dominant-bg/60 text-sm font-bold">
+                <div class="flex border-b border-dominant-border bg-dominant-bg/60 text-xs sm:text-sm font-bold">
                     <button type="button" onclick="kcSwitchAuthTab('login')" id="tab-btn-login"
                         class="flex-1 py-4 text-center transition <?= $activeTab === 'login' ? 'bg-white text-secondary border-b-2 border-secondary' : 'text-slate-500 hover:text-secondary' ?>">
-                        Đăng nhập Hệ thống
+                        Đăng nhập
                     </button>
                     <button type="button" onclick="kcSwitchAuthTab('register')" id="tab-btn-register"
                         class="flex-1 py-4 text-center transition <?= $activeTab === 'register' ? 'bg-white text-secondary border-b-2 border-secondary' : 'text-slate-500 hover:text-secondary' ?>">
-                        Đăng ký Phụ huynh
+                        Đăng ký PH
+                    </button>
+                    <button type="button" onclick="kcSwitchAuthTab('forgot')" id="tab-btn-forgot"
+                        class="flex-1 py-4 text-center transition <?= $activeTab === 'forgot' ? 'bg-white text-secondary border-b-2 border-secondary' : 'text-slate-500 hover:text-secondary' ?>">
+                        Quên mật khẩu
                     </button>
                 </div>
 
@@ -60,11 +79,14 @@ $activeTab = ($_GET['tab'] ?? 'login') === 'register' ? 'register' : 'login';
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1.5">Tên đăng nhập / Số điện thoại / Email</label>
-                        <input type="text" name="username" required placeholder="VD: admin, maihuong, lannguyen, 0987654001"
+                        <input type="text" name="username" required value="<?= htmlspecialchars($errUser) ?>" placeholder="VD: admin, maihuong, lannguyen, 0987654001"
                             class="w-full px-4 py-3 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Mật khẩu <span class="text-slate-400 font-normal">(Mặc định hệ thống: <code>123456</code>)</span></label>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label class="block text-xs font-bold text-slate-700">Mật khẩu <span class="text-slate-400 font-normal">(Mặc định: <code>123456</code>)</span></label>
+                            <button type="button" onclick="kcSwitchAuthTab('forgot')" class="text-[11px] font-bold text-secondary hover:underline">Quên mật khẩu?</button>
+                        </div>
                         <input type="password" name="password" value="123456" placeholder="Nhập mật khẩu"
                             class="w-full px-4 py-3 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
                     </div>
@@ -77,7 +99,7 @@ $activeTab = ($_GET['tab'] ?? 'login') === 'register' ? 'register' : 'login';
                 <form id="auth-form-register" action="index.php?page=auth&action=register" method="POST" class="p-6 sm:p-7 space-y-4 <?= $activeTab === 'register' ? '' : 'hidden' ?>">
                     <div>
                         <h2 class="font-display font-extrabold text-xl text-secondary">Tạo Tài Khoản Phụ Huynh Mới</h2>
-                        <p class="text-xs text-slate-500 mt-1">Lưu trực tiếp vào CSDL và tự động mở Sổ Y bạ cho bé.</p>
+                        <p class="text-xs text-slate-500 mt-1">Lưu trực tiếp vào SQL. SĐT gồm đúng 10 chữ số bắt đầu bằng số 0.</p>
                     </div>
                     <div class="grid sm:grid-cols-2 gap-3">
                         <div>
@@ -86,7 +108,7 @@ $activeTab = ($_GET['tab'] ?? 'login') === 'register' ? 'register' : 'login';
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-slate-700 mb-1">Số điện thoại *</label>
-                            <input type="tel" name="phone" required placeholder="09xx xxx xxx" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
+                            <input type="tel" name="phone" required pattern="0[0-9]{9}" placeholder="09xxxxxxxx" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
                         </div>
                     </div>
                     <div class="grid sm:grid-cols-2 gap-3">
@@ -96,18 +118,41 @@ $activeTab = ($_GET['tab'] ?? 'login') === 'register' ? 'register' : 'login';
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-slate-700 mb-1">Mật khẩu *</label>
-                            <input type="password" name="password" required value="123456" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
+                            <input type="password" name="password" required minlength="6" value="123456" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
                         </div>
                     </div>
                     <div class="p-3.5 rounded-2xl bg-dominant-bg border border-dominant-border space-y-2.5">
-                        <div class="text-xs font-bold text-secondary">Thông tin bé đầu tiên (không bắt buộc)</div>
-                        <div class="grid sm:grid-cols-2 gap-2.5">
+                        <div class="text-xs font-bold text-secondary">Thông tin bé đầu tiên (không bắt buộc — có thể thêm sau)</div>
+                        <div class="grid sm:grid-cols-3 gap-2.5">
                             <input type="text" name="child_name" placeholder="Tên bé (VD: Bé Sóc)" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs">
-                            <input type="date" name="child_dob" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs">
+                            <input type="date" name="child_dob" max="<?= date('Y-m-d') ?>" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs">
+                            <select name="child_gender" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs font-semibold">
+                                <option value="Nam">Nam</option>
+                                <option value="Nữ">Nữ</option>
+                            </select>
                         </div>
                     </div>
                     <button type="submit" class="w-full py-3.5 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm shadow-lg shadow-orange-500/20 transition flex items-center justify-center gap-2">
                         <i data-lucide="user-plus" class="w-4 h-4"></i> Đăng ký &amp; Vào Cổng Phụ huynh
+                    </button>
+                </form>
+
+                <!-- Tab Forgot Password -->
+                <form id="auth-form-forgot" action="index.php?page=auth&action=forgot_password" method="POST" class="p-6 sm:p-7 space-y-4 <?= $activeTab === 'forgot' ? '' : 'hidden' ?>">
+                    <div>
+                        <h2 class="font-display font-extrabold text-xl text-secondary">Cấp Lại Mật Khẩu Phụ Huynh</h2>
+                        <p class="text-xs text-slate-500 mt-1">Nhập SĐT đã đăng ký tài khoản phụ huynh để đặt lại mật khẩu mới.</p>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Số điện thoại đăng ký *</label>
+                        <input type="tel" name="phone" required pattern="0[0-9]{9}" placeholder="09xxxxxxxx" class="w-full px-4 py-3 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Mật khẩu mới (tối thiểu 6 ký tự) *</label>
+                        <input type="password" name="new_password" required minlength="6" placeholder="Nhập mật khẩu mới" class="w-full px-4 py-3 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
+                    </div>
+                    <button type="submit" class="w-full py-3.5 rounded-2xl bg-secondary hover:bg-secondary-dark text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2">
+                        <i data-lucide="key-round" class="w-4 h-4"></i> Đặt lại Mật khẩu
                     </button>
                 </form>
             </div>
@@ -180,15 +225,13 @@ $activeTab = ($_GET['tab'] ?? 'login') === 'register' ? 'register' : 'login';
 
     <script>
     function kcSwitchAuthTab(tab) {
-        const isLogin = tab === 'login';
-        document.getElementById('auth-form-login').classList.toggle('hidden', !isLogin);
-        document.getElementById('auth-form-register').classList.toggle('hidden', isLogin);
-        document.getElementById('tab-btn-login').className = isLogin
-            ? 'flex-1 py-4 text-center transition bg-white text-secondary border-b-2 border-secondary'
-            : 'flex-1 py-4 text-center transition text-slate-500 hover:text-secondary';
-        document.getElementById('tab-btn-register').className = !isLogin
-            ? 'flex-1 py-4 text-center transition bg-white text-secondary border-b-2 border-secondary'
-            : 'flex-1 py-4 text-center transition text-slate-500 hover:text-secondary';
+        ['login', 'register', 'forgot'].forEach(t => {
+            const active = (t === tab);
+            document.getElementById('auth-form-' + t).classList.toggle('hidden', !active);
+            document.getElementById('tab-btn-' + t).className = active
+                ? 'flex-1 py-4 text-center transition bg-white text-secondary border-b-2 border-secondary'
+                : 'flex-1 py-4 text-center transition text-slate-500 hover:text-secondary';
+        });
     }
     </script>
 </body>

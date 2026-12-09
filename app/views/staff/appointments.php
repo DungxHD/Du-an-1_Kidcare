@@ -1,3 +1,18 @@
+<?php
+$appointments = $appointments ?? [];
+$doctors = $doctors ?? [];
+$specialties = $specialties ?? [];
+$doctorWaitCounts = $doctorWaitCounts ?? [];
+$shiftsConfig = $shiftsConfig ?? WorkflowStore::getShiftConfig();
+$staffLogs = $staffLogs ?? [];
+$todayIso = date('Y-m-d');
+
+$activeStatuses = ['da_dat_lich', 'chua_den', 'da_den_thieu_thong_tin', 'cho_kham', 'dang_kham', 'cho_thanh_toan', 'da_thanh_toan'];
+$cancelledStatuses = ['da_huy', 'da_huy_luot', 'khach_vang_mat'];
+
+$activeCount = count(array_filter($appointments, fn($a) => in_array($a['workflow_status'] ?? 'da_dat_lich', $activeStatuses, true)));
+$cancelledCount = count(array_filter($appointments, fn($a) => in_array($a['workflow_status'] ?? '', $cancelledStatuses, true)));
+?>
 <div class="space-y-6">
     <?php if (!empty($lockedDoctorAlerts)): ?>
         <div class="bg-amber-50 border border-amber-300 rounded-3xl p-5 flex flex-wrap items-center justify-between gap-4">
@@ -7,703 +22,1048 @@
                     <div>• <strong><?= htmlspecialchars($al['doctor_name']) ?></strong>: <?= (int)$al['appointment_count'] ?> lịch hẹn cần chuyển bác sĩ.</div>
                 <?php endforeach; ?>
             </div>
-            <button type="button" onclick="openModal('modal-reassign-doc')" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition">Điều phối hàng loạt</button>
+            <button type="button" onclick="openModal('modal-reassign-doc')" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition cursor-pointer">Điều phối BS nghỉ ca</button>
         </div>
     <?php endif; ?>
 
-    <!-- Toolbar -->
+    <!-- Toolbar (LT-1) -->
     <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-4">
-            <div class="flex flex-wrap items-center gap-3">
-                <input type="search" id="appt-search" oninput="kcFilterAppts()" placeholder="Tìm mã BOOK, tên bé, SĐT..." class="px-4 py-2.5 rounded-xl border border-dominant-border text-sm w-64">
-                <select id="appt-doc-filter" onchange="kcFilterAppts()" class="px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2.5 flex-1">
+                <input type="search" id="appt-search" oninput="kcFilterAppts()" placeholder="Tìm tên bé, phụ huynh, SĐT, triệu chứng..."
+                    class="px-4 py-2.5 rounded-xl border border-dominant-border text-sm w-64 focus:outline-none focus:border-secondary">
+                <select id="appt-doc-filter" onchange="kcFilterAppts()" class="px-3 py-2.5 rounded-xl border border-dominant-border text-xs font-semibold bg-white">
                     <option value="">Tất cả bác sĩ</option>
                     <?php foreach ($doctors as $d): ?>
                         <option value="<?= htmlspecialchars($d['name']) ?>" <?= ($selectedDoctorFilter ?? '') === $d['name'] ? 'selected' : '' ?>><?= htmlspecialchars($d['name']) ?></option>
                     <?php endforeach; ?>
                 </select>
-                <button type="button" id="appt-daterange-btn" onclick="kcToggleDateRange()" class="px-3.5 py-2.5 rounded-xl border border-dominant-border text-xs font-bold text-secondary hover:bg-secondary-light flex items-center gap-1.5">
-                    <i data-lucide="calendar-range" class="w-4 h-4"></i> Tùy chọn ngày
-                </button>
-                <div id="appt-daterange-box" class="hidden flex flex-wrap items-center gap-2">
-                    <input type="date" id="appt-dt-from" onchange="kcSetQuickDateMode('custom'); kcFilterAppts()" class="px-3 py-2 rounded-xl border border-dominant-border text-xs">
-                    <span class="text-xs text-slate-400">đến</span>
-                    <input type="date" id="appt-dt-to" onchange="kcSetQuickDateMode('custom'); kcFilterAppts()" class="px-3 py-2 rounded-xl border border-dominant-border text-xs">
-                    <button type="button" onclick="kcClearDateRange()" class="px-2.5 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:bg-slate-100">Xóa</button>
-                </div>
+                <select id="appt-shift-filter" onchange="kcFilterAppts()" class="px-3 py-2.5 rounded-xl border border-dominant-border text-xs font-semibold bg-white">
+                    <option value="">Tất cả ca</option>
+                    <option value="morning">Ca sáng (<?= htmlspecialchars($shiftsConfig['shifts']['morning']['range'] ?? '08:00 - 11:00') ?>)</option>
+                    <option value="afternoon">Ca chiều (<?= htmlspecialchars($shiftsConfig['shifts']['afternoon']['range'] ?? '14:00 - 17:00') ?>)</option>
+                    <option value="evening">Ca tối (<?= htmlspecialchars($shiftsConfig['shifts']['evening']['range'] ?? '18:00 - 20:00') ?>)</option>
+                </select>
+                <select id="appt-history-filter" onchange="kcFilterAppts()" class="px-3 py-2.5 rounded-xl border border-dominant-border text-xs font-semibold bg-white">
+                    <option value="">Lịch sử khám: Tất cả</option>
+                    <option value="no_history">Chưa có lịch sử khám</option>
+                    <option value="has_history">Đã có lịch sử khám</option>
+                </select>
+                <select id="appt-type-filter" onchange="kcFilterAppts()" class="px-3 py-2.5 rounded-xl border border-dominant-border text-xs font-semibold bg-white">
+                    <option value="">Tất cả loại lịch</option>
+                    <option value="Đích danh BS">Đích danh BS</option>
+                    <option value="Khám thường">Khám thường</option>
+                    <option value="Tái khám">Tái khám</option>
+                </select>
+                <select id="appt-channel-filter" onchange="kcFilterAppts()" class="px-3 py-2.5 rounded-xl border border-dominant-border text-xs font-semibold bg-white">
+                    <option value="">Tất cả kênh đặt</option>
+                    <option value="Website - Đặt nhanh">Website - Đặt nhanh</option>
+                    <option value="Cổng Phụ huynh">Cổng Phụ huynh</option>
+                    <option value="KidBot AI">KidBot AI</option>
+                    <option value="Tại quầy">Tại quầy</option>
+                    <option value="Điện thoại">Điện thoại</option>
+                </select>
             </div>
-            <div class="flex gap-2.5">
-                <button type="button" onclick="openModal('modal-reassign-doc')" class="px-4 py-2.5 rounded-xl border border-dominant-border text-xs font-bold text-secondary hover:bg-secondary-light">Chuyển ca BS nghỉ</button>
-                <button type="button" onclick="kcOpenNewAppt()" class="px-4 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-md flex items-center gap-1.5">
-                    <i data-lucide="plus" class="w-4 h-4"></i> Tạo Lịch Hẹn
+            <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="openModal('modal-staff-logs')" class="px-3.5 py-2.5 rounded-xl border border-dominant-border text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">Nhật ký</button>
+                <button type="button" onclick="kcOpenReassignModal()" class="px-3.5 py-2.5 rounded-xl border border-dominant-border text-xs font-bold text-secondary hover:bg-secondary-light cursor-pointer">Chuyển ca BS nghỉ</button>
+                <button type="button" onclick="kcOpenNewAppt()" class="px-4 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-md flex items-center gap-1.5 cursor-pointer">
+                    <i data-lucide="plus" class="w-4 h-4"></i> Tạo Lịch Hẹn Mới
                 </button>
             </div>
         </div>
-        <!-- Bộ lọc nhanh theo thời gian (Mặc định: Hôm nay) -->
-        <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-dominant-border/70 text-xs">
-            <span class="text-slate-500 font-semibold mr-1">Lọc nhanh ngày hẹn:</span>
-            <button type="button" data-qdate="today" onclick="kcSetQuickDateMode('today')" class="kc-qdate-btn px-3 py-1.5 rounded-xl font-bold bg-secondary text-white shadow-sm">Hôm nay</button>
-            <button type="button" data-qdate="next1" onclick="kcSetQuickDateMode('next1')" class="kc-qdate-btn px-3 py-1.5 rounded-xl font-semibold border border-dominant-border text-slate-600 hover:bg-secondary-light">+1 ngày tới</button>
-            <button type="button" data-qdate="next2" onclick="kcSetQuickDateMode('next2')" class="kc-qdate-btn px-3 py-1.5 rounded-xl font-semibold border border-dominant-border text-slate-600 hover:bg-secondary-light">+2 ngày tới</button>
-            <button type="button" data-qdate="next3" onclick="kcSetQuickDateMode('next3')" class="kc-qdate-btn px-3 py-1.5 rounded-xl font-semibold border border-dominant-border text-slate-600 hover:bg-secondary-light">+3 ngày tới</button>
-            <button type="button" data-qdate="past" onclick="kcSetQuickDateMode('past')" class="kc-qdate-btn px-3 py-1.5 rounded-xl font-semibold border border-dominant-border text-slate-600 hover:bg-amber-50 hover:text-amber-800">Ngày quá khứ</button>
-            <button type="button" data-qdate="all" onclick="kcSetQuickDateMode('all')" class="kc-qdate-btn px-3 py-1.5 rounded-xl font-semibold border border-dominant-border text-slate-600 hover:bg-slate-100">Tất cả</button>
+
+        <!-- Quick Time Filter Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-dominant-border/70 text-xs">
+            <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-slate-500 font-semibold mr-1">Thời gian:</span>
+                <button type="button" data-qdate="today" onclick="kcSetQuickDateMode('today')" class="kc-qdate-btn px-3 py-1.5 rounded-xl font-bold bg-secondary text-white shadow-sm cursor-pointer">Trong ngày (Hôm nay)</button>
+                <button type="button" data-qdate="other_day" onclick="kcSetQuickDateMode('other_day')" class="kc-qdate-btn px-3 py-1.5 rounded-xl font-semibold border border-dominant-border text-slate-600 hover:bg-secondary-light cursor-pointer">Đặt ngày khác (&gt; hôm nay)</button>
+                <button type="button" data-qdate="next1" onclick="kcSetQuickDateMode('next1')" class="kc-qdate-btn px-3 py-1.5 rounded-xl font-semibold border border-dominant-border text-slate-600 hover:bg-secondary-light cursor-pointer">+1 ngày</button>
+                <button type="button" data-qdate="next3" onclick="kcSetQuickDateMode('next3')" class="kc-qdate-btn px-3 py-1.5 rounded-xl font-semibold border border-dominant-border text-slate-600 hover:bg-secondary-light cursor-pointer">+3 ngày</button>
+                <button type="button" data-qdate="past" onclick="kcSetQuickDateMode('past')" class="kc-qdate-btn px-3 py-1.5 rounded-xl font-semibold border border-dominant-border text-slate-600 hover:bg-amber-50 hover:text-amber-800 cursor-pointer">Quá khứ</button>
+                <button type="button" data-qdate="all" onclick="kcSetQuickDateMode('all')" class="kc-qdate-btn px-3 py-1.5 rounded-xl font-semibold border border-dominant-border text-slate-600 hover:bg-slate-100 cursor-pointer">Tất cả</button>
+            </div>
+            <div class="flex items-center gap-2">
+                <input type="date" id="appt-dt-from" onchange="kcSetQuickDateMode('custom'); kcFilterAppts()" class="px-2.5 py-1.5 rounded-xl border border-dominant-border text-xs">
+                <span class="text-slate-400">đến</span>
+                <input type="date" id="appt-dt-to" onchange="kcSetQuickDateMode('custom'); kcFilterAppts()" class="px-2.5 py-1.5 rounded-xl border border-dominant-border text-xs">
+                <button type="button" onclick="kcClearDateRange()" class="px-2 py-1.5 rounded-xl text-xs text-slate-500 hover:bg-slate-100 cursor-pointer">Xóa</button>
+            </div>
         </div>
     </div>
 
-    <?php
-    $todayIso = date('Y-m-d');
-    $guestCount = 0;
-    $officialCount = 0;
-    foreach ($appointments as $apItem) {
-        if (($apItem['date_iso'] ?? '') !== $todayIso) continue;
-        $isG = (($apItem['kenh_raw'] ?? '') === 'KHACH_VANG_LAI' || ($apItem['type'] ?? '') === 'Khách vãng lai')
-            && in_array($apItem['status'] ?? '', ['pending', 'cancelled'], true);
-        if ($isG) {
-            $guestCount++;
-        } else {
-            $officialCount++;
-        }
-    }
-    $hourSlots = [];
-    for ($h = 7; $h <= 20; $h++) {
-        if ($h === 12) continue;
-        $hourSlots[] = [
-            'val' => sprintf('%02d:00', $h),
-            'lbl' => sprintf('%02d:00 - %02d:00', $h, $h + 1),
-        ];
-    }
-    ?>
-    <!-- 2-Tab Switcher: Chính thức vs Khách vãng lai -->
-    <div class="flex flex-wrap items-center gap-2">
-        <button type="button" id="tab-btn-official" onclick="kcSwitchApptTab('official')"
-            class="px-4 py-2.5 rounded-2xl text-xs font-bold transition-all shadow-sm bg-secondary text-white flex items-center gap-2">
-            <i data-lucide="calendar-check" class="w-4 h-4"></i>
-            Lịch hẹn Chính thức (Khách có hồ sơ / Đã xác nhận)
-            <span id="tab-count-official" class="px-2 py-0.5 rounded-full bg-white/20 text-white text-[11px]"><?= $officialCount ?></span>
-        </button>
-        <button type="button" id="tab-btn-guest" onclick="kcSwitchApptTab('guest')"
-            class="px-4 py-2.5 rounded-2xl text-xs font-bold transition-all bg-white border border-dominant-border text-slate-600 hover:bg-amber-50 hover:text-amber-800 flex items-center gap-2">
-            <i data-lucide="user-plus" class="w-4 h-4"></i>
-            Lịch hẹn Khách vãng lai (Chờ xác thực)
-            <span id="tab-count-guest" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px]"><?= $guestCount ?></span>
-        </button>
+    <!-- 2 Tabs: Lịch hiệu lực vs Lịch đã hủy + Thanh Hủy hàng loạt chống spam -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="tab-btn-active" onclick="kcSwitchApptTab('active')"
+                class="px-4 py-2.5 rounded-2xl text-xs font-bold transition-all shadow-sm bg-secondary text-white flex items-center gap-2 cursor-pointer">
+                <i data-lucide="calendar-check" class="w-4 h-4"></i>
+                Lịch hiệu lực
+                <span id="tab-count-active" class="px-2 py-0.5 rounded-full bg-white/20 text-white text-[11px]"><?= $activeCount ?></span>
+            </button>
+            <button type="button" id="tab-btn-cancelled" onclick="kcSwitchApptTab('cancelled')"
+                class="px-4 py-2.5 rounded-2xl text-xs font-bold transition-all bg-white border border-dominant-border text-slate-600 hover:bg-rose-50 hover:text-rose-800 flex items-center gap-2 cursor-pointer">
+                <i data-lucide="archive-x" class="w-4 h-4"></i>
+                Lịch đã hủy / Vắng mặt (Có hoàn tác)
+                <span id="tab-count-cancelled" class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[11px]"><?= $cancelledCount ?></span>
+            </button>
+        </div>
+        <div id="bulk-action-bar" class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="kcSelectAllNoHistoryVisible()" class="px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs font-bold cursor-pointer">
+                Chọn tất cả [Chưa có LS khám]
+            </button>
+            <button type="button" id="btn-bulk-clear" onclick="kcClearBulkSelection()" class="hidden px-3 py-2 rounded-xl border border-dominant-border bg-white text-slate-600 hover:bg-slate-50 text-xs font-bold cursor-pointer">
+                Bỏ chọn
+            </button>
+            <button type="button" id="btn-bulk-cancel" onclick="kcBulkCancelSelected()" class="hidden px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm cursor-pointer">
+                Hủy / Xóa hàng loạt (<span id="bulk-selected-count">0</span>)
+            </button>
+        </div>
     </div>
 
-    <!-- Appointments Table -->
+    <!-- Main Table (ẨN cột Mã hẹn & ẨN cột Trạng thái theo đặc tả LT-1!) -->
     <div class="bg-white rounded-3xl border border-dominant-border shadow-sm overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full text-left text-xs sm:text-sm">
                 <thead class="bg-dominant-bg text-slate-500 uppercase text-[11px] font-bold">
                     <tr>
-                        <th class="px-5 py-3.5">Mã Hẹn</th>
-                        <th class="px-5 py-3.5">Bệnh Nhi &amp; SĐT</th>
-                        <th class="px-5 py-3.5">Bác sĩ &amp; Buồng</th>
-                        <th class="px-5 py-3.5">Ngày &amp; Giờ</th>
-                        <th class="px-5 py-3.5">Trạng thái</th>
-                        <th class="px-5 py-3.5 text-right">Thao tác</th>
+                        <th class="px-3 py-3.5 w-10"><input type="checkbox" id="appt-check-all" onchange="kcToggleCheckAll(this)" class="w-4 h-4 accent-secondary cursor-pointer"></th>
+                        <th class="px-3 py-3.5 w-12">STT</th>
+                        <th class="px-4 py-3.5">Phụ huynh &amp; Bé</th>
+                        <th class="px-4 py-3.5">Loại lịch &amp; Kênh đặt</th>
+                        <th class="px-4 py-3.5">Bác sĩ &amp; Ca khám</th>
+                        <th class="px-4 py-3.5">Ngày &amp; Giờ</th>
+                        <th class="px-4 py-3.5 text-right">Thao tác</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-dominant-border">
-                    <?php foreach ($appointments as $a):
-                        $simpleStatus = $a['status'] === 'pending' ? 'pending' : ($a['status'] === 'cancelled' ? 'cancelled' : 'confirmed');
-                        $stBadge = match ($simpleStatus) {
-                            'pending' => 'bg-amber-100 text-amber-800 border-amber-200',
-                            'cancelled' => 'bg-red-100 text-red-700 border-red-200',
-                            default => 'bg-emerald-100 text-emerald-700 border-emerald-200',
-                        };
-                        $stLabel = match ($simpleStatus) {
-                            'pending' => 'Chờ xác nhận',
-                            'cancelled' => 'Đã hủy',
-                            default => 'Xác nhận',
-                        };
-                        $isGuestRow = (($a['kenh_raw'] ?? '') === 'KHACH_VANG_LAI' || ($a['type'] ?? '') === 'Khách vãng lai')
-                            && in_array($a['status'] ?? '', ['pending', 'cancelled'], true);
-                        $apptGroup = $isGuestRow ? 'guest' : 'official';
-                        $dtAttr = '';
-                        if (!empty($a['created_at_raw'])) {
-                            $ts = strtotime($a['created_at_raw']);
-                            if ($ts) $dtAttr = date('Y-m-d\TH:i:s', $ts);
-                        }
-                        $aJson = htmlspecialchars(json_encode($a, JSON_UNESCAPED_UNICODE), ENT_QUOTES);
+                <tbody class="divide-y divide-dominant-border" id="appt-table-body">
+                    <?php if (empty($appointments)): ?>
+                        <tr><td colspan="7" class="px-6 py-10 text-center text-slate-400">Chưa có lịch hẹn nào.</td></tr>
+                    <?php else: foreach ($appointments as $a):
+                        $wfKey = $a['workflow_status'] ?? 'da_dat_lich';
+                        $isCancelled = in_array($wfKey, $cancelledStatuses, true);
+                        $tabGroup = $isCancelled ? 'cancelled' : 'active';
+                        $histGroup = $a['history_group'] ?? 'no_history';
+                        $searchText = mb_strtolower(($a['patient'] ?? '') . ' ' . ($a['parent_name'] ?? '') . ' ' . ($a['phone'] ?? '') . ' ' . ($a['doctor'] ?? '') . ' ' . ($a['reason'] ?? '') . ' ' . ($a['customer_note'] ?? ''), 'UTF-8');
                     ?>
-                        <tr class="appt-row hover:bg-dominant-bg/40 transition <?= ($apptGroup === 'guest' || ($a['date_iso'] ?? '') !== $todayIso) ? 'hidden' : '' ?>"
-                            data-group="<?= $apptGroup ?>"
-                            data-date-iso="<?= htmlspecialchars($a['date_iso'] ?? '') ?>"
-                            data-search="<?= htmlspecialchars(mb_strtolower($a['id'] . ' ' . $a['patient'] . ' ' . ($a['parent_name'] ?? '') . ' ' . $a['phone'])) ?>"
-                            data-doctor="<?= htmlspecialchars($a['doctor']) ?>"
-                            data-datetime="<?= htmlspecialchars($dtAttr) ?>">
-                            <td class="px-5 py-4 font-bold text-secondary whitespace-nowrap">
-                                <?= htmlspecialchars($a['id']) ?>
-                                <div class="text-[11px] text-slate-400 font-normal"><?= htmlspecialchars($a['type']) ?></div>
-                                <?php if (!empty($a['appointment_type'])): ?>
-                                    <span class="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold"><?= htmlspecialchars($a['appointment_type']) ?></span>
+                        <tr class="appt-row hover:bg-dominant-bg/40 transition <?= !empty($a['customer_updated_at']) && !$isCancelled ? 'bg-amber-50/40' : '' ?>"
+                            data-tab="<?= $tabGroup ?>"
+                            data-wf="<?= htmlspecialchars($wfKey) ?>"
+                            data-doc="<?= htmlspecialchars($a['doctor']) ?>"
+                            data-shift="<?= htmlspecialchars($a['shift_key'] ?? 'morning') ?>"
+                            data-history="<?= htmlspecialchars($histGroup) ?>"
+                            data-type="<?= htmlspecialchars($a['appointment_type']) ?>"
+                            data-channel="<?= htmlspecialchars($a['channel_label'] ?? $a['type']) ?>"
+                            data-date-iso="<?= htmlspecialchars($a['date_iso']) ?>"
+                            data-search="<?= htmlspecialchars($searchText) ?>">
+                            <td class="px-3 py-3.5">
+                                <?php if (!$isCancelled): ?>
+                                    <input type="checkbox" value="<?= (int)$a['db_id'] ?>" data-history="<?= htmlspecialchars($histGroup) ?>" onchange="kcRefreshBulkCount()" class="appt-row-cb w-4 h-4 accent-rose-600 cursor-pointer">
                                 <?php endif; ?>
                             </td>
-                            <td class="px-5 py-4">
-                                <?php if ($isGuestRow): ?>
-                                    <div class="font-bold text-amber-800">PH: <?= htmlspecialchars($a['parent_name'] ?: $a['patient']) ?></div>
-                                    <div class="text-xs text-slate-600">SĐT: <strong><?= htmlspecialchars($a['phone']) ?></strong> · <span class="italic text-amber-700">Chưa có thông tin bé</span></div>
-                                    <?php if (!empty($a['notes']) || !empty($a['reason'])): ?>
-                                        <div class="text-[11px] text-slate-500 mt-0.5"><?= htmlspecialchars($a['notes'] ?: $a['reason']) ?></div>
+                            <td class="px-3 py-3.5 font-display font-bold text-slate-700 appt-stt-cell">—</td>
+                            <td class="px-4 py-3.5">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="font-bold <?= !empty($a['is_placeholder_child']) ? 'text-amber-700 italic' : 'text-slate-900' ?>"><?= htmlspecialchars($a['patient']) ?></span>
+                                    <?php if ($histGroup === 'no_history'): ?>
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">Chưa có LS khám</span>
+                                    <?php else: ?>
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Đã từng khám</span>
                                     <?php endif; ?>
-                                <?php else: ?>
-                                    <div class="font-bold text-slate-900"><?= htmlspecialchars($a['patient']) ?></div>
-                                    <div class="text-xs text-slate-500"><?= htmlspecialchars($a['phone']) ?><?= !empty($a['parent_name']) ? ' · PH: ' . htmlspecialchars($a['parent_name']) : '' ?> · <?= htmlspecialchars($a['reason']) ?></div>
+                                    <?php if (!empty($a['customer_updated_at']) && !$isCancelled): ?>
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-800 border border-orange-300">Khách vừa cập nhật</span>
+                                    <?php endif; ?>
+                                </div>
+                                <div class="text-xs text-slate-600 mt-0.5">PH: <strong><?= htmlspecialchars($a['parent_name'] ?: 'Phụ huynh') ?></strong> · <?= htmlspecialchars($a['phone']) ?></div>
+                                <?php if (!empty($a['reason']) || !empty($a['customer_note'])): ?>
+                                    <div class="text-[11px] text-slate-500 mt-0.5"><?= htmlspecialchars($a['reason'] ?: $a['customer_note']) ?></div>
+                                <?php endif; ?>
+                                <?php if ($isCancelled && !empty($a['cancel_reason'])): ?>
+                                    <div class="text-[11px] text-rose-600 mt-0.5">Lý do: <?= htmlspecialchars($a['cancel_reason']) ?></div>
                                 <?php endif; ?>
                             </td>
-                            <td class="px-5 py-4">
-                                <div class="font-semibold text-slate-800"><?= htmlspecialchars($a['doctor']) ?></div>
-                                <div class="text-xs text-secondary"><?= htmlspecialchars($a['room']) ?></div>
+                            <td class="px-4 py-3.5 text-xs">
+                                <span class="inline-block px-2 py-0.5 rounded-full font-bold <?= $a['appointment_type'] === 'Tái khám' ? 'bg-orange-50 text-orange-800 border border-orange-200' : 'bg-secondary-light text-secondary' ?>"><?= htmlspecialchars($a['appointment_type']) ?></span>
+                                <div class="text-slate-500 mt-1"><?= htmlspecialchars($a['channel_label'] ?? $a['type']) ?></div>
                             </td>
-                            <td class="px-5 py-4 whitespace-nowrap text-xs">
-                                <strong class="text-accent"><?= htmlspecialchars($a['time_range'] ?? $a['time']) ?></strong>
+                            <td class="px-4 py-3.5 text-xs">
+                                <div class="font-semibold text-slate-800"><?= htmlspecialchars($a['doctor']) ?></div>
+                                <div class="text-slate-500 mt-0.5"><?= htmlspecialchars($a['shift_label'] ?? '') ?><?= !empty($a['room']) && $a['room'] !== 'Chờ điều phối' ? ' · ' . htmlspecialchars($a['room']) : '' ?></div>
+                            </td>
+                            <td class="px-4 py-3.5 text-xs whitespace-nowrap">
+                                <div class="font-bold text-secondary"><?= htmlspecialchars($a['time_range']) ?></div>
                                 <div class="text-slate-500"><?= htmlspecialchars($a['date']) ?></div>
                             </td>
-                            <td class="px-5 py-4 whitespace-nowrap">
-                                <span class="inline-flex items-center whitespace-nowrap px-2.5 py-1 rounded-full text-xs font-bold border <?= $stBadge ?>"><?= htmlspecialchars($stLabel) ?></span>
-                            </td>
-                            <td class="px-5 py-4 text-right whitespace-nowrap space-x-1">
-                                <?php if ($isGuestRow): ?>
-                                    <?php if ($simpleStatus === 'pending'): ?>
-                                        <button type="button" onclick="kcOpenConfirmGuestModal(<?= $aJson ?>)" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Xác nhận</button>
-                                        <button type="button" onclick="kcOpenCancelModal(<?= $aJson ?>)" class="px-2.5 py-1.5 rounded-xl border border-red-200 text-red-600 text-xs font-semibold hover:bg-red-50">Hủy</button>
+                            <td class="px-4 py-3.5 text-right whitespace-nowrap">
+                                <div class="flex flex-wrap justify-end gap-1.5">
+                                    <?php if (!$isCancelled):
+                                        $isIncompleteChild = !empty($a['is_placeholder_child'])
+                                            || trim((string)($a['dob'] ?? '')) === ''
+                                            || trim((string)($a['patient'] ?? '')) === 'Chưa có thông tin bé';
+                                        $editBtnLabel = $isIncompleteChild ? 'Bổ sung thông tin' : 'Sửa';
+                                        $editBtnClass = $isIncompleteChild
+                                            ? 'px-3 py-1.5 rounded-xl border border-amber-500 bg-amber-50 text-amber-800 hover:bg-amber-600 hover:text-white text-xs font-bold cursor-pointer'
+                                            : 'px-3 py-1.5 rounded-xl border border-secondary text-secondary hover:bg-secondary hover:text-white text-xs font-bold cursor-pointer';
+                                    ?>
+                                        <button type="button" onclick='kcOpenEditAppt(<?= json_encode($a, JSON_UNESCAPED_UNICODE) ?>)' class="<?= $editBtnClass ?>"><?= $editBtnLabel ?></button>
+                                        <button type="button" onclick='kcOpenCancelApptModal([<?= json_encode($a, JSON_UNESCAPED_UNICODE) ?>])' class="px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold cursor-pointer">Hủy</button>
+                                    <?php else: ?>
+                                        <button type="button" onclick='kcOpenRestoreAppt(<?= json_encode($a, JSON_UNESCAPED_UNICODE) ?>)' class="px-3.5 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-sm cursor-pointer">Hoàn tác / Đặt lại</button>
                                     <?php endif; ?>
-                                    <button type="button" onclick="kcRebookAppt(<?= $aJson ?>)" class="px-2.5 py-1.5 rounded-xl border border-secondary/30 bg-secondary-light/40 text-secondary text-xs font-bold hover:bg-secondary-light">Đặt lại</button>
-                                <?php else: ?>
-                                    <?php if ($simpleStatus === 'pending'): ?>
-                                        <button type="button" onclick="kcConfirmAppt('<?= htmlspecialchars($a['id']) ?>', '<?= htmlspecialchars($a['phone']) ?>')" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">Xác nhận</button>
-                                        <button type="button" onclick="kcOpenEditAppt(<?= $aJson ?>)" class="px-2.5 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold hover:bg-secondary-light">Sửa</button>
-                                        <button type="button" onclick="kcOpenCancelModal(<?= $aJson ?>)" class="px-2.5 py-1.5 rounded-xl border border-red-200 text-red-600 text-xs font-semibold">Hủy</button>
-                                    <?php elseif ($a['status'] === 'waiting'): ?>
-                                        <a href="index.php?page=staff&action=reception&phone=<?= urlencode($a['phone']) ?>&tab=checkin" class="inline-block px-2.5 py-1.5 rounded-xl bg-secondary text-white text-xs font-bold">Tiếp nhận tại quầy</a>
-                                        <button type="button" onclick="kcOpenEditAppt(<?= $aJson ?>)" class="px-2.5 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold hover:bg-secondary-light">Sửa</button>
-                                        <button type="button" onclick="kcOpenCancelModal(<?= $aJson ?>)" class="px-2.5 py-1.5 rounded-xl border border-red-200 text-red-600 text-xs font-semibold">Hủy</button>
-                                    <?php endif; ?>
-                                    <button type="button" onclick="kcRebookAppt(<?= $aJson ?>)" class="px-2.5 py-1.5 rounded-xl border border-secondary/30 bg-secondary-light/40 text-secondary text-xs font-bold hover:bg-secondary-light">Đặt lại</button>
-                                <?php endif; ?>
+                                </div>
                             </td>
                         </tr>
-                    <?php endforeach; ?>
+                    <?php endforeach; endif; ?>
+                    <tr id="appt-empty-filter-row" class="hidden">
+                        <td colspan="7" class="px-6 py-10 text-center text-slate-400 text-xs">Không tìm thấy lịch hẹn nào khớp bộ lọc hiện tại.</td>
+                    </tr>
                 </tbody>
             </table>
         </div>
     </div>
 </div>
 
-<!-- Create Appointment Modal -->
-<div id="modal-create-appt" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-dominant-border">
+<!-- Modal Tạo Lịch Hẹn Hộ -->
+<div id="modal-new-appt" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-2xl w-full p-6 space-y-4 shadow-2xl border border-dominant-border max-h-[92vh] overflow-y-auto">
         <div class="flex items-center justify-between">
-            <h3 class="font-display font-bold text-lg text-secondary">Tạo Lịch Hẹn Tại Quầy</h3>
-            <button type="button" data-modal-close="modal-create-appt" class="p-1 rounded-xl hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+            <h2 class="font-display font-bold text-lg text-secondary">Tạo Lịch Hẹn Hộ (Tại Quầy / Điện Thoại)</h2>
+            <button type="button" data-modal-close="modal-new-appt" class="p-1 rounded-xl hover:bg-slate-100 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
-        <form id="form-create-appt" class="space-y-3 text-xs">
-            <input type="hidden" name="patient_id" id="ca-patient-id" value="">
-            <div class="p-3 rounded-2xl bg-secondary-light/40 border border-secondary/20 space-y-2">
-                <label class="font-bold text-secondary block">Tìm khách hàng / Bệnh nhi đã có hồ sơ (chỉ cần chọn lại để đặt lịch mới)</label>
-                <div class="relative">
-                    <input type="search" id="ca-patient-search" oninput="kcSearchExistingPatient(this.value)" placeholder="Nhập SĐT hoặc tên bé đã từng khám / đặt lịch..." class="w-full px-3.5 py-2 rounded-xl border border-dominant-border text-xs bg-white">
-                    <div id="ca-patient-results" class="hidden mt-1 max-h-40 overflow-y-auto bg-white border border-dominant-border rounded-xl shadow-lg divide-y divide-slate-100"></div>
+        <form id="new-appt-form" class="space-y-3.5 text-xs">
+            <input type="hidden" name="patient_id" id="na-patient-id" value="">
+
+            <!-- Tìm kiếm nhanh khách đã có hồ sơ -->
+            <div class="p-3 rounded-2xl bg-dominant-bg border border-dominant-border space-y-2">
+                <label class="font-bold text-secondary block">Tìm khách đã từng đặt lịch / có hồ sơ (SĐT hoặc Tên bé):</label>
+                <div class="flex gap-2">
+                    <input type="search" id="na-cust-lookup" oninput="kcLookupCustomerForNewAppt()" placeholder="Gõ SĐT hoặc tên bé để tự điền..." class="flex-1 px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs">
+                    <button type="button" onclick="kcResetNewApptCustomer(true)" class="px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs font-semibold hover:bg-slate-50 cursor-pointer">Khách mới</button>
                 </div>
-                <div id="ca-selected-badge" class="hidden items-center justify-between px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold">
-                    <span id="ca-selected-text"></span>
-                    <button type="button" onclick="kcClearSelectedPatient()" class="text-red-600 hover:underline ml-2">Xóa chọn</button>
-                </div>
+                <div id="na-cust-results" class="space-y-1.5 max-h-36 overflow-y-auto"></div>
+                <div id="na-locked-warning" class="hidden p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold"></div>
             </div>
-            <div class="grid grid-cols-2 gap-3">
-                <div><label class="font-bold block mb-1">Họ tên Phụ huynh *</label><input type="text" name="parent_name" id="ca-parent-name" required placeholder="VD: Chị Nguyễn Lan Anh" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Số điện thoại liên hệ *</label><input type="tel" name="phone" id="ca-phone" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+
+            <div class="grid sm:grid-cols-3 gap-3">
+                <div><label class="font-bold block mb-1">Kênh tiếp nhận *</label><select name="type" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="Tại quầy">Đặt trực tiếp tại quầy</option><option value="Điện thoại">Đặt qua Điện thoại</option></select></div>
+                <div><label class="font-bold block mb-1">Họ tên Phụ huynh *</label><input type="text" name="parent_name" id="na-parent" required placeholder="Anh/Chị..." class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">SĐT liên hệ * (10 số)</label><input type="tel" name="phone" id="na-phone" required pattern="0[0-9]{9}" placeholder="09xxxxxxxx" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             </div>
-            <div class="grid grid-cols-2 gap-3">
-                <div><label class="font-bold block mb-1">Họ tên của Bé *</label><input type="text" name="patient" id="ca-patient" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Ngày sinh</label><input type="date" name="dob" id="ca-dob" value="<?= date('Y-m-d', strtotime('-2 years')) ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+
+            <div class="grid sm:grid-cols-3 gap-3">
+                <div><label class="font-bold block mb-1">Tên Bé (tùy chọn với đặt nhanh)</label><input type="text" name="patient" id="na-patient" placeholder="Để trống = Chưa có TT bé" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Ngày sinh bé (nếu mới)</label><input type="date" name="dob" id="na-dob" max="<?= date('Y-m-d') ?>" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Cân nặng tạm khai (chỉ lưu ghi chú)</label><input type="number" step="0.1" name="temp_weight_note" id="na-temp-weight" placeholder="VD: 14.5 kg" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             </div>
-            <div class="grid grid-cols-2 gap-3">
+            <p class="text-[11px] text-secondary bg-slate-50 border border-dominant-border rounded-xl px-3 py-2">Đặt lịch chỉ ghi nhận phiếu hẹn, <b>không tự động tạo tài khoản hay hồ sơ bé</b>. Hồ sơ chính thức sẽ được bổ sung hoặc tạo mới tại mục <b>Tạo Hồ Sơ</b> khi tiếp nhận.</p>
+
+            <div class="grid sm:grid-cols-2 gap-3">
                 <div>
                     <label class="font-bold block mb-1">Loại lịch hẹn *</label>
-                    <select name="appointment_type" id="ca-appt-type" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
-                        <option value="Đặt thường">Đặt thường</option>
-                        <option value="Đặt đích danh" selected>Đặt đích danh</option>
-                        <option value="Tái khám">Tái khám</option>
+                    <select name="appointment_type" id="na-appt-type" onchange="kcOnNewApptTypeChanged()" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm bg-white font-semibold">
+                        <option value="Đích danh BS">Đích danh Bác sĩ (1 hoặc >=2 BS nối tiếp)</option>
+                        <option value="Khám thường">Khám thường (Tự sắp xếp)</option>
+                        <option value="Tái khám">Tái khám theo hẹn cũ</option>
                     </select>
                 </div>
-                <div>
-                    <label class="font-bold block mb-1">Bác sĩ *</label>
-                    <select name="doctor" id="ca-doctor" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
-                        <?php foreach ($doctors as $d): ?>
-                            <option value="<?= htmlspecialchars($d['name']) ?>" <?= $d['status'] === 'off' ? 'disabled' : '' ?>><?= htmlspecialchars($d['name']) ?> (<?= htmlspecialchars($d['current_room']) ?>)</option>
+                <div id="na-specialty-wrap" class="hidden">
+                    <label class="font-bold block mb-1">Chuyên khoa (tùy chọn)</label>
+                    <select name="specialty" id="na-specialty" onchange="kcSyncStaffSlots('na')" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
+                        <option value="">-- Tự sắp xếp chuyên khoa --</option>
+                        <?php foreach ($specialties as $sp): ?>
+                            <option value="<?= htmlspecialchars($sp['name']) ?>"><?= htmlspecialchars($sp['name']) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
-            </div>
-            <div class="grid grid-cols-2 gap-3">
-                <div><label class="font-bold block mb-1">Ngày hẹn *</label><input type="date" name="date" id="ca-date" required min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d') ?>" onchange="kcSyncStaffHourOptions('ca-date','ca-time')" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div>
-                    <label class="font-bold block mb-1">Khung giờ hẹn *</label>
-                    <select name="time" id="ca-time" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
-                        <?php foreach ($hourSlots as $hs): ?>
-                            <option value="<?= $hs['val'] ?>"><?= $hs['lbl'] ?></option>
-                        <?php endforeach; ?>
+                <div id="na-past-visits-wrap" class="hidden">
+                    <label class="font-bold block mb-1 text-orange-800">Lần khám trước (tự gợi ý BS cũ)</label>
+                    <select id="na-past-visit" onchange="kcOnPickStaffPastVisit(this)" class="w-full px-3 py-2.5 rounded-xl border border-orange-300 bg-orange-50/40 text-xs font-semibold">
+                        <option value="">-- Chọn đợt khám cũ --</option>
                     </select>
                 </div>
             </div>
-            <div class="grid grid-cols-2 gap-3">
-                <div><label class="font-bold block mb-1">Triệu chứng / Lý do</label><input type="text" name="reason" id="ca-reason" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Ghi chú gửi Bác sĩ (tùy chọn)</label><input type="text" name="notes" id="ca-notes" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+
+            <div id="na-doctors-wrap">
+                <label class="font-bold block mb-1">Chọn Bác sĩ * (chọn &ge; 2 sẽ xếp nối tiếp trong 1 ca)</label>
+                <div class="grid sm:grid-cols-2 gap-2 max-h-32 overflow-y-auto pr-1">
+                    <?php foreach ($doctors as $d):
+                        $off = ($d['status'] ?? '') === 'off';
+                        $wCnt = (int)($doctorWaitCounts[$d['name']] ?? 0);
+                    ?>
+                        <label class="flex items-center gap-2 p-2 rounded-xl border border-dominant-border <?= $off ? 'opacity-50 cursor-not-allowed bg-slate-50' : 'bg-white hover:border-secondary cursor-pointer' ?>">
+                            <input type="checkbox" name="doctor_ids[]" value="<?= (int)$d['id'] ?>" <?= $off ? 'disabled' : '' ?> onchange="kcSyncStaffSlots('na')" class="na-doc-cb w-4 h-4 accent-emerald-600">
+                            <span class="min-w-0 truncate">
+                                <strong><?= htmlspecialchars($d['name']) ?></strong> · <span class="text-slate-500"><?= htmlspecialchars($d['specialty']) ?></span>
+                                <span class="block text-[10px] <?= $wCnt > 0 ? 'text-amber-700 font-semibold' : 'text-emerald-700' ?>">Đang chờ tại phòng: <?= $wCnt ?> ca</span>
+                            </span>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
             </div>
-            <label class="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" name="force_override" value="1"> Cho phép đặt vượt định mức slot nếu khẩn</label>
-            <button type="submit" class="w-full py-3 rounded-2xl bg-accent text-white font-bold text-sm">Lưu Lịch Hẹn</button>
+
+            <div class="grid sm:grid-cols-2 gap-3">
+                <div><label class="font-bold block mb-1">Ngày hẹn *</label><input type="date" name="date" id="na-date" required min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d') ?>" onchange="kcSyncStaffSlots('na')" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Khung giờ dự kiến *</label><select name="time" id="na-time" required class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"></select></div>
+            </div>
+            <div id="na-shift-note" class="hidden p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs"></div>
+
+            <div class="p-2.5 rounded-xl border border-amber-200 bg-amber-50/50 space-y-2">
+                <label class="inline-flex items-center gap-2 font-bold text-amber-900 cursor-pointer">
+                    <input type="checkbox" name="force_override" value="1" id="na-override-cb" onchange="document.getElementById('na-override-reason-wrap').classList.toggle('hidden', !this.checked)" class="w-4 h-4 accent-amber-600">
+                    <span>Ghi đè cảnh báo kín giờ (chỉ áp dụng khi ca chưa bắt đầu)</span>
+                </label>
+                <div id="na-override-reason-wrap" class="hidden">
+                    <input type="text" name="override_reason" id="na-override-reason" placeholder="Nhập lý do ghi đè bắt buộc (VD: Khách quen xin khám gấp trong ca)..." class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs">
+                </div>
+            </div>
+
+            <div class="grid sm:grid-cols-2 gap-3">
+                <div><label class="font-bold block mb-1">Triệu chứng / Lý do</label><input type="text" name="reason" id="na-reason" placeholder="VD: Ho, sốt, tái khám..." class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Ghi chú thêm</label><input type="text" name="notes" id="na-notes" placeholder="Ghi chú đặc biệt..." class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+            </div>
+
+            <div class="flex flex-wrap gap-2 pt-2">
+                <button type="submit" data-mode="close" class="flex-1 py-3 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm cursor-pointer">Lưu lịch hẹn</button>
+                <button type="button" onclick="kcSubmitNewApptAndAddSibling()" class="px-4 py-3 rounded-2xl bg-secondary hover:bg-secondary-dark text-white font-bold text-xs cursor-pointer">Lưu &amp; Đặt thêm bé khác</button>
+            </div>
         </form>
     </div>
 </div>
 
-<!-- Edit Appointment Modal (giống form Thêm, không có Ghi đè cảnh báo) -->
+<!-- Modal Chỉnh Sửa / Bổ Sung Thông Tin Lịch Hẹn -->
 <div id="modal-edit-appt" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-dominant-border">
+    <div class="bg-white rounded-3xl max-w-xl w-full p-6 space-y-4 shadow-2xl border border-dominant-border max-h-[92vh] overflow-y-auto">
         <div class="flex items-center justify-between">
-            <h3 class="font-display font-bold text-lg text-secondary">Sửa Lịch Hẹn &amp; Hồ Sơ — <span id="ea-id-lbl"></span></h3>
-            <button type="button" data-modal-close="modal-edit-appt" class="p-1 rounded-xl hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+            <h3 id="ea-modal-title" class="font-display font-bold text-lg text-secondary">Chỉnh Sửa Lịch Hẹn</h3>
+            <button type="button" data-modal-close="modal-edit-appt" class="p-1 rounded-xl hover:bg-slate-100 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
-        <form id="form-edit-appt" class="space-y-3 text-xs">
+        <form id="edit-appt-form" class="space-y-3 text-xs">
             <input type="hidden" name="id" id="ea-id">
-            <div class="grid grid-cols-2 gap-3">
-                <div><label class="font-bold block mb-1">Họ tên Phụ huynh *</label><input type="text" name="parent_name" id="ea-parent-name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Số điện thoại liên hệ *</label><input type="tel" name="phone" id="ea-phone" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+            <div id="ea-locked-meta" class="p-3 rounded-2xl bg-dominant-bg border border-dominant-border grid sm:grid-cols-2 gap-1.5 text-[11px] text-slate-700"></div>
+            <div class="grid sm:grid-cols-2 gap-3">
+                <div><label class="font-bold block mb-1">Họ tên Phụ huynh *</label><input type="text" name="parent_name" id="ea-parent" required class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">SĐT liên hệ *</label><input type="tel" name="phone" id="ea-phone" required class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             </div>
-            <div class="grid grid-cols-2 gap-3">
-                <div><label class="font-bold block mb-1">Họ tên của Bé *</label><input type="text" name="patient" id="ea-patient" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Ngày sinh</label><input type="date" name="dob" id="ea-dob" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+            <div class="grid sm:grid-cols-3 gap-3">
+                <div>
+                    <label class="font-bold block mb-1">Tên Bé</label>
+                    <input type="text" name="patient" id="ea-patient" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm">
+                </div>
+                <div><label class="font-bold block mb-1">Ngày sinh bé</label><input type="date" name="dob" id="ea-dob" max="<?= date('Y-m-d') ?>" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Giới tính bé</label><select name="gender" id="ea-gender" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select></div>
             </div>
-            <div class="grid grid-cols-2 gap-3">
+            <div id="ea-placeholder-hint" class="hidden p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800 font-medium">Lịch hẹn đang thiếu thông tin bé — nhập Tên bé, Ngày sinh &amp; Giới tính để bổ sung hồ sơ hoàn chỉnh ngay.</div>
+            <div class="grid sm:grid-cols-2 gap-3">
                 <div>
                     <label class="font-bold block mb-1">Loại lịch hẹn *</label>
-                    <select name="appointment_type" id="ea-appt-type" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
-                        <option value="Đặt thường">Đặt thường</option>
-                        <option value="Đặt đích danh">Đặt đích danh</option>
+                    <select name="appointment_type" id="ea-appt-type" onchange="kcOnEditApptTypeChanged()" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm bg-white font-semibold">
+                        <option value="Đích danh BS">Đích danh BS</option>
+                        <option value="Khám thường">Khám thường</option>
                         <option value="Tái khám">Tái khám</option>
                     </select>
                 </div>
-                <div>
-                    <label class="font-bold block mb-1">Bác sĩ phụ trách *</label>
-                    <select name="doctor" id="ea-doctor" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
+                <div id="ea-specialty-wrap" class="hidden">
+                    <label class="font-bold block mb-1">Chuyên khoa (nếu Khám thường)</label>
+                    <select name="specialty" id="ea-specialty" onchange="kcSyncEditApptSlots()" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
+                        <option value="">-- Nhân viên tự sắp xếp --</option>
+                        <?php foreach ($specialties as $sp): ?>
+                            <option value="<?= htmlspecialchars($sp['name']) ?>"><?= htmlspecialchars($sp['name']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div id="ea-doctor-wrap">
+                    <label class="font-bold block mb-1">Bác sĩ phụ trách</label>
+                    <select name="doctor" id="ea-doctor" onchange="kcSyncEditApptSlots()" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
+                        <option value="any">-- Nhân viên tự sắp xếp --</option>
                         <?php foreach ($doctors as $d): ?>
-                            <option value="<?= htmlspecialchars($d['name']) ?>"><?= htmlspecialchars($d['name']) ?> (<?= htmlspecialchars($d['current_room']) ?>)</option>
+                            <option value="<?= htmlspecialchars($d['name']) ?>" <?= ($d['status'] ?? '') === 'off' ? 'disabled' : '' ?>><?= htmlspecialchars($d['name']) ?><?= ($d['status'] ?? '') === 'off' ? ' (Tạm nghỉ)' : '' ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
             </div>
-            <div class="grid grid-cols-2 gap-3">
-                <div><label class="font-bold block mb-1">Ngày hẹn *</label><input type="date" name="date" id="ea-date" min="<?= date('Y-m-d') ?>" onchange="kcSyncStaffHourOptions('ea-date','ea-time')" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div>
-                    <label class="font-bold block mb-1">Khung giờ hẹn *</label>
-                    <select name="time" id="ea-time" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
-                        <?php foreach ($hourSlots as $hs): ?>
-                            <option value="<?= $hs['val'] ?>"><?= $hs['lbl'] ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
+            <div class="grid sm:grid-cols-2 gap-3">
+                <div><label class="font-bold block mb-1">Ngày khám *</label><input type="date" name="date" id="ea-date" required min="<?= date('Y-m-d') ?>" onchange="kcSyncEditApptSlots()" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Khung giờ dự kiến *</label><select name="time" id="ea-time" required class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"></select></div>
             </div>
-            <div class="grid grid-cols-2 gap-3">
-                <div><label class="font-bold block mb-1">Triệu chứng / Lý do</label><input type="text" name="reason" id="ea-reason" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Ghi chú gửi Bác sĩ (tùy chọn)</label><input type="text" name="notes" id="ea-notes" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-            </div>
-            <button type="submit" class="w-full py-3 rounded-2xl bg-secondary text-white font-bold text-sm">Lưu Cập Nhật Lịch Hẹn</button>
+            <div id="ea-shift-note" class="hidden p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs"></div>
+            <div><label class="font-bold block mb-1">Triệu chứng / Lý do</label><input type="text" name="reason" id="ea-reason" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+            <div><label class="font-bold block mb-1">Ghi chú</label><input type="text" name="notes" id="ea-notes" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+            <button type="submit" class="w-full py-3 rounded-2xl bg-secondary hover:bg-secondary-dark text-white font-bold text-sm cursor-pointer">Lưu Cập Nhật Lịch Hẹn</button>
         </form>
     </div>
 </div>
 
-<!-- Confirm Guest Modal: Thu thập thông tin bé trước khi đẩy vào Chính thức / Tiếp nhận -->
-<div id="modal-confirm-guest" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-dominant-border">
-        <div class="flex items-center justify-between">
-            <h3 class="font-display font-bold text-lg text-emerald-700">Xác Nhận Khách Vãng Lai &amp; Nhập Thông Tin Bé — <span id="cg-id-lbl"></span></h3>
-            <button type="button" data-modal-close="modal-confirm-guest" class="p-1 rounded-xl hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
-        </div>
-        <form id="form-confirm-guest" class="space-y-3 text-xs">
-            <input type="hidden" name="id" id="cg-id">
-            <div class="grid grid-cols-2 gap-3">
-                <div><label class="font-bold block mb-1">Họ tên Phụ huynh *</label><input type="text" name="parent_name" id="cg-parent-name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Số điện thoại *</label><input type="tel" name="phone" id="cg-phone" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-            </div>
-            <div class="grid grid-cols-3 gap-3 p-3 rounded-2xl bg-emerald-50/60 border border-emerald-200">
-                <div class="col-span-2"><label class="font-bold text-emerald-900 block mb-1">Họ tên của Bé *</label><input type="text" name="patient" id="cg-patient" required placeholder="Nhập đầy đủ họ tên bé..." class="w-full px-3.5 py-2 rounded-xl border border-emerald-300 text-sm bg-white"></div>
-                <div>
-                    <label class="font-bold text-emerald-900 block mb-1">Giới tính</label>
-                    <select name="gender" id="cg-gender" class="w-full px-3 py-2 rounded-xl border border-emerald-300 text-sm bg-white">
-                        <option value="NAM">Nam</option>
-                        <option value="NU">Nữ</option>
-                    </select>
-                </div>
-                <div class="col-span-2"><label class="font-bold text-emerald-900 block mb-1">Ngày sinh của Bé *</label><input type="date" name="dob" id="cg-dob" value="<?= date('Y-m-d', strtotime('-2 years')) ?>" class="w-full px-3.5 py-2 rounded-xl border border-emerald-300 text-sm bg-white"></div>
-                <div><label class="font-bold text-emerald-900 block mb-1">Cân nặng (kg)</label><input type="number" step="0.1" name="weight" id="cg-weight" value="12" class="w-full px-3.5 py-2 rounded-xl border border-emerald-300 text-sm bg-white"></div>
-            </div>
-            <div class="grid grid-cols-2 gap-3">
-                <div>
-                    <label class="font-bold block mb-1">Loại lịch hẹn</label>
-                    <select name="appointment_type" id="cg-appt-type" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
-                        <option value="Đặt thường">Đặt thường</option>
-                        <option value="Đặt đích danh">Đặt đích danh</option>
-                        <option value="Tái khám">Tái khám</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="font-bold block mb-1">Bác sĩ *</label>
-                    <select name="doctor" id="cg-doctor" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
-                        <?php foreach ($doctors as $d): ?>
-                            <option value="<?= htmlspecialchars($d['name']) ?>"><?= htmlspecialchars($d['name']) ?> (<?= htmlspecialchars($d['current_room']) ?>)</option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-            </div>
-            <div class="grid grid-cols-2 gap-3">
-                <div><label class="font-bold block mb-1">Ngày khám *</label><input type="date" name="date" id="cg-date" min="<?= date('Y-m-d') ?>" onchange="kcSyncStaffHourOptions('cg-date','cg-time')" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div>
-                    <label class="font-bold block mb-1">Khung giờ *</label>
-                    <select name="time" id="cg-time" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
-                        <?php foreach ($hourSlots as $hs): ?>
-                            <option value="<?= $hs['val'] ?>"><?= $hs['lbl'] ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-            </div>
-            <div class="grid grid-cols-2 gap-3">
-                <div><label class="font-bold block mb-1">Triệu chứng / Lý do</label><input type="text" name="reason" id="cg-reason" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Ghi chú</label><input type="text" name="notes" id="cg-notes" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-            </div>
-            <p class="text-[11px] text-slate-500 italic">• Nếu ngày khám là <strong>hôm nay</strong>: lịch sẽ được đẩy thẳng vào <strong>Tiếp nhận &amp; Hàng đợi</strong>. Nếu ngày khác: chuyển vào <strong>Lịch hẹn Chính thức</strong>.</p>
-            <button type="submit" class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">Xác nhận &amp; Lưu Hồ Sơ Bé</button>
-        </form>
-    </div>
-</div>
-
-<!-- Cancel Appointment Modal (với tùy chọn lý do & nút Backup Đặt lại ngay) -->
-<div id="modal-cancel-appt" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
+<!-- Modal Hoàn Tác / Đặt Lại từ Tab Lịch Đã Hủy -->
+<div id="modal-restore-appt" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-dominant-border">
         <div class="flex items-center justify-between">
-            <h3 class="font-display font-bold text-lg text-red-600">Hủy Lịch Hẹn — <span id="cn-id-lbl"></span></h3>
-            <button type="button" data-modal-close="modal-cancel-appt" class="p-1 rounded-xl hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+            <h3 class="font-display font-bold text-lg text-secondary">Hoàn Tác / Đặt Lại Lịch Hẹn</h3>
+            <button type="button" data-modal-close="modal-restore-appt" class="p-1 rounded-xl hover:bg-slate-100 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
-        <div class="space-y-3 text-xs">
-            <div class="flex flex-wrap gap-1.5">
-                <button type="button" onclick="document.getElementById('cn-reason').value='Phụ huynh báo hủy'" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">Phụ huynh báo hủy</button>
-                <button type="button" onclick="document.getElementById('cn-reason').value='Khách đổi ngày giờ khám'" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">Khách đổi ngày giờ</button>
-                <button type="button" onclick="document.getElementById('cn-reason').value='Không liên hệ được / Lịch ảo'" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">Không liên hệ được / Lịch ảo</button>
-            </div>
+        <form id="restore-appt-form" class="space-y-3 text-xs">
+            <input type="hidden" name="id" id="rs-id">
+            <input type="hidden" id="rs-doc-id" value="">
+            <div id="rs-info" class="p-3 rounded-xl bg-dominant-bg border border-dominant-border text-slate-700 font-semibold"></div>
+            <div><label class="font-bold block mb-1">Chọn Ngày khám (nếu giữ nguyên mà ca đã qua -> chọn ngày mới) *</label><input type="date" name="date" id="rs-date" min="<?= date('Y-m-d') ?>" onchange="kcSyncRestoreSlots()" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+            <div><label class="font-bold block mb-1">Khung giờ dự kiến còn mở *</label><select name="time" id="rs-time" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"></select></div>
+            <div><label class="font-bold block mb-1">Ghi chú cập nhật</label><input type="text" name="notes" id="rs-notes" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+            <button type="submit" class="w-full py-3 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm cursor-pointer">Hoàn Tác Về Lịch Hiệu Lực</button>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Hủy / Xóa Hàng Loạt Lịch Hẹn (Form LT-03) -->
+<div id="modal-staff-cancel" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-dominant-border max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between">
+            <h3 class="font-display font-bold text-lg text-rose-700" id="sc-title">Xác Nhận Hủy Lịch Hẹn</h3>
+            <button type="button" data-modal-close="modal-staff-cancel" class="p-1 rounded-xl hover:bg-slate-100 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <form id="staff-cancel-form" class="space-y-3 text-xs">
+            <div id="sc-summary-list" class="p-3 rounded-2xl bg-rose-50/50 border border-rose-200 max-h-40 overflow-y-auto space-y-1.5 text-slate-700"></div>
             <div>
                 <label class="font-bold block mb-1">Lý do hủy *</label>
-                <input type="text" id="cn-reason" value="Phụ huynh báo hủy" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm">
+                <div class="flex flex-wrap gap-1.5 mb-2">
+                    <?php foreach (['Lịch ảo / Spam / Không nghe máy', 'Khách đổi ý', 'Trùng lịch', 'BS nghỉ khách không đồng ý đổi', 'Sai thông tin'] as $rs): ?>
+                        <button type="button" onclick="document.getElementById('sc-reason').value = this.textContent" class="px-2.5 py-1 rounded-lg bg-dominant-bg hover:bg-rose-50 border border-dominant-border text-[11px] font-semibold cursor-pointer"><?= htmlspecialchars($rs) ?></button>
+                    <?php endforeach; ?>
+                </div>
+                <input type="text" name="reason" id="sc-reason" required placeholder="Chọn nhanh hoặc nhập lý do..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm">
             </div>
-            <div class="grid grid-cols-2 gap-2.5 pt-1">
-                <button type="button" onclick="kcSubmitCancel(false)" class="py-2.5 rounded-2xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs">Xác nhận Hủy</button>
-                <button type="button" onclick="kcSubmitCancel(true)" class="py-2.5 rounded-2xl bg-secondary hover:opacity-95 text-white font-bold text-xs">Hủy &amp; Đặt lại lịch ngay</button>
+            <div><label class="font-bold block mb-1">Ghi chú thêm</label><input type="text" id="sc-extra" placeholder="Ghi chú nội bộ (tùy chọn)..." class="w-full px-3.5 py-2 rounded-xl border border-dominant-border text-sm"></div>
+            <div class="flex gap-2">
+                <button type="button" data-modal-close="modal-staff-cancel" class="flex-1 py-3 rounded-2xl border border-dominant-border font-bold text-slate-600 cursor-pointer">Quay lại</button>
+                <button type="submit" class="flex-1 py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm cursor-pointer">Xác nhận Hủy</button>
             </div>
-        </div>
+        </form>
     </div>
 </div>
 
-<!-- Reassign Doctor Bulk Modal -->
+<!-- Modal Điều Phối BS Nghỉ Đột Xuất -->
 <div id="modal-reassign-doc" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-dominant-border">
+    <div class="bg-white rounded-3xl max-w-2xl w-full p-6 space-y-4 shadow-2xl border border-dominant-border max-h-[92vh] overflow-y-auto">
         <div class="flex items-center justify-between">
-            <h3 class="font-display font-bold text-lg text-secondary">Điều Phối Thay Thế Bác Sĩ Nghỉ</h3>
-            <button type="button" data-modal-close="modal-reassign-doc" class="p-1 rounded-xl hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+            <h3 class="font-display font-bold text-lg text-secondary">Điều Phối Lịch Khi Bác Sĩ Nghỉ Đột Xuất</h3>
+            <button type="button" data-modal-close="modal-reassign-doc" class="p-1 rounded-xl hover:bg-slate-100 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
-        <form id="form-reassign-doc" class="space-y-3 text-xs">
-            <div><label class="font-bold block mb-1">Bác sĩ nghỉ ca</label>
-                <select name="absent_doctor" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
-                    <?php foreach ($doctors as $d): ?><option value="<?= htmlspecialchars($d['name']) ?>"><?= htmlspecialchars($d['name']) ?></option><?php endforeach; ?>
+        <form id="reassign-doc-form" class="space-y-3.5 text-xs">
+            <input type="hidden" name="scope" value="all_upcoming">
+            <div class="grid sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="font-bold block mb-1">Bác sĩ đang nghỉ *</label>
+                    <select name="absent_doctor" id="ra-absent-doc" required onchange="kcRenderReassignAffected()" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
+                        <?php foreach ($doctors as $d): ?>
+                            <option value="<?= htmlspecialchars($d['name']) ?>"><?= htmlspecialchars($d['name']) ?> (<?= htmlspecialchars($d['status_text']) ?>)</option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div>
+                    <label class="font-bold block mb-1">Hình thức xử lý *</label>
+                    <select name="reassign_action" id="ra-action" onchange="kcOnReassignActionChanged()" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white font-semibold">
+                        <option value="reassign">Chuyển sang Bác sĩ thay thế</option>
+                        <option value="reschedule">Dời sang ngày / giờ khác</option>
+                        <option value="cancel">Hủy lịch (Khách không đồng ý đổi)</option>
+                    </select>
+                </div>
+            </div>
+            <div class="grid sm:grid-cols-3 gap-3">
+                <div><label class="font-bold block mb-1">Nghỉ từ ngày</label><input type="date" name="date_from" id="ra-date-from" value="<?= $todayIso ?>" onchange="kcRenderReassignAffected()" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-xs"></div>
+                <div><label class="font-bold block mb-1">Đến ngày</label><input type="date" name="date_to" id="ra-date-to" onchange="kcRenderReassignAffected()" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-xs"></div>
+                <div><label class="font-bold block mb-1">Lý do nghỉ</label><input type="text" name="absent_reason" placeholder="Công tác / Nghỉ đột xuất..." class="w-full px-3 py-2 rounded-xl border border-dominant-border text-xs"></div>
+            </div>
+            <div id="ra-replacement-wrap">
+                <label class="font-bold block mb-1">Bác sĩ thay thế cùng chuyên khoa *</label>
+                <select name="replacement_doctor" id="ra-rep-doc" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
+                    <?php foreach ($doctors as $d): if (($d['status'] ?? '') === 'off') continue; ?>
+                        <option value="<?= htmlspecialchars($d['name']) ?>"><?= htmlspecialchars($d['name']) ?> · <?= htmlspecialchars($d['specialty']) ?> (<?= htmlspecialchars($d['current_room']) ?>)</option>
+                    <?php endforeach; ?>
                 </select>
             </div>
-            <div><label class="font-bold block mb-1">Bác sĩ tiếp nhận thay</label>
-                <select name="replacement_doctor" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
-                    <?php foreach ($doctors as $d): if ($d['status'] === 'off') continue; ?><option value="<?= htmlspecialchars($d['name']) ?>"><?= htmlspecialchars($d['name']) ?> (<?= htmlspecialchars($d['current_room']) ?>)</option><?php endforeach; ?>
-                </select>
+            <div id="ra-resched-wrap" class="hidden grid sm:grid-cols-2 gap-3">
+                <div><label class="font-bold block mb-1">Dời sang ngày mới *</label><input type="date" name="new_date" id="ra-new-date" min="<?= $todayIso ?>" value="<?= $todayIso ?>" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Giờ mới (VD: 08:00) *</label><input type="time" name="new_time" value="08:00" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm"></div>
             </div>
-            <div><label class="font-bold block mb-1">Phạm vi</label>
-                <select name="scope" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
-                    <option value="all_upcoming">Tất cả lịch hẹn sắp tới &amp; hàng đợi</option>
-                    <option value="today">Chỉ lịch hôm nay</option>
-                </select>
+            <div>
+                <div class="flex items-center justify-between mb-1">
+                    <span class="font-bold text-secondary">Danh sách lịch bị ảnh hưởng (hiện rõ SĐT để gọi báo khách):</span>
+                    <span id="ra-affected-count" class="text-[11px] font-bold text-amber-700"></span>
+                </div>
+                <div id="ra-affected-list" class="max-h-44 overflow-y-auto rounded-2xl border border-dominant-border bg-dominant-bg p-2.5 space-y-1.5"></div>
             </div>
-            <button type="submit" class="w-full py-3 rounded-2xl bg-accent text-white font-bold text-sm">Thực hiện Chuyển giao</button>
+            <button type="submit" class="w-full py-3 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm cursor-pointer">Thực hiện điều phối &amp; Đồng bộ lên Cổng Phụ huynh</button>
         </form>
+    </div>
+</div>
+
+<!-- Modal Nhật ký thao tác Lễ tân -->
+<div id="modal-staff-logs" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-2xl w-full p-6 space-y-4 shadow-2xl border border-dominant-border max-h-[85vh] overflow-y-auto">
+        <div class="flex items-center justify-between">
+            <h3 class="font-display font-bold text-lg text-secondary">Nhật Ký Thao Tác Quầy Lễ Tân</h3>
+            <button type="button" data-modal-close="modal-staff-logs" class="p-1 rounded-xl hover:bg-slate-100 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <div class="divide-y divide-dominant-border text-xs">
+            <?php if (empty($staffLogs)): ?>
+                <div class="py-6 text-center text-slate-400">Chưa có nhật ký thao tác nào được ghi lại.</div>
+            <?php else: foreach ($staffLogs as $lg): ?>
+                <div class="py-2.5 flex items-start justify-between gap-3">
+                    <div>
+                        <span class="font-bold text-secondary"><?= htmlspecialchars($lg['action']) ?></span> · <strong class="text-slate-900"><?= htmlspecialchars($lg['target']) ?></strong>
+                        <?php if (!empty($lg['detail'])): ?><div class="text-slate-500 mt-0.5"><?= htmlspecialchars($lg['detail']) ?></div><?php endif; ?>
+                    </div>
+                    <div class="text-right shrink-0 text-[11px] text-slate-400">
+                        <div><?= htmlspecialchars($lg['actor']) ?></div>
+                        <div><?= htmlspecialchars($lg['time']) ?></div>
+                    </div>
+                </div>
+            <?php endforeach; endif; ?>
+        </div>
     </div>
 </div>
 
 <script>
-let kcCurrentApptTab = 'official';
-function kcSwitchApptTab(tab) {
-    kcCurrentApptTab = tab;
-    const btnOff = document.getElementById('tab-btn-official');
-    const btnGst = document.getElementById('tab-btn-guest');
-    if (tab === 'official') {
-        btnOff.className = 'px-4 py-2.5 rounded-2xl text-xs font-bold transition-all shadow-sm bg-secondary text-white flex items-center gap-2';
-        btnGst.className = 'px-4 py-2.5 rounded-2xl text-xs font-bold transition-all bg-white border border-dominant-border text-slate-600 hover:bg-amber-50 hover:text-amber-800 flex items-center gap-2';
-    } else {
-        btnGst.className = 'px-4 py-2.5 rounded-2xl text-xs font-bold transition-all shadow-sm bg-amber-600 text-white flex items-center gap-2';
-        btnOff.className = 'px-4 py-2.5 rounded-2xl text-xs font-bold transition-all bg-white border border-dominant-border text-slate-600 hover:bg-secondary-light flex items-center gap-2';
-    }
-    kcFilterAppts();
+const _todayIso = '<?= $todayIso ?>';
+const _staffAllAppts = <?= json_encode(array_values(array_map(fn($x) => [
+    'db_id' => (int)$x['db_id'],
+    'patient' => $x['patient'],
+    'parent_name' => $x['parent_name'],
+    'phone' => $x['phone'],
+    'doctor' => $x['doctor'],
+    'date' => $x['date'],
+    'date_iso' => $x['date_iso'],
+    'time_range' => $x['time_range'],
+    'workflow_status' => $x['workflow_status'] ?? 'da_dat_lich',
+], $appointments)), JSON_UNESCAPED_UNICODE) ?>;
+let _apptTab = 'active';
+let _quickDateMode = 'today';
+let _staffApptSyncTick = <?= (int)($syncTick ?? 1) ?>;
+
+function kcNormText(str) {
+    return String(str || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
 }
-let kcQuickDateMode = 'today';
-function kcIsoOffset(days) {
-    const d = new Date();
-    d.setDate(d.getDate() + days);
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+
+function _addDaysIso(baseIso, delta) {
+    const d = new Date(baseIso + 'T00:00:00');
+    d.setDate(d.getDate() + delta);
+    return d.toISOString().slice(0, 10);
 }
+
 function kcSetQuickDateMode(mode) {
-    kcQuickDateMode = mode;
-    document.querySelectorAll('.kc-qdate-btn').forEach(btn => {
-        const active = btn.dataset.qdate === mode;
-        btn.className = active
-            ? 'kc-qdate-btn px-3 py-1.5 rounded-xl font-bold bg-secondary text-white shadow-sm'
-            : 'kc-qdate-btn px-3 py-1.5 rounded-xl font-semibold border border-dominant-border text-slate-600 hover:bg-secondary-light';
+    _quickDateMode = mode;
+    document.querySelectorAll('.kc-qdate-btn').forEach(b => {
+        const active = b.dataset.qdate === mode;
+        b.className = 'kc-qdate-btn px-3 py-1.5 rounded-xl font-bold cursor-pointer ' +
+            (active ? 'bg-secondary text-white shadow-sm' : 'border border-dominant-border text-slate-600 hover:bg-secondary-light');
     });
     if (mode !== 'custom') {
-        const f = document.getElementById('appt-dt-from');
-        const t = document.getElementById('appt-dt-to');
-        if (f) f.value = '';
-        if (t) t.value = '';
+        document.getElementById('appt-dt-from').value = '';
+        document.getElementById('appt-dt-to').value = '';
     }
     kcFilterAppts();
 }
-function kcToggleDateRange() {
-    document.getElementById('appt-daterange-box').classList.toggle('hidden');
-}
+
 function kcClearDateRange() {
     document.getElementById('appt-dt-from').value = '';
     document.getElementById('appt-dt-to').value = '';
     kcSetQuickDateMode('today');
 }
-function kcMatchQuickDate(dateIso) {
-    if (!dateIso) return true;
-    const today = kcIsoOffset(0);
-    if (kcQuickDateMode === 'today') return dateIso === today;
-    if (kcQuickDateMode === 'next1') return dateIso >= today && dateIso <= kcIsoOffset(1);
-    if (kcQuickDateMode === 'next2') return dateIso >= today && dateIso <= kcIsoOffset(2);
-    if (kcQuickDateMode === 'next3') return dateIso >= today && dateIso <= kcIsoOffset(3);
-    if (kcQuickDateMode === 'past') return dateIso < today;
-    if (kcQuickDateMode === 'custom') {
-        const fromVal = document.getElementById('appt-dt-from').value;
-        const toVal = document.getElementById('appt-dt-to').value;
-        if (fromVal && dateIso < fromVal) return false;
-        if (toVal && dateIso > toVal) return false;
-        return true;
-    }
-    return true;
+
+function kcSwitchApptTab(tab) {
+    _apptTab = tab;
+    const isAct = tab === 'active';
+    document.getElementById('tab-btn-active').className = 'px-4 py-2.5 rounded-2xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ' +
+        (isAct ? 'shadow-sm bg-secondary text-white' : 'bg-white border border-dominant-border text-slate-600 hover:bg-secondary-light');
+    document.getElementById('tab-btn-cancelled').className = 'px-4 py-2.5 rounded-2xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ' +
+        (!isAct ? 'shadow-sm bg-rose-600 text-white' : 'bg-white border border-dominant-border text-slate-600 hover:bg-rose-50');
+    document.getElementById('bulk-action-bar').classList.toggle('hidden', !isAct);
+    kcFilterAppts();
 }
+
 function kcFilterAppts() {
-    const q = (document.getElementById('appt-search').value || '').trim().toLowerCase();
+    const q = kcNormText((document.getElementById('appt-search').value || '').trim());
     const doc = document.getElementById('appt-doc-filter').value;
-    let offCount = 0;
-    let gstCount = 0;
-    document.querySelectorAll('.appt-row').forEach(r => {
-        const grp = r.dataset.group || 'official';
-        const okTab = grp === kcCurrentApptTab;
-        const okQ = q === '' || r.dataset.search.includes(q);
-        const okD = doc === '' || r.dataset.doctor === doc;
-        const okDt = kcMatchQuickDate(r.dataset.dateIso || '');
-        if (okQ && okD && okDt) {
-            if (grp === 'guest') gstCount++;
-            else offCount++;
+    const shift = document.getElementById('appt-shift-filter').value;
+    const hist = document.getElementById('appt-history-filter').value;
+    const tp = document.getElementById('appt-type-filter').value;
+    const ch = document.getElementById('appt-channel-filter').value;
+    const dtFrom = document.getElementById('appt-dt-from').value;
+    const dtTo = document.getElementById('appt-dt-to').value;
+
+    const rows = document.querySelectorAll('.appt-row');
+    let actCount = 0;
+    let canCount = 0;
+    let visStt = 0;
+
+    rows.forEach(r => {
+        const dIso = r.dataset.dateIso || '';
+        let dateOk = true;
+        if (_quickDateMode === 'today') dateOk = (dIso === _todayIso);
+        else if (_quickDateMode === 'other_day') dateOk = (dIso > _todayIso);
+        else if (_quickDateMode === 'next1') dateOk = (dIso >= _todayIso && dIso <= _addDaysIso(_todayIso, 1));
+        else if (_quickDateMode === 'next3') dateOk = (dIso >= _todayIso && dIso <= _addDaysIso(_todayIso, 3));
+        else if (_quickDateMode === 'past') dateOk = (dIso < _todayIso);
+        else if (_quickDateMode === 'custom') {
+            if (dtFrom && dIso < dtFrom) dateOk = false;
+            if (dtTo && dIso > dtTo) dateOk = false;
         }
-        r.classList.toggle('hidden', !(okTab && okQ && okD && okDt));
+
+        const matchFilters = dateOk
+            && (!q || kcNormText(r.dataset.search || '').includes(q))
+            && (!doc || r.dataset.doc === doc)
+            && (!shift || r.dataset.shift === shift)
+            && (!hist || r.dataset.history === hist)
+            && (!tp || r.dataset.type === tp)
+            && (!ch || r.dataset.channel === ch);
+
+        if (matchFilters) {
+            if (r.dataset.tab === 'active') actCount++;
+            else canCount++;
+        }
+
+        const show = matchFilters && (r.dataset.tab === _apptTab);
+        r.classList.toggle('hidden', !show);
+        if (show) {
+            visStt++;
+            const sttCell = r.querySelector('.appt-stt-cell');
+            if (sttCell) sttCell.textContent = visStt;
+        }
     });
-    const offBadge = document.getElementById('tab-count-official');
-    const gstBadge = document.getElementById('tab-count-guest');
-    if (offBadge) offBadge.textContent = offCount;
-    if (gstBadge) gstBadge.textContent = gstCount;
+
+    document.getElementById('tab-count-active').textContent = actCount;
+    document.getElementById('tab-count-cancelled').textContent = canCount;
+    document.getElementById('appt-empty-filter-row').classList.toggle('hidden', visStt > 0);
+    kcRefreshBulkCount();
 }
-function kcSyncStaffHourOptions(dateId, timeId) {
-    const dEl = document.getElementById(dateId);
-    const tEl = document.getElementById(timeId);
-    if (!dEl || !tEl) return;
-    const todayIso = kcIsoOffset(0);
-    if (dEl.value && dEl.value < todayIso) dEl.value = todayIso;
-    const isToday = (dEl.value || todayIso) === todayIso;
-    const curH = new Date().getHours();
-    let firstValid = null;
-    Array.from(tEl.options).forEach(opt => {
-        const h = parseInt((opt.value || '0').split(':')[0], 10);
-        const past = isToday && h < curH;
-        opt.disabled = past;
-        opt.hidden = past;
-        if (!past && firstValid === null) firstValid = opt.value;
+
+function kcToggleCheckAll(master) {
+    document.querySelectorAll('.appt-row').forEach(r => {
+        if (r.classList.contains('hidden')) return;
+        const cb = r.querySelector('.appt-row-cb');
+        if (cb) cb.checked = master.checked;
     });
-    if (tEl.selectedOptions[0]?.disabled && firstValid) tEl.value = firstValid;
+    kcRefreshBulkCount();
 }
-let kcSearchTimer = null;
-function kcSearchExistingPatient(val) {
-    clearTimeout(kcSearchTimer);
-    const box = document.getElementById('ca-patient-results');
-    const q = (val || '').trim();
-    if (q.length < 2) { box.classList.add('hidden'); box.innerHTML = ''; return; }
-    kcSearchTimer = setTimeout(async () => {
-        try {
-            const isPhone = /^[0-9\s+]{3,}$/.test(q);
-            const param = isPhone ? ('phone=' + encodeURIComponent(q)) : ('name=' + encodeURIComponent(q));
-            const res = await fetch('index.php?page=staff&action=search_patient&' + param);
-            const data = await res.json();
-            const list = data.patients || [];
-            if (list.length === 0) {
-                box.innerHTML = '<div class="px-3 py-2 text-slate-400">Không tìm thấy hồ sơ phù hợp.</div>';
-            } else {
-                box.innerHTML = list.map(p => {
-                    const pJson = JSON.stringify(p).replace(/'/g, '&#39;');
-                    return `<button type="button" onclick='kcPickExistingPatient(${pJson})' class="w-full text-left px-3 py-2 hover:bg-secondary-light/50 flex items-center justify-between gap-2">
-                        <div><strong class="text-slate-800">${p.name}</strong> <span class="text-slate-500">(${p.code || ''})</span><div class="text-[11px] text-slate-500">PH: ${p.guardian || ''} · SĐT: ${p.phone || ''}</div></div>
-                        <span class="text-[11px] font-bold text-secondary whitespace-nowrap">Chọn</span>
-                    </button>`;
-                }).join('');
-            }
-            box.classList.remove('hidden');
-        } catch (_) {}
-    }, 250);
+
+function kcSelectAllNoHistoryVisible() {
+    document.querySelectorAll('.appt-row').forEach(r => {
+        if (r.classList.contains('hidden') || r.dataset.history !== 'no_history') return;
+        const cb = r.querySelector('.appt-row-cb');
+        if (cb) cb.checked = true;
+    });
+    kcRefreshBulkCount();
 }
-function kcPickExistingPatient(p) {
-    document.getElementById('ca-patient-id').value = p.id || '';
-    document.getElementById('ca-parent-name').value = p.guardian || '';
-    document.getElementById('ca-phone').value = p.phone || '';
-    document.getElementById('ca-patient').value = p.name || '';
-    if (p.dob && /^\d{4}-\d{2}-\d{2}/.test(p.dob)) document.getElementById('ca-dob').value = p.dob.slice(0, 10);
-    document.getElementById('ca-patient-results').classList.add('hidden');
-    const badge = document.getElementById('ca-selected-badge');
-    document.getElementById('ca-selected-text').textContent = 'Đã chọn hồ sơ cũ: ' + (p.name || '') + ' (' + (p.phone || '') + ') — Chỉ cần chỉnh Ngày & Giờ hẹn';
-    badge.classList.remove('hidden');
-    badge.classList.add('flex');
-    document.getElementById('ca-date').focus();
+
+function kcClearBulkSelection() {
+    const master = document.getElementById('appt-check-all');
+    if (master) master.checked = false;
+    document.querySelectorAll('.appt-row-cb').forEach(cb => { cb.checked = false; });
+    kcRefreshBulkCount();
 }
-function kcClearSelectedPatient() {
-    document.getElementById('ca-patient-id').value = '';
-    document.getElementById('ca-selected-badge').classList.add('hidden');
-    document.getElementById('ca-selected-badge').classList.remove('flex');
+
+function kcRefreshBulkCount() {
+    const cbs = Array.from(document.querySelectorAll('.appt-row-cb:checked'));
+    const btn = document.getElementById('btn-bulk-cancel');
+    const clr = document.getElementById('btn-bulk-clear');
+    const cnt = document.getElementById('bulk-selected-count');
+    if (cnt) cnt.textContent = cbs.length;
+    if (btn) btn.classList.toggle('hidden', cbs.length === 0);
+    if (clr) clr.classList.toggle('hidden', cbs.length === 0);
 }
-function kcOpenNewAppt() {
-    document.getElementById('form-create-appt').reset();
-    kcClearSelectedPatient();
-    document.getElementById('ca-patient-search').value = '';
-    document.getElementById('ca-patient-results').classList.add('hidden');
-    kcSyncStaffHourOptions('ca-date', 'ca-time');
-    openModal('modal-create-appt');
+
+let _pendingCancelItems = [];
+function kcOpenCancelApptModal(items) {
+    _pendingCancelItems = items || [];
+    if (!_pendingCancelItems.length) return;
+    document.getElementById('sc-title').textContent = _pendingCancelItems.length > 1
+        ? `Hủy Hàng Loạt (${_pendingCancelItems.length} Lịch Hẹn)`
+        : 'Xác Nhận Hủy Lịch Hẹn';
+    document.getElementById('sc-reason').value = _pendingCancelItems.length > 1 ? 'Lịch ảo / Spam / Không nghe máy' : '';
+    document.getElementById('sc-extra').value = '';
+    document.getElementById('sc-summary-list').innerHTML = _pendingCancelItems.map((it, idx) => `
+        <div class="flex flex-wrap justify-between gap-2 pb-1 border-b border-rose-200/60 last:border-0">
+            <span><strong>${idx + 1}. ${escapeHtml(it.patient)}</strong> · PH: ${escapeHtml(it.parent_name || '')} (${escapeHtml(it.phone || '')})</span>
+            <span class="text-slate-600">${escapeHtml(it.time_range || '')} · ${escapeHtml(it.date || '')} · ${escapeHtml(it.doctor || '')}</span>
+        </div>`).join('');
+    openModal('modal-staff-cancel');
 }
-function kcNormalizeHourSlot(t) {
-    const m = String(t || '').match(/^(\d{1,2})/);
-    const h = m ? Math.max(7, Math.min(20, parseInt(m[1], 10))) : 8;
-    return (h === 12 ? '13:00' : String(h).padStart(2, '0') + ':00');
+
+function kcBulkCancelSelected() {
+    const cbs = Array.from(document.querySelectorAll('.appt-row-cb:checked'));
+    if (!cbs.length) return;
+    const ids = cbs.map(c => parseInt(c.value, 10));
+    const items = _staffAllAppts.filter(a => ids.includes(a.db_id));
+    kcOpenCancelApptModal(items.length ? items : ids.map(id => ({ db_id: id, patient: 'Lịch #' + id })));
 }
-function kcRebookAppt(a) {
-    kcOpenNewAppt();
-    document.getElementById('ca-patient-id').value = a.patient_id || '';
-    document.getElementById('ca-parent-name').value = a.parent_name || ('Phụ huynh bé ' + (a.patient || ''));
-    document.getElementById('ca-phone').value = a.phone || '';
-    document.getElementById('ca-patient').value = a.patient || '';
-    if (a.dob && /^\d{4}-\d{2}-\d{2}/.test(a.dob)) document.getElementById('ca-dob').value = a.dob.slice(0, 10);
-    if (a.appointment_type) document.getElementById('ca-appt-type').value = a.appointment_type;
-    if (a.doctor) document.getElementById('ca-doctor').value = a.doctor;
-    if (a.reason) document.getElementById('ca-reason').value = a.reason;
-    if (a.notes || a.customer_note) document.getElementById('ca-notes').value = a.notes || a.customer_note || '';
-    const badge = document.getElementById('ca-selected-badge');
-    document.getElementById('ca-selected-text').textContent = 'Đặt lại lịch cho: ' + (a.patient || a.parent_name || '') + ' (' + (a.phone || '') + ') — Chỉ cần chỉnh Ngày & Khung giờ';
-    badge.classList.remove('hidden');
-    badge.classList.add('flex');
-    setTimeout(() => document.getElementById('ca-date').focus(), 100);
-}
-async function kcApptAct(act, payload) {
+
+document.getElementById('staff-cancel-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const baseReason = document.getElementById('sc-reason').value.trim();
+    const extra = document.getElementById('sc-extra').value.trim();
+    const fullReason = extra ? `${baseReason} — ${extra}` : baseReason;
+    if (!baseReason || !_pendingCancelItems.length) return;
     try {
-        const res = await kcPost('index.php?page=staff&action=' + act, payload);
-        showToast('Thành công', res.message || 'Đã cập nhật lịch hẹn.', 'success');
+        if (_pendingCancelItems.length === 1) {
+            const res = await kcPost('index.php?page=staff&action=cancel_appointment', { id: _pendingCancelItems[0].db_id, reason: fullReason });
+            showToast('Đã hủy lịch hẹn', res.message, 'success');
+        } else {
+            const fd = new FormData();
+            _pendingCancelItems.forEach(it => fd.append('ids[]', it.db_id));
+            fd.append('reason', fullReason);
+            const res = await kcPost('index.php?page=staff&action=bulk_cancel_appointments', fd);
+            showToast('Đã xử lý hàng loạt', res.message, 'success');
+        }
         setTimeout(() => location.reload(), 650);
     } catch (err) { showToast('Lỗi', err.message, 'error'); }
-}
-async function kcConfirmAppt(id, phone) {
+});
+
+async function kcSyncStaffSlots(prefix, preferred = '') {
+    const dEl = document.getElementById(prefix + '-date');
+    const tEl = document.getElementById(prefix + '-time');
+    const nEl = document.getElementById(prefix + '-shift-note');
+    if (!dEl || !tEl || !window.KcBookingFlow) return;
+    const tp = document.getElementById(prefix + '-appt-type')?.value || '';
+    const docs = tp === 'Khám thường' ? [] : Array.from(document.querySelectorAll('.' + prefix + '-doc-cb:checked')).map(c => c.value);
+    const sp = tp === 'Khám thường' ? (document.getElementById(prefix + '-specialty')?.value || '') : '';
     try {
-        await kcPost('index.php?page=staff&action=confirm_appointment', { id });
-        showToast('Đã xác nhận', 'Đang chuyển sang Tiếp nhận & Hàng đợi...', 'success');
-        setTimeout(() => {
-            location.href = 'index.php?page=staff&action=reception&phone=' + encodeURIComponent(phone) + '&tab=checkin';
-        }, 650);
-    } catch (err) { showToast('Lỗi', err.message, 'error'); }
+        const sch = await KcBookingFlow.fetchSchedule({
+            endpoint: 'index.php?page=staff&action=slots_schedule',
+            date: dEl.value,
+            doctors: docs,
+            specialty: sp,
+        });
+        KcBookingFlow.syncSelectWithSchedule(tEl, sch, preferred, nEl);
+    } catch (e) {}
 }
-function kcOpenEditAppt(a) {
-    document.getElementById('ea-id-lbl').textContent = a.id;
-    document.getElementById('ea-id').value = a.id;
-    document.getElementById('ea-parent-name').value = a.parent_name || '';
-    document.getElementById('ea-phone').value = a.phone || '';
-    document.getElementById('ea-patient').value = a.patient || '';
-    document.getElementById('ea-dob').value = (a.dob && /^\d{4}-\d{2}-\d{2}/.test(a.dob)) ? a.dob.slice(0, 10) : '';
-    document.getElementById('ea-appt-type').value = a.appointment_type || 'Đặt đích danh';
-    document.getElementById('ea-doctor').value = a.doctor;
-    document.getElementById('ea-date').value = a.date_iso;
-    document.getElementById('ea-time').value = kcNormalizeHourSlot(a.time);
-    kcSyncStaffHourOptions('ea-date', 'ea-time');
-    document.getElementById('ea-reason').value = a.reason || '';
-    document.getElementById('ea-notes').value = a.customer_note || a.notes || '';
-    openModal('modal-edit-appt');
+
+function kcOnNewApptTypeChanged() {
+    const tp = document.getElementById('na-appt-type')?.value || '';
+    const isCommon = tp === 'Khám thường';
+    document.getElementById('na-specialty-wrap').classList.toggle('hidden', !isCommon);
+    document.getElementById('na-doctors-wrap').classList.toggle('hidden', isCommon);
+    const pvWrap = document.getElementById('na-past-visits-wrap');
+    if (pvWrap) {
+        pvWrap.classList.toggle('hidden', tp !== 'Tái khám' || !document.getElementById('na-past-visit')?.options?.length || document.getElementById('na-past-visit').options.length <= 1);
+    }
+    kcSyncStaffSlots('na');
 }
-function kcOpenConfirmGuestModal(a) {
-    document.getElementById('cg-id-lbl').textContent = a.id;
-    document.getElementById('cg-id').value = a.id;
-    document.getElementById('cg-parent-name').value = a.parent_name || '';
-    document.getElementById('cg-phone').value = a.phone || '';
-    document.getElementById('cg-patient').value = (a.patient && !String(a.patient).startsWith('Bé của ')) ? a.patient : '';
-    if (a.dob && /^\d{4}-\d{2}-\d{2}/.test(a.dob)) document.getElementById('cg-dob').value = a.dob.slice(0, 10);
-    document.getElementById('cg-gender').value = a.gender || 'NAM';
-    document.getElementById('cg-weight').value = a.weight || '12';
-    document.getElementById('cg-appt-type').value = a.appointment_type || 'Đặt thường';
-    if (a.doctor) document.getElementById('cg-doctor').value = a.doctor;
-    document.getElementById('cg-date').value = a.date_iso;
-    document.getElementById('cg-time').value = kcNormalizeHourSlot(a.time);
-    kcSyncStaffHourOptions('cg-date', 'cg-time');
-    document.getElementById('cg-reason').value = a.reason || '';
-    document.getElementById('cg-notes').value = a.customer_note || a.notes || '';
-    openModal('modal-confirm-guest');
-    setTimeout(() => document.getElementById('cg-patient').focus(), 100);
+
+function kcOnPickStaffPastVisit(sel) {
+    const opt = sel.selectedOptions && sel.selectedOptions[0];
+    if (!opt || !opt.value) return;
+    const docId = opt.value;
+    document.querySelectorAll('.na-doc-cb').forEach(cb => {
+        cb.checked = (!cb.disabled && cb.value === docId);
+    });
+    kcSyncStaffSlots('na');
 }
-let kcCancelTargetAppt = null;
-function kcOpenCancelModal(a) {
-    kcCancelTargetAppt = a;
-    document.getElementById('cn-id-lbl').textContent = a.id;
-    document.getElementById('cn-reason').value = 'Phụ huynh báo hủy';
-    openModal('modal-cancel-appt');
+
+function kcResetNewApptCustomer(clearPhoneName = true) {
+    document.getElementById('na-patient-id').value = '';
+    document.getElementById('na-patient').value = '';
+    document.getElementById('na-dob').value = '';
+    document.getElementById('na-temp-weight').value = '';
+    document.getElementById('na-reason').value = '';
+    document.getElementById('na-notes').value = '';
+    document.getElementById('na-cust-results').innerHTML = '';
+    document.getElementById('na-locked-warning').classList.add('hidden');
+    const pvSel = document.getElementById('na-past-visit');
+    if (pvSel) pvSel.innerHTML = '<option value="">-- Chọn đợt khám cũ --</option>';
+    document.getElementById('na-past-visits-wrap')?.classList.add('hidden');
+    if (clearPhoneName) {
+        document.getElementById('na-parent').value = '';
+        document.getElementById('na-phone').value = '';
+        document.getElementById('na-cust-lookup').value = '';
+    }
 }
-async function kcSubmitCancel(andRebook) {
-    if (!kcCancelTargetAppt) return;
-    const reason = document.getElementById('cn-reason').value.trim() || 'Phụ huynh báo hủy';
+
+let _naLookupTimer = null;
+function kcLookupCustomerForNewAppt() {
+    clearTimeout(_naLookupTimer);
+    const q = (document.getElementById('na-cust-lookup').value || '').trim();
+    const box = document.getElementById('na-cust-results');
+    const warn = document.getElementById('na-locked-warning');
+    if (!q) { box.innerHTML = ''; warn.classList.add('hidden'); return; }
+    _naLookupTimer = setTimeout(async () => {
+        try {
+            const isNum = /^\d+$/.test(q);
+            const r = await fetch('index.php?page=staff&action=search_patient&' + (isNum ? 'phone=' : 'name=') + encodeURIComponent(q));
+            const j = await r.json();
+            if (j.locked_warning) {
+                warn.textContent = '⚠️ CẢNH BÁO TÀI KHOẢN ĐANG BỊ KHÓA: ' + (j.locked_warning.reason || 'Khách bị hạn chế đặt online.');
+                warn.classList.remove('hidden');
+            } else {
+                warn.classList.add('hidden');
+            }
+            const pats = j.patients || [];
+            if (!pats.length) {
+                box.innerHTML = '<div class="text-slate-500">Không tìm thấy hồ sơ cũ — nhập trực tiếp ở bên dưới.</div>';
+                return;
+            }
+            box.innerHTML = pats.map(p => `
+                <div class="p-2 rounded-xl bg-white border border-dominant-border flex items-center justify-between gap-2">
+                    <div>
+                        <strong>${escapeHtml(p.name)}</strong> (${escapeHtml(p.age)}) · PH: ${escapeHtml(p.guardian)} (${escapeHtml(p.phone)})
+                    </div>
+                    <button type="button" onclick='kcPickLookupPatient(${JSON.stringify(p).replace(/'/g, '&#39;')})' class="px-2.5 py-1 rounded-lg bg-secondary text-white font-bold cursor-pointer">Chọn bé này</button>
+                </div>`).join('');
+        } catch (e) {}
+    }, 220);
+}
+
+function kcPickLookupPatient(p) {
+    document.getElementById('na-patient-id').value = p.id || '';
+    document.getElementById('na-parent').value = p.guardian || '';
+    document.getElementById('na-phone').value = p.phone || '';
+    document.getElementById('na-patient').value = p.name || '';
+    document.getElementById('na-dob').value = p.dob_iso || '';
+    if (p.locked_account) {
+        const w = document.getElementById('na-locked-warning');
+        w.textContent = '⚠️ CẢNH BÁO: Tài khoản phụ huynh này đang bị khóa (' + (p.locked_account.reason || 'Liên hệ kiểm tra') + '). Nhân viên vẫn có thể đặt hộ trực tiếp.';
+        w.classList.remove('hidden');
+    }
+    const pvSel = document.getElementById('na-past-visit');
+    if (pvSel) {
+        pvSel.innerHTML = '<option value="">-- Chọn đợt khám cũ --</option>';
+        (p.past_visits || []).forEach(v => {
+            const opt = document.createElement('option');
+            opt.value = v.doctor_id || '';
+            opt.textContent = `${v.date} · ${v.doctor} (${v.diagnosis || 'Khám nhi'})`;
+            pvSel.appendChild(opt);
+        });
+        kcOnNewApptTypeChanged();
+    }
+    showToast('Đã điền thông tin bé ' + p.name, 'Chỉ cần chọn ngày, giờ & lưu lịch hẹn.', 'info');
+}
+
+function kcOpenNewAppt() {
+    kcResetNewApptCustomer(true);
+    document.getElementById('na-date').value = _todayIso;
+    if (document.getElementById('na-override-cb')) {
+        document.getElementById('na-override-cb').checked = false;
+        document.getElementById('na-override-reason-wrap')?.classList.add('hidden');
+    }
+    kcOnNewApptTypeChanged();
+    openModal('modal-new-appt');
+}
+
+async function kcPostNewAppt(form, addAnother = false, confirmReplace = false) {
+    const tEl = document.getElementById('na-time');
+    if (window.KcBookingFlow && KcBookingFlow.isLockedOptionValue(tEl?.value)) {
+        const msg = tEl.selectedOptions[0]?.getAttribute('data-locked-reason') || 'Bạn không thể đặt lịch khi ca đang bắt đầu.';
+        showToast('Không thể đặt lịch ca đã bắt đầu', msg, 'warning');
+        return;
+    }
+    const fd = new FormData(form);
+    if (confirmReplace) fd.append('confirm_replace', '1');
     try {
-        await kcPost('index.php?page=staff&action=cancel_appointment', { id: kcCancelTargetAppt.id, reason });
-        document.getElementById('modal-cancel-appt').classList.add('hidden');
-        document.getElementById('modal-cancel-appt').classList.remove('flex');
-        if (andRebook) {
-            showToast('Đã hủy lịch cũ', 'Vui lòng chọn Ngày & Khung giờ mới để đặt lại.', 'success');
-            kcRebookAppt(kcCancelTargetAppt);
+        const res = await kcPost('index.php?page=staff&action=create_appointment', fd);
+        if (res.conflict && res.existing) {
+            const timeLbl = document.getElementById('na-time')?.selectedOptions[0]?.textContent || fd.get('time');
+            KcBookingFlow.showConflictModal(res.existing, fd.get('date'), timeLbl, () => kcPostNewAppt(form, addAnother, true));
+            return;
+        }
+        showToast('Đã tạo lịch hẹn!', res.message, 'success');
+        if (addAnother) {
+            // Giữ lại Phụ huynh & SĐT, xóa Tên bé / Ngày sinh / Triệu chứng để đặt cho bé tiếp theo cùng gia đình
+            document.getElementById('na-patient-id').value = '';
+            document.getElementById('na-patient').value = '';
+            document.getElementById('na-dob').value = '';
+            document.getElementById('na-reason').value = '';
+            document.getElementById('na-notes').value = '';
+            kcSyncStaffSlots('na');
         } else {
-            showToast('Đã hủy', 'Đã hủy lịch hẹn ' + kcCancelTargetAppt.id, 'success');
             setTimeout(() => location.reload(), 650);
         }
-    } catch (err) { showToast('Lỗi', err.message, 'error'); }
+    } catch (err) { showToast('Không thể tạo lịch', err.message, 'error'); }
 }
-document.getElementById('form-confirm-guest')?.addEventListener('submit', async (e) => {
+
+document.getElementById('new-appt-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    kcPostNewAppt(e.target, false, false);
+});
+
+function kcSubmitNewApptAndAddSibling() {
+    const form = document.getElementById('new-appt-form');
+    if (form.reportValidity()) {
+        kcPostNewAppt(form, true, false);
+    }
+}
+
+function kcOnEditApptTypeChanged() {
+    const tp = document.getElementById('ea-appt-type')?.value || '';
+    const isCommon = tp === 'Khám thường';
+    document.getElementById('ea-specialty-wrap')?.classList.toggle('hidden', !isCommon);
+    document.getElementById('ea-doctor-wrap')?.classList.toggle('hidden', isCommon);
+    kcSyncEditApptSlots();
+}
+
+async function kcSyncEditApptSlots(preferred = '') {
+    const id = document.getElementById('ea-id').value;
+    const date = document.getElementById('ea-date').value;
+    const tp = document.getElementById('ea-appt-type')?.value || '';
+    const docVal = tp === 'Khám thường' ? '' : (document.getElementById('ea-doctor').value || '');
+    const sp = tp === 'Khám thường' ? (document.getElementById('ea-specialty')?.value || '') : '';
+    const tEl = document.getElementById('ea-time');
+    const nEl = document.getElementById('ea-shift-note');
+    try {
+        const sch = await KcBookingFlow.fetchSchedule({
+            endpoint: 'index.php?page=staff&action=slots_schedule',
+            date,
+            doctors: (docVal && docVal !== 'any') ? [docVal] : [],
+            specialty: sp,
+            excludeId: parseInt(id || '0', 10),
+        });
+        KcBookingFlow.syncSelectWithSchedule(tEl, sch, preferred, nEl);
+    } catch (e) {}
+}
+
+function kcOpenEditAppt(a) {
+    const isIncomplete = Boolean(a.is_placeholder_child) || !a.dob || a.patient === 'Chưa có thông tin bé';
+    document.getElementById('ea-modal-title').textContent = isIncomplete ? 'Bổ Sung Thông Tin Bệnh Nhi & Lịch Hẹn' : 'Chỉnh Sửa Lịch Hẹn';
+    document.getElementById('ea-id').value = a.db_id;
+    document.getElementById('ea-locked-meta').innerHTML = `
+        <div><strong>Kênh đặt [Khóa]:</strong> ${escapeHtml(a.channel_label || a.type || '')}</div>
+        <div><strong>Lịch sử khám [Khóa]:</strong> ${a.history_group === 'has_history' ? 'Đã từng khám' : 'Chưa có LS khám'}</div>
+        <div><strong>Lịch cũ [Khóa]:</strong> ${escapeHtml(a.time_range)} · ${escapeHtml(a.date)}</div>
+        <div><strong>Thời điểm đặt [Khóa]:</strong> ${escapeHtml(a.created_at || '—')}</div>`;
+    document.getElementById('ea-parent').value = a.parent_name || '';
+    document.getElementById('ea-phone').value = a.phone || '';
+    document.getElementById('ea-patient').value = a.is_placeholder_child ? '' : (a.patient || '');
+    document.getElementById('ea-placeholder-hint')?.classList.toggle('hidden', !isIncomplete);
+    document.getElementById('ea-dob').value = a.dob || '';
+    if (document.getElementById('ea-gender')) {
+        document.getElementById('ea-gender').value = a.gender === 'Nữ' ? 'Nữ' : 'Nam';
+    }
+    document.getElementById('ea-appt-type').value = a.appointment_type || 'Đích danh BS';
+    if (document.getElementById('ea-specialty')) document.getElementById('ea-specialty').value = a.specialty || '';
+    const docSel = document.getElementById('ea-doctor');
+    const matchedOpt = Array.from(docSel.options).find(o => o.value === a.doctor);
+    docSel.value = matchedOpt ? a.doctor : 'any';
+    document.getElementById('ea-date').value = a.date_iso || _todayIso;
+    document.getElementById('ea-reason').value = a.reason || '';
+    document.getElementById('ea-notes').value = a.customer_note || '';
+    const isCommon = (document.getElementById('ea-appt-type').value === 'Khám thường');
+    document.getElementById('ea-specialty-wrap')?.classList.toggle('hidden', !isCommon);
+    document.getElementById('ea-doctor-wrap')?.classList.toggle('hidden', isCommon);
+    openModal('modal-edit-appt');
+    kcSyncEditApptSlots(a.time || '');
+}
+
+document.getElementById('edit-appt-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const tEl = document.getElementById('ea-time');
+    if (window.KcBookingFlow && KcBookingFlow.isLockedOptionValue(tEl?.value)) {
+        const msg = tEl.selectedOptions[0]?.getAttribute('data-locked-reason') || 'Bạn không thể dời vào ca đã bắt đầu.';
+        showToast('Không thể lưu vào ca đã bắt đầu', msg, 'warning');
+        return;
+    }
+    try {
+        const res = await kcPost('index.php?page=staff&action=update_appointment', new FormData(e.target));
+        showToast('Đã cập nhật!', res.message, 'success');
+        setTimeout(() => location.reload(), 650);
+    } catch (err) { showToast('Không thể cập nhật', err.message, 'error'); }
+});
+
+function kcOpenReassignModal() {
+    kcOnReassignActionChanged();
+    kcRenderReassignAffected();
+    openModal('modal-reassign-doc');
+}
+
+function kcOnReassignActionChanged() {
+    const act = document.getElementById('ra-action')?.value || 'reassign';
+    document.getElementById('ra-replacement-wrap')?.classList.toggle('hidden', act !== 'reassign');
+    document.getElementById('ra-resched-wrap')?.classList.toggle('hidden', act !== 'reschedule');
+}
+
+function kcRenderReassignAffected() {
+    const absDoc = document.getElementById('ra-absent-doc')?.value || '';
+    const dFrom = document.getElementById('ra-date-from')?.value || '';
+    const dTo = document.getElementById('ra-date-to')?.value || '';
+    const box = document.getElementById('ra-affected-list');
+    const cnt = document.getElementById('ra-affected-count');
+    if (!box) return;
+    const hits = _staffAllAppts.filter(a => {
+        if (['da_huy', 'da_huy_luot', 'khach_vang_mat', 'da_thanh_toan'].includes(a.workflow_status)) return false;
+        if (a.doctor !== absDoc) return false;
+        if (dFrom && a.date_iso < dFrom) return false;
+        if (dTo && a.date_iso > dTo) return false;
+        return true;
+    });
+    if (cnt) cnt.textContent = hits.length + ' lịch ảnh hưởng';
+    if (!hits.length) {
+        box.innerHTML = '<div class="text-slate-400 text-center py-3">Không có lịch hẹn mở nào của bác sĩ này trong khoảng ngày chọn.</div>';
+        return;
+    }
+    box.innerHTML = hits.map(a => `
+        <label class="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-dominant-border cursor-pointer">
+            <span class="flex items-center gap-2 min-w-0">
+                <input type="checkbox" name="selected_ids[]" value="${a.db_id}" checked class="w-4 h-4 accent-amber-600 shrink-0">
+                <span class="truncate"><strong>${escapeHtml(a.patient)}</strong> · PH: ${escapeHtml(a.parent_name || '')} · <strong class="text-secondary">${escapeHtml(a.phone)}</strong></span>
+            </span>
+            <span class="text-[11px] font-bold text-slate-600 shrink-0">${escapeHtml(a.time_range)} · ${escapeHtml(a.date)}</span>
+        </label>`).join('');
+}
+
+async function kcSyncRestoreSlots(preferred = '') {
+    const id = document.getElementById('rs-id').value;
+    const date = document.getElementById('rs-date').value;
+    const docId = document.getElementById('rs-doc-id').value;
+    const tEl = document.getElementById('rs-time');
+    try {
+        const sch = await KcBookingFlow.fetchSchedule({
+            endpoint: 'index.php?page=staff&action=slots_schedule',
+            date,
+            doctors: (docId && docId !== '0') ? [docId] : [],
+            excludeId: parseInt(id || '0', 10),
+        });
+        KcBookingFlow.syncSelectWithSchedule(tEl, sch, preferred);
+    } catch (e) {}
+}
+
+function kcOpenRestoreAppt(a) {
+    document.getElementById('rs-id').value = a.db_id;
+    document.getElementById('rs-doc-id').value = a.doctor_id || '';
+    document.getElementById('rs-info').textContent = `${a.patient} · PH: ${a.parent_name} (${a.phone}) · BS: ${a.doctor}`;
+    const minDate = a.date_iso >= _todayIso ? a.date_iso : _todayIso;
+    document.getElementById('rs-date').value = minDate;
+    document.getElementById('rs-notes').value = a.customer_note || '';
+    openModal('modal-restore-appt');
+    kcSyncRestoreSlots(a.time || '');
+}
+
+document.getElementById('restore-appt-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
-        const res = await kcPost('index.php?page=staff&action=confirm_guest_appointment', new FormData(e.target));
-        showToast('Đã xác nhận', res.message || 'Đã xác nhận khách vãng lai.', 'success');
-        setTimeout(() => {
-            if (res.redirect) location.href = res.redirect;
-            else location.reload();
-        }, 700);
+        const res = await kcPost('index.php?page=staff&action=restore_appointment', new FormData(e.target));
+        showToast('Hoàn tác thành công!', res.message, 'success');
+        setTimeout(() => location.reload(), 650);
+    } catch (err) { showToast('Không thể hoàn tác', err.message, 'error'); }
+});
+
+document.getElementById('reassign-doc-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+        const res = await kcPost('index.php?page=staff&action=reassign_doctor', new FormData(e.target));
+        showToast('Điều phối thành công!', res.message, 'success');
+        setTimeout(() => location.reload(), 700);
     } catch (err) { showToast('Lỗi', err.message, 'error'); }
 });
-document.getElementById('form-create-appt')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    await kcApptAct('create_appointment', new FormData(e.target));
+
+document.addEventListener('DOMContentLoaded', () => {
+    kcFilterAppts();
 });
-document.getElementById('form-edit-appt')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    await kcApptAct('update_appointment', new FormData(e.target));
-});
-document.getElementById('form-reassign-doc')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    await kcApptAct('reassign_doctor', new FormData(e.target));
-});
+
+// Đồng bộ 2 chiều real-time từ Khách hàng & Quầy tiếp nhận
+setInterval(async () => {
+    const anyModal = Array.from(document.querySelectorAll('.kc-modal')).some(m => !m.classList.contains('hidden'));
+    const activeEl = document.activeElement;
+    if (anyModal || (activeEl && ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName))) return;
+    try {
+        const r = await fetch(`index.php?page=staff&action=sync_tick&since=${_staffApptSyncTick}`);
+        const j = await r.json();
+        if (j.changed) location.reload();
+    } catch (e) {}
+}, 6000);
 </script>

@@ -45,7 +45,17 @@ if ($page === 'auth' && $action === 'register' && $_SERVER['REQUEST_METHOD'] ===
         header('Location: index.php?page=customer&action=dashboard');
         exit;
     }
-    header('Location: index.php?page=auth&tab=register&err=' . urlencode($regRes['err'] ?? 'register_failed'));
+    header('Location: index.php?page=auth&tab=register&err=' . urlencode($regRes['err'] ?? 'register_failed') . '&msg=' . urlencode($regRes['message'] ?? ''));
+    exit;
+}
+
+if ($page === 'auth' && $action === 'forgot_password' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    $res = ClinicService::resetCustomerPassword((string)($_POST['phone'] ?? ''), (string)($_POST['new_password'] ?? ''));
+    if (!empty($res['ok'])) {
+        header('Location: index.php?page=auth&tab=login&reset_ok=1&u=' . urlencode((string)($_POST['phone'] ?? '')));
+        exit;
+    }
+    header('Location: index.php?page=auth&tab=forgot&err=reset_failed&msg=' . urlencode($res['error'] ?? 'Không thể đặt lại mật khẩu.'));
     exit;
 }
 

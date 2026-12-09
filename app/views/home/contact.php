@@ -50,8 +50,9 @@
                         </div>
                         <div>
                             <div class="text-xs font-bold text-slate-400 uppercase">Giờ làm việc</div>
-                            <div class="text-xs text-slate-700 mt-0.5">Sáng: <strong><?= htmlspecialchars($settings['morning_hours'] ?? '07:30 - 11:30') ?></strong></div>
-                            <div class="text-xs text-slate-700">Chiều: <strong><?= htmlspecialchars($settings['afternoon_hours'] ?? '13:30 - 17:30') ?></strong></div>
+                            <div class="text-xs text-slate-700 mt-0.5">Ca sáng: <strong><?= htmlspecialchars($settings['morning_hours'] ?? '08:00 - 11:00') ?></strong></div>
+                            <div class="text-xs text-slate-700">Ca chiều: <strong><?= htmlspecialchars($settings['afternoon_hours'] ?? '14:00 - 17:00') ?></strong></div>
+                            <div class="text-xs text-slate-700">Ca tối: <strong><?= htmlspecialchars($settings['evening_hours'] ?? '18:00 - 20:00') ?></strong></div>
                         </div>
                     </div>
                 </div>

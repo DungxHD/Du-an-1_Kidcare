@@ -62,7 +62,7 @@
                     <li>Trẻ li bì, bỏ bú/bỏ ăn, co giật hoặc phát ban xuất huyết.</li>
                     <li>Nôn ói liên tục, tiêu chảy mất nước nặng.</li>
                 </ul>
-                <a href="index.php?page=customer&action=booking" class="block text-center py-2.5 rounded-xl bg-accent text-white font-bold text-xs hover:bg-accent-hover transition">Đặt lịch khám ưu tiên</a>
+                <a href="index.php?page=customer&action=booking" class="block text-center py-2.5 rounded-xl bg-accent text-white font-bold text-xs hover:bg-accent-hover transition">Đặt lịch khám ngay</a>
             </div>
         </aside>
     </main>

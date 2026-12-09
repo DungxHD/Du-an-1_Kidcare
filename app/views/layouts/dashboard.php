@@ -52,9 +52,9 @@ $doctorGroups = [
 $staffGroups = [
     ['label' => 'Quầy Tiếp Đón & Điều Phối', 'items' => [
         ['url' => 'index.php?page=staff&action=dashboard', 'portal' => 'staff', 'key' => 'dashboard', 'perm' => 'stf_dashboard', 'icon' => 'layout-dashboard', 'text' => 'Dashboard Quầy'],
-        ['url' => 'index.php?page=staff&action=reception', 'portal' => 'staff', 'key' => 'reception', 'perm' => 'stf_reception', 'icon' => 'list-ordered', 'text' => 'Hàng đợi', 'badge' => $pendingQueueCount],
-        ['url' => 'index.php?page=staff&action=scheduling', 'portal' => 'staff', 'key' => 'scheduling', 'perm' => 'stf_scheduling', 'icon' => 'door-open', 'text' => 'Phân ca Buồng khám'],
         ['url' => 'index.php?page=staff&action=appointments', 'portal' => 'staff', 'key' => 'appointments', 'perm' => 'stf_appointments', 'icon' => 'calendar-days', 'text' => 'Quản lý Lịch hẹn'],
+        ['url' => 'index.php?page=staff&action=reception', 'portal' => 'staff', 'key' => 'reception', 'perm' => 'stf_reception', 'icon' => 'list-ordered', 'text' => 'Danh sách khám', 'badge' => $pendingQueueCount],
+        ['url' => 'index.php?page=staff&action=scheduling', 'portal' => 'staff', 'key' => 'scheduling', 'perm' => 'stf_scheduling', 'icon' => 'door-open', 'text' => 'Phân ca Buồng khám'],
         ['url' => 'index.php?page=staff&action=billing', 'portal' => 'staff', 'key' => 'billing', 'perm' => 'stf_cashier', 'icon' => 'receipt', 'text' => 'Quản lý Hóa đơn', 'badge' => $pendingBillingCount],
     ]],
     ['label' => 'Kho Dược', 'items' => [
@@ -77,6 +77,9 @@ $isMenuActive = function (array $item) use ($currentAct, $currentPage, $roleFilt
         if ($tabCur === 'shifts') return $k === 'staff_shifts';
         if ($roleFilterCur === 'doctor') return $k === 'staff_doctor';
         return $k === 'staff_list';
+    }
+    if ($portal === 'staff' && $currentAct === 'new_visit' && $k === 'reception') {
+        return true;
     }
     return strtolower($currentAct) === strtolower($k);
 };
