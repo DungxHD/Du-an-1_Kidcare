@@ -147,8 +147,8 @@ LUỒNG 1: NHÂN VIÊN QUẢN LÝ DANH SÁCH LỊCH HẸN KHÁCH TỰ ĐẶT ONL
    - Đánh dấu BS nghỉ đột xuất & chuyển các lịch ảnh hưởng sang BS cùng chuyên khoa.
 
 3. Chức năng phụ:
-   - Thống kê nhanh số lượng lịch theo ngày/ca; đếm số lần khách đổi lịch; xem
-     lịch dạng bảng theo cột bác sĩ.
+   - Thống kê nhanh đầu trang (Tổng hôm nay / Chờ khách đến / Đã tiếp nhận / Đã
+     hủy / Hủy vắng); tô màu lịch sắp tới giờ (xanh) và quá giờ chưa đến (đỏ).
 
 4. Form & Thông tin cần có trong Luồng 1:
    - [Form 1] Bộ lọc danh sách lịch: Ô tìm nhanh (tên bé / tên người giám hộ /
@@ -186,7 +186,7 @@ LUỒNG 2: NHÂN VIÊN TIẾP NHẬN KHÁCH HÀNG ĐẶT LỊCH HẸN KHÁM VÀO
    |
    +-- Bước 1: Hỏi SĐT / Tên bé -> Tra cứu khách hàng trên hệ thống:
    |    |-- Đã có hồ sơ bé           -> Chọn đúng bé (tự điền sẵn thông tin)
-   |    |-- Có phụ huynh, bé mới     -> Nhập thêm tên bé mới (hoặc tạo hồ sơ bé)
+   |    |-- Có phụ huynh, bé mới     ->  Tạo hồ sơ bé
    |    +-- Chưa có trên hệ thống    -> Mở Form Tạo mới lịch hẹn
    |
    +-- Bước 2: Chọn Loại lịch hẹn, Ngày hẹn, Bác sĩ/Chuyên khoa & Khung giờ trống
