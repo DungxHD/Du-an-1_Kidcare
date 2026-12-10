@@ -12,6 +12,7 @@ class StaffController
         $map = [
             'index' => ['stf_dashboard', false],
             'dashboard' => ['stf_dashboard', false],
+            'save_attendance' => [null, true],
             'reception' => ['stf_reception', false],
             'new_visit' => ['stf_reception', false],
             'search_patient' => ['stf_reception', true],
@@ -85,7 +86,9 @@ class StaffController
             $this->requirePerm('stf_dashboard', false);
             return;
         }
-        $this->requirePerm($permKey, $isJson);
+        if ($permKey !== null) {
+            $this->requirePerm($permKey, $isJson);
+        }
     }
 
     private function requirePerm(string $permKey, bool $isJson = false): void
@@ -185,6 +188,45 @@ class StaffController
             'cashierSummary' => ['cash' => $cashTotal, 'vietqr' => $vietqrTotal, 'total' => $cashTotal + $vietqrTotal],
             'lowStockMeds' => array_slice(MedicationModel::lowStockList(), 0, 5),
             'lowSupplies' => $lowSupplies,
+            'todayAttendance' => AttendanceModel::getForUser((int)(ClinicService::getCurrentStaff()['id'] ?? 0)),
+            'todayRoster' => AttendanceModel::getTodayRoster(),
+        ]);
+    }
+
+    /**
+     * Luồng LT-0 / Form LT-11: Lưu / cập nhật Điểm danh & Chọn ca làm việc trong ngày của Nhân viên
+     */
+    public function save_attendance()
+    {
+        $actor = ClinicService::getCurrentStaff();
+        $uid = (int)($actor['id'] ?? ($_SESSION['auth_staff_id'] ?? 0));
+        $rawShifts = $_POST['shifts'] ?? [];
+        if (is_string($rawShifts)) {
+            $decoded = json_decode($rawShifts, true);
+            $rawShifts = is_array($decoded) ? $decoded : array_filter(array_map('trim', explode(',', $rawShifts)));
+        }
+        $note = trim((string)($_POST['note'] ?? ($_POST['ghi_chu'] ?? '')));
+        $res = AttendanceModel::saveToday($uid, 'staff', (array)$rawShifts, $note);
+        if (!empty($res['error'])) {
+            jsonResponse(['success' => false, 'code' => $res['code'] ?? 'LOI_DU_LIEU', 'message' => $res['error']], 422);
+        }
+        jsonResponse(['success' => true, 'message' => $res['message'], 'attendance' => $res['attendance']]);
+    }
+
+    /**
+     * Trả thông tin chi tiết hồ sơ bệnh nhi cố định phục vụ Modal LT-08 / LT-09 khi tiếp tục ca Thiếu thông tin
+     */
+    public function patient_profile()
+    {
+        $id = (int)($_GET['id'] ?? ($_POST['id'] ?? 0));
+        if ($id <= 0) {
+            jsonResponse(['success' => true, 'patient' => null]);
+        }
+        $pat = PatientModel::find($id);
+        jsonResponse([
+            'success' => true,
+            'patient' => $pat,
+            'needs_lt08' => empty($pat) || !WorkflowStore::isChildProfileComplete($pat),
         ]);
     }
 
@@ -693,7 +735,7 @@ class StaffController
         if ($id === '' || $mode === '') {
             jsonResponse(['success' => false, 'message' => 'Thiếu mã lịch hẹn hoặc phương án xử lý đi nhầm ngày.'], 422);
         }
-        $res = AppointmentModel::handleWrongDate($id, $mode, $newDate, $newTime, $reason, $this->staffActorName());
+        $res = AppointmentModel::handleWrongDate($id, $mode, $reason);
         if (!empty($res['error'])) {
             jsonResponse(['success' => false, 'message' => $res['error']], 422);
         }

@@ -1,45 +1,64 @@
 <?php
 $pid = (int)($patient['patient_id'] ?? 1);
+$emrIdParam = !empty($patient['emr_id']) ? '&emr_id=' . (int)$patient['emr_id'] : '';
 $weightKg = max(3.0, (float)($patient['weight'] ?? 12.0));
-$allergyStr = (string)($patient['allergy'] ?? 'Không ghi nhận');
-$hasPenicillinAllergy = stripos($allergyStr, 'penicillin') !== false || stripos($allergyStr, 'amox') !== false;
+$allergyStr = trim((string)($patient['allergy'] ?? 'Không ghi nhận'));
+$allergyLower = mb_strtolower($allergyStr, 'UTF-8');
+$hasAllergy = !in_array($allergyLower, ['không ghi nhận', 'khong ghi nhan', 'chưa ghi nhận', ''], true);
 $draftMeds = array_values((array)($draft['medications'] ?? []));
+$hasPendingCls = !empty($pendingClsServices);
+$draftFollowUpDate = (string)($draft['follow_up_date'] ?? '');
+$draftFollowUpSlot = (string)($draft['follow_up_slot'] ?? '');
 ?>
-<div class="space-y-6">
-    <!-- Stepper -->
+<div class="space-y-5">
+    <!-- Stepper & Locked Weight/Allergy Safety Context -->
     <div class="bg-white rounded-3xl p-4 sm:p-5 border border-dominant-border shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div class="flex flex-wrap items-center gap-2 text-xs">
-            <a href="index.php?page=doctor&action=patientInfo&patient_id=<?= $pid ?>" class="px-4 py-2 rounded-xl bg-emerald-50 text-emerald-700 font-bold">✓ 1. Thông tin bé</a>
+            <a href="index.php?page=doctor&action=patientInfo&patient_id=<?= $pid . $emrIdParam ?>" class="px-4 py-2 rounded-xl bg-emerald-50 text-emerald-700 font-bold">✓ 1. Hồ sơ &amp; Sinh hiệu</a>
             <span class="text-slate-300">→</span>
-            <a href="index.php?page=doctor&action=examinationRecord&patient_id=<?= $pid ?>" class="px-4 py-2 rounded-xl bg-emerald-50 text-emerald-700 font-bold">✓ 2. Khám &amp; CLS</a>
+            <a href="index.php?page=doctor&action=examinationRecord&patient_id=<?= $pid . $emrIdParam ?>" class="px-4 py-2 rounded-xl bg-emerald-50 text-emerald-700 font-bold">✓ 2. Khám &amp; CLS</a>
             <span class="text-slate-300">→</span>
-            <span class="px-4 py-2 rounded-xl bg-secondary text-white font-bold shadow-sm">3. Kê đơn Smart Dosing &amp; Hoàn tất</span>
+            <span class="px-4 py-2 rounded-xl bg-secondary text-white font-bold shadow-sm">3. Kê đơn &amp; Kết thúc</span>
         </div>
         <div class="flex flex-wrap items-center gap-2 text-xs font-bold text-secondary">
-            <a href="index.php?page=doctor&action=examinationRecord&patient_id=<?= $pid ?>" class="px-3 py-1.5 rounded-xl border border-dominant-border bg-white text-slate-600 hover:text-secondary">← Quay lại Bước 2</a>
+            <a href="index.php?page=doctor&action=examinationRecord&patient_id=<?= $pid . $emrIdParam ?>" class="px-3 py-1.5 rounded-xl border border-dominant-border bg-white text-slate-600 hover:text-secondary">← Quay lại Bước 2</a>
             <a href="index.php?page=doctor&action=dashboard" class="px-3 py-1.5 rounded-xl border border-dominant-border bg-white text-slate-600 hover:text-secondary">Danh sách ca</a>
             <?php $pDisplay = preg_match('/^Bé\s+/iu', (string)$patient['patient_name']) ? $patient['patient_name'] : ('Bé ' . $patient['patient_name']); ?>
-            <?= htmlspecialchars($pDisplay) ?> · <strong><?= $weightKg ?> kg</strong>
-            <?php if ($hasPenicillinAllergy): ?>
-                <span class="ml-2 px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-200">Dị ứng Penicillin</span>
-            <?php endif; ?>
+            <span class="px-3 py-1.5 rounded-xl bg-dominant-bg border border-dominant-border text-slate-800 flex items-center gap-1.5">
+                <i data-lucide="lock" class="w-3 h-3 text-slate-400"></i>
+                <?= htmlspecialchars($pDisplay) ?> · <strong class="text-secondary"><?= $weightKg ?> kg</strong>
+            </span>
+            <span class="px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1 <?= $hasAllergy ? 'bg-rose-100 text-rose-700 border-rose-200' : 'bg-slate-50 text-slate-600 border-slate-200' ?>">
+                <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i> Dị ứng [Khóa]: <?= htmlspecialchars($allergyStr) ?>
+            </span>
         </div>
     </div>
 
-    <?php if (!empty($pendingClsServices)): ?>
-        <div class="bg-amber-50 border border-amber-300 rounded-3xl p-5 flex flex-wrap items-center justify-between gap-4 text-xs text-amber-900">
-            <div>
-                <div class="font-bold text-sm">Chốt chặn An toàn Lâm sàng: Vẫn còn dịch vụ CLS đang chờ kết quả!</div>
-                <div>Vui lòng chờ hoặc cập nhật kết quả trước khi kết thúc ca: <strong><?= htmlspecialchars(implode(', ', array_column($pendingClsServices, 'name'))) ?></strong></div>
-            </div>
-            <a href="index.php?page=doctor&action=examinationRecord&patient_id=<?= $pid ?>" class="px-4 py-2 rounded-xl bg-amber-600 text-white font-bold">Quay lại Bước 2 →</a>
+    <?php if (($msg ?? '') === 'draft_saved'): ?>
+        <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-semibold flex items-center gap-2">
+            <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i>
+            <span>Đã lưu nháp đơn thuốc, ngày hẹn tái khám &amp; lời dặn bác sĩ (chưa chốt kết thúc ca).</span>
         </div>
     <?php endif; ?>
 
-    <!-- Allergy CDSS Banner (Dynamic) -->
-    <div id="cdss-allergy-banner" class="hidden bg-rose-50 border border-rose-300 rounded-3xl p-5 text-xs text-rose-900">
-        <div class="font-bold text-sm flex items-center gap-2 text-rose-700"><i data-lucide="alert-triangle" class="w-4 h-4"></i> Cảnh báo Tương tác / Dị ứng Thuốc (CDSS)</div>
-        <div id="cdss-allergy-msg" class="mt-1"></div>
+    <?php if ($hasPendingCls): ?>
+        <div class="bg-amber-50 border border-amber-300 rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 text-xs text-amber-900">
+            <div>
+                <div class="font-bold text-sm flex items-center gap-1.5">
+                    <i data-lucide="lock" class="w-4 h-4 text-amber-700"></i> Chốt chặn Chuyên môn: Chưa thể Kết thúc ca vì còn CLS đang chờ kết quả!
+                </div>
+                <div class="mt-0.5">Mục đang chờ: <strong><?= htmlspecialchars(implode(', ', array_column($pendingClsServices, 'name'))) ?></strong>. Hãy chờ kết quả hoặc quay lại Bước 2 để Hủy CLS nếu đổi chỉ định.</div>
+            </div>
+            <a href="index.php?page=doctor&action=examinationRecord&patient_id=<?= $pid . $emrIdParam ?>" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold transition">Quay lại Bước 2 →</a>
+        </div>
+    <?php endif; ?>
+
+    <!-- Live CDSS Alert Banner (Allergy + Duplicate Ingredient + Stock) -->
+    <div id="cdss-allergy-banner" class="hidden bg-rose-50 border border-rose-300 rounded-3xl p-4 text-xs text-rose-900">
+        <div class="font-bold text-sm flex items-center gap-2 text-rose-700">
+            <i data-lucide="alert-triangle" class="w-4 h-4"></i> Cảnh báo An toàn Thuốc &amp; Tồn kho (CDSS)
+        </div>
+        <ul id="cdss-allergy-msg" class="mt-1.5 space-y-1 list-disc pl-4"></ul>
     </div>
 
     <!-- AI Scribe Cross-Step Active Banner -->
@@ -50,177 +69,311 @@ $draftMeds = array_values((array)($draft['medications'] ?? []));
             <span id="aiBannerSnippet" class="text-slate-600"></span>
         </div>
         <div class="flex gap-2">
-            <button type="button" id="btnAiApplyStep3" class="px-3 py-1.5 rounded-xl bg-accent-teal text-white font-bold">Áp dụng thuốc AI gợi ý</button>
-            <button type="button" id="btnAiStopFromStep" class="px-3 py-1.5 rounded-xl border border-teal-300 text-teal-800 font-semibold">Đóng gợi ý</button>
+            <button type="button" id="btnAiApplyStep3" class="px-3 py-1.5 rounded-xl bg-accent-teal text-white font-bold cursor-pointer">Áp dụng thuốc AI gợi ý</button>
+            <button type="button" id="btnAiStopFromStep" class="px-3 py-1.5 rounded-xl border border-teal-300 text-teal-800 font-semibold cursor-pointer">Đóng gợi ý</button>
         </div>
     </div>
 
     <div class="grid lg:grid-cols-12 gap-6 items-start">
-        <!-- Left: Smart Dosing Drug Picker + Templates -->
-        <div class="lg:col-span-5 space-y-6">
-            <!-- Templates -->
+        <!-- Left: Templates + Smart Dosing Drug Picker (FEFO) -->
+        <div class="lg:col-span-5 space-y-5">
+            <!-- Nạp đơn thuốc mẫu (Tùy chọn) -->
             <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm space-y-3">
-                <div class="text-xs font-bold uppercase tracking-wider text-secondary">Nạp Đơn Thuốc Mẫu (1 chạm)</div>
+                <div class="text-xs font-bold uppercase tracking-wider text-secondary">Nạp Đơn Thuốc Mẫu (Tùy chọn)</div>
                 <div class="flex flex-wrap gap-2">
                     <?php foreach ($templates as $tpl): ?>
                         <button type="button" onclick='kcApplyTemplate(<?= json_encode($tpl, JSON_UNESCAPED_UNICODE) ?>)'
-                            class="px-3 py-2 rounded-xl bg-secondary-light text-secondary text-xs font-bold hover:bg-secondary hover:text-white transition text-left">
+                            class="px-3 py-2 rounded-xl bg-secondary-light text-secondary text-xs font-bold hover:bg-secondary hover:text-white transition text-left cursor-pointer">
                             + <?= htmlspecialchars($tpl['name']) ?>
                         </button>
                     <?php endforeach; ?>
                 </div>
             </div>
 
-            <!-- Drug Catalog Search -->
+            <!-- Tìm nhanh thuốc theo tên / hoạt chất / nhóm -->
             <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm space-y-3">
-                <div class="flex items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
                     <span class="text-xs font-bold uppercase tracking-wider text-secondary">Kho Thuốc Smart Dosing (FEFO)</span>
-                    <input type="search" oninput="kcFilterMeds(this.value)" placeholder="Tìm tên / hoạt chất..." class="px-3 py-1.5 rounded-xl border border-dominant-border text-xs w-40">
+                    <input type="search" oninput="kcFilterMeds(this.value)" placeholder="Tìm tên / hoạt chất / nhóm..." class="px-3 py-1.5 rounded-xl border border-dominant-border text-xs w-48 focus:outline-none focus:border-secondary">
                 </div>
-                <div class="space-y-2 max-h-96 overflow-y-auto pr-1">
+                <div class="space-y-2 max-h-[420px] overflow-y-auto pr-1">
                     <?php foreach ($medications as $m):
                         $doseMg = $m['dose_mg_per_kg'] > 0 ? round($m['dose_mg_per_kg'] * $weightKg) : 0;
                         $mlDose = ($doseMg > 0 && $m['concentration_mg_ml'] > 0) ? round($doseMg / $m['concentration_mg_ml'], 1) : 0;
                         $smartHint = $doseMg > 0
-                            ? ($mlDose > 0 ? "Liều Smart Dosing: {$mlDose} ml/lần ({$doseMg}mg cho {$weightKg}kg)" : "Liều gợi ý: ~{$doseMg}mg/lần theo cân nặng {$weightKg}kg")
+                            ? ($mlDose > 0 ? "Gợi ý: {$mlDose} ml/lần ({$doseMg}mg cho {$weightKg}kg)" : "Gợi ý: ~{$doseMg}mg/lần ({$weightKg}kg)")
                             : $m['default_usage'];
+                        $stockQty = (int)($m['stock_qty'] ?? 0);
+                        $expiryStr = trim((string)($m['nearest_expiry'] ?? ''));
                     ?>
-                        <div class="med-pick-row p-3 rounded-2xl border border-dominant-border bg-dominant-bg/40 flex items-center justify-between gap-2 text-xs"
-                             data-search="<?= htmlspecialchars(mb_strtolower($m['name'] . ' ' . $m['active_ingredient'] . ' ' . $m['group'])) ?>">
+                        <div class="med-pick-row p-2.5 rounded-2xl border <?= $stockQty <= 0 ? 'border-rose-200 bg-rose-50/40' : 'border-dominant-border bg-dominant-bg/40' ?> flex items-center justify-between gap-2 text-xs"
+                             data-search="<?= htmlspecialchars(mb_strtolower(($m['name'] ?? '') . ' ' . ($m['active_ingredient'] ?? '') . ' ' . ($m['group'] ?? ''), 'UTF-8')) ?>">
                             <div class="min-w-0">
                                 <div class="font-bold text-slate-900 truncate"><?= htmlspecialchars($m['name']) ?></div>
-                                <div class="text-[11px] text-slate-500"><?= htmlspecialchars($m['active_ingredient']) ?> · Tồn FEFO: <strong><?= (int)$m['stock_qty'] ?> <?= htmlspecialchars($m['default_unit']) ?></strong></div>
-                                <div class="text-[11px] text-accent-teal font-semibold mt-0.5"><?= htmlspecialchars($smartHint) ?></div>
+                                <div class="text-[11px] text-slate-500 truncate">
+                                    <?= htmlspecialchars($m['active_ingredient']) ?>
+                                    <?php if (!empty($m['group'])): ?> · <?= htmlspecialchars($m['group']) ?><?php endif; ?>
+                                    · <span class="<?= $stockQty <= 0 ? 'text-rose-600 font-bold' : ($stockQty <= 10 ? 'text-amber-700 font-bold' : '') ?>">Tồn: <?= $stockQty ?> <?= htmlspecialchars($m['default_unit']) ?></span>
+                                    <?php if ($expiryStr !== ''): ?> · HSD: <?= htmlspecialchars($expiryStr) ?><?php endif; ?>
+                                </div>
+                                <div class="text-[11px] text-accent-teal font-semibold mt-0.5 truncate"><?= htmlspecialchars($smartHint) ?></div>
                             </div>
                             <button type="button" onclick='kcAddDrugRow(<?= json_encode([
-                                "med_id" => $m["id"],
+                                "med_id" => (int)$m["id"],
                                 "name" => $m["name"],
-                                "active_ingredient" => $m["active_ingredient"],
+                                "active_ingredient" => $m["active_ingredient"] ?? "",
+                                "stock_qty" => $stockQty,
                                 "unit" => $m["default_unit"],
-                                "qty" => $m["dosage_form"] === "SIRO_NUOC" ? 1 : 6,
+                                "qty" => ($m["dosage_form"] ?? "") === "SIRO_NUOC" ? 1 : 6,
+                                "days" => 5,
                                 "usage" => $smartHint,
-                                "note" => $m["default_usage"]
-                            ], JSON_UNESCAPED_UNICODE) ?>)' class="px-3 py-1.5 rounded-xl bg-secondary hover:bg-secondary-dark text-white font-bold shrink-0">+ Kê</button>
+                                "note" => $m["default_usage"] ?? ""
+                            ], JSON_UNESCAPED_UNICODE) ?>)'
+                                    class="px-3 py-1.5 rounded-xl bg-secondary hover:bg-secondary-dark text-white font-bold shrink-0 cursor-pointer">+ Kê</button>
                         </div>
                     <?php endforeach; ?>
                 </div>
             </div>
         </div>
 
-        <!-- Right: Prescription Form & Finalize -->
-        <form id="formPrescriptionStep3" method="POST" action="index.php?page=doctor&action=finishExamination" class="lg:col-span-7 bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-5">
-            <?= csrf_field() ?>
+        <!-- Right: Form 6 Compact Prescription Form, Follow-up & Finish -->
+        <form id="formPrescriptionStep3" method="POST" action="index.php?page=doctor&action=finishExamination" class="lg:col-span-7 bg-white rounded-3xl p-5 sm:p-6 border border-dominant-border shadow-sm space-y-4">
             <input type="hidden" name="patient_id" value="<?= $pid ?>">
             <input type="hidden" name="emr_id" value="<?= (int)($patient['emr_id'] ?? 0) ?>">
+            <input type="hidden" name="next_step" value="prescription">
+            <input type="hidden" name="has_medications_flag" value="1">
 
             <div>
-                <label class="block text-xs font-bold uppercase tracking-wider text-secondary mb-1.5">Chẩn đoán cuối cùng</label>
+                <label class="block text-xs font-bold uppercase tracking-wider text-secondary mb-1">Chẩn đoán cuối cùng <span class="text-red-500">*</span></label>
                 <input type="text" name="diagnosis" value="<?= htmlspecialchars($draft['diagnosis'] ?? ($patient['diagnosis'] ?? 'Viêm đường hô hấp trên')) ?>" required
-                    class="w-full px-4 py-3 rounded-xl border border-dominant-border text-sm font-bold text-slate-900">
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm font-bold text-slate-900 focus:outline-none focus:border-secondary">
             </div>
 
-            <!-- Selected Medications List -->
-            <div class="space-y-2.5">
-                <div class="flex items-center justify-between">
-                    <label class="text-xs font-bold uppercase tracking-wider text-secondary">Danh Sách Thuốc Trong Đơn</label>
-                    <span class="text-[11px] text-slate-500">Tự động liên thông sang Thu ngân &amp; Quầy Dược</span>
+            <!-- Compact Scrollable Selected Medications List -->
+            <div class="space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <label class="text-xs font-bold uppercase tracking-wider text-secondary">Danh Sách Thuốc Kê</label>
+                        <span id="rx-count-badge" class="px-2 py-0.5 rounded-full bg-secondary-light text-secondary text-[11px] font-bold">0 thuốc</span>
+                    </div>
+                    <span class="text-[11px] text-slate-400">Để trống nếu ca bệnh không cần kê thuốc</span>
                 </div>
-                <div id="rx-rows" class="space-y-2.5"></div>
+                <div id="rx-rows" class="space-y-1.5 max-h-[320px] overflow-y-auto pr-1"></div>
+                <div id="rx-empty-hint" class="p-3 rounded-2xl border border-dashed border-dominant-border text-center text-[11px] text-slate-400">
+                    Chưa chọn thuốc nào. Nhấn <strong>+ Kê</strong> ở danh mục bên trái hoặc chọn đơn mẫu để thêm vào đơn.
+                </div>
             </div>
 
-            <!-- Follow-up & Doctor Advice -->
-            <div class="grid sm:grid-cols-3 gap-4 pt-4 border-t border-dominant-border text-xs">
+            <!-- Hẹn tái khám (Ngày >= hôm nay & Khung giờ trống) + Lời dặn dò BS -->
+            <div class="grid sm:grid-cols-2 gap-3 pt-3 border-t border-dominant-border text-xs">
                 <div>
-                    <label class="font-bold block mb-1.5">Ngày hẹn tái khám (nếu có)</label>
-                    <input type="date" name="follow_up_date" min="<?= date('Y-m-d', strtotime('+1 day')) ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm">
+                    <label class="font-bold block mb-1 text-slate-700">Ngày tái khám <span class="text-slate-400 font-normal">(Tùy chọn, ≥ hôm nay)</span></label>
+                    <input type="date" name="follow_up_date" min="<?= date('Y-m-d') ?>" value="<?= htmlspecialchars($draftFollowUpDate) ?>"
+                           class="w-full px-3 py-2 rounded-xl border border-dominant-border text-xs bg-white focus:outline-none focus:border-secondary">
                 </div>
                 <div>
-                    <label class="font-bold block mb-1.5">Ca tái khám dự kiến</label>
-                    <select name="follow_up_period" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
-                        <option value="morning">Ca Sáng (08:00 - 11:00)</option>
-                        <option value="afternoon">Ca Chiều (14:00 - 17:00)</option>
-                        <option value="evening">Ca Tối (18:00 - 20:00)</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="font-bold block mb-1.5">Hoặc ghi chú hẹn tái khám</label>
-                    <select name="follow_up" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
-                        <option value="Tái khám sau 3 ngày">Tái khám sau 3 ngày</option>
-                        <option value="Tái khám sau 5 ngày">Tái khám sau 5 ngày</option>
-                        <option value="Không hẹn tái khám">Không hẹn tái khám</option>
+                    <label class="font-bold block mb-1 text-slate-700">Khung giờ trống tái khám</label>
+                    <select name="follow_up_slot" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-xs bg-white focus:outline-none focus:border-secondary">
+                        <option value="Không hẹn tái khám" <?= ($draftFollowUpSlot === '' || $draftFollowUpSlot === 'Không hẹn tái khám') ? 'selected' : '' ?>>Không hẹn tái khám</option>
+                        <?php foreach (($followUpSlots ?? []) as $slot): ?>
+                            <option value="<?= htmlspecialchars($slot) ?>" <?= $draftFollowUpSlot === $slot ? 'selected' : '' ?>>
+                                Khung giờ <?= htmlspecialchars($slot) ?>
+                            </option>
+                        <?php endforeach; ?>
                     </select>
                 </div>
             </div>
+
             <div class="text-xs">
-                <label class="font-bold block mb-1.5">Lời dặn dò Phụ huynh</label>
-                <textarea name="advice" id="rx-advice" rows="2" placeholder="VD: Bù đủ nước, theo dõi nhiệt độ 4h/lần..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"><?= htmlspecialchars($draft['advice'] ?? '') ?></textarea>
+                <label class="font-bold block mb-1 text-slate-700">Lời dặn dò bác sĩ gửi phụ huynh</label>
+                <textarea name="advice" id="rx-advice" rows="2" placeholder="VD: Bù đủ nước, theo dõi nhiệt độ 4h/lần, đưa bé tái khám ngay nếu sốt cao liên tục hoặc khó thở..."
+                          class="w-full px-3.5 py-2 rounded-xl border border-dominant-border text-xs focus:outline-none focus:border-secondary"><?= htmlspecialchars($draft['advice'] ?? '') ?></textarea>
             </div>
 
-            <button type="submit" class="w-full py-4 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm shadow-xl shadow-orange-500/25 transition flex items-center justify-center gap-2">
-                <i data-lucide="check-circle-2" class="w-5 h-5"></i> Kết Thúc Ca Khám &amp; Phát Đơn Thuốc / Hóa Đơn
-            </button>
+            <!-- Step 3 Bottom Actions: [Lưu] + [Kết thúc ca & Chốt bệnh án] (Locked if pending CLS) -->
+            <div class="flex flex-wrap items-center gap-3 pt-2 border-t border-dominant-border">
+                <button type="submit" formaction="index.php?page=doctor&action=saveExamStep" formnovalidate name="save_mode" value="draft"
+                        class="px-5 py-3 rounded-2xl border border-secondary text-secondary hover:bg-secondary-light font-bold text-xs transition cursor-pointer flex items-center gap-1.5">
+                    <i data-lucide="save" class="w-4 h-4"></i> Lưu
+                </button>
+                <button type="submit" <?= $hasPendingCls ? 'disabled title="Khóa: Còn dịch vụ CLS chưa có kết quả"' : '' ?>
+                        class="flex-1 py-3.5 px-4 rounded-2xl font-bold text-xs sm:text-sm transition flex items-center justify-center gap-2 <?= $hasPendingCls ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'bg-accent hover:bg-accent-hover text-white shadow-xl shadow-orange-500/25 cursor-pointer' ?>">
+                    <i data-lucide="<?= $hasPendingCls ? 'lock' : 'check-circle-2' ?>" class="w-4 h-4"></i>
+                    Kết thúc ca &amp; Chốt bệnh án<?= $hasPendingCls ? ' (Khóa - Chờ KQ CLS)' : '' ?>
+                </button>
+            </div>
         </form>
     </div>
 </div>
 
 <script>
 let rxIdx = 0;
-const hasPenAllergy = <?= $hasPenicillinAllergy ? 'true' : 'false' ?>;
 const allergyText = <?= json_encode($allergyStr, JSON_UNESCAPED_UNICODE) ?>;
+const hasAllergyFlag = <?= $hasAllergy ? 'true' : 'false' ?>;
+const medCatalogData = <?= json_encode(array_values(array_map(fn($m) => [
+    'id' => (int)$m['id'],
+    'name' => $m['name'],
+    'active_ingredient' => $m['active_ingredient'] ?? '',
+    'stock_qty' => (int)($m['stock_qty'] ?? 0),
+    'unit' => $m['default_unit'],
+    'dosage_form' => $m['dosage_form'] ?? '',
+    'default_usage' => $m['default_usage'] ?? '',
+], $medications)), JSON_UNESCAPED_UNICODE) ?>;
+
+function kcNormVi(str) {
+    return (str || '').toString().toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd').trim();
+}
 
 function kcFilterMeds(q) {
-    const n = (q || '').trim().toLowerCase();
+    const n = kcNormVi(q);
     document.querySelectorAll('.med-pick-row').forEach(r => {
-        r.classList.toggle('hidden', n !== '' && !(r.dataset.search || '').includes(n));
+        const hay = kcNormVi(r.dataset.search || '');
+        r.classList.toggle('hidden', n !== '' && !hay.includes(n));
     });
 }
+
+function kcFindCatalogMed(medId, name) {
+    const idNum = Number(medId || 0);
+    if (idNum > 0) {
+        const byId = medCatalogData.find(m => m.id === idNum);
+        if (byId) return byId;
+    }
+    const nm = kcNormVi(name);
+    if (!nm) return null;
+    return medCatalogData.find(m => kcNormVi(m.name) === nm || nm.includes(kcNormVi(m.name))) || null;
+}
+
 function kcAddDrugRow(item) {
     const i = rxIdx++;
     const container = document.getElementById('rx-rows');
+    const cat = kcFindCatalogMed(item.med_id, item.name);
+    const activeIng = item.active_ingredient || (cat ? cat.active_ingredient : '');
+    const stockQty = typeof item.stock_qty === 'number' ? item.stock_qty : (cat ? cat.stock_qty : 999);
+    const medId = Number(item.med_id || (cat ? cat.id : 0));
+    const daysVal = Math.max(1, Number(item.days || 5));
+
     container.insertAdjacentHTML('beforeend', `
-        <div class="rx-row p-3.5 rounded-2xl border border-dominant-border bg-dominant-bg/50 space-y-2 text-xs">
-            <input type="hidden" name="medications[${i}][med_id]" value="${item.med_id || 0}">
-            <div class="flex items-center justify-between gap-2">
-                <input type="text" name="medications[${i}][name]" value="${escapeHtml(item.name)}" required class="font-bold text-sm text-slate-900 bg-transparent border-b border-transparent focus:border-secondary focus:outline-none flex-1">
-                <button type="button" onclick="this.closest('.rx-row').remove(); kcCheckAllergies()" class="text-red-600 font-bold hover:underline">Xóa</button>
+        <div class="rx-row p-2 rounded-xl border border-dominant-border bg-dominant-bg/50 space-y-1 text-[11px]"
+             data-ingredient="${escapeHtml(activeIng)}" data-stock="${stockQty}">
+            <input type="hidden" name="medications[${i}][med_id]" value="${medId}">
+            <input type="hidden" name="medications[${i}][active_ingredient]" value="${escapeHtml(activeIng)}">
+            <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
+                <input type="text" name="medications[${i}][name]" value="${escapeHtml(item.name || '')}" required
+                       oninput="kcCheckAllergies()"
+                       placeholder="Tên thuốc *"
+                       class="flex-1 min-w-[140px] px-2 py-1 rounded-lg border border-dominant-border bg-white font-bold text-xs text-slate-900 focus:outline-none focus:border-secondary">
+                <div class="flex items-center gap-1 shrink-0">
+                    <span class="text-[10px] text-slate-400">SL</span>
+                    <input type="number" min="1" name="medications[${i}][qty]" value="${Math.max(1, Number(item.qty || 1))}"
+                           oninput="kcCheckAllergies()"
+                           class="w-12 px-1.5 py-1 rounded-lg border border-dominant-border bg-white font-bold text-center text-xs">
+                </div>
+                <input type="text" name="medications[${i}][unit]" value="${escapeHtml(item.unit || 'Gói')}"
+                       placeholder="ĐVT"
+                       class="w-14 px-1.5 py-1 rounded-lg border border-dominant-border bg-white text-center text-[11px]">
+                <div class="flex items-center gap-1 shrink-0">
+                    <input type="number" min="1" max="60" name="medications[${i}][days]" value="${daysVal}"
+                           class="w-12 px-1 py-1 rounded-lg border border-dominant-border bg-white font-semibold text-center text-[11px]">
+                    <span class="text-[10px] text-slate-500">ngày</span>
+                </div>
+                <button type="button" onclick="this.closest('.rx-row').remove(); kcCheckAllergies()"
+                        class="px-2 py-1 rounded-lg text-rose-600 hover:bg-rose-50 font-bold text-[11px] shrink-0 cursor-pointer">Xóa</button>
             </div>
-            <div class="grid grid-cols-3 gap-2">
-                <div><label class="text-[10px] text-slate-500">Số lượng</label><input type="number" min="1" name="medications[${i}][qty]" value="${item.qty || 1}" class="w-full px-2.5 py-1.5 rounded-xl border border-dominant-border bg-white font-bold"></div>
-                <div><label class="text-[10px] text-slate-500">Đơn vị</label><input type="text" name="medications[${i}][unit]" value="${escapeHtml(item.unit || 'Gói')}" class="w-full px-2.5 py-1.5 rounded-xl border border-dominant-border bg-white"></div>
-                <div><label class="text-[10px] text-slate-500">Ghi chú</label><input type="text" name="medications[${i}][note]" value="${escapeHtml(item.note || '')}" class="w-full px-2.5 py-1.5 rounded-xl border border-dominant-border bg-white"></div>
+            <div class="grid grid-cols-12 gap-1.5">
+                <input type="text" name="medications[${i}][usage]" value="${escapeHtml(item.usage || '')}" required
+                       placeholder="Liều dùng (*) VD: Uống 1 gói/lần x 2 lần/ngày"
+                       class="col-span-7 px-2 py-1 rounded-lg border border-dominant-border bg-white text-[11px]">
+                <input type="text" name="medications[${i}][note]" value="${escapeHtml(item.note || '')}"
+                       placeholder="Ghi chú (sau ăn, sốt >= 38.5°C...)"
+                       class="col-span-5 px-2 py-1 rounded-lg border border-dominant-border bg-white text-[11px] text-slate-600">
             </div>
-            <div><label class="text-[10px] text-slate-500">Cách dùng / Liều Smart Dosing</label><input type="text" name="medications[${i}][usage]" value="${escapeHtml(item.usage || '')}" class="w-full px-2.5 py-1.5 rounded-xl border border-dominant-border bg-white"></div>
         </div>
     `);
     kcCheckAllergies();
 }
+
 function kcApplyTemplate(tpl) {
     (tpl.medications || []).forEach(m => kcAddDrugRow(m));
     if (tpl.advice) document.getElementById('rx-advice').value = tpl.advice;
-    showToast('Đã nạp đơn mẫu', tpl.name, 'success');
+    if (typeof showToast === 'function') showToast('Đã nạp đơn mẫu', tpl.name, 'success');
 }
+
 function kcCheckAllergies() {
-    const names = Array.from(document.querySelectorAll('#rx-rows input[name$="[name]"]')).map(i => i.value.toLowerCase());
-    const hitPen = hasPenAllergy && names.some(n => n.includes('augmentin') || n.includes('amox'));
+    const rows = Array.from(document.querySelectorAll('#rx-rows .rx-row'));
+    const countBadge = document.getElementById('rx-count-badge');
+    const emptyHint = document.getElementById('rx-empty-hint');
+    if (countBadge) countBadge.textContent = `${rows.length} thuốc`;
+    if (emptyHint) emptyHint.classList.toggle('hidden', rows.length > 0);
+
+    const warnings = [];
+    const ingMap = {};
+    const allergyNorm = kcNormVi(allergyText);
+    const allergyTokens = allergyNorm.split(/[,;/\s]+/).filter(t => t.length >= 4);
+    const penAllergic = hasAllergyFlag && (allergyNorm.includes('penicillin') || allergyNorm.includes('amox'));
+
+    rows.forEach(row => {
+        const drugName = row.querySelector('input[name$="[name]"]')?.value || '';
+        const ing = row.dataset.ingredient || row.querySelector('input[name$="[active_ingredient]"]')?.value || '';
+        const qty = Number(row.querySelector('input[name$="[qty]"]')?.value || 1);
+        const stock = Number(row.dataset.stock || 999);
+        const hay = kcNormVi(drugName + ' ' + ing);
+
+        // 1. Kiểm tra dị ứng
+        let allergyHit = false;
+        if (penAllergic && (hay.includes('amox') || hay.includes('augmentin') || hay.includes('ampicil') || hay.includes('penicil'))) {
+            allergyHit = true;
+        } else if (hasAllergyFlag) {
+            allergyHit = allergyTokens.some(tok => hay.includes(tok));
+        }
+        if (allergyHit) {
+            warnings.push(`<strong>Cảnh báo dị ứng:</strong> Thuốc <em>${escapeHtml(drugName)}</em> có nguy cơ trùng tiền sử dị ứng (${escapeHtml(allergyText)}).`);
+        }
+
+        // 2. Gom nhóm kiểm tra trùng hoạt chất
+        const cleanIng = kcNormVi(ing);
+        if (cleanIng !== '' && cleanIng !== 'khac') {
+            if (!ingMap[cleanIng]) ingMap[cleanIng] = { label: ing, drugs: [] };
+            ingMap[cleanIng].drugs.push(drugName);
+        }
+
+        // 3. Kiểm tra tồn kho lô thuốc
+        if (stock <= 0) {
+            warnings.push(`<strong>Hết tồn kho tại quầy Dược:</strong> <em>${escapeHtml(drugName)}</em> hiện còn 0 — bác sĩ cân nhắc đổi thuốc tương đương hoặc ghi chú mua ngoài.`);
+        } else if (qty > stock) {
+            warnings.push(`<strong>Vượt tồn kho:</strong> <em>${escapeHtml(drugName)}</em> kê SL ${qty} nhưng kho chỉ còn ${stock}.`);
+        }
+    });
+
+    Object.values(ingMap).forEach(entry => {
+        if (entry.drugs.length > 1) {
+            warnings.push(`<strong>Trùng hoạt chất (${escapeHtml(entry.label)}):</strong> ${entry.drugs.map(escapeHtml).join(' + ')}. Vui lòng rà soát liều tổng tránh quá liều.`);
+        }
+    });
+
     const box = document.getElementById('cdss-allergy-banner');
     const msg = document.getElementById('cdss-allergy-msg');
-    if (hitPen) {
-        msg.textContent = `Bé có tiền sử (${allergyText}) và đơn hiện tại chứa thuốc nhóm Penicillin. Vui lòng cân nhắc đổi sang nhóm khác nếu không có chỉ định đặc biệt.`;
+    if (warnings.length > 0) {
+        msg.innerHTML = warnings.map(w => `<li>${w}</li>`).join('');
         box.classList.remove('hidden');
     } else {
+        msg.innerHTML = '';
         box.classList.add('hidden');
     }
 }
+
 document.addEventListener('DOMContentLoaded', () => {
     const initMeds = <?= json_encode($draftMeds, JSON_UNESCAPED_UNICODE) ?>;
     initMeds.forEach(m => kcAddDrugRow(m));
-    const medCatalog = <?= json_encode(array_values(array_map(fn($m) => ['id' => (int)$m['id'], 'name' => $m['name'], 'active_ingredient' => $m['active_ingredient'], 'unit' => $m['default_unit'], 'dosage_form' => $m['dosage_form'], 'default_usage' => $m['default_usage']], $medications)), JSON_UNESCAPED_UNICODE) ?>;
+    kcCheckAllergies();
+
     if (window.KidCareAiScribe) {
         KidCareAiScribe.init({
             step: 3,
             patientId: <?= $pid ?>,
             services: [],
-            medications: medCatalog,
+            medications: medCatalogData,
             onApplyStep3: function (st) {
                 if (st.diagnoses && st.diagnoses.length) {
                     const diagInp = document.querySelector('#formPrescriptionStep3 input[name="diagnosis"]');
@@ -228,21 +381,23 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 if (st.medIds && st.medIds.length) {
                     st.medIds.forEach(mid => {
-                        const m = medCatalog.find(x => x.id === Number(mid));
+                        const m = medCatalogData.find(x => x.id === Number(mid));
                         if (m) {
                             kcAddDrugRow({
                                 med_id: m.id,
                                 name: m.name,
                                 active_ingredient: m.active_ingredient,
+                                stock_qty: m.stock_qty,
                                 unit: m.unit,
                                 qty: m.dosage_form === 'SIRO_NUOC' ? 1 : 6,
+                                days: 5,
                                 usage: m.default_usage,
                                 note: ''
                             });
                         }
                     });
                 }
-                showToast('AI Scribe', 'Đã áp dụng thuốc AI gợi ý vào đơn.', 'success');
+                if (typeof showToast === 'function') showToast('AI Scribe', 'Đã áp dụng thuốc AI gợi ý vào đơn.', 'success');
             }
         });
     }

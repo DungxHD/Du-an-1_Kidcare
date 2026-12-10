@@ -126,7 +126,10 @@
     }
 
     function ensureFormCsrf(form) {
-        if (!form || String(form.method || '').toUpperCase() !== 'POST') return;
+        if (!form) return;
+        const methodAttr = String(form.getAttribute('method') || form.method || '').toUpperCase();
+        const isAjaxSubmit = Boolean(form.getAttribute('onsubmit'));
+        if (methodAttr !== 'POST' && !isAjaxSubmit) return;
         const token = getCsrfToken();
         if (!token) return;
         let inp = form.querySelector('input[name="_csrf"], input[name="csrf_token"]');
@@ -137,6 +140,35 @@
             form.appendChild(inp);
         }
         inp.value = token;
+    }
+
+    // Tự động đính kèm X-CSRF-Token cho mọi lệnh fetch POST cùng origin (tương thích 100% với view dùng fetch thuần)
+    if (typeof global.fetch === 'function' && !global.__kcCsrfFetchPatched) {
+        const nativeFetch = global.fetch.bind(global);
+        global.fetch = function (input, init) {
+            const opts = init ? Object.assign({}, init) : {};
+            const method = String(opts.method || (input && input.method) || 'GET').toUpperCase();
+            if (method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE') {
+                const rawUrl = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+                let sameOrigin = true;
+                try {
+                    const parsed = new URL(rawUrl, global.location.href);
+                    sameOrigin = parsed.origin === global.location.origin;
+                } catch (_e) {
+                    sameOrigin = true;
+                }
+                const csrfToken = getCsrfToken();
+                if (sameOrigin && csrfToken) {
+                    const headers = new Headers(opts.headers || {});
+                    if (!headers.has('X-CSRF-Token')) {
+                        headers.set('X-CSRF-Token', csrfToken);
+                    }
+                    opts.headers = headers;
+                }
+            }
+            return nativeFetch(input, opts);
+        };
+        global.__kcCsrfFetchPatched = true;
     }
 
     async function kcPost(url, data) {

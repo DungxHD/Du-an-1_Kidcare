@@ -11,7 +11,7 @@ class DoctorModel
         'off' => ['db' => 'NGHI_CA', 'text' => 'Tạm nghỉ', 'class' => 'danger'],
     ];
 
-    private static function formatRow(array $r, int $reviewsCount = 0): array
+    private static function formatRow(array $r, int $reviewsCount = 0, ?array $todayAttendance = null): array
     {
         $dbSt = $r['trang_thai_realtime'] ?? 'SAN_SANG';
         $isActiveUser = !empty($r['trang_thai_hoat_dong']);
@@ -25,6 +25,7 @@ class DoctorModel
             ? 'off'
             : ($dbSt === 'DANG_KHAM' ? 'busy' : 'available');
         $meta = self::STATUS_MAP[$appStatus];
+        $attendedShifts = ($todayAttendance && !empty($todayAttendance['shifts'])) ? $todayAttendance['shifts'] : null;
 
         return [
             'id' => (int)$r['ma_bac_si_id'],
@@ -45,6 +46,8 @@ class DoctorModel
             'nghi_tu' => $nghiTu,
             'nghi_den' => $nghiDen,
             'ly_do_nghi' => $lyDoNghi,
+            'attended_shifts_today' => $attendedShifts,
+            'attended_summary_today' => $todayAttendance ? (string)($todayAttendance['summary_text'] ?? '') : '',
             'current_room' => $r['buong_kham_mac_dinh'] ?: 'PK101',
             'phone' => $r['so_dien_thoai'] ?? '',
             'email' => $r['email_lien_he'] ?? '',
@@ -68,7 +71,11 @@ class DoctorModel
         foreach (Database::fetchAll("SELECT ma_bac_si_id, COUNT(*) AS cnt FROM danh_gia_va_phan_hoi WHERE ma_bac_si_id IS NOT NULL GROUP BY ma_bac_si_id") as $rc) {
             $revCounts[(int)$rc['ma_bac_si_id']] = (int)$rc['cnt'];
         }
-        return array_map(fn($r) => self::formatRow($r, $revCounts[(int)$r['ma_bac_si_id']] ?? 0), $rows);
+        $attMap = AttendanceModel::getMapByDate(date('Y-m-d'));
+        return array_map(
+            fn($r) => self::formatRow($r, $revCounts[(int)$r['ma_bac_si_id']] ?? 0, $attMap[(int)$r['ma_nguoi_dung_id']] ?? null),
+            $rows
+        );
     }
 
     public static function find($id): ?array
@@ -82,7 +89,11 @@ class DoctorModel
              WHERE bs.ma_bac_si_id = ?",
             [(int)$id]
         );
-        return $row ? self::formatRow($row) : null;
+        if (!$row) {
+            return null;
+        }
+        $att = AttendanceModel::getForUser((int)$row['ma_nguoi_dung_id'], date('Y-m-d'));
+        return self::formatRow($row, 0, $att);
     }
 
     public static function available(): array
@@ -97,14 +108,24 @@ class DoctorModel
     {
         $nghiTu = trim((string)($doc['nghi_tu'] ?? ''));
         $nghiDen = trim((string)($doc['nghi_den'] ?? ''));
-        if ($nghiTu !== '' && $nghiDen !== '') {
+        $hasLeaveWindow = ($nghiTu !== '' && $nghiDen !== '');
+        if ($hasLeaveWindow) {
             $checkPoint = $timeStart !== null
                 ? ($dateIso . ' ' . substr($timeStart, 0, 5) . ':00')
                 : ($dateIso . ' 12:00:00');
             if ($checkPoint >= $nghiTu && $checkPoint <= $nghiDen) {
                 return true;
             }
-            // Nếu có khoảng nghỉ xác định và ngày đặt nằm ngoài khoảng nghỉ -> KHÔNG chặn ngày khác!
+        }
+        // Quy ước 9 (Luồng LT-0): Nếu là hôm nay & BS đã điểm danh chọn ca cụ thể -> chặn đặt/phân vào ca BS không đăng ký trực
+        if ($dateIso === date('Y-m-d') && $timeStart !== null && !empty($doc['attended_shifts_today']) && is_array($doc['attended_shifts_today'])) {
+            $shiftKey = WorkflowStore::detectShiftKey($timeStart);
+            if (!in_array($shiftKey, $doc['attended_shifts_today'], true)) {
+                return true;
+            }
+        }
+        // Nếu có khoảng nghỉ xác định và ngày/giờ đặt nằm ngoài khoảng nghỉ (và đã qua kiểm tra ca điểm danh hôm nay) -> KHÔNG chặn!
+        if ($hasLeaveWindow) {
             return false;
         }
         return ($doc['status'] ?? '') === 'off';
@@ -117,6 +138,9 @@ class DoctorModel
         ?string $nghiDen = null,
         ?string $lyDoNghi = null
     ): array {
+        if ($status === 'active' || $status === 'online') {
+            $status = 'available';
+        }
         if (!isset(self::STATUS_MAP[$status])) {
             return ['error' => 'Trạng thái bác sĩ không hợp lệ.'];
         }

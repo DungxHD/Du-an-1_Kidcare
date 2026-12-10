@@ -243,6 +243,7 @@ CREATE TABLE `chi_dinh_dich_vu` (
     `don_gia_tai_thoi_diem_kham` DECIMAL(12, 2) NOT NULL,
     `thanh_tien_dich_vu` DECIMAL(12, 2) NOT NULL,
     `ket_qua_xet_nghiem_test` VARCHAR(255) NULL,
+    `ghi_chu_cls` TEXT NULL COMMENT 'Ghi chu / tep dinh kem ket qua CLS (Form BS-04)',
     `nguoi_cap_nhat` VARCHAR(100) NULL,
     `thoi_gian_cap_nhat` DATETIME NULL,
     `trang_thai_thuc_hien` ENUM('DA_CHI_DINH', 'DANG_THUC_HIEN', 'HOAN_TAT', 'DA_HUY') DEFAULT 'DA_CHI_DINH',
@@ -534,6 +535,22 @@ CREATE TABLE `ca_truc_tuan_mau` (
     `ca_toi_bac_si_id` BIGINT NULL,
     UNIQUE KEY `uk_buong_thu` (`ma_buong_kham_id`, `thu_trong_tuan`),
     CONSTRAINT `fk_catruc_buong` FOREIGN KEY (`ma_buong_kham_id`) REFERENCES `buong_kham` (`ma_buong_kham_id`) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- Bang 29 (tong 32 bang): Diem danh & Chon ca lam viec trong ngay (Quy uoc 9, Luong LT-0, Form LT-11)
+CREATE TABLE `diem_danh_ca_lam` (
+    `ma_diem_danh_id` BIGINT AUTO_INCREMENT PRIMARY KEY,
+    `ma_nguoi_dung_id` BIGINT NOT NULL,
+    `vai_tro` VARCHAR(30) NOT NULL COMMENT 'NHAN_VIEN / BAC_SI',
+    `ngay_lam_viec` DATE NOT NULL,
+    `ca_sang` BOOLEAN NOT NULL DEFAULT FALSE,
+    `ca_chieu` BOOLEAN NOT NULL DEFAULT FALSE,
+    `ca_toi` BOOLEAN NOT NULL DEFAULT FALSE,
+    `ghi_chu` VARCHAR(255) NULL,
+    `thoi_diem_diem_danh` DATETIME DEFAULT CURRENT_TIMESTAMP,
+    `thoi_diem_cap_nhat` DATETIME NULL,
+    UNIQUE KEY `uk_diemdanh_user_ngay` (`ma_nguoi_dung_id`, `ngay_lam_viec`),
+    CONSTRAINT `fk_diemdanh_nguoidung` FOREIGN KEY (`ma_nguoi_dung_id`) REFERENCES `nguoi_dung` (`ma_nguoi_dung_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- ===================================================================================

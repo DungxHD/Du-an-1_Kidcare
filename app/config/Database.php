@@ -373,6 +373,9 @@ class Database
             $addColIfMissing('benh_an_dien_tu_emr', 'chi_so_mo_rong_json', 'TEXT NULL', 'TEXT NULL');
             $addColIfMissing('benh_an_dien_tu_emr', 'hien_thi_ben_bac_si', 'TINYINT NOT NULL DEFAULT 1', 'INTEGER NOT NULL DEFAULT 1');
 
+            // Nâng cấp chi_dinh_dich_vu (Form BS-04 ghi chú / tệp đính kèm CLS)
+            $addColIfMissing('chi_dinh_dich_vu', 'ghi_chu_cls', 'TEXT NULL', 'TEXT NULL');
+
             // Nâng cấp hoa_don_vien_phi & thong_bao
             $addColIfMissing('hoa_don_vien_phi', 'ma_nhom_kham', 'VARCHAR(30) NULL', 'TEXT NULL');
             $addColIfMissing('thong_bao', 'ma_tai_khoan_nhan', 'BIGINT NULL', 'INTEGER NULL');
@@ -398,6 +401,12 @@ class Database
                     ? "CREATE TABLE IF NOT EXISTS cau_hinh_chi_so_do (ma_chi_so VARCHAR(40) PRIMARY KEY, ten_hien_thi VARCHAR(100) NOT NULL, don_vi VARCHAR(30) NULL, kieu_du_lieu VARCHAR(20) NOT NULL DEFAULT 'SO_THUC', gia_tri_toi_thieu DECIMAL(10,2) NULL, gia_tri_toi_da DECIMAL(10,2) NULL, bat_buoc TINYINT NOT NULL DEFAULT 0, dang_bat TINYINT NOT NULL DEFAULT 1, thu_tu_hien_thi INT NOT NULL DEFAULT 1) ENGINE=InnoDB"
                     : "CREATE TABLE IF NOT EXISTS cau_hinh_chi_so_do (ma_chi_so TEXT PRIMARY KEY, ten_hien_thi TEXT NOT NULL, don_vi TEXT NULL, kieu_du_lieu TEXT NOT NULL DEFAULT 'SO_THUC', gia_tri_toi_thieu REAL NULL, gia_tri_toi_da REAL NULL, bat_buoc INTEGER NOT NULL DEFAULT 0, dang_bat INTEGER NOT NULL DEFAULT 1, thu_tu_hien_thi INTEGER NOT NULL DEFAULT 1)";
                 $pdo->exec($ddlCs);
+            }
+            if (!$hasTable('diem_danh_ca_lam')) {
+                $ddlDd = $driver === 'mysql'
+                    ? "CREATE TABLE IF NOT EXISTS diem_danh_ca_lam (ma_diem_danh_id BIGINT AUTO_INCREMENT PRIMARY KEY, ma_nguoi_dung_id BIGINT NOT NULL, vai_tro VARCHAR(30) NOT NULL, ngay_lam_viec DATE NOT NULL, ca_sang TINYINT NOT NULL DEFAULT 0, ca_chieu TINYINT NOT NULL DEFAULT 0, ca_toi TINYINT NOT NULL DEFAULT 0, ghi_chu VARCHAR(255) NULL, thoi_diem_diem_danh DATETIME DEFAULT CURRENT_TIMESTAMP, thoi_diem_cap_nhat DATETIME NULL, UNIQUE KEY uk_diemdanh_user_ngay (ma_nguoi_dung_id, ngay_lam_viec)) ENGINE=InnoDB"
+                    : "CREATE TABLE IF NOT EXISTS diem_danh_ca_lam (ma_diem_danh_id INTEGER PRIMARY KEY AUTOINCREMENT, ma_nguoi_dung_id INTEGER NOT NULL, vai_tro TEXT NOT NULL, ngay_lam_viec TEXT NOT NULL, ca_sang INTEGER NOT NULL DEFAULT 0, ca_chieu INTEGER NOT NULL DEFAULT 0, ca_toi INTEGER NOT NULL DEFAULT 0, ghi_chu TEXT NULL, thoi_diem_diem_danh TEXT DEFAULT CURRENT_TIMESTAMP, thoi_diem_cap_nhat TEXT NULL, UNIQUE(ma_nguoi_dung_id, ngay_lam_viec))";
+                $pdo->exec($ddlDd);
             }
             $hasLinkTable = $hasTable('dich_vu_vat_tu');
             if (!$hasLinkTable) {

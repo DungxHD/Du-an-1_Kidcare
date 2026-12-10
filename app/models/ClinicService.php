@@ -1835,7 +1835,7 @@ class ClinicService
         $rows = Database::fetchAll(
             "SELECT e.*, b.ma_dinh_danh_y_te_pid, b.ho_va_ten_cua_be, b.ngay_thang_nam_sinh, b.gioi_tinh_cua_be,
                     b.ho_ten_nguoi_giam_ho, b.so_dien_thoai_tra_cuu, b.co_do_tien_su_di_ung, b.benh_nen, b.nhom_mau,
-                    b.ghi_chu_ho_so,
+                    b.ghi_chu_ho_so, b.so_dinh_danh_ca_nhan,
                     u.ho_va_ten AS doctor_name, pk.ten_buong_kham, pk.ma_dinh_danh_buong,
                     ph.ma_dat_lich_checkin, ph.trieu_chung_ban_dau, ph.ghi_chu_khach_hang AS ph_customer_note,
                     ph.muc_do_uu_tien, ph.ly_do_uu_tien, ph.so_thu_tu_tiep_don, ph.khung_gio_hen, ph.ngay_hen_kham,
@@ -1914,12 +1914,17 @@ class ClinicService
                 $chiSoMoRong = [];
             }
 
+            $rawAllergy = trim((string)($r['co_do_tien_su_di_ung'] ?? ''));
+            $isDefaultNoAllergy = in_array(mb_strtolower($rawAllergy, 'UTF-8'), ['', 'không ghi nhận', 'khong ghi nhan', 'chưa ghi nhận', 'chua ghi nhan', 'không có', 'khong co'], true);
+            $effectiveAllergy = (!$isDefaultNoAllergy) ? $rawAllergy : ($ghiChuHoSo !== '' ? $ghiChuHoSo : 'Không ghi nhận');
+
             $list[] = [
                 'id' => $pid,
                 'emr_id' => (int)$r['ma_benh_an_id'],
                 'emr_code' => $r['ma_dinh_danh_dot_kham'],
                 'patient_id' => $pid,
                 'patient_code' => $r['ma_dinh_danh_y_te_pid'],
+                'national_id' => (string)($r['so_dinh_danh_ca_nhan'] ?? ''),
                 'appointment_id' => $r['ma_dat_lich_checkin'] ?? '',
                 'stt' => $qStt !== '' ? str_replace('STT-', '', $qStt) : sprintf('%02d', $sttNum),
                 'patient_name' => $r['ho_va_ten_cua_be'],
@@ -1935,7 +1940,7 @@ class ClinicService
                 'chi_so_mo_rong' => $chiSoMoRong,
                 'parent_name' => $r['ho_ten_nguoi_giam_ho'],
                 'phone' => $r['so_dien_thoai_tra_cuu'],
-                'allergy' => $r['co_do_tien_su_di_ung'] ?: ($ghiChuHoSo !== '' ? $ghiChuHoSo : 'Không ghi nhận'),
+                'allergy' => $effectiveAllergy,
                 'condition' => $r['benh_nen'] ?: 'Không có',
                 'ghi_chu_ho_so' => $ghiChuHoSo,
                 'co_ghi_chu_ho_so' => $ghiChuHoSo !== '',
@@ -1956,6 +1961,7 @@ class ClinicService
                 'priority_reason' => $priorityReason,
                 'status' => $st['status'],
                 'status_text' => $st['text'],
+                'can_start' => true,
             ];
         }
         return $list;
@@ -2302,6 +2308,55 @@ class ClinicService
         return $out;
     }
 
+    /** Dịch vụ và chẩn đoán của bác sĩ khác trong cùng nhóm khám (Bước 1 BS-02 đối chiếu). */
+    public static function getGroupPriorDoctorServices(string $groupCode, int $excludeEmrId = 0): array
+    {
+        if (trim($groupCode) === '') {
+            return [];
+        }
+        $out = [];
+        foreach (self::getVisitGroupEmrs($groupCode) as $r) {
+            $eid = (int)($r['ma_benh_an_id'] ?? 0);
+            if ($excludeEmrId > 0 && $eid === $excludeEmrId) {
+                continue;
+            }
+            $srvs = Database::fetchAll(
+                "SELECT dv.ten_dich_vu_ky_thuat AS name, cd.ma_buong_thuc_hien AS room,
+                        cd.ket_qua_xet_nghiem_test AS result, cd.ghi_chu_cls AS cls_note, cd.trang_thai_thuc_hien AS status
+                 FROM chi_dinh_dich_vu cd
+                 JOIN danh_muc_dich_vu dv ON dv.ma_dich_vu_id = cd.ma_dich_vu_id
+                 WHERE cd.ma_benh_an_id = ? AND cd.trang_thai_thuc_hien != 'DA_HUY'",
+                [$eid]
+            );
+            $out[] = [
+                'emr_id' => $eid,
+                'doctor' => $r['doctor_name'],
+                'room' => $r['room_code'] ?? '',
+                'diagnosis' => trim((string)($r['ket_luan_chan_doan'] ?? '')),
+                'symptoms' => trim((string)($r['trieu_chung_lam_sang'] ?? '')),
+                'doctor_note' => trim((string)($r['ghi_chu_kham'] ?? '')),
+                'services' => $srvs,
+            ];
+        }
+        return $out;
+    }
+
+    /** Kiểm tra bệnh án EMR đã chốt HOAN_TAT / khóa cứng chưa (Quy ước 10). */
+    public static function isEmrLocked(int $emrId): bool
+    {
+        if ($emrId <= 0) {
+            return false;
+        }
+        $row = Database::fetchOne(
+            "SELECT trang_thai_ca, co_khoa_benh_an FROM benh_an_dien_tu_emr WHERE ma_benh_an_id = ? LIMIT 1",
+            [$emrId]
+        );
+        if (!$row) {
+            return false;
+        }
+        return (($row['trang_thai_ca'] ?? '') === 'HOAN_TAT') || !empty($row['co_khoa_benh_an']);
+    }
+
     /** Đã khám xong toàn bộ bác sĩ trong nhóm hay chưa. */
     public static function isVisitGroupComplete(string $groupCode): bool
     {
@@ -2435,42 +2490,80 @@ class ClinicService
         if (!$pat) {
             return ['ok' => false, 'error' => 'Không tìm thấy bệnh nhi.'];
         }
-        $weight = max(1.0, (float)($data['weight'] ?? $pat['can_nang_kg'] ?? 12.0));
-        $height = max(30.0, (float)($data['height'] ?? $pat['chieu_cao_cm'] ?? 85.0));
-        $allergy = trim((string)($data['allergy'] ?? $pat['co_do_tien_su_di_ung'] ?? 'Không ghi nhận')) ?: 'Không ghi nhận';
-        $condition = trim((string)($data['condition'] ?? $pat['benh_nen'] ?? 'Không có')) ?: 'Không có';
-        $ghiChuHoSo = array_key_exists('ghi_chu_ho_so', $data)
-            ? trim((string)$data['ghi_chu_ho_so'])
-            : trim((string)($pat['ghi_chu_ho_so'] ?? ''));
-        if ($ghiChuHoSo === '' && !in_array(mb_strtolower($allergy, 'UTF-8'), ['không ghi nhận', 'khong ghi nhan'], true)) {
-            $ghiChuHoSo = $allergy;
+        $emrIdHint = (int)($data['emr_id'] ?? 0);
+        $emr = self::getOrCreateActiveEmrRow($patientId, $emrIdHint > 0 ? ['emr_id' => $emrIdHint] : []);
+        if ($emr && self::isEmrLocked((int)$emr['ma_benh_an_id'])) {
+            return ['ok' => false, 'code' => 'EMR_DA_KHOA', 'error' => 'Bệnh án đã hoàn tất và bị khóa cứng, không thể chỉnh sửa lại.'];
         }
-        $bloodType = trim((string)($data['blood_type'] ?? $pat['nhom_mau'] ?? 'O+')) ?: 'O+';
-        $parentName = trim((string)($data['parent_name'] ?? $pat['ho_ten_nguoi_giam_ho'] ?? 'Phụ huynh')) ?: 'Phụ huynh';
-        $phone = trim((string)($data['phone'] ?? $pat['so_dien_thoai_tra_cuu'] ?? ''));
 
+        // Validate 3 chỉ số nền + chỉ số mở rộng động theo cấu hình Admin (Quy ước 5 & 10)
+        // Đồng thời tương thích 100% với input trực tiếp spo2, nhip_tho, clinical_symptoms từ giao diện Bước 1 nguyên bản
+        $cauHinhMoRong = BoKiemTraDuLieu::lay_cau_hinh_chi_so_do(Database::pdo(), true);
+        $rawMoRong = is_array($data['chi_so_mo_rong'] ?? null) ? $data['chi_so_mo_rong'] : [];
+        if (isset($data['spo2']) && trim((string)$data['spo2']) !== '' && !isset($rawMoRong['spo2'])) {
+            $rawMoRong['spo2'] = trim((string)$data['spo2']);
+        }
+        if (isset($data['nhip_tho']) && trim((string)$data['nhip_tho']) !== '' && !isset($rawMoRong['nhip_tho'])) {
+            $rawMoRong['nhip_tho'] = trim((string)$data['nhip_tho']);
+        }
+        $ktSinhHieu = BoKiemTraDuLieu::kiem_tra_chi_so_sinh_hieu([
+            'can_nang_kg' => $data['weight'] ?? ($pat['can_nang_kg'] ?? ''),
+            'chieu_cao_cm' => $data['height'] ?? ($pat['chieu_cao_cm'] ?? ''),
+            'than_nhiet_do_c' => $data['temp'] ?? ($emr['than_nhiet_do_c'] ?? 37.0),
+            'trieu_chung_hom_nay' => trim((string)($data['clinical_symptoms'] ?? ($emr['trieu_chung_lam_sang'] ?? 'Khám nhi khoa'))) ?: 'Khám nhi khoa',
+            'chi_so_mo_rong' => $rawMoRong,
+        ], $cauHinhMoRong);
+        if (!$ktSinhHieu['hop_le']) {
+            $firstErr = reset($ktSinhHieu['loi']);
+            return ['ok' => false, 'error' => (string)($firstErr ?: 'Chỉ số sinh hiệu không hợp lệ.'), 'field_errors' => $ktSinhHieu['loi']];
+        }
+        $chiSo = $ktSinhHieu['du_lieu'];
+        $weight = (float)$chiSo['can_nang_kg'];
+        $height = $chiSo['chieu_cao_cm'] !== null ? (float)$chiSo['chieu_cao_cm'] : ($pat['chieu_cao_cm'] !== null ? (float)$pat['chieu_cao_cm'] : null);
+        $temp = (float)$chiSo['than_nhiet_do_c'];
+        $chiSoMoRongJson = !empty($chiSo['chi_so_mo_rong'])
+            ? json_encode($chiSo['chi_so_mo_rong'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+            : ($emr['chi_so_mo_rong_json'] ?? null);
+
+        // Giữ khóa ghi_chu_ho_so / co_do_tien_su_di_ung / benh_nen (chống ghi đè sai thông tin cố định ở Bước 1);
+        // chỉ cập nhật cân nặng/chiều cao gần nhất & mã định danh (nếu có)
+        $nationalId = array_key_exists('national_id', $data)
+            ? (trim((string)$data['national_id']) ?: null)
+            : ($pat['so_dinh_danh_ca_nhan'] ?? null);
         Database::execute(
-            "UPDATE ho_so_benh_nhi SET can_nang_kg=?, chieu_cao_cm=?, nhom_mau=?, co_do_tien_su_di_ung=?, benh_nen=?, ghi_chu_ho_so=?, ho_ten_nguoi_giam_ho=?, so_dien_thoai_tra_cuu=? WHERE ma_benh_nhi_id=?",
-            [$weight, $height, $bloodType, $allergy, $condition, $ghiChuHoSo !== '' ? $ghiChuHoSo : null, $parentName, $phone, $patientId]
+            "UPDATE ho_so_benh_nhi SET can_nang_kg=?, chieu_cao_cm=?, so_dinh_danh_ca_nhan=? WHERE ma_benh_nhi_id=?",
+            [$weight, $height, $nationalId, $patientId]
         );
 
-        $emr = self::getOrCreateActiveEmrRow($patientId);
         if ($emr) {
-            $temp = max(34.0, min(43.0, (float)($data['temp'] ?? $emr['than_nhiet_do_c'] ?? 37.0)));
-            $spo2 = max(60, min(100, (int)($data['spo2'] ?? $emr['spo2'] ?? 98)));
-            $nhipTho = max(10, min(90, (int)($data['nhip_tho'] ?? $emr['nhip_tho'] ?? 28)));
-            $symptoms = trim((string)($data['clinical_symptoms'] ?? $emr['trieu_chung_lam_sang'] ?? ''));
-            $doctorNote = trim((string)($data['doctor_note'] ?? $emr['ghi_chu_kham'] ?? ''));
-            $customerNote = trim((string)($data['customer_note'] ?? $emr['ghi_chu_khach_hang'] ?? ''));
+            $spo2Input = $data['spo2'] ?? ($rawMoRong['spo2'] ?? null);
+            $nhipThoInput = $data['nhip_tho'] ?? ($rawMoRong['nhip_tho'] ?? null);
+            $spo2 = ($spo2Input !== null && $spo2Input !== '' && is_numeric($spo2Input))
+                ? max(50, min(100, (int)$spo2Input))
+                : ($emr['spo2'] ?? null);
+            $nhipTho = ($nhipThoInput !== null && $nhipThoInput !== '' && is_numeric($nhipThoInput))
+                ? max(10, min(90, (int)$nhipThoInput))
+                : ($emr['nhip_tho'] ?? null);
+            $doctorNote = array_key_exists('doctor_note', $data)
+                ? trim((string)$data['doctor_note'])
+                : trim((string)($emr['ghi_chu_kham'] ?? ''));
+            $clinicalSym = array_key_exists('clinical_symptoms', $data)
+                ? trim((string)$data['clinical_symptoms'])
+                : trim((string)($emr['trieu_chung_lam_sang'] ?? ''));
 
             Database::execute(
-                "UPDATE benh_an_dien_tu_emr SET can_nang_thuc_te_kg=?, chieu_cao_cm=?, than_nhiet_do_c=?, spo2=?, nhip_tho=?, trieu_chung_lam_sang=?, ghi_chu_kham=?, ghi_chu_khach_hang=? WHERE ma_benh_an_id=?",
-                [$weight, $height, $temp, $spo2, $nhipTho, $symptoms, $doctorNote, $customerNote, $emr['ma_benh_an_id']]
+                "UPDATE benh_an_dien_tu_emr
+                 SET can_nang_thuc_te_kg=?, chieu_cao_cm=?, than_nhiet_do_c=?, spo2=?, nhip_tho=?,
+                     chi_so_mo_rong_json=?, trieu_chung_lam_sang=?, ghi_chu_kham=?
+                 WHERE ma_benh_an_id=?",
+                [$weight, $height, $temp, $spo2, $nhipTho, $chiSoMoRongJson, $clinicalSym !== '' ? $clinicalSym : null, $doctorNote, (int)$emr['ma_benh_an_id']]
             );
-            if (!empty($emr['ma_phieu_hen_id']) && $symptoms !== '') {
-                Database::execute("UPDATE phieu_hen_kham SET trieu_chung_ban_dau=?, ghi_chu_khach_hang=? WHERE ma_phieu_hen_id=?", [$symptoms, $customerNote, $emr['ma_phieu_hen_id']]);
-            }
+            Database::execute(
+                "UPDATE hang_doi_kham_benh SET chi_so_mo_rong_json=? WHERE ma_benh_an_id=?",
+                [$chiSoMoRongJson, (int)$emr['ma_benh_an_id']]
+            );
         }
+        WorkflowStore::bumpSyncTick('doctor_vitals_saved');
         return ['ok' => true];
     }
 
@@ -2490,6 +2583,8 @@ class ClinicService
              JOIN buong_kham pk ON pk.ma_buong_kham_id = e.ma_buong_kham_id
              WHERE cd.trang_thai_thuc_hien IN ('DA_CHI_DINH', 'DANG_THUC_HIEN')
                AND cd.ma_buong_thuc_hien NOT LIKE '%Tại chỗ%'
+               AND e.trang_thai_ca != 'DA_HUY'
+               AND COALESCE(e.hien_thi_ben_bac_si, 1) = 1
              ORDER BY cd.ma_chi_dinh_id DESC"
         );
         $links = self::getServiceSupplyLinks();
@@ -2512,6 +2607,7 @@ class ClinicService
                 'ordering_doctor' => $r['ordering_doctor'],
                 'ordering_room' => $r['ordering_room'],
                 'request_note' => $draft['cls_request_note'] ?? ($r['ghi_chu_yeu_cau'] ?? ''),
+                'cls_note' => (string)($r['ghi_chu_cls'] ?? ''),
                 'symptoms' => $r['trieu_chung_lam_sang'] ?? '',
                 'bundled_supplies' => $links[(int)$r['ma_dich_vu_id']] ?? [],
                 'status' => $r['trang_thai_thuc_hien'],
@@ -2573,10 +2669,10 @@ class ClinicService
         WorkflowStore::bumpSyncTick('doctor_status_' . $status);
     }
 
-    public static function getActiveConsultation($patientId): ?array
+    public static function getActiveConsultation($patientId, int $emrId = 0): ?array
     {
         $pid = (int)$patientId;
-        $emr = self::findActiveEmrRow($pid);
+        $emr = self::findActiveEmrRow($pid, '', $emrId);
         if (!$emr) {
             return null;
         }
@@ -2598,6 +2694,7 @@ class ClinicService
                 $clsItems[$sid] = [
                     'status' => ($cr['trang_thai_thuc_hien'] === 'HOAN_TAT') ? 'done' : 'waiting',
                     'result' => $cr['ket_qua_xet_nghiem_test'] ?? '',
+                    'note' => $cr['ghi_chu_cls'] ?? '',
                     'updated_by' => $cr['nguoi_cap_nhat'] ?? '',
                     'room' => $cr['ma_buong_thuc_hien'] ?? '',
                 ];
@@ -2616,6 +2713,8 @@ class ClinicService
         }
 
         $draft['diagnosis'] = $draft['diagnosis'] ?? ($emr['ket_luan_chan_doan'] ?? '');
+        $draft['clinical_symptoms'] = $draft['clinical_symptoms'] ?? ($emr['trieu_chung_lam_sang'] ?? '');
+        $draft['doctor_note'] = $draft['doctor_note'] ?? ($emr['ghi_chu_kham'] ?? '');
         $draft['advice'] = $draft['advice'] ?? ($emr['loi_dan_do_bac_si'] ?? '');
         if (empty($draft['follow_up']) && !empty($emr['ngay_hen_tai_kham'])) {
             $draft['follow_up'] = self::toVnDate($emr['ngay_hen_tai_kham']);
@@ -2626,20 +2725,30 @@ class ClinicService
     public static function saveActiveConsultation($patientId, array $draft): void
     {
         $pid = (int)$patientId;
-        $emr = self::getOrCreateActiveEmrRow($pid);
+        $emrHint = (int)($draft['emr_id'] ?? 0);
+        $emr = self::getOrCreateActiveEmrRow($pid, $emrHint > 0 ? ['emr_id' => $emrHint] : []);
         if (!$emr) {
             return;
         }
         $emrId = (int)$emr['ma_benh_an_id'];
+        if (self::isEmrLocked($emrId) && empty($draft['__allow_final_write'])) {
+            return;
+        }
         $diag = trim((string)($draft['diagnosis'] ?? $emr['ket_luan_chan_doan'] ?? 'Đang thăm khám'));
         $advice = trim((string)($draft['advice'] ?? $emr['loi_dan_do_bac_si'] ?? ''));
+        $symptoms = array_key_exists('clinical_symptoms', $draft)
+            ? trim((string)$draft['clinical_symptoms'])
+            : ($emr['trieu_chung_lam_sang'] ?? null);
+        $docNote = array_key_exists('doctor_note', $draft)
+            ? trim((string)$draft['doctor_note'])
+            : ($emr['ghi_chu_kham'] ?? null);
 
         Database::execute(
-            "UPDATE benh_an_dien_tu_emr SET ket_luan_chan_doan=?, loi_dan_do_bac_si=?, du_thao_json=? WHERE ma_benh_an_id=?",
-            [$diag !== '' ? $diag : 'Đang thăm khám', $advice, json_encode($draft, JSON_UNESCAPED_UNICODE), $emrId]
+            "UPDATE benh_an_dien_tu_emr SET ket_luan_chan_doan=?, trieu_chung_lam_sang=?, ghi_chu_kham=?, loi_dan_do_bac_si=?, du_thao_json=? WHERE ma_benh_an_id=?",
+            [$diag !== '' ? $diag : 'Đang thăm khám', $symptoms, $docNote, $advice, json_encode($draft, JSON_UNESCAPED_UNICODE), $emrId]
         );
 
-        // Đồng bộ chi_dinh_dich_vu theo services + cls_items
+        // Đồng bộ chi_dinh_dich_vu theo services + cls_items (bao gồm ghi_chu_cls từ Form BS-04)
         $srvPriceMap = [];
         foreach (self::getServices(false) as $s) {
             $srvPriceMap[(int)$s['id']] = $s;
@@ -2658,10 +2767,11 @@ class ClinicService
                 $room = $item['room'] ?? ($srvRooms[$sid] ?? ($srv['room'] ?? 'Tại chỗ'));
                 $st = (($item['status'] ?? '') === 'done') ? 'HOAN_TAT' : 'DA_CHI_DINH';
                 $price = (float)$srv['price'];
+                $clsNote = trim((string)($item['note'] ?? '')) ?: null;
                 Database::insert(
-                    "INSERT INTO chi_dinh_dich_vu (ma_benh_an_id, ma_dich_vu_id, ma_buong_thuc_hien, so_luong_thuc_hien, don_gia_tai_thoi_diem_kham, thanh_tien_dich_vu, ket_qua_xet_nghiem_test, nguoi_cap_nhat, trang_thai_thuc_hien)
-                     VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?)",
-                    [$emrId, $sid, $room, $price, $price, $item['result'] ?? '', $item['updated_by'] ?? '', $st]
+                    "INSERT INTO chi_dinh_dich_vu (ma_benh_an_id, ma_dich_vu_id, ma_buong_thuc_hien, so_luong_thuc_hien, don_gia_tai_thoi_diem_kham, thanh_tien_dich_vu, ket_qua_xet_nghiem_test, ghi_chu_cls, nguoi_cap_nhat, trang_thai_thuc_hien)
+                     VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?)",
+                    [$emrId, $sid, $room, $price, $price, $item['result'] ?? '', $clsNote, $item['updated_by'] ?? '', $st]
                 );
             }
         }
@@ -2716,6 +2826,10 @@ class ClinicService
             return;
         }
         $emrId = (int)$emr['ma_benh_an_id'];
+        // Quy ước 10: Khóa cứng EMR sau khi đã HOAN_TAT (chặn chốt đè lại)
+        if (self::isEmrLocked($emrId)) {
+            return;
+        }
         // Giữ nguyên ma_bac_si_id và ma_buong_kham_id của chính bệnh án đang khám, tránh ghi đè bác sĩ khác khi khám nhiều bác sĩ
         $docIdToSave = !empty($emr['ma_bac_si_id']) ? (int)$emr['ma_bac_si_id'] : (int)(self::resolveDoctorProfile($data['doctor'] ?? '')['id']);
         $roomId = !empty($emr['ma_buong_kham_id']) ? (int)$emr['ma_buong_kham_id'] : self::getRoomIdByLabel($data['room'] ?? 'PK101');
@@ -2735,7 +2849,7 @@ class ClinicService
         }
         $data['supplies'] = self::enforceSuppliesForServices(array_map('intval', (array)($data['services'] ?? [])), (array)($data['supplies'] ?? []));
         $meta = $data;
-        self::saveActiveConsultation($pid, $data);
+        self::saveActiveConsultation($pid, $data + ['emr_id' => $emrId, '__allow_final_write' => true]);
 
         Database::execute(
             "UPDATE benh_an_dien_tu_emr SET ma_bac_si_id=?, ma_buong_kham_id=?, than_nhiet_do_c=?, ket_luan_chan_doan=?, trieu_chung_lam_sang=COALESCE(?, trieu_chung_lam_sang), ghi_chu_kham=?, loi_dan_do_bac_si=?, ngay_hen_tai_kham=?, buoi_tai_kham=?, trang_thai_ca='HOAN_TAT', co_khoa_benh_an=1, la_du_thao_nhap=0, du_thao_json=? WHERE ma_benh_an_id=?",
@@ -2779,14 +2893,17 @@ class ClinicService
                     continue;
                 }
                 $qty = max(1, (int)($m['qty'] ?? 1));
+                $days = max(1, (int)($m['days'] ?? 5));
+                $isBuyOutside = !empty($m['buy_outside']) || (isset($m['selected']) && !$m['selected']);
+                $duocChonMua = $isBuyOutside ? 0 : 1;
                 $unitPrice = (float)($medCatalog[$mid]['price_sell'] ?? 0);
-                $lineTotal = $unitPrice * $qty;
+                $lineTotal = $duocChonMua ? ($unitPrice * $qty) : 0.0;
                 $totalMed += $lineTotal;
-                $lotId = $medCatalog[$mid]['lots'][0]['id'] ?? null;
+                $lotId = $duocChonMua ? ($medCatalog[$mid]['lots'][0]['id'] ?? null) : null;
                 Database::insert(
                     "INSERT INTO chi_tiet_don_thuoc (ma_don_thuoc_id, ma_thuoc_id, ma_lo_kho_id, so_luong_cap_phat, don_gia_tai_thoi_diem_ke, lieu_uong_mot_lan_tinh_ml, tan_suat_uong_trong_ngay, so_ngay_uong_thuoc, duoc_chon_mua, thanh_tien_dong_thuoc)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, 5, 1, ?)",
-                    [$presId, $mid, $lotId, $qty, $unitPrice, $m['usage'] ?? 'Theo hướng dẫn', $m['note'] ?? 'Sau ăn', $lineTotal]
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [$presId, $mid, $lotId, $qty, $unitPrice, $m['usage'] ?? 'Theo hướng dẫn', $m['note'] ?? 'Sau ăn', $days, $duocChonMua, $lineTotal]
                 );
             }
             Database::execute("UPDATE don_thuoc_dien_tu SET tong_tien_thuoc_trong_don = ? WHERE ma_don_thuoc_id = ?", [$totalMed, $presId]);
@@ -2960,7 +3077,7 @@ class ClinicService
                 [$emrId]
             );
             $clsItems = Database::fetchAll(
-                "SELECT dv.ten_dich_vu_ky_thuat, cd.ma_buong_thuc_hien, cd.ket_qua_xet_nghiem_test, cd.trang_thai_thuc_hien
+                "SELECT dv.ten_dich_vu_ky_thuat, cd.ma_buong_thuc_hien, cd.ket_qua_xet_nghiem_test, cd.ghi_chu_cls, cd.trang_thai_thuc_hien
                  FROM chi_dinh_dich_vu cd
                  JOIN danh_muc_dich_vu dv ON dv.ma_dich_vu_id = cd.ma_dich_vu_id
                  WHERE cd.ma_benh_an_id = ? AND cd.trang_thai_thuc_hien != 'DA_HUY'",
@@ -3007,6 +3124,7 @@ class ClinicService
                     'name' => $c['ten_dich_vu_ky_thuat'],
                     'room' => $c['ma_buong_thuc_hien'],
                     'result' => $c['ket_qua_xet_nghiem_test'] ?: 'Đã thực hiện',
+                    'note' => (string)($c['ghi_chu_cls'] ?? ''),
                 ], $clsItems),
                 'supplies' => array_map(fn($s) => [
                     'name' => $s['ten_vat_tu'],
