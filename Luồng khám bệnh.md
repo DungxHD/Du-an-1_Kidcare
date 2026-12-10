@@ -1,6 +1,6 @@
 # LUỒNG HOẠT ĐỘNG QUY TRÌNH KHÁM BỆNH
 
-> **Nguồn đồng bộ Giai đoạn 1 & 2:** [Ket_qua_phan_tich_Gop_TV1_TV2_Dong_bo.txt](./Phan_cong_nhom/Ket_qua_phan_tich_Gop_TV1_TV2_Dong_bo.txt) (Quy ước 3 ca động do Admin cấu hình mặc định `08:00-11:00` / `14:00-17:00` / `18:00-20:00`, khóa đặt lịch ca đang diễn ra; bỏ duyệt Online `[CHỜ XÁC NHẬN]`; không dùng mã lịch hẹn/mã bệnh nhi/phát phiếu STT; đồng bộ 2 chiều real-time Khách hàng ↔ Lễ tân).
+> **Nguồn đồng bộ Toàn chu trình (GĐ 1 → GĐ 4):** [Ket_qua_phan_tich_Gop_TV1_TV2_Dong_bo.txt](./Phan_cong_nhom/Ket_qua_phan_tich_Gop_TV1_TV2_Dong_bo.txt) (Quy ước 3 ca động Admin `08:00-11:00` / `14:00-17:00` / `18:00-20:00`, điểm danh ca làm LT-0/LT-11, khóa ca đang diễn ra; bỏ duyệt Online; không dùng mã lịch hẹn/mã PID/phiếu STT; ẩn tuyệt đối 100% ca hủy lượt bên Bác sĩ; gộp 1 trường `ghi_chu_ho_so` + chỉ số đo động; thuốc hết kho cho kê mua ngoài; EMR khóa cứng sau `HOAN_TAT`).
 
 ---
 
@@ -63,7 +63,7 @@
 > - **Khung giờ 3 ca động (Admin cấu hình):** Mặc định Sáng `08:00-11:00`, Chiều `14:00-17:00`, Tối `18:00-20:00`. Chỉ đặt lịch cho ca **chưa đến giờ bắt đầu** (khóa ca đang diễn ra cho cả Khách & Nhân viên; muốn khám ngay trong ca hiện tại -> đi thẳng Nhánh 2 Walk-in).
 > - **3 Loại lịch hẹn (*):** `Khám thường` (BS ngẫu nhiên phòng khám xếp, Chuyên khoa tùy chọn) | `Đích danh BS` (chọn 1 hoặc `>= 2 BS` tự xếp nối tiếp gom 1 nhóm) | `Tái khám` (chọn lần khám cũ, gợi ý BS cũ).
 > - **Không dùng Mã lịch hẹn / Mã bệnh nhi / Phát phiếu STT:** Cột STT (`1, 2, 3...`) chỉ đếm dòng trên bảng; đến quầy khách đọc `Tên bé + SĐT` để tra cứu.
-> - **Tách Hồ sơ cố định vs Chỉ số lần khám:** Hồ sơ cố định gồm Người giám hộ (`Họ tên *`, `SĐT *`, `Email`, `Mối quan hệ`, `SĐT phụ`, `Địa chỉ`, `CCCD 12 số`) & Bệnh nhi (`Họ tên *`, `Ngày sinh *`, `Giới tính *`, `Dị ứng`, `Bệnh nền`, `Ghi chú`; quầy có thêm `Nhóm máu`). `Cân nặng`, `Chiều cao`, `Thân nhiệt`, `Triệu chứng` đo & nhập MỚI theo từng lần khám tại quầy (`Form LT-09`); Cổng Phụ huynh chỉ hiển thị Cân nặng/Chiều cao lần khám gần nhất ở chế độ chỉ đọc.
+> - **Tách Hồ sơ cố định vs Chỉ số lần khám:** Hồ sơ cố định gồm Người giám hộ (`Họ tên *`, `SĐT *`, `Email`, `Mối quan hệ`, `SĐT phụ`, `Địa chỉ`, `CCCD 12 số`) & Bệnh nhi (`Họ tên *`, `Ngày sinh *`, `Giới tính *`, `Ghi chú hồ sơ` gộp chung dị ứng/bệnh nền/lưu ý sức khỏe; không tách Nhóm máu). `Cân nặng *`, `Chiều cao`, `Thân nhiệt *`, `Triệu chứng *` và các chỉ số mở rộng động do Admin cấu hình (`cau_hinh_chi_so_do`) đo & nhập MỚI theo từng lần khám tại quầy (`Form LT-09`); Cổng Phụ huynh chỉ hiển thị Cân nặng/Chiều cao lần khám gần nhất ở chế độ chỉ đọc.
 
 ### 2.1. Cây phân loại nhánh đầu vào
 
@@ -241,7 +241,7 @@
  |            - Người giám hộ : Họ tên (*), SĐT (*), Mối quan hệ, SĐT phụ,
  |                              Email, Địa chỉ nhà, Số CCCD (12 số)
  |            - Bệnh nhi cố định: Họ tên (*), Ngày sinh (*), Giới tính (*),
- |                                Dị ứng, Bệnh nền, Ghi chú, Nhóm máu (tùy chọn)
+ |                                Ghi chú hồ sơ (gộp dị ứng, bệnh nền, lưu ý)
  |            (Lưu ý: Cân nặng & Chiều cao đo mới từng lần khám ở Bước chốt LT-09)
  |            -> Lưu hồ sơ chính thức (+ tùy chọn tạo TK phụ huynh tại quầy [Đề xuất])
  |            -> Sang [Bước chốt tiếp nhận]
@@ -341,49 +341,52 @@
  +-- Các nhánh ngoại lệ phát sinh KHI ĐANG [CHỜ KHÁM] (KHÓA từ [ĐANG KHÁM] trở đi):
  |    |-- BS nghỉ đột xuất / quá tải / khách xin đổi BS -> Chuyển 1 ca lẻ hoặc
  |    |   chuyển ca HÀNG LOẠT sang BS đang trực (chặn BS nghỉ; đồng bộ lên TV1)
- |    |-- Gọi chưa nghe / bé đi vệ sinh -> Bấm Gọi lại (đếm số lần gọi) / Tạm hoãn [Đề xuất]
  |    +-- Khách vắng mặt / tự bỏ về / hủy ca đã tiếp nhận -> Lễ tân bấm Hủy lượt:
  |         + Chuyển [ĐÃ HỦY LƯỢT] + Hủy bệnh án nháp
- |         + KHÓA nút & ẨN hoàn toàn khỏi danh sách ca khám của Bác sĩ
+ |         + ẨN TUYỆT ĐỐI 100% & KHÓA CỨNG phía Bác sĩ (không hiện ở mọi tab BS)
  |         + Đồng bộ trạng thái [ĐÃ HỦY LƯỢT] lên Cổng Phụ huynh TV1 -> [KẾT THÚC]
  |
- +-- Đến lượt khám: Lễ tân gọi tên bé (xếp theo giờ đặt / vào trước ở trên),
- |                  xác nhận có mặt -> Chuyển [ĐANG KHÁM] vào phòng Bác sĩ
+ +-- Đến lượt khám: Lễ tân gọi tên bé (xếp theo giờ đặt / vào trước ở trên;
+ |                  không có Ca ưu tiên Triage), xác nhận có mặt -> [ĐANG KHÁM]
  |
  v
-[BÁC SĨ TIẾP NHẬN BỆNH NHI TỪ DANH SÁCH CA KHÁM]
+[BÁC SĨ TIẾP NHẬN BỆNH NHI TỪ DANH SÁCH CA KHÁM (ĐÃ ĐIỂM DANH CA LT-0)]
  |
- +-- BƯỚC 1: Xem thông tin bệnh nhi
- |    +-- Xem hồ sơ, cân nặng, thân nhiệt, cảnh báo dị ứng, bệnh nền, lịch sử khám cũ
- |        và cập nhật bổ sung sinh hiệu nếu cần
+ +-- BƯỚC 1: Xem thông tin bệnh nhi (Form BS-02 — bỏ Sổ tiêm chủng & Nhóm máu)
+ |    +-- Xem hồ sơ cố định, Ghi chú hồ sơ (`ghi_chu_ho_so` cảnh báo đỏ CDSS),
+ |        lịch sử khám cũ, dịch vụ BS trước (nếu nhóm nhiều BS) & cập nhật sinh
+ |        hiệu nền + chỉ số động Admin (`cau_hinh_chi_so_do`) nếu cần
  |
- +-- BƯỚC 2: Khám lâm sàng, ghi kết quả khám & chỉ định
- |    |-- Khám thực thể, ghi triệu chứng, chẩn đoán (có thể hỗ trợ bằng AI Scribe)
- |    |   và chỉ định dịch vụ thực hiện tại chỗ
+ +-- BƯỚC 2: Khám lâm sàng, ghi kết quả khám & chỉ định (Form BS-03/04/05)
+ |    |-- Khám thực thể, ghi triệu chứng (*), chẩn đoán (*) (hỗ trợ AI Scribe)
+ |    |   và chỉ định dịch vụ (tự gắn vật tư tiêu hao, cảnh báo đỏ nếu thiếu kho)
  |    +-- Rẽ nhánh xử lý chuyên môn trong Bước 2:
  |         |-- Nhánh A (Không cần chuyển phòng / bác sĩ khác):
  |         |    -> Đi thẳng sang Bước 3
- |         |-- Nhánh B (Cần Xét nghiệm / Thủ thuật tại phòng Cận lâm sàng - CLS):
+ |         |-- Nhánh B (Cần Xét nghiệm / Thủ thuật tại phòng CLS - PK202):
  |         |    -> Đẩy phiếu chỉ định sang phòng CLS; ca chuyển [CHỜ KẾT QUẢ]
  |         |       (chặn bác sĩ kết thúc ca sớm; có thể hủy mục CLS nếu thay đổi)
- |         |    -> Khách đưa bé sang phòng CLS thực hiện & nhận kết quả
+ |         |    -> Bác sĩ / nhân sự quyền `doc_exam` nhập & trả kết quả CLS (Form BS-04)
  |         |    -> Quay lại phòng bác sĩ chính đọc kết quả -> Sang Bước 3
- |         +-- Nhánh C (Cần chuyển tiếp Bác sĩ / chuyên khoa khác):
- |              -> Bác sĩ bấm Chuyển tiếp bác sĩ khác -> Mở thêm bệnh án chung nhóm
- |                 cho bác sĩ tiếp nhận
- |              -> QUAY LẠI CHU TRÌNH KHÁM 3 BƯỚC TẠI BÁC SĨ MỚI (Bước 1 -> 2 -> 3 ( vẫn xem được dịch vụ bác sĩ trước đã khám là dịch vụ gì))
+ |         +-- Nhánh C (Cần chuyển tiếp Bác sĩ / chuyên khoa khác - Form BS-05):
+ |              -> Chọn BS đang Sẵn sàng (chặn BS nghỉ) -> Mở thêm bệnh án chung nhóm
+ |              -> QUAY LẠI CHU TRÌNH KHÁM 3 BƯỚC TẠI BÁC SĨ MỚI (Bước 1 -> 2 -> 3;
+ |                 xem được đầy đủ dịch vụ & chẩn đoán bác sĩ trước đã khám)
  |
- +-- BƯỚC 3: Kê đơn thuốc, Hẹn tái khám & Kết thúc ca
-      |-- Kê đơn thuốc
-      |-- Hẹn tái khám:
-      |    |-- Cần tái khám   -> Tự chọn khung giờ trống tạo Lịch tái khám cho bé
+ +-- BƯỚC 3: Kê đơn thuốc, Hẹn tái khám & Kết thúc ca (Form BS-06)
+      |-- Kê đơn thuốc Smart Dosing & CDSS (dị ứng/trùng hoạt chất/tồn kho lô còn
+      |   hạn; thuốc hết kho hiện cảnh báo đỏ và cho phép kê đơn mua ngoài
+      |   `duoc_chon_mua = 0`, không cộng tiền Quầy Dược)
+      |-- Hẹn tái khám (3 ca động Admin):
+      |    |-- Cần tái khám   -> Chọn ngày & khung giờ trống tạo Lịch tái khám
+      |    |                     (`TAI_KHAM`, giữ BS cũ, đẩy thẳng TV2 & TV1)
       |    +-- Không tái khám -> Bỏ qua bước hẹn
-      +-- Chốt kết thúc ca:
+      +-- Chốt kết thúc ca (KHÓA CỨNG EMR sau [HOAN_TAT]; chặn nếu còn CLS chờ):
            |-- Khám nhiều bác sĩ & còn bác sĩ chưa khám xong:
            |    -> Chưa xuất hóa đơn; chuyển bé sang khám tiếp bác sĩ còn lại
            +-- Khám 1 bác sĩ HOẶC tất cả bác sĩ trong nhóm đã khám xong:
-                -> Lưu bệnh án & đẩy toàn bộ dịch vụ, đơn thuốc về lại Nhân viên
-                -> Chuyển sang [Giai đoạn 4]
+                -> Lưu & khóa cứng bệnh án EMR, đẩy toàn bộ 3 nguồn phí & đơn thuốc
+                   về lại Nhân viên -> Chuyển sang [Giai đoạn 4]
 ```
 
 ---

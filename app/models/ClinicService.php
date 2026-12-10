@@ -261,16 +261,15 @@ class ClinicService
                 ],
             ],
             'staff' => [
-                'label' => 'Phân hệ Nhân viên Quầy & Kho Dược',
+                'label' => 'Phân hệ Nhân viên Quầy & Kho Dược (6 Trang chuẩn)',
                 'color' => 'blue',
                 'items' => [
-                    'stf_dashboard' => ['label' => 'Dashboard Vận hành Quầy', 'desc' => 'Theo dõi hàng đợi, hóa đơn chờ thu, đơn thuốc chờ phát'],
-                    'stf_reception' => ['label' => 'Tiếp nhận & Tạo hồ sơ Bé', 'desc' => 'Tra cứu SĐT phụ huynh, cân đo sinh hiệu và phát STT'],
-                    'stf_queue' => ['label' => 'Điều phối Hàng đợi & Gọi số', 'desc' => 'Xác nhận có mặt, gọi số, ưu tiên triage, chuyển buồng/BS'],
-                    'stf_scheduling' => ['label' => 'Phân ca & Sơ đồ Buồng khám', 'desc' => 'Gán bác sĩ vào buồng trực và bật/tắt trạng thái bác sĩ'],
-                    'stf_appointments' => ['label' => 'Quản lý & Tạo Lịch hẹn', 'desc' => 'Tạo, dời lịch, check-in và điều phối thay thế BS nghỉ'],
-                    'stf_cashier' => ['label' => 'Thu ngân, Hóa đơn & VietQR', 'desc' => 'Tạo/sửa HĐ, thu tiền VietQR/tiền mặt, gửi yêu cầu hủy/hoàn'],
-                    'stf_dispense' => ['label' => 'Quầy Dược & Cấp phát Thuốc', 'desc' => 'Cấp phát theo lô FEFO sau thanh toán và cảnh báo hết thuốc'],
+                    'stf_dashboard' => ['label' => '1. Trang Tổng quan', 'desc' => 'Thống kê nhanh lịch hẹn, ca khám theo trạng thái & doanh thu hôm nay'],
+                    'stf_reception' => ['label' => '2. Danh sách khám', 'desc' => 'Tiếp nhận, đo sinh hiệu động & điều phối hàng đợi hôm nay'],
+                    'stf_appointments' => ['label' => '3. Quản lý Lịch hẹn', 'desc' => 'Lọc spam, đặt lịch hộ, sửa/đổi/hủy, hoàn tác & xử lý BS nghỉ'],
+                    'stf_cashier' => ['label' => '4. Quản lý Hóa đơn', 'desc' => 'Kiểm tra dịch vụ/thuốc, thu tiền VietQR/tiền mặt, gửi duyệt hủy/hoàn'],
+                    'stf_dispense' => ['label' => '5. Quản lý Thuốc', 'desc' => 'Quản lý danh mục thuốc, lô FEFO & cấp phát sau thanh toán'],
+                    'stf_services_supplies' => ['label' => '6. Quản lý Dịch vụ & Vật tư', 'desc' => 'Danh mục dịch vụ khám/CLS, bảng giá & vật tư y tế tiêu hao'],
                 ],
             ],
             'customer' => [
@@ -330,7 +329,7 @@ class ClinicService
                 $perms[$k] = true;
             }
         } else {
-            foreach (['stf_dashboard', 'stf_reception', 'stf_queue', 'stf_scheduling', 'stf_appointments', 'stf_cashier', 'stf_dispense'] as $k) {
+            foreach (['stf_dashboard', 'stf_reception', 'stf_appointments', 'stf_cashier', 'stf_dispense', 'stf_services_supplies'] as $k) {
                 $perms[$k] = true;
             }
         }
@@ -479,8 +478,16 @@ class ClinicService
     public static function authenticateUser(string $identifier, string $password): array
     {
         $ident = trim($identifier);
-        if ($ident === '' || $password === '') {
+        if ($ident === '' || trim($password) === '') {
             return ['ok' => false, 'err' => 'empty_credentials'];
+        }
+        // Tự động chuẩn hóa SĐT nếu người dùng nhập +84 / 84 / dấu chấm / khoảng trắng
+        $sdtTim = $ident;
+        if (class_exists('BoKiemTraDuLieu')) {
+            $ktSdt = BoKiemTraDuLieu::chuan_hoa_va_kiem_tra_sdt($ident, false);
+            if ($ktSdt['hop_le'] && !empty($ktSdt['gia_tri'])) {
+                $sdtTim = (string)$ktSdt['gia_tri'];
+            }
         }
         $row = Database::fetchOne(
             "SELECT u.*, v.ten_ma_vai_tro, bs.buong_kham_mac_dinh, ck.ten_chuyen_khoa
@@ -490,17 +497,20 @@ class ClinicService
              LEFT JOIN chuyen_khoa ck ON ck.ma_chuyen_khoa_id = bs.ma_chuyen_khoa_id
              WHERE LOWER(u.ten_dang_nhap) = LOWER(?) OR u.so_dien_thoai = ? OR LOWER(u.email_lien_he) = LOWER(?)
              LIMIT 1",
-            [$ident, $ident, $ident]
+            [$ident, $sdtTim, $ident]
         );
         if (!$row) {
-            return ['ok' => false, 'err' => 'not_found'];
+            return ['ok' => false, 'err' => 'wrong_credentials'];
+        }
+        // Xác thực mật khẩu 1 chiều Bcrypt TRƯỚC khi báo trạng thái khóa (tránh lộ tài khoản)
+        $hash = (string)($row['mat_khau_ma_hoa'] ?? '');
+        if ($hash === '' || !password_verify($password, $hash)) {
+            return ['ok' => false, 'err' => 'wrong_credentials'];
         }
         if (empty($row['trang_thai_hoat_dong'])) {
-            return ['ok' => false, 'err' => 'inactive', 'user' => self::formatStaffRow($row)];
-        }
-        $hash = (string)($row['mat_khau_ma_hoa'] ?? '');
-        if ($hash !== '' && !password_verify($password, $hash)) {
-            return ['ok' => false, 'err' => 'wrong_password'];
+            $userMeta = WorkflowStore::getMeta('wf_user_' . (int)$row['ma_nguoi_dung_id'], []);
+            $lyDoKhoa = trim((string)($row['ly_do_khoa'] ?? ($userMeta['lock_reason'] ?? '')));
+            return ['ok' => false, 'err' => 'inactive', 'ly_do_khoa' => $lyDoKhoa, 'user' => self::formatStaffRow($row)];
         }
         return ['ok' => true, 'user' => self::formatStaffRow($row)];
     }
@@ -512,110 +522,165 @@ class ClinicService
 
     public static function registerCustomerAccount(array $post): array
     {
-        $name = trim((string)($post['full_name'] ?? $post['name'] ?? ''));
-        $phone = preg_replace('/\D+/', '', trim((string)($post['phone'] ?? '')));
-        $email = trim((string)($post['email'] ?? ''));
-        $address = trim((string)($post['address'] ?? ''));
-        $relation = trim((string)($post['relation'] ?? 'Cha/Mẹ'));
-        $secondaryPhone = preg_replace('/\D+/', '', trim((string)($post['secondary_phone'] ?? '')));
-        $cccd = trim((string)($post['cccd'] ?? ''));
-        $password = (string)($post['password'] ?? '123456');
+        $ktTen = BoKiemTraDuLieu::kiem_tra_ho_ten((string)($post['full_name'] ?? $post['name'] ?? ''), 'Họ tên phụ huynh', true);
+        if (!$ktTen['hop_le']) {
+            return ['ok' => false, 'err' => 'invalid_name', 'message' => $ktTen['loi']];
+        }
+        $name = (string)$ktTen['gia_tri'];
 
-        if ($name === '' || $phone === '') {
-            return ['ok' => false, 'err' => 'missing_fields', 'message' => 'Vui lòng nhập họ tên phụ huynh và số điện thoại.'];
+        $ktSdt = BoKiemTraDuLieu::chuan_hoa_va_kiem_tra_sdt((string)($post['phone'] ?? ''), true);
+        if (!$ktSdt['hop_le']) {
+            return ['ok' => false, 'err' => 'invalid_phone', 'message' => $ktSdt['loi']];
         }
-        if (!preg_match('/^0\d{9}$/', $phone)) {
-            return ['ok' => false, 'err' => 'invalid_phone', 'message' => 'Số điện thoại phải gồm đúng 10 chữ số và bắt đầu bằng số 0.'];
+        $phone = (string)$ktSdt['gia_tri'];
+
+        $ktEmail = BoKiemTraDuLieu::kiem_tra_email_tuy_chon($post['email'] ?? null);
+        if (!$ktEmail['hop_le']) {
+            return ['ok' => false, 'err' => 'invalid_email', 'message' => $ktEmail['loi']];
         }
+        $email = $ktEmail['gia_tri'];
+
+        $password = (string)($post['password'] ?? '');
+        $confirmPassword = isset($post['confirm_password']) ? (string)$post['confirm_password'] : (isset($post['nhap_lai_mat_khau']) ? (string)$post['nhap_lai_mat_khau'] : '');
+        $ktMk = BoKiemTraDuLieu::kiem_tra_mat_khau($password, $confirmPassword);
+        if (!$ktMk['hop_le']) {
+            return ['ok' => false, 'err' => 'invalid_password', 'message' => $ktMk['loi']];
+        }
+
+        $address = trim((string)($post['address'] ?? '')) ?: null;
+        $relation = trim((string)($post['relation'] ?? 'Cha/Mẹ')) ?: 'Cha/Mẹ';
+        $ktSdtPhu = BoKiemTraDuLieu::chuan_hoa_va_kiem_tra_sdt((string)($post['secondary_phone'] ?? ''), false);
+        if (!$ktSdtPhu['hop_le']) {
+            return ['ok' => false, 'err' => 'invalid_secondary_phone', 'message' => $ktSdtPhu['loi']];
+        }
+        $secondaryPhone = $ktSdtPhu['gia_tri'];
+
+        $ktCccd = BoKiemTraDuLieu::kiem_tra_cccd_tuy_chon($post['cccd'] ?? null);
+        if (!$ktCccd['hop_le']) {
+            return ['ok' => false, 'err' => 'invalid_cccd', 'message' => $ktCccd['loi']];
+        }
+        $cccd = $ktCccd['gia_tri'];
+
+        // Validate bé ban đầu nếu người dùng nhập dở 1 trong 2 ô
+        $childNameRaw = trim((string)($post['child_name'] ?? ''));
+        $childDobRaw = trim((string)($post['child_dob'] ?? ''));
+        $childName = '';
+        $childDob = '';
+        if ($childNameRaw !== '' || $childDobRaw !== '') {
+            $ktBe = BoKiemTraDuLieu::kiem_tra_ho_ten($childNameRaw, 'Họ tên bé', true);
+            if (!$ktBe['hop_le']) {
+                return ['ok' => false, 'err' => 'invalid_child', 'message' => $ktBe['loi']];
+            }
+            $ktNs = BoKiemTraDuLieu::kiem_tra_ngay_sinh_be($childDobRaw);
+            if (!$ktNs['hop_le']) {
+                return ['ok' => false, 'err' => 'invalid_child_dob', 'message' => $ktNs['loi']];
+            }
+            $childName = (string)$ktBe['gia_tri'];
+            $childDob = (string)$ktNs['gia_tri'];
+        }
+
         $exists = Database::fetchOne("SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE so_dien_thoai = ? LIMIT 1", [$phone]);
         if ($exists) {
-            return ['ok' => false, 'err' => 'phone_exists', 'message' => 'Số điện thoại này đã được đăng ký tài khoản.'];
+            return ['ok' => false, 'err' => 'phone_exists', 'message' => 'Số điện thoại này đã được đăng ký tài khoản Phụ huynh. Vui lòng chuyển sang Đăng nhập.'];
         }
+
         $uname = 'ph_' . $phone;
         $permsJson = json_encode(self::getDefaultPermissionsForRole('customer'), JSON_UNESCAPED_UNICODE);
-        $newId = Database::insert(
-            "INSERT INTO nguoi_dung (ten_dang_nhap, so_dien_thoai, mat_khau_ma_hoa, ho_va_ten, email_lien_he, dia_chi, gioi_tinh, ma_vai_tro_id, chuc_danh_hien_thi, quyen_han_json, trang_thai_hoat_dong)
-             VALUES (?, ?, ?, ?, ?, ?, 'KHAC', 5, 'Phụ huynh', ?, 1)",
-            [$uname, $phone, password_hash($password ?: '123456', PASSWORD_BCRYPT), $name, $email, $address, $permsJson]
-        );
-        WorkflowStore::setMeta('wf_user_' . (int)$newId, [
-            'relation' => $relation ?: 'Cha/Mẹ',
-            'secondary_phone' => $secondaryPhone,
-            'cccd' => $cccd,
-            'address' => $address,
-        ]);
-        // Tự động liên kết hồ sơ bé cũ có cùng SĐT về tài khoản vừa tạo
-        Database::execute(
-            "UPDATE ho_so_benh_nhi SET ma_phu_huynh_nguoi_dung_id = ?, ho_ten_nguoi_giam_ho = CASE WHEN ho_ten_nguoi_giam_ho = '' THEN ? ELSE ho_ten_nguoi_giam_ho END WHERE so_dien_thoai_tra_cuu = ? AND (ma_phu_huynh_nguoi_dung_id IS NULL OR ma_phu_huynh_nguoi_dung_id = 0)",
-            [(int)$newId, $name, $phone]
-        );
-        // Nếu form đăng ký có kèm thông tin bé đầu tiên
-        $childName = trim((string)($post['child_name'] ?? ''));
-        $childDob = trim((string)($post['child_dob'] ?? ''));
-        if ($childName !== '' && $childDob !== '') {
-            PatientModel::create([
-                'name' => $childName,
-                'dob' => $childDob,
-                'gender' => str_contains(mb_strtolower((string)($post['child_gender'] ?? '')), 'nữ') ? 'Nữ' : 'Nam',
-                'guardian' => $name,
-                'guardian_phone' => $phone,
-                'parent_user_id' => (int)$newId,
+
+        $startedTx = Database::beginTransaction();
+        try {
+            $newId = Database::insert(
+                "INSERT INTO nguoi_dung (ten_dang_nhap, so_dien_thoai, so_dien_thoai_phu, moi_quan_he, so_cccd, mat_khau_ma_hoa, ho_va_ten, email_lien_he, dia_chi, gioi_tinh, ma_vai_tro_id, chuc_danh_hien_thi, quyen_han_json, trang_thai_hoat_dong)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'KHAC', 5, 'Phụ huynh', ?, 1)",
+                [$uname, $phone, $secondaryPhone, $relation, $cccd, BoKiemTraDuLieu::ma_hoa_mat_khau($password), $name, $email, $address, $permsJson]
+            );
+            WorkflowStore::setMeta('wf_user_' . (int)$newId, [
+                'relation' => $relation,
+                'secondary_phone' => (string)($secondaryPhone ?? ''),
+                'cccd' => (string)($cccd ?? ''),
+                'address' => (string)($address ?? ''),
             ]);
+            // Tự động liên kết hồ sơ bé & phiếu hẹn cũ có cùng SĐT về tài khoản vừa tạo
+            Database::execute(
+                "UPDATE ho_so_benh_nhi SET ma_phu_huynh_nguoi_dung_id = ?, ho_ten_nguoi_giam_ho = CASE WHEN ho_ten_nguoi_giam_ho = '' THEN ? ELSE ho_ten_nguoi_giam_ho END WHERE so_dien_thoai_tra_cuu = ? AND (ma_phu_huynh_nguoi_dung_id IS NULL OR ma_phu_huynh_nguoi_dung_id = 0)",
+                [(int)$newId, $name, $phone]
+            );
+            Database::execute(
+                "UPDATE phieu_hen_kham SET ma_tai_khoan_phu_huynh = ? WHERE so_dien_thoai_dat = ? AND (ma_tai_khoan_phu_huynh IS NULL OR ma_tai_khoan_phu_huynh = 0)",
+                [(int)$newId, $phone]
+            );
+            if ($childName !== '' && $childDob !== '') {
+                $childRes = PatientModel::create([
+                    'name' => $childName,
+                    'dob' => $childDob,
+                    'gender' => str_contains(mb_strtolower((string)($post['child_gender'] ?? '')), 'nữ') ? 'Nữ' : 'Nam',
+                    'guardian' => $name,
+                    'guardian_phone' => $phone,
+                    'parent_user_id' => (int)$newId,
+                    'relation' => $relation,
+                    'secondary_phone' => (string)($secondaryPhone ?? ''),
+                    'email' => (string)($email ?? ''),
+                    'address' => (string)($address ?? ''),
+                    'parent_cccd' => (string)($cccd ?? ''),
+                ]);
+                if (!empty($childRes['error'])) {
+                    throw new RuntimeException((string)$childRes['error']);
+                }
+            }
+            if ($startedTx) {
+                Database::commit();
+            }
+        } catch (Throwable $e) {
+            if ($startedTx && Database::inTransaction()) {
+                Database::rollBack();
+            }
+            return ['ok' => false, 'err' => 'register_failed', 'message' => $e->getMessage()];
         }
+
         $user = self::getStaffById($newId);
         return ['ok' => true, 'user' => $user];
     }
 
-    public static function changeUserPassword(int $userId, string $oldPassword, string $newPassword): array
+    public static function changeUserPassword(int $userId, string $oldPassword, string $newPassword, ?string $confirmNewPassword = null): array
     {
-        if ($userId <= 0 || trim($newPassword) === '') {
-            return ['error' => 'Vui lòng nhập đầy đủ mật khẩu mới.'];
+        if ($userId <= 0 || trim($oldPassword) === '') {
+            return ['error' => 'Vui lòng nhập mật khẩu hiện tại.', 'code' => 'LOI_DU_LIEU'];
         }
-        if (strlen($newPassword) < 6) {
-            return ['error' => 'Mật khẩu mới phải có ít nhất 6 ký tự.'];
+        $ktMk = BoKiemTraDuLieu::kiem_tra_mat_khau($newPassword, $confirmNewPassword);
+        if (!$ktMk['hop_le']) {
+            return ['error' => $ktMk['loi'], 'code' => 'LOI_DU_LIEU'];
         }
         $row = Database::fetchOne("SELECT ma_nguoi_dung_id, mat_khau_ma_hoa FROM nguoi_dung WHERE ma_nguoi_dung_id = ?", [$userId]);
         if (!$row) {
-            return ['error' => 'Không tìm thấy tài khoản.'];
+            return ['error' => 'Không tìm thấy tài khoản.', 'code' => 'KHONG_TIM_THAY_TAI_KHOAN'];
         }
         $hash = (string)($row['mat_khau_ma_hoa'] ?? '');
-        $validOld = $hash !== '' && (password_verify($oldPassword, $hash) || $oldPassword === $hash || ($oldPassword === '123456' && $hash === ''));
-        if (!$validOld) {
-            return ['error' => 'Mật khẩu hiện tại không chính xác.'];
+        if ($hash === '' || !password_verify($oldPassword, $hash)) {
+            return ['error' => 'Mật khẩu hiện tại không chính xác.', 'code' => 'SAI_MAT_KHAU_CU'];
+        }
+        if ($oldPassword === $newPassword) {
+            return ['error' => 'Mật khẩu mới không được trùng với mật khẩu hiện tại.', 'code' => 'MAT_KHAU_MOI_TRUNG_CU'];
         }
         Database::execute(
             "UPDATE nguoi_dung SET mat_khau_ma_hoa = ? WHERE ma_nguoi_dung_id = ?",
-            [password_hash($newPassword, PASSWORD_BCRYPT), $userId]
+            [BoKiemTraDuLieu::ma_hoa_mat_khau($newPassword), $userId]
         );
-        return ['ok' => true, 'message' => 'Đã đổi mật khẩu thành công.'];
+        return ['ok' => true, 'code' => 'DOI_MAT_KHAU_THANH_CONG', 'message' => 'Đã đổi mật khẩu thành công.'];
     }
 
     public static function resetCustomerPassword(string $phone, string $newPassword): array
     {
-        $cleanPhone = preg_replace('/\D+/', '', trim($phone));
-        if (!preg_match('/^0\d{9}$/', $cleanPhone)) {
-            return ['error' => 'Số điện thoại không hợp lệ (10 chữ số bắt đầu bằng 0).'];
-        }
-        if (strlen($newPassword) < 6) {
-            return ['error' => 'Mật khẩu mới phải từ 6 ký tự trở lên.'];
-        }
-        $row = Database::fetchOne(
-            "SELECT ma_nguoi_dung_id, ma_vai_tro_id FROM nguoi_dung WHERE so_dien_thoai = ? AND ma_vai_tro_id = 5 LIMIT 1",
-            [$cleanPhone]
-        );
-        if (!$row) {
-            return ['error' => 'Không tìm thấy tài khoản phụ huynh với số điện thoại này.'];
-        }
-        Database::execute(
-            "UPDATE nguoi_dung SET mat_khau_ma_hoa = ? WHERE ma_nguoi_dung_id = ?",
-            [password_hash($newPassword, PASSWORD_BCRYPT), (int)$row['ma_nguoi_dung_id']]
-        );
-        return ['ok' => true, 'message' => 'Đã đặt lại mật khẩu thành công. Bạn có thể đăng nhập bằng mật khẩu mới ngay bây giờ.'];
+        return [
+            'error' => 'Chức năng tự đặt lại mật khẩu chỉ bằng SĐT đã bị khóa để bảo mật hồ sơ bệnh nhi. Vui lòng liên hệ Quầy Lễ tân hoặc Quản trị viên để xác minh và cấp lại mật khẩu.',
+            'code' => 'CHUA_XAC_MINH',
+        ];
     }
 
     public static function getCurrentStaff(): ?array
     {
-        $role = getCurrentRole();
+        if (!isLoggedIn()) {
+            return null;
+        }
         if (!empty($_SESSION['auth_staff_id'])) {
             $found = self::getStaffById((int)$_SESSION['auth_staff_id']);
             if ($found) {
@@ -628,11 +693,7 @@ class ClinicService
                 return $found;
             }
         }
-        if (!$role) {
-            return null;
-        }
-        $defaultId = self::getDefaultStaffIdForRole($role);
-        return self::getStaffById($defaultId);
+        return null;
     }
 
     public static function getActiveActor(): ?array
@@ -650,10 +711,10 @@ class ClinicService
         return trim((string)($staff['full_name'] ?? ''));
     }
 
+    /** Luôn bật kiểm soát RBAC — tuyệt đối không bỏ qua kiểm tra khi chưa đăng nhập */
     public static function shouldEnforceRbac(): bool
     {
-        $actor = self::getCurrentStaff();
-        return $actor !== null;
+        return true;
     }
 
     public static function isImpersonating(): bool
@@ -700,12 +761,11 @@ class ClinicService
             ],
             'staff' => [
                 'stf_dashboard' => 'index.php?page=staff&action=dashboard',
-                'stf_queue' => 'index.php?page=staff&action=queue',
                 'stf_reception' => 'index.php?page=staff&action=reception',
                 'stf_appointments' => 'index.php?page=staff&action=appointments',
                 'stf_cashier' => 'index.php?page=staff&action=billing',
-                'stf_dispense' => 'index.php?page=staff&action=dispensing',
-                'stf_scheduling' => 'index.php?page=staff&action=scheduling',
+                'stf_dispense' => 'index.php?page=staff&action=pharmacy',
+                'stf_services_supplies' => 'index.php?page=staff&action=services_supplies',
             ],
             'customer' => [
                 'cus_booking' => 'index.php?page=customer&action=dashboard',
@@ -1709,6 +1769,25 @@ class ClinicService
                 self::upsertSetting($cb, '0');
             }
         }
+        // Đồng bộ cấu hình 3 ca khám sang bảng SQL chuẩn cau_hinh_ca_kham
+        $slotMin = max(15, min(120, (int)($post['slot_minutes'] ?? self::getSettings()['slot_minutes'] ?? 60)));
+        $shiftMap = [
+            'SANG'  => trim((string)($post['morning_hours'] ?? '')),
+            'CHIEU' => trim((string)($post['afternoon_hours'] ?? '')),
+            'TOI'   => trim((string)($post['evening_hours'] ?? '')),
+        ];
+        foreach ($shiftMap as $maCa => $range) {
+            if ($range !== '' && preg_match('/^(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})$/', $range, $m)) {
+                try {
+                    Database::execute(
+                        "UPDATE cau_hinh_ca_kham SET gio_bat_dau=?, gio_ket_thuc=?, buoc_nhay_phut=? WHERE ma_ca=?",
+                        [$m[1] . ':00', $m[2] . ':00', $slotMin, $maCa]
+                    );
+                } catch (\Throwable $e) {
+                    // Bỏ qua nếu bảng chưa tồn tại
+                }
+            }
+        }
         WorkflowStore::bumpSyncTick('admin_settings_updated');
     }
 
@@ -1752,13 +1831,15 @@ class ClinicService
      */
     public static function getAppointments(bool $perDoctor = false): array
     {
+        $todayIso = date('Y-m-d');
         $rows = Database::fetchAll(
             "SELECT e.*, b.ma_dinh_danh_y_te_pid, b.ho_va_ten_cua_be, b.ngay_thang_nam_sinh, b.gioi_tinh_cua_be,
                     b.ho_ten_nguoi_giam_ho, b.so_dien_thoai_tra_cuu, b.co_do_tien_su_di_ung, b.benh_nen, b.nhom_mau,
+                    b.ghi_chu_ho_so,
                     u.ho_va_ten AS doctor_name, pk.ten_buong_kham, pk.ma_dinh_danh_buong,
                     ph.ma_dat_lich_checkin, ph.trieu_chung_ban_dau, ph.ghi_chu_khach_hang AS ph_customer_note,
                     ph.muc_do_uu_tien, ph.ly_do_uu_tien, ph.so_thu_tu_tiep_don, ph.khung_gio_hen, ph.ngay_hen_kham,
-                    q.q_prio, q.q_reason, q.q_stt
+                    q.q_prio, q.q_reason, q.q_stt, q.q_chi_so_json
              FROM benh_an_dien_tu_emr e
              JOIN ho_so_benh_nhi b ON b.ma_benh_nhi_id = e.ma_benh_nhi_id
              JOIN ho_so_bac_si bs ON bs.ma_bac_si_id = e.ma_bac_si_id
@@ -1766,19 +1847,26 @@ class ClinicService
              JOIN buong_kham pk ON pk.ma_buong_kham_id = e.ma_buong_kham_id
              LEFT JOIN phieu_hen_kham ph ON ph.ma_phieu_hen_id = e.ma_phieu_hen_id
              LEFT JOIN (
-                 SELECT ma_benh_nhi_id, MAX(muc_do_uu_tien) AS q_prio, MAX(ly_do_uu_tien) AS q_reason, MAX(so_thu_tu) AS q_stt
+                 SELECT ma_benh_nhi_id,
+                        MAX(muc_do_uu_tien) AS q_prio,
+                        MAX(ly_do_uu_tien) AS q_reason,
+                        MAX(so_thu_tu) AS q_stt,
+                        MAX(chi_so_mo_rong_json) AS q_chi_so_json
                  FROM hang_doi_kham_benh
-                 WHERE trang_thai != 'cancelled'
+                 WHERE ngay_hang_doi = ? AND trang_thai != 'cancelled' AND COALESCE(hien_thi_ben_bac_si, 1) = 1
                  GROUP BY ma_benh_nhi_id
              ) q ON q.ma_benh_nhi_id = e.ma_benh_nhi_id
-             WHERE e.trang_thai_ca != 'DA_HUY'
-               AND (ph.ma_phieu_hen_id IS NULL OR ph.trang_thai_lich_hen != 'DA_HUY')
+             WHERE DATE(e.thoi_diem_kham) = ?
+               AND e.trang_thai_ca != 'DA_HUY'
+               AND COALESCE(e.hien_thi_ben_bac_si, 1) = 1
+               AND (ph.ma_phieu_hen_id IS NULL OR ph.trang_thai_lich_hen NOT IN ('DA_HUY', 'VANG_MAT'))
                AND NOT (
                    e.trang_thai_ca != 'HOAN_TAT'
-                   AND EXISTS (SELECT 1 FROM hang_doi_kham_benh hq WHERE hq.ma_benh_nhi_id = e.ma_benh_nhi_id AND hq.trang_thai = 'cancelled')
-                   AND NOT EXISTS (SELECT 1 FROM hang_doi_kham_benh hq2 WHERE hq2.ma_benh_nhi_id = e.ma_benh_nhi_id AND hq2.trang_thai != 'cancelled')
+                   AND EXISTS (SELECT 1 FROM hang_doi_kham_benh hq WHERE hq.ngay_hang_doi = ? AND hq.ma_benh_nhi_id = e.ma_benh_nhi_id AND (hq.trang_thai = 'cancelled' OR COALESCE(hq.hien_thi_ben_bac_si, 1) = 0))
+                   AND NOT EXISTS (SELECT 1 FROM hang_doi_kham_benh hq2 WHERE hq2.ngay_hang_doi = ? AND hq2.ma_benh_nhi_id = e.ma_benh_nhi_id AND hq2.trang_thai != 'cancelled' AND COALESCE(hq2.hien_thi_ben_bac_si, 1) = 1)
                )
-             ORDER BY e.la_du_thao_nhap DESC, (CASE WHEN e.trang_thai_ca != 'HOAN_TAT' THEN 1 ELSE 0 END) DESC, e.ma_benh_an_id DESC"
+             ORDER BY e.la_du_thao_nhap DESC, (CASE WHEN e.trang_thai_ca != 'HOAN_TAT' THEN 1 ELSE 0 END) DESC, e.ma_benh_an_id ASC",
+            [$todayIso, $todayIso, $todayIso, $todayIso]
         );
 
         $seenPatients = [];
@@ -1807,6 +1895,24 @@ class ClinicService
             $customerNote = trim((string)($r['ghi_chu_khach_hang'] ?? '')) ?: trim((string)($r['ph_customer_note'] ?? ''));
             $staffNote = trim((string)($r['ghi_chu_tiep_don'] ?? ''));
             $doctorNote = trim((string)($r['ghi_chu_kham'] ?? ''));
+            $ghiChuHoSo = trim((string)($r['ghi_chu_ho_so'] ?? ''));
+            if ($ghiChuHoSo === '') {
+                $parts = [];
+                $alg = trim((string)($r['co_do_tien_su_di_ung'] ?? ''));
+                $cnd = trim((string)($r['benh_nen'] ?? ''));
+                if ($alg !== '' && !in_array(mb_strtolower($alg, 'UTF-8'), ['không ghi nhận', 'khong ghi nhan'], true)) {
+                    $parts[] = 'Dị ứng: ' . $alg;
+                }
+                if ($cnd !== '' && !in_array(mb_strtolower($cnd, 'UTF-8'), ['không có', 'khong co', 'không ghi nhận'], true)) {
+                    $parts[] = 'Bệnh nền: ' . $cnd;
+                }
+                $ghiChuHoSo = implode(' | ', $parts);
+            }
+            $rawChiSoJson = (string)($r['chi_so_mo_rong_json'] ?: ($r['q_chi_so_json'] ?? ''));
+            $chiSoMoRong = json_decode($rawChiSoJson, true);
+            if (!is_array($chiSoMoRong)) {
+                $chiSoMoRong = [];
+            }
 
             $list[] = [
                 'id' => $pid,
@@ -1826,10 +1932,13 @@ class ClinicService
                 'temp' => (string)(float)$r['than_nhiet_do_c'],
                 'spo2' => (string)(int)($r['spo2'] ?? 98),
                 'nhip_tho' => (string)(int)($r['nhip_tho'] ?? 28),
+                'chi_so_mo_rong' => $chiSoMoRong,
                 'parent_name' => $r['ho_ten_nguoi_giam_ho'],
                 'phone' => $r['so_dien_thoai_tra_cuu'],
-                'allergy' => $r['co_do_tien_su_di_ung'] ?: 'Không ghi nhận',
+                'allergy' => $r['co_do_tien_su_di_ung'] ?: ($ghiChuHoSo !== '' ? $ghiChuHoSo : 'Không ghi nhận'),
                 'condition' => $r['benh_nen'] ?: 'Không có',
+                'ghi_chu_ho_so' => $ghiChuHoSo,
+                'co_ghi_chu_ho_so' => $ghiChuHoSo !== '',
                 'doctor' => $r['doctor_name'],
                 'room' => $r['ma_dinh_danh_buong'],
                 'room_name' => $r['ten_buong_kham'],
@@ -1855,7 +1964,21 @@ class ClinicService
     public static function getPatientById($id, int $emrId = 0): array
     {
         $pid = (int)$id;
+        if ($pid <= 0) {
+            return [];
+        }
+        // Khóa cứng khi ca khám đã bị Lễ tân Hủy lượt (trang_thai_ca = 'DA_HUY' hoặc hien_thi_ben_bac_si = 0)
         if ($emrId > 0) {
+            $rawEmr = Database::fetchOne(
+                "SELECT trang_thai_ca, hien_thi_ben_bac_si FROM benh_an_dien_tu_emr WHERE ma_benh_an_id = ? AND ma_benh_nhi_id = ? LIMIT 1",
+                [$emrId, $pid]
+            );
+            if ($rawEmr && (($rawEmr['trang_thai_ca'] ?? '') === 'DA_HUY' || (int)($rawEmr['hien_thi_ben_bac_si'] ?? 1) === 0)) {
+                return [
+                    'cancelled_by_staff' => true,
+                    'error' => 'Ca khám này đã bị Lễ tân hủy lượt và khóa trên hệ thống.',
+                ];
+            }
             foreach (self::getAppointments(true) as $case) {
                 if ((int)($case['emr_id'] ?? 0) === $emrId && (int)$case['patient_id'] === $pid) {
                     return $case;
@@ -1867,48 +1990,43 @@ class ClinicService
                 return $case;
             }
         }
-        $pat = PatientModel::find($pid);
-        if ($pat) {
+        // Kiểm tra xem bệnh nhi có lượt khám hôm nay vừa bị hủy lượt hay không
+        $todayIso = date('Y-m-d');
+        $hasCancelledToday = (int)Database::fetchValue(
+            "SELECT COUNT(*) FROM benh_an_dien_tu_emr
+             WHERE ma_benh_nhi_id = ? AND DATE(thoi_diem_kham) = ? AND (trang_thai_ca = 'DA_HUY' OR COALESCE(hien_thi_ben_bac_si, 1) = 0)",
+            [$pid, $todayIso],
+            0
+        );
+        $hasCancelledQueueToday = (int)Database::fetchValue(
+            "SELECT COUNT(*) FROM hang_doi_kham_benh
+             WHERE ma_benh_nhi_id = ? AND ngay_hang_doi = ? AND (trang_thai = 'cancelled' OR COALESCE(hien_thi_ben_bac_si, 1) = 0)",
+            [$pid, $todayIso],
+            0
+        );
+        if ($hasCancelledToday > 0 || $hasCancelledQueueToday > 0) {
             return [
-                'id' => (int)$pat['id'],
-                'patient_id' => (int)$pat['id'],
-                'patient_code' => $pat['code'],
-                'stt' => sprintf('%02d', (int)$pat['id']),
-                'patient_name' => $pat['name'],
-                'gender' => $pat['gender'],
-                'age_text' => $pat['age'],
-                'dob' => $pat['dob'],
-                'weight' => !empty($pat['weight']) ? $pat['weight'] : '12.0',
-                'height' => !empty($pat['height']) ? $pat['height'] : '85.0',
-                'temp' => '37.5',
-                'spo2' => '98',
-                'nhip_tho' => '28',
-                'parent_name' => $pat['guardian'],
-                'phone' => $pat['phone'],
-                'allergy' => $pat['allergy'],
-                'condition' => $pat['condition'],
-                'doctor' => DoctorModel::all()[0]['name'] ?? 'Bác sĩ Nhi khoa',
-                'room' => 'PK101',
-                'reason' => $pat['condition'] !== 'Không có' ? $pat['condition'] : 'Thăm khám lâm sàng',
-                'time' => date('H:i'),
-                'status' => 'waiting',
-                'status_text' => 'Chờ vào khám',
+                'cancelled_by_staff' => true,
+                'error' => 'Lượt khám hôm nay của bệnh nhi đã bị Lễ tân hủy lượt và khóa.',
             ];
         }
-        $all = self::getAppointments();
-        return $all[0] ?? [];
+        return [];
     }
 
     /**
      * Tìm bệnh án đang dùng của một bệnh nhi (chỉ đọc, không tạo mới).
      * Một lượt khám có thể có nhiều bệnh án (mỗi bác sĩ một bệnh án), nên khi phiên
-     * hiện tại là bác sĩ thì luôn lấy đúng bệnh án của bác sĩ đó.
+     * hiện tại là bác sĩ thì luôn lấy đúng bệnh án đang mở hôm nay của bác sĩ đó.
      */
     public static function findActiveEmrRow(int $patientId, string $scopeDoctor = '', int $emrId = 0): ?array
     {
+        $todayIso = date('Y-m-d');
         if ($emrId > 0) {
             $exact = Database::fetchOne(
-                "SELECT * FROM benh_an_dien_tu_emr WHERE ma_benh_an_id = ? AND ma_benh_nhi_id = ? AND trang_thai_ca != 'DA_HUY' LIMIT 1",
+                "SELECT * FROM benh_an_dien_tu_emr
+                 WHERE ma_benh_an_id = ? AND ma_benh_nhi_id = ?
+                   AND trang_thai_ca != 'DA_HUY' AND COALESCE(hien_thi_ben_bac_si, 1) = 1
+                 LIMIT 1",
                 [$emrId, $patientId]
             );
             if ($exact) {
@@ -1920,17 +2038,23 @@ class ClinicService
             $prof = self::resolveDoctorProfile($scopeDoctor);
             $own = Database::fetchOne(
                 "SELECT * FROM benh_an_dien_tu_emr
-                 WHERE ma_benh_nhi_id = ? AND ma_bac_si_id = ? AND trang_thai_ca != 'DA_HUY'
+                 WHERE ma_benh_nhi_id = ? AND ma_bac_si_id = ?
+                   AND DATE(thoi_diem_kham) = ?
+                   AND trang_thai_ca != 'DA_HUY' AND COALESCE(hien_thi_ben_bac_si, 1) = 1
                  ORDER BY (CASE WHEN trang_thai_ca != 'HOAN_TAT' THEN 1 ELSE 0 END) DESC, ma_benh_an_id DESC LIMIT 1",
-                [$patientId, (int)$prof['id']]
+                [$patientId, (int)$prof['id'], $todayIso]
             );
             if ($own) {
                 return $own;
             }
         }
         return Database::fetchOne(
-            "SELECT * FROM benh_an_dien_tu_emr WHERE ma_benh_nhi_id = ? AND trang_thai_ca != 'DA_HUY' ORDER BY la_du_thao_nhap DESC, ma_benh_an_id DESC LIMIT 1",
-            [$patientId]
+            "SELECT * FROM benh_an_dien_tu_emr
+             WHERE ma_benh_nhi_id = ?
+               AND DATE(thoi_diem_kham) = ?
+               AND trang_thai_ca != 'DA_HUY' AND COALESCE(hien_thi_ben_bac_si, 1) = 1
+             ORDER BY (CASE WHEN trang_thai_ca != 'HOAN_TAT' THEN 1 ELSE 0 END) DESC, la_du_thao_nhap DESC, ma_benh_an_id DESC LIMIT 1",
+            [$patientId, $todayIso]
         ) ?: null;
     }
 
@@ -1938,7 +2062,9 @@ class ClinicService
     {
         $row = self::findActiveEmrRow($patientId, (string)($hint['scope_doctor'] ?? ''), (int)($hint['emr_id'] ?? 0));
         if ($row) {
-            return $row;
+            if (empty($hint['require_open']) || ($row['trang_thai_ca'] ?? '') !== 'HOAN_TAT') {
+                return $row;
+            }
         }
         $pat = Database::fetchOne("SELECT * FROM ho_so_benh_nhi WHERE ma_benh_nhi_id = ?", [$patientId]);
         if (!$pat) {
@@ -1946,18 +2072,21 @@ class ClinicService
         }
         $docProf = self::resolveDoctorProfile($hint['doctor'] ?? '');
         $roomId = self::getRoomIdByLabel($hint['room'] ?? $docProf['room']);
-        $code = 'EMR-' . date('Ymd') . '-' . sprintf('%03d', rand(100, 999)) . '-' . $patientId;
+        $code = self::makeEmrCode($patientId, (int)$docProf['id']);
         $weightVal = !empty($hint['weight']) ? (float)$hint['weight'] : (float)($pat['can_nang_kg'] ?? 12.0);
         $heightVal = !empty($hint['height']) ? (float)$hint['height'] : (float)($pat['chieu_cao_cm'] ?? 85.0);
-        $tempVal = !empty($hint['temp']) ? (float)$hint['temp'] : 37.5;
+        $tempVal = !empty($hint['temp']) ? (float)$hint['temp'] : 37.0;
         $symVal = trim((string)($hint['symptoms'] ?? ($hint['reason'] ?? 'Đang chờ thăm khám')));
-        $staffNote = trim((string)($hint['priority_reason'] ?? '')) !== '' ? ('Ưu tiên Triage: ' . trim((string)$hint['priority_reason'])) : trim((string)($hint['staff_note'] ?? ''));
+        $prioReason = trim((string)($hint['priority_reason'] ?? ''));
+        $rawStaffNote = trim((string)($hint['reception_note'] ?? ($hint['staff_note'] ?? '')));
+        $staffNote = $prioReason !== '' ? ('Ưu tiên Triage: ' . $prioReason . ($rawStaffNote !== '' ? ' | ' . $rawStaffNote : '')) : $rawStaffNote;
         $custNote = trim((string)($hint['customer_note'] ?? ''));
+        $chiSoJson = $hint['chi_so_mo_rong_json'] ?? (isset($hint['chi_so_mo_rong']) && is_array($hint['chi_so_mo_rong']) && !empty($hint['chi_so_mo_rong']) ? json_encode($hint['chi_so_mo_rong'], JSON_UNESCAPED_UNICODE) : null);
 
         $emrId = Database::insert(
-            "INSERT INTO benh_an_dien_tu_emr (ma_dinh_danh_dot_kham, ma_phieu_hen_id, ma_benh_nhi_id, ma_bac_si_id, ma_buong_kham_id, can_nang_thuc_te_kg, chieu_cao_cm, than_nhiet_do_c, ket_luan_chan_doan, trieu_chung_lam_sang, ghi_chu_tiep_don, ghi_chu_khach_hang, trang_thai_ca, la_du_thao_nhap, thoi_diem_kham)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CHO_KHAM', 1, ?)",
-            [$code, $hint['phieu_hen_id'] ?? null, $patientId, $docProf['id'], $roomId, $weightVal, $heightVal, $tempVal, $symVal ?: 'Đang chờ thăm khám', $symVal ?: null, $staffNote !== '' ? $staffNote : null, $custNote !== '' ? $custNote : null, date('Y-m-d H:i:s')]
+            "INSERT INTO benh_an_dien_tu_emr (ma_dinh_danh_dot_kham, ma_phieu_hen_id, ma_benh_nhi_id, ma_bac_si_id, ma_buong_kham_id, can_nang_thuc_te_kg, chieu_cao_cm, than_nhiet_do_c, chi_so_mo_rong_json, ket_luan_chan_doan, trieu_chung_lam_sang, ghi_chu_tiep_don, ghi_chu_khach_hang, trang_thai_ca, hien_thi_ben_bac_si, la_du_thao_nhap, thoi_diem_kham)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CHO_KHAM', 1, 1, ?)",
+            [$code, $hint['phieu_hen_id'] ?? null, $patientId, $docProf['id'], $roomId, $weightVal, $heightVal, $tempVal, $chiSoJson, $symVal ?: 'Đang chờ thăm khám', $symVal ?: null, $staffNote !== '' ? $staffNote : null, $custNote !== '' ? $custNote : null, date('Y-m-d H:i:s')]
         );
         return Database::fetchOne("SELECT * FROM benh_an_dien_tu_emr WHERE ma_benh_an_id = ?", [$emrId]);
     }
@@ -1981,11 +2110,13 @@ class ClinicService
                 'name' => $name,
                 'dob' => date('Y-m-d', strtotime('-2 years')),
                 'gender' => 'Nam',
-                'weight' => !empty($info['weight']) ? $info['weight'] : '12.0',
                 'guardian' => !empty($info['parent_name']) ? $info['parent_name'] : 'Phụ huynh',
-                'guardian_phone' => $phone ?: CUSTOMER_DEMO_PHONE,
-            ]);
-            $pid = (int)($created['id'] ?? 1);
+                'guardian_phone' => $phone,
+            ], true);
+            $pid = (int)($created['id'] ?? 0);
+        }
+        if ($pid <= 0) {
+            return [];
         }
 
         $apptDbId = !empty($info['phieu_hen_id']) ? (int)$info['phieu_hen_id'] : null;
@@ -1993,27 +2124,41 @@ class ClinicService
             $apptDbId = Database::fetchValue("SELECT ma_phieu_hen_id FROM phieu_hen_kham WHERE ma_dat_lich_checkin = ?", [$info['appointment_id']]);
         }
 
-        $emr = Database::fetchOne("SELECT * FROM benh_an_dien_tu_emr WHERE ma_benh_nhi_id = ? AND trang_thai_ca NOT IN ('HOAN_TAT','DA_HUY') ORDER BY ma_benh_an_id DESC LIMIT 1", [$pid]);
+        $todayIso = date('Y-m-d');
+        $emr = Database::fetchOne(
+            "SELECT * FROM benh_an_dien_tu_emr
+             WHERE ma_benh_nhi_id = ? AND DATE(thoi_diem_kham) = ?
+               AND trang_thai_ca NOT IN ('HOAN_TAT','DA_HUY') AND COALESCE(hien_thi_ben_bac_si, 1) = 1
+             ORDER BY ma_benh_an_id DESC LIMIT 1",
+            [$pid, $todayIso]
+        );
         $docProf = self::resolveDoctorProfile($info['doctor'] ?? '');
         $roomId = self::getRoomIdByLabel($info['room'] ?? $docProf['room']);
         $symVal = trim((string)($info['symptoms'] ?? ($info['reason'] ?? '')));
         $custNote = trim((string)($info['customer_note'] ?? ''));
         $prioReason = trim((string)($info['priority_reason'] ?? ''));
-        $staffNote = $prioReason !== '' ? ('Ưu tiên Triage: ' . $prioReason) : trim((string)($info['staff_note'] ?? ''));
+        $rawStaffNote = trim((string)($info['reception_note'] ?? ($info['staff_note'] ?? '')));
+        $staffNote = $prioReason !== '' ? ('Ưu tiên Triage: ' . $prioReason . ($rawStaffNote !== '' ? ' | ' . $rawStaffNote : '')) : $rawStaffNote;
+        $chiSoJson = $info['chi_so_mo_rong_json'] ?? (isset($info['chi_so_mo_rong']) && is_array($info['chi_so_mo_rong']) && !empty($info['chi_so_mo_rong']) ? json_encode($info['chi_so_mo_rong'], JSON_UNESCAPED_UNICODE) : null);
 
         if (!$emr) {
-            self::getOrCreateActiveEmrRow($pid, [
+            $newEmr = self::getOrCreateActiveEmrRow($pid, [
+                'require_open' => true,
                 'doctor' => $docProf['name'],
                 'room' => $info['room'] ?? $docProf['room'],
                 'phieu_hen_id' => $apptDbId,
                 'weight' => $info['weight'] ?? null,
                 'height' => $info['height'] ?? null,
                 'temp' => $info['temp'] ?? null,
+                'chi_so_mo_rong_json' => $chiSoJson,
                 'symptoms' => $symVal,
                 'customer_note' => $custNote,
+                'reception_note' => $rawStaffNote,
                 'priority_reason' => $prioReason,
             ]);
+            $emrId = (int)($newEmr['ma_benh_an_id'] ?? 0);
         } else {
+            $emrId = (int)$emr['ma_benh_an_id'];
             Database::execute(
                 "UPDATE benh_an_dien_tu_emr SET
                     ma_bac_si_id=?, ma_buong_kham_id=?,
@@ -2021,9 +2166,11 @@ class ClinicService
                     can_nang_thuc_te_kg=COALESCE(?, can_nang_thuc_te_kg),
                     chieu_cao_cm=COALESCE(?, chieu_cao_cm),
                     than_nhiet_do_c=COALESCE(?, than_nhiet_do_c),
+                    chi_so_mo_rong_json=COALESCE(?, chi_so_mo_rong_json),
                     trieu_chung_lam_sang=COALESCE(?, trieu_chung_lam_sang),
                     ghi_chu_tiep_don=COALESCE(?, ghi_chu_tiep_don),
-                    ghi_chu_khach_hang=COALESCE(?, ghi_chu_khach_hang)
+                    ghi_chu_khach_hang=COALESCE(?, ghi_chu_khach_hang),
+                    hien_thi_ben_bac_si=1
                  WHERE ma_benh_an_id=?",
                 [
                     $docProf['id'],
@@ -2032,14 +2179,15 @@ class ClinicService
                     !empty($info['weight']) ? (float)$info['weight'] : null,
                     !empty($info['height']) ? (float)$info['height'] : null,
                     !empty($info['temp']) ? (float)$info['temp'] : null,
+                    $chiSoJson,
                     $symVal !== '' ? $symVal : null,
                     $staffNote !== '' ? $staffNote : null,
                     $custNote !== '' ? $custNote : null,
-                    $emr['ma_benh_an_id'],
+                    $emrId,
                 ]
             );
         }
-        return self::getPatientById($pid);
+        return self::getPatientById($pid, $emrId);
     }
 
     /* ============================================================
@@ -2083,12 +2231,13 @@ class ClinicService
 
         $roomId = self::getRoomIdByLabel($hint['room'] ?? $docProf['room']);
         $symVal = trim((string)($hint['symptoms'] ?? ($hint['reason'] ?? ''))) ?: 'Đang chờ thăm khám';
-        $staffNote = trim((string)($hint['staff_note'] ?? ''));
+        $staffNote = trim((string)($hint['reception_note'] ?? ($hint['staff_note'] ?? '')));
         $custNote = trim((string)($hint['customer_note'] ?? ''));
+        $chiSoJson = $hint['chi_so_mo_rong_json'] ?? (isset($hint['chi_so_mo_rong']) && is_array($hint['chi_so_mo_rong']) && !empty($hint['chi_so_mo_rong']) ? json_encode($hint['chi_so_mo_rong'], JSON_UNESCAPED_UNICODE) : null);
 
         return Database::insert(
-            "INSERT INTO benh_an_dien_tu_emr (ma_dinh_danh_dot_kham, ma_phieu_hen_id, ma_benh_nhi_id, ma_bac_si_id, ma_buong_kham_id, can_nang_thuc_te_kg, chieu_cao_cm, than_nhiet_do_c, ket_luan_chan_doan, trieu_chung_lam_sang, ghi_chu_tiep_don, ghi_chu_khach_hang, trang_thai_ca, la_du_thao_nhap, ma_nhom_kham, chi_phi_kham_bac_si, thoi_diem_kham)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CHO_KHAM', 1, ?, ?, ?)",
+            "INSERT INTO benh_an_dien_tu_emr (ma_dinh_danh_dot_kham, ma_phieu_hen_id, ma_benh_nhi_id, ma_bac_si_id, ma_buong_kham_id, can_nang_thuc_te_kg, chieu_cao_cm, than_nhiet_do_c, chi_so_mo_rong_json, ket_luan_chan_doan, trieu_chung_lam_sang, ghi_chu_tiep_don, ghi_chu_khach_hang, trang_thai_ca, hien_thi_ben_bac_si, la_du_thao_nhap, ma_nhom_kham, chi_phi_kham_bac_si, thoi_diem_kham)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CHO_KHAM', 1, 1, ?, ?, ?)",
             [
                 self::makeEmrCode($patientId, (int)$docProf['id']),
                 $hint['phieu_hen_id'] ?? null,
@@ -2097,7 +2246,8 @@ class ClinicService
                 $roomId,
                 !empty($hint['weight']) ? (float)$hint['weight'] : (float)($pat['can_nang_kg'] ?? 12.0),
                 !empty($hint['height']) ? (float)$hint['height'] : (float)($pat['chieu_cao_cm'] ?? 85.0),
-                !empty($hint['temp']) ? (float)$hint['temp'] : 37.5,
+                !empty($hint['temp']) ? (float)$hint['temp'] : 37.0,
+                $chiSoJson,
                 $symVal,
                 $symVal,
                 $staffNote !== '' ? $staffNote : null,
@@ -2289,13 +2439,19 @@ class ClinicService
         $height = max(30.0, (float)($data['height'] ?? $pat['chieu_cao_cm'] ?? 85.0));
         $allergy = trim((string)($data['allergy'] ?? $pat['co_do_tien_su_di_ung'] ?? 'Không ghi nhận')) ?: 'Không ghi nhận';
         $condition = trim((string)($data['condition'] ?? $pat['benh_nen'] ?? 'Không có')) ?: 'Không có';
+        $ghiChuHoSo = array_key_exists('ghi_chu_ho_so', $data)
+            ? trim((string)$data['ghi_chu_ho_so'])
+            : trim((string)($pat['ghi_chu_ho_so'] ?? ''));
+        if ($ghiChuHoSo === '' && !in_array(mb_strtolower($allergy, 'UTF-8'), ['không ghi nhận', 'khong ghi nhan'], true)) {
+            $ghiChuHoSo = $allergy;
+        }
         $bloodType = trim((string)($data['blood_type'] ?? $pat['nhom_mau'] ?? 'O+')) ?: 'O+';
         $parentName = trim((string)($data['parent_name'] ?? $pat['ho_ten_nguoi_giam_ho'] ?? 'Phụ huynh')) ?: 'Phụ huynh';
         $phone = trim((string)($data['phone'] ?? $pat['so_dien_thoai_tra_cuu'] ?? ''));
 
         Database::execute(
-            "UPDATE ho_so_benh_nhi SET can_nang_kg=?, chieu_cao_cm=?, nhom_mau=?, co_do_tien_su_di_ung=?, benh_nen=?, ho_ten_nguoi_giam_ho=?, so_dien_thoai_tra_cuu=? WHERE ma_benh_nhi_id=?",
-            [$weight, $height, $bloodType, $allergy, $condition, $parentName, $phone, $patientId]
+            "UPDATE ho_so_benh_nhi SET can_nang_kg=?, chieu_cao_cm=?, nhom_mau=?, co_do_tien_su_di_ung=?, benh_nen=?, ghi_chu_ho_so=?, ho_ten_nguoi_giam_ho=?, so_dien_thoai_tra_cuu=? WHERE ma_benh_nhi_id=?",
+            [$weight, $height, $bloodType, $allergy, $condition, $ghiChuHoSo !== '' ? $ghiChuHoSo : null, $parentName, $phone, $patientId]
         );
 
         $emr = self::getOrCreateActiveEmrRow($patientId);
@@ -2403,7 +2559,18 @@ class ClinicService
                 $qStatus = 'in-progress';
             }
         }
-        Database::execute("UPDATE hang_doi_kham_benh SET trang_thai = ? WHERE ma_benh_nhi_id = ? AND trang_thai != 'cancelled'", [$qStatus, $pid]);
+        $todayIso = date('Y-m-d');
+        $updatedQ = Database::execute(
+            "UPDATE hang_doi_kham_benh SET trang_thai = ? WHERE ma_benh_an_id = ? AND trang_thai != 'cancelled'",
+            [$qStatus, (int)$emr['ma_benh_an_id']]
+        );
+        if ($updatedQ === 0) {
+            Database::execute(
+                "UPDATE hang_doi_kham_benh SET trang_thai = ? WHERE ngay_hang_doi = ? AND ma_benh_nhi_id = ? AND trang_thai != 'cancelled'",
+                [$qStatus, $todayIso, $pid]
+            );
+        }
+        WorkflowStore::bumpSyncTick('doctor_status_' . $status);
     }
 
     public static function getActiveConsultation($patientId): ?array
@@ -2554,7 +2721,14 @@ class ClinicService
         $roomId = !empty($emr['ma_buong_kham_id']) ? (int)$emr['ma_buong_kham_id'] : self::getRoomIdByLabel($data['room'] ?? 'PK101');
 
         $followDateIso = self::toIsoDate($data['follow_up_date'] ?? $data['follow_up'] ?? '');
-        $buoi = (($data['follow_up_period'] ?? 'morning') === 'afternoon') ? 'CHIEU' : ($followDateIso ? 'SANG' : 'KHONG');
+        $periodRaw = strtolower(trim((string)($data['follow_up_period'] ?? 'morning')));
+        $buoi = !$followDateIso
+            ? 'KHONG'
+            : match ($periodRaw) {
+                'afternoon', 'chieu' => 'CHIEU',
+                'evening', 'toi' => 'TOI',
+                default => 'SANG',
+            };
         $prevMeta = json_decode((string)($emr['du_thao_json'] ?? ''), true);
         if (!empty($prevMeta['supplies_deducted'])) {
             $data['supplies_deducted'] = true;
@@ -2618,8 +2792,9 @@ class ClinicService
             Database::execute("UPDATE don_thuoc_dien_tu SET tong_tien_thuoc_trong_don = ? WHERE ma_don_thuoc_id = ?", [$totalMed, $presId]);
         }
 
-        self::updateAppointmentStatus($pid, 'completed', $data['diagnosis'] ?? 'Đã hoàn tất');
+        self::updateAppointmentStatus($pid, 'completed', $data['diagnosis'] ?? 'Đã hoàn tất', $emrId);
         PatientModel::recordVisit($pid);
+        WorkflowStore::bumpSyncTick('exam_finished');
     }
 
     public static function updateSavedExaminationFollowUp(int $patientId, string $followUpApptId, string $followUpTime): void
@@ -2641,10 +2816,18 @@ class ClinicService
         $absProf = self::resolveDoctorProfile($absentDoctor);
         $repProf = self::resolveDoctorProfile($replacementDoctor);
         $roomId = self::getRoomIdByLabel($repProf['room']);
+        $todayIso = date('Y-m-d');
+        // Chỉ đổi bác sĩ cho các ca CHỜ KHÁM hôm nay đang hiển thị; tuyệt đối không đụng DANG_KHAM / HOAN_TAT / DA_HUY
         Database::execute(
-            "UPDATE benh_an_dien_tu_emr SET ma_bac_si_id = ?, ma_buong_kham_id = ? WHERE ma_bac_si_id = ? AND trang_thai_ca != 'HOAN_TAT'",
-            [$repProf['id'], $roomId, $absProf['id']]
+            "UPDATE benh_an_dien_tu_emr
+             SET ma_bac_si_id = ?, ma_buong_kham_id = ?
+             WHERE ma_bac_si_id = ?
+               AND trang_thai_ca = 'CHO_KHAM'
+               AND COALESCE(hien_thi_ben_bac_si, 1) = 1
+               AND DATE(thoi_diem_kham) = ?",
+            [$repProf['id'], $roomId, $absProf['id'], $todayIso]
         );
+        WorkflowStore::bumpSyncTick('doctor_cases_reassigned');
     }
 
     public static function getExaminationRecord($patientId): ?array
@@ -3586,10 +3769,19 @@ class ClinicService
         $onlineList = [];
         $offlineList = [];
         $cancelList = [];
+        $noshowList = [];
         foreach ($appts as $a) {
-            if (($a['status'] ?? '') === 'cancelled') $cancelList[] = $a;
-            elseif (stripos((string)($a['type'] ?? ''), 'online') !== false || stripos((string)($a['type'] ?? ''), 'AI') !== false) $onlineList[] = $a;
-            else $offlineList[] = $a;
+            $st = (string)($a['status'] ?? '');
+            $wfSt = (string)($a['workflow_status'] ?? '');
+            if ($st === 'cancelled' || $wfSt === 'da_huy') {
+                $cancelList[] = $a;
+            } elseif ($st === 'no_show' || $wfSt === 'khach_vang_mat') {
+                $noshowList[] = $a;
+            } elseif (($a['booking_channel'] ?? '') === 'online' || in_array((string)($a['source'] ?? ''), ['ONLINE', 'KIDBOT_AI'], true)) {
+                $onlineList[] = $a;
+            } else {
+                $offlineList[] = $a;
+            }
         }
         $totAppt = max(1, count($appts));
 
@@ -3656,12 +3848,12 @@ class ClinicService
             'online_count' => count($onlineList),
             'offline_count' => count($offlineList),
             'cancel_count' => count($cancelList),
-            'noshow_count' => 0,
+            'noshow_count' => count($noshowList),
             'online_pct' => round((count($onlineList) / $totAppt) * 100),
             'offline_pct' => round((count($offlineList) / $totAppt) * 100),
             'cancel_pct' => round((count($cancelList) / $totAppt) * 100, 1),
-            'noshow_pct' => 0,
-            'channel_lists' => ['online' => $onlineList, 'offline' => $offlineList, 'cancel' => $cancelList, 'noshow' => []],
+            'noshow_pct' => round((count($noshowList) / $totAppt) * 100, 1),
+            'channel_lists' => ['online' => $onlineList, 'offline' => $offlineList, 'cancel' => $cancelList, 'noshow' => $noshowList],
             'med_summary' => self::getMedicationSummary(),
             'action_counts' => [
                 'pending_reviews' => $pendingFb,

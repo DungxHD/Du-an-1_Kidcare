@@ -288,11 +288,15 @@
         const docs = Array.isArray(existing.doctors) && existing.doctors.length
             ? existing.doctors.join(', ')
             : 'Nhân viên tự sắp xếp';
+        const existDate = existing.date || existing.date_vn || '';
+        const existSlot = existing.slot_label || existing.time || '';
+        const existType = existing.type || existing.loai_lich_hen || 'Khám thường';
+        const isFollowUp = !!existing.is_follow_up || String(existType).toLowerCase().includes('tái khám');
 
-        msgEl.innerHTML = `Bé <strong>${esc(existing.child_name)}</strong> hiện đã có lịch hẹn ngày <strong>${esc(existing.date)}</strong>, khung giờ <strong>${esc(existing.slot_label)}</strong>. Bạn có muốn chỉnh sửa / đổi lịch hiện tại sang ngày mới không?`;
+        msgEl.innerHTML = `Bé <strong>${esc(existing.child_name || '')}</strong> hiện đã có lịch hẹn ngày <strong>${esc(existDate)}</strong>, khung giờ <strong>${esc(existSlot)}</strong>. Bạn có muốn chỉnh sửa / đổi lịch hiện tại sang ngày mới không?`;
         detEl.innerHTML = `
-            <div class="flex justify-between gap-2"><span class="text-slate-500">Lịch hiện tại:</span><strong class="text-slate-900">${esc(existing.date)} · ${esc(existing.slot_label)}</strong></div>
-            <div class="flex justify-between gap-2"><span class="text-slate-500">Loại lịch:</span><strong class="${existing.is_follow_up ? 'text-orange-700 font-extrabold' : 'text-slate-800'}">${esc(existing.type)}${existing.is_follow_up ? ' (Hẹn tái khám của BS)' : ''}</strong></div>
+            <div class="flex justify-between gap-2"><span class="text-slate-500">Lịch hiện tại:</span><strong class="text-slate-900">${esc(existDate)} · ${esc(existSlot)}</strong></div>
+            <div class="flex justify-between gap-2"><span class="text-slate-500">Loại lịch:</span><strong class="${isFollowUp ? 'text-orange-700 font-extrabold' : 'text-slate-800'}">${esc(existType)}${isFollowUp ? ' (Hẹn tái khám của BS)' : ''}</strong></div>
             <div class="flex justify-between gap-2"><span class="text-slate-500">Bác sĩ:</span><strong class="text-slate-900 text-right">${esc(docs)}</strong></div>
             <div class="pt-1.5 mt-1.5 border-t border-dashed border-slate-300 flex justify-between gap-2 text-emerald-700"><span>Đổi sang lịch mới:</span><strong>${esc(newDateVn)} · ${esc(newTimeLabel)}</strong></div>
         `;

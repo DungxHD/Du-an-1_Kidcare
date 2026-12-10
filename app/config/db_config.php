@@ -13,7 +13,7 @@ return [
         'charset' => 'utf8mb4',
     ],
     'sqlite' => [
-        'path' => APP_PATH . '/data/kidcare.sqlite',
+        'path' => getenv('KC_SQLITE_PATH') ?: (APP_PATH . '/data/kidcare.sqlite'),
     ],
 ];
 // dũng

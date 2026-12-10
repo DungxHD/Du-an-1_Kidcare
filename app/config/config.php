@@ -72,7 +72,7 @@ function csrf_field(): string
     return '<input type="hidden" name="_csrf" value="' . htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') . '">';
 }
 
-function verify_csrf_token(): bool
+function verify_csrf_token(?string $token = null): bool
 {
     if (session_status() !== PHP_SESSION_ACTIVE) {
         return true;
@@ -81,7 +81,9 @@ function verify_csrf_token(): bool
     if ($expected === '') {
         return false;
     }
-    $provided = (string)($_POST['_csrf'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ''));
+    $provided = $token !== null
+        ? $token
+        : (string)($_POST['_csrf'] ?? ($_POST['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '')));
     if ($provided === '') {
         return false;
     }

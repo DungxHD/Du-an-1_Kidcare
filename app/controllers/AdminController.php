@@ -7,6 +7,16 @@ class AdminController
     public function __construct()
     {
         $action = str_replace('-', '_', $_GET['action'] ?? 'index');
+        if (!isLoggedIn()) {
+            header('Location: index.php?page=auth&action=login&err=auth_required');
+            exit;
+        }
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            require_csrf_for_post(false);
+        }
+        if ($action === 'stopImpersonate' || $action === 'stop_impersonate') {
+            return;
+        }
         if ($action === 'staff') {
             $postAct = $_POST['staff_action'] ?? '';
             $reqTab = $_GET['tab'] ?? 'list';
@@ -25,6 +35,7 @@ class AdminController
             'rbac' => 'adm_settings',
             'impersonate' => 'adm_staff',
             'resetDemo' => 'adm_staff',
+            'reset_demo' => 'adm_staff',
             'pharmacy' => 'adm_pharmacy',
             'services' => 'adm_services',
             'supplies' => 'adm_supplies',
@@ -35,6 +46,8 @@ class AdminController
         ];
         if (isset($permMap[$action])) {
             $this->requirePerm($permMap[$action]);
+        } else {
+            $this->requirePerm('adm_dashboard');
         }
     }
 
@@ -156,7 +169,7 @@ class AdminController
         $revDay = $revWeek = $revMonth = $revYear = 0.0;
         foreach ($paidInvoices as $inv) {
             $amt = max(0.0, (float)($inv['total'] ?? 0) - (float)($inv['refund_amount'] ?? 0));
-            $iso = substr((string)($inv['created_at'] ?? $todayStr), 0, 10);
+            $iso = substr((string)($inv['created_at_iso'] ?? $todayStr), 0, 10);
             if ($iso === $todayStr) $revDay += $amt;
             if ($iso >= $weekStart) $revWeek += $amt;
             if ($iso >= $monthStart) $revMonth += $amt;
@@ -201,7 +214,7 @@ class AdminController
             if (($doc['status'] ?? 'available') === 'off') continue;
             $dName = $doc['name'] ?? '';
             $docQueueCount = count(array_filter($queueAll, fn($q) => ClinicService::isSameDoctor($q['doctor'] ?? '', $dName)));
-            $docDoneCount = count(array_filter($queueAll, fn($q) => ClinicService::isSameDoctor($q['doctor'] ?? '', $dName) && ($q['status'] ?? '') === 'completed'));
+            $docDoneCount = count(array_filter($queueAll, fn($q) => ClinicService::isSameDoctor($q['doctor'] ?? '', $dName) && in_array((string)($q['status'] ?? ''), ['done', 'completed'], true)));
             $workingDoctors[] = [
                 'name' => $dName,
                 'specialty' => $doc['specialty'] ?? '',
@@ -568,11 +581,11 @@ class AdminController
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $act = $_POST['schedule_action'] ?? '';
             $id = trim((string)($_POST['id'] ?? ''));
-            if ($act === 'confirm_appt' && $id !== '') {
-                AppointmentModel::updateStatus($id, 'confirmed');
-                $this->redirect('schedules', ['tab' => 'appt', 'msg' => 'appt_confirmed']);
-            } elseif ($act === 'cancel_appt' && $id !== '') {
-                AppointmentModel::updateStatus($id, 'cancelled');
+            if ($act === 'cancel_appt' && $id !== '') {
+                AppointmentModel::cancel($id, [
+                    'actor' => 'admin',
+                    'reason' => trim((string)($_POST['reason'] ?? 'Admin hủy lịch hẹn')),
+                ]);
                 $this->redirect('schedules', ['tab' => 'appt', 'msg' => 'appt_cancelled']);
             }
         }
@@ -603,16 +616,18 @@ class AdminController
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $act = $_POST['rbac_action'] ?? '';
             if ($act === 'toggle_enforce') {
-                $cur = ClinicService::shouldEnforceRbac();
-                $next = $cur ? '0' : '1';
-                Database::execute(
-                    "INSERT INTO cau_hinh_he_thong (khoa_cau_hinh, gia_tri_cau_hinh) VALUES ('enforce_rbac', ?) ON DUPLICATE KEY UPDATE gia_tri_cau_hinh = VALUES(gia_tri_cau_hinh)",
-                    [$next]
-                );
+                // Theo chính sách bảo mật chuẩn, RBAC luôn ở trạng thái BẬT (1)
+                $next = '1';
+                $exists = (int)Database::fetchValue("SELECT COUNT(*) FROM cau_hinh_he_thong WHERE khoa_cau_hinh='enforce_rbac'", [], 0);
+                if ($exists > 0) {
+                    Database::execute("UPDATE cau_hinh_he_thong SET gia_tri=? WHERE khoa_cau_hinh='enforce_rbac'", [$next]);
+                } else {
+                    Database::insert("INSERT INTO cau_hinh_he_thong (khoa_cau_hinh, gia_tri) VALUES ('enforce_rbac', ?)", [$next]);
+                }
                 $actor = ClinicService::getActiveActor();
                 Database::insert(
                     "INSERT INTO nhat_ky_phan_quyen (nguoi_thuc_hien, doi_tuong_nhan_su, hanh_dong, thoi_gian) VALUES (?, 'Hệ thống', ?, ?)",
-                    [$actor['full_name'] ?? 'Admin', ($next === '1' ? 'Bật' : 'Tắt') . ' kiểm tra phân quyền RBAC nghiêm ngặt', date('Y-m-d H:i:s')]
+                    [$actor['full_name'] ?? 'Admin', 'Duy trì kiểm tra phân quyền RBAC nghiêm ngặt (Bắt buộc)', date('Y-m-d H:i:s')]
                 );
                 $this->redirect('rbac', ['msg' => 'rbac_updated']);
             } elseif ($act === 'save_staff_perms') {

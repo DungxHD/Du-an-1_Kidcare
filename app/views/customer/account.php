@@ -15,7 +15,7 @@ $tabsConfig = [
     ['feedback', 'Đánh giá', 'star'],
     ['info', 'Hồ sơ cá nhân', 'id-card'],
 ];
-$bookableDoctors = array_values(array_filter($doctors ?? [], fn($d) => ($d['status'] ?? '') !== 'off'));
+$bookableDoctors = $doctors ?? [];
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -54,7 +54,7 @@ $bookableDoctors = array_values(array_filter($doctors ?? [], fn($d) => ($d['stat
                             <button type="button" onclick="switchProfileTab('appointments')" class="px-3.5 py-2 rounded-xl border border-dominant-border bg-white hover:bg-secondary-light text-secondary text-xs font-bold flex items-center gap-1.5 transition cursor-pointer">
                                 <i data-lucide="calendar-check" class="w-3.5 h-3.5"></i> Lịch hẹn (<?= count($upcomingAppts ?? []) ?>)
                             </button>
-                            <?php if (!empty($reexams)): ?>
+                            <?php if (!empty($reexams) || !empty($pastVisits)): ?>
                                 <div class="inline-flex p-1 rounded-2xl bg-dominant-bg border border-dominant-border gap-1">
                                     <button type="button" id="prof-mode-btn-new" onclick="kcSetProfBookingMode('new')"
                                         class="px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer bg-secondary text-white shadow-sm flex items-center gap-1.5">
@@ -62,7 +62,7 @@ $bookableDoctors = array_values(array_filter($doctors ?? [], fn($d) => ($d['stat
                                     </button>
                                     <button type="button" id="prof-mode-btn-reexam" onclick="kcSetProfBookingMode('reexam')"
                                         class="px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer text-slate-600 hover:text-secondary flex items-center gap-1.5">
-                                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Đặt lịch tái khám (<?= count($reexams) ?>)
+                                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Đặt lịch tái khám (<?= count($reexams ?: $pastVisits) ?>)
                                     </button>
                                 </div>
                             <?php endif; ?>
@@ -101,30 +101,51 @@ $bookableDoctors = array_values(array_filter($doctors ?? [], fn($d) => ($d['stat
                             <?php endif; ?>
                         </div>
 
-                        <?php if (!empty($reexams)): ?>
-                            <!-- Khối Đặt lịch tái khám (Chỉ hiện khi có lịch tái khám từ BS/NV) -->
+                        <?php if (!empty($reexams) || !empty($pastVisits)): ?>
                             <div id="prof-reexam-wrap" class="hidden sm:col-span-2 p-4 rounded-2xl bg-orange-50/70 border border-orange-200 space-y-3">
-                                <div class="text-xs font-bold text-orange-900 flex items-center gap-1.5">
-                                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Lịch Tái Khám Được Bác Sĩ / Nhân Viên Hẹn Trước
-                                </div>
-                                <div class="grid sm:grid-cols-2 gap-2.5">
-                                    <?php foreach ($reexams as $rx): ?>
-                                        <div class="p-3 rounded-xl bg-white border border-orange-200 flex items-start justify-between gap-2 text-xs">
-                                            <div class="space-y-0.5 min-w-0">
-                                                <div class="font-bold text-slate-900 truncate"><?= htmlspecialchars($rx['child_name']) ?> · <?= htmlspecialchars($rx['doctor']) ?></div>
-                                                <div class="text-[11px] text-orange-800 font-semibold">Hẹn tái khám: <?= htmlspecialchars($rx['date']) ?></div>
-                                                <div class="text-[11px] text-slate-500 truncate"><?= htmlspecialchars($rx['diagnosis']) ?></div>
+                                <?php if (!empty($reexams)): ?>
+                                    <div class="text-xs font-bold text-orange-900 flex items-center gap-1.5">
+                                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Lịch Tái Khám Được Bác Sĩ / Nhân Viên Hẹn Trước
+                                    </div>
+                                    <div class="grid sm:grid-cols-2 gap-2.5">
+                                        <?php foreach ($reexams as $rx): ?>
+                                            <div class="p-3 rounded-xl bg-white border border-orange-200 flex items-start justify-between gap-2 text-xs">
+                                                <div class="space-y-0.5 min-w-0">
+                                                    <div class="font-bold text-slate-900 truncate"><?= htmlspecialchars($rx['child_name']) ?> · <?= htmlspecialchars($rx['doctor']) ?></div>
+                                                    <div class="text-[11px] text-orange-800 font-semibold">Hẹn tái khám: <?= htmlspecialchars($rx['date']) ?></div>
+                                                    <div class="text-[11px] text-slate-500 truncate"><?= htmlspecialchars($rx['diagnosis']) ?></div>
+                                                </div>
+                                                <button type="button" onclick="kcApplyProfReexam(<?= json_attr($rx) ?>)" class="px-2.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-[11px] font-bold shrink-0 cursor-pointer">Chọn</button>
                                             </div>
-                                            <button type="button" onclick='kcApplyProfReexam(<?= json_encode($rx, JSON_UNESCAPED_UNICODE) ?>)' class="px-2.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-[11px] font-bold shrink-0 cursor-pointer">Chọn</button>
-                                        </div>
-                                    <?php endforeach; ?>
-                                </div>
+                                        <?php endforeach; ?>
+                                    </div>
+                                <?php endif; ?>
+                                <?php if (!empty($pastVisits)): ?>
+                                    <div>
+                                        <label class="block text-xs font-bold text-orange-900 mb-1">Hoặc chọn lượt khám cũ của bé để tái khám (tự gợi ý Bác sĩ cũ)</label>
+                                        <select name="ma_luot_kham_truoc" id="prof-past-visit-select" onchange="kcOnPickProfPastVisit(this)" class="w-full px-3.5 py-2.5 rounded-xl border border-orange-200 bg-white text-xs">
+                                            <option value="">— Chọn lượt khám trước (tùy chọn) —</option>
+                                            <?php foreach ($pastVisits as $pv): ?>
+                                                <option value="<?= (int)($pv['id'] ?? 0) ?>" data-doc-id="<?= (int)($pv['doctor_id'] ?? 0) ?>" data-child-id="<?= (int)($pv['patient_id'] ?? 0) ?>"><?= htmlspecialchars(($pv['date'] ?? '') . ' · ' . ($pv['child_name'] ?? '') . ' · ' . ($pv['doctor'] ?? '') . ' — ' . ($pv['diagnosis'] ?? '')) ?></option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </div>
+                                <?php endif; ?>
                             </div>
                         <?php endif; ?>
 
-                        <!-- Chọn bác sĩ -->
-                        <div class="sm:col-span-2">
-                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Bác sĩ phụ trách</label>
+                        <!-- Chọn chuyên khoa & bác sĩ -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Chuyên khoa mong muốn (Tùy chọn)</label>
+                            <select name="specialty" id="prof-book-spec" onchange="kcSyncAcctSlots()" class="w-full px-4 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
+                                <option value="">Tất cả chuyên khoa Nhi</option>
+                                <?php foreach ($specialties ?? [] as $sp): $spName = is_array($sp) ? (string)($sp['name'] ?? '') : (string)$sp; ?>
+                                    <option value="<?= htmlspecialchars($spName) ?>"><?= htmlspecialchars($spName) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Bác sĩ phụ trách (Bỏ trống = Khám thường)</label>
                             <button type="button" id="prof-btn-toggle-doctors" onclick="kcToggleProfDoctorPanel()"
                                 class="w-full px-4 py-2.5 rounded-xl border border-dominant-border hover:border-secondary bg-white text-left flex items-center justify-between gap-2 transition cursor-pointer">
                                 <span id="prof-doctor-btn-label" class="text-sm font-semibold text-slate-800 truncate">Chọn bác sĩ</span>
@@ -245,9 +266,11 @@ $bookableDoctors = array_values(array_filter($doctors ?? [], fn($d) => ($d['stat
                                     <div class="flex flex-wrap items-center gap-2">
                                         <span class="px-3 py-1 rounded-full border text-xs font-bold <?= htmlspecialchars($wfCls) ?>"><?= htmlspecialchars($wfLbl) ?></span>
                                         <?php if ($canMod): ?>
-                                            <button type="button" onclick="profOpenNote(<?= (int)$a['db_id'] ?>, '<?= htmlspecialchars($a['customer_note'] ?? '', ENT_QUOTES) ?>')" class="px-3 py-1.5 rounded-xl border border-teal-200 bg-teal-50 text-accent-teal hover:bg-accent-teal hover:text-white text-xs font-bold cursor-pointer">Ghi chú</button>
-                                            <button type="button" onclick='profOpenResched(<?= json_encode($a, JSON_UNESCAPED_UNICODE) ?>)' class="px-3 py-1.5 rounded-xl border border-secondary text-secondary hover:bg-secondary hover:text-white text-xs font-bold cursor-pointer">Đổi lịch</button>
-                                            <button type="button" onclick='profOpenCancelModal(<?= json_encode($a, JSON_UNESCAPED_UNICODE) ?>)' class="px-3 py-1.5 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold cursor-pointer">Hủy</button>
+                                            <button type="button" onclick="profOpenNote(<?= (int)$a['db_id'] ?>, <?= json_attr($a['customer_note'] ?? '') ?>)" class="px-3 py-1.5 rounded-xl border border-teal-200 bg-teal-50 text-accent-teal hover:bg-accent-teal hover:text-white text-xs font-bold cursor-pointer">Ghi chú</button>
+                                            <button type="button" onclick="profOpenResched(<?= json_attr($a) ?>)" class="px-3 py-1.5 rounded-xl border border-secondary text-secondary hover:bg-secondary hover:text-white text-xs font-bold cursor-pointer">Đổi lịch</button>
+                                            <button type="button" onclick="profOpenCancelModal(<?= json_attr($a) ?>)" class="px-3 py-1.5 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold cursor-pointer">Hủy</button>
+                                        <?php elseif (!empty($a['modify_lock_reason'])): ?>
+                                            <span class="text-[11px] text-slate-500">🔒 <?= htmlspecialchars((string)$a['modify_lock_reason']) ?></span>
                                         <?php endif; ?>
                                     </div>
                                 </div>
@@ -261,7 +284,7 @@ $bookableDoctors = array_values(array_filter($doctors ?? [], fn($d) => ($d['stat
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <h2 class="font-display font-bold text-lg text-secondary">Hồ Sơ Các Bé (<?= count($children ?? []) ?>)</h2>
-                            <p class="text-xs text-slate-500">Toàn bộ thông tin y tế &amp; liên kết người giám hộ (có thể chỉnh sửa chiều cao, cân nặng khi bé thay đổi).</p>
+                            <p class="text-xs text-slate-500">Thông tin cố định của bé &amp; liên kết người giám hộ. Chỉ số Cân nặng / Chiều cao được tự động đồng bộ từ lần khám gần nhất tại quầy (chỉ đọc).</p>
                         </div>
                         <button type="button" onclick="profOpenAddChildModal(false)" class="px-4 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5 cursor-pointer">
                             <i data-lucide="plus" class="w-4 h-4"></i> Thêm hồ sơ bé mới
@@ -281,23 +304,23 @@ $bookableDoctors = array_values(array_filter($doctors ?? [], fn($d) => ($d['stat
                                             <div class="w-12 h-12 rounded-2xl bg-secondary text-white font-bold flex items-center justify-center text-sm shrink-0"><?= htmlspecialchars($c['avatar'] ?? 'BE') ?></div>
                                             <div class="min-w-0">
                                                 <div class="font-display font-bold text-base text-slate-900 truncate"><?= htmlspecialchars($c['name']) ?></div>
-                                                <div class="text-xs text-slate-500 mt-0.5">Mã HS: <strong><?= htmlspecialchars($c['code'] ?? '') ?></strong> · <?= htmlspecialchars($c['age']) ?> · <?= htmlspecialchars($c['gender']) ?></div>
+                                                <div class="text-xs text-slate-500 mt-0.5"><?= htmlspecialchars($c['age']) ?> · <?= htmlspecialchars($c['gender']) ?> · Sinh <?= htmlspecialchars($c['dob'] ?: '—') ?></div>
                                             </div>
                                         </div>
                                         <div class="flex items-center gap-1.5 shrink-0">
-                                            <button type="button" onclick='profOpenEditChild(<?= json_encode($c, JSON_UNESCAPED_UNICODE) ?>)' class="px-3 py-1.5 rounded-xl border border-dominant-border bg-white text-xs font-bold text-secondary hover:bg-secondary-light cursor-pointer">Sửa</button>
+                                            <button type="button" onclick="profOpenEditChild(<?= json_attr($c) ?>)" class="px-3 py-1.5 rounded-xl border border-dominant-border bg-white text-xs font-bold text-secondary hover:bg-secondary-light cursor-pointer">Sửa</button>
                                             <button type="button" onclick="profDeleteChild(<?= (int)$c['id'] ?>)" class="px-3 py-1.5 rounded-xl border border-rose-200 bg-white text-xs font-bold text-rose-600 hover:bg-rose-50 cursor-pointer">Xóa</button>
                                         </div>
                                     </div>
 
                                     <div class="grid grid-cols-3 gap-2 text-center text-xs">
                                         <div class="p-2.5 rounded-xl bg-white border border-slate-200">
-                                            <div class="text-[11px] text-slate-500">Cân nặng</div>
-                                            <div class="font-bold text-secondary mt-0.5"><?= !empty($c['weight']) ? htmlspecialchars($c['weight']) . ' kg' : 'Chưa cập nhật' ?></div>
+                                            <div class="text-[11px] text-slate-500">Cân nặng gần nhất</div>
+                                            <div class="font-bold text-secondary mt-0.5"><?= !empty($c['weight']) ? htmlspecialchars($c['weight']) . ' kg' : 'Chưa đo' ?></div>
                                         </div>
                                         <div class="p-2.5 rounded-xl bg-white border border-slate-200">
-                                            <div class="text-[11px] text-slate-500">Chiều cao</div>
-                                            <div class="font-bold text-secondary mt-0.5"><?= !empty($c['height']) ? htmlspecialchars($c['height']) . ' cm' : 'Chưa cập nhật' ?></div>
+                                            <div class="text-[11px] text-slate-500">Chiều cao gần nhất</div>
+                                            <div class="font-bold text-secondary mt-0.5"><?= !empty($c['height']) ? htmlspecialchars($c['height']) . ' cm' : 'Chưa đo' ?></div>
                                         </div>
                                         <div class="p-2.5 rounded-xl bg-white border border-slate-200">
                                             <div class="text-[11px] text-slate-500">Lần khám hoàn tất</div>
@@ -306,18 +329,14 @@ $bookableDoctors = array_values(array_filter($doctors ?? [], fn($d) => ($d['stat
                                     </div>
 
                                     <div class="grid sm:grid-cols-2 gap-x-4 gap-y-1.5 text-xs bg-white p-3.5 rounded-xl border border-dominant-border">
-                                        <div><span class="text-slate-500">Ngày sinh:</span> <strong class="text-slate-800"><?= htmlspecialchars($c['dob'] ?: '—') ?></strong></div>
-                                        <div><span class="text-slate-500">Nhóm máu:</span> <strong class="text-slate-800"><?= htmlspecialchars(!empty($c['blood_type']) ? $c['blood_type'] : 'Chưa cập nhật') ?></strong></div>
                                         <div><span class="text-slate-500">Giấy KS / Định danh:</span> <strong class="text-slate-800"><?= htmlspecialchars(!empty($c['national_id']) ? $c['national_id'] : 'Chưa cập nhật') ?></strong></div>
                                         <div><span class="text-slate-500">Lần khám gần nhất:</span> <strong class="text-slate-800"><?= htmlspecialchars($c['last_visit'] ?? '—') ?></strong></div>
                                     </div>
 
-                                    <div class="p-3 rounded-xl text-xs space-y-1 <?= empty($c['allergies_list']) ? 'bg-emerald-50 border border-emerald-200 text-emerald-900' : 'bg-rose-50 border border-rose-200 text-rose-900' ?>">
-                                        <div><strong>Tiền sử dị ứng:</strong> <?= htmlspecialchars($c['allergy'] ?? 'Không ghi nhận') ?></div>
-                                        <div><strong>Bệnh nền:</strong> <?= htmlspecialchars($c['condition'] ?? 'Không có') ?></div>
-                                        <?php if (!empty($c['fixed_notes'])): ?>
-                                            <div><strong>Ghi chú y tế cố định:</strong> <?= htmlspecialchars($c['fixed_notes']) ?></div>
-                                        <?php endif; ?>
+                                    <?php $ghiChuBe = trim((string)($c['ghi_chu_ho_so'] ?? ($c['fixed_notes'] ?? ''))); ?>
+                                    <div class="p-3 rounded-xl text-xs <?= $ghiChuBe === '' ? 'bg-emerald-50 border border-emerald-200 text-emerald-900' : 'bg-rose-50 border border-rose-200 text-rose-900' ?>">
+                                        <strong>Ghi chú hồ sơ bé (Dị ứng / Bệnh nền / Đặc thù):</strong>
+                                        <span><?= $ghiChuBe !== '' ? htmlspecialchars($ghiChuBe) : 'Không ghi nhận lưu ý đặc biệt' ?></span>
                                     </div>
 
                                     <div class="text-[11px] text-slate-600 bg-white/80 p-3 rounded-xl border border-dominant-border space-y-1">
@@ -474,16 +493,20 @@ $bookableDoctors = array_values(array_filter($doctors ?? [], fn($d) => ($d['stat
 
                     <div class="pt-5 border-t border-dominant-border max-w-2xl">
                         <h3 class="font-display font-bold text-base text-secondary mb-3">Đổi Mật Khẩu Đăng Nhập</h3>
-                        <form id="form-change-password" class="grid sm:grid-cols-3 gap-3 items-end">
+                        <form id="form-change-password" class="grid sm:grid-cols-2 gap-3 items-end">
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">Mật khẩu hiện tại *</label>
                                 <input type="password" name="old_password" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm">
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1">Mật khẩu mới *</label>
-                                <input type="password" name="new_password" required minlength="6" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm">
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Mật khẩu mới * (6–64 ký tự)</label>
+                                <input type="password" name="new_password" required minlength="6" maxlength="64" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm">
                             </div>
-                            <button type="submit" class="py-2.5 px-4 rounded-xl bg-accent hover:bg-accent-hover text-white font-bold text-xs">Đổi mật khẩu</button>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Nhập lại mật khẩu mới *</label>
+                                <input type="password" name="confirm_password" required minlength="6" maxlength="64" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm">
+                            </div>
+                            <button type="submit" class="py-2.5 px-4 rounded-xl bg-accent hover:bg-accent-hover text-white font-bold text-xs cursor-pointer">Đổi mật khẩu</button>
                         </form>
                     </div>
                 </div>
@@ -504,17 +527,11 @@ $bookableDoctors = array_values(array_filter($doctors ?? [], fn($d) => ($d['stat
                     <div><label class="font-bold block mb-1">Ngày sinh *</label><input type="date" name="dob" required max="<?= date('Y-m-d') ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
                     <div><label class="font-bold block mb-1">Giới tính *</label><select name="gender" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select></div>
                 </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div><label class="font-bold block mb-1">Cân nặng (kg)</label><input type="number" step="0.1" min="0.5" max="150" name="weight" placeholder="VD: 14.5" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                    <div><label class="font-bold block mb-1">Chiều cao (cm)</label><input type="number" step="0.5" min="30" max="220" name="height" placeholder="VD: 95" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Mã định danh / Giấy khai sinh (tùy chọn)</label><input type="text" name="national_id" placeholder="Tùy chọn" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Ghi chú hồ sơ bé (Dị ứng / Bệnh nền / Đặc thù — tùy chọn)</label><textarea name="ghi_chu_ho_so" rows="2" placeholder="VD: Dị ứng Penicillin, hen phế quản nhẹ, bé dễ nôn khi uống thuốc đắng..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></textarea></div>
+                <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-[11px] text-sky-800">
+                    Cân nặng &amp; Chiều cao sẽ được đo và cập nhật tự động bởi nhân viên phòng khám trong mỗi lần khám thực tế.
                 </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div><label class="font-bold block mb-1">Nhóm máu</label><input type="text" name="blood_type" placeholder="VD: O, A, B, AB..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                    <div><label class="font-bold block mb-1">Mã định danh / Giấy KS</label><input type="text" name="national_id" placeholder="Tùy chọn" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                </div>
-                <div><label class="font-bold block mb-1">Tiền sử dị ứng</label><input type="text" name="allergy" placeholder="Không ghi nhận" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Bệnh nền cố định</label><input type="text" name="condition" placeholder="Không có" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Ghi chú y tế cố định</label><input type="text" name="fixed_notes" placeholder="VD: Bé dễ nôn khi uống thuốc đắng..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
                 <button type="submit" id="prof-quick-child-submit-btn" class="w-full py-3 rounded-2xl bg-accent text-white font-bold text-sm cursor-pointer">Lưu hồ sơ bé</button>
             </form>
         </div>
@@ -529,22 +546,17 @@ $bookableDoctors = array_values(array_filter($doctors ?? [], fn($d) => ($d['stat
             </div>
             <form id="prof-edit-child-form" class="space-y-3 text-xs">
                 <input type="hidden" name="id" id="pec-id">
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-[11px] text-slate-600">
+                    <span>Chỉ số lần khám gần nhất (chỉ đọc):</span>
+                    <strong id="pec-vitals-readonly" class="text-secondary">Chưa có dữ liệu đo</strong>
+                </div>
                 <div><label class="font-bold block mb-1">Họ tên bé *</label><input type="text" name="name" id="pec-name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
                 <div class="grid grid-cols-2 gap-3">
                     <div><label class="font-bold block mb-1">Ngày sinh</label><input type="date" name="dob" id="pec-dob" max="<?= date('Y-m-d') ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
                     <div><label class="font-bold block mb-1">Giới tính</label><select name="gender" id="pec-gender" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select></div>
                 </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div><label class="font-bold block mb-1">Nhóm máu</label><input type="text" name="blood_type" id="pec-blood" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                    <div><label class="font-bold block mb-1">Mã định danh / Giấy KS</label><input type="text" name="national_id" id="pec-nid" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div><label class="font-bold block mb-1">Cân nặng (kg)</label><input type="number" step="0.1" min="0.5" max="150" name="weight" id="pec-weight" placeholder="VD: 14.5" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"></div>
-                    <div><label class="font-bold block mb-1">Chiều cao (cm)</label><input type="number" step="0.5" min="30" max="220" name="height" id="pec-height" placeholder="VD: 95" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"></div>
-                </div>
-                <div><label class="font-bold block mb-1">Tiền sử dị ứng</label><input type="text" name="allergy" id="pec-allergy" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Bệnh nền cố định</label><input type="text" name="condition" id="pec-condition" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Ghi chú y tế cố định</label><input type="text" name="fixed_notes" id="pec-notes" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Mã định danh / Giấy khai sinh (tùy chọn)</label><input type="text" name="national_id" id="pec-nid" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Ghi chú hồ sơ bé (Dị ứng / Bệnh nền / Đặc thù)</label><textarea name="ghi_chu_ho_so" id="pec-notes" rows="3" placeholder="VD: Dị ứng Penicillin, bệnh nền..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></textarea></div>
                 <button type="submit" class="w-full py-3 rounded-2xl bg-secondary text-white font-bold text-sm cursor-pointer">Lưu cập nhật hồ sơ bé</button>
             </form>
         </div>
@@ -725,7 +737,7 @@ $bookableDoctors = array_values(array_filter($doctors ?? [], fn($d) => ($d['stat
     function kcOnPickProfPastVisit(sel) {
         const opt = sel.selectedOptions && sel.selectedOptions[0];
         if (!opt) return;
-        const docId = opt.value;
+        const docId = opt.getAttribute('data-doc-id') || '';
         const cId = opt.getAttribute('data-child-id');
         if (cId && document.getElementById('prof-book-child')) {
             document.getElementById('prof-book-child').value = cId;
@@ -770,12 +782,13 @@ $bookableDoctors = array_values(array_filter($doctors ?? [], fn($d) => ($d['stat
         const noteEl = document.getElementById('prof-book-shift-note');
         if (!dEl || !tEl || !window.KcBookingFlow) return;
         const docs = Array.from(document.querySelectorAll('.prof-book-doc:checked')).map(cb => cb.value);
+        const spec = document.getElementById('prof-book-spec')?.value || '';
         try {
             const sch = await KcBookingFlow.fetchSchedule({
                 endpoint: 'index.php?page=customer&action=slots_schedule',
                 date: dEl.value,
                 doctors: docs,
-                specialty: '',
+                specialty: spec,
             });
             _profAcctSchedule = sch;
             KcBookingFlow.syncSelectWithSchedule(tEl, sch, '', noteEl);
@@ -816,13 +829,14 @@ $bookableDoctors = array_values(array_filter($doctors ?? [], fn($d) => ($d['stat
         document.getElementById('pec-name').value = c.name || '';
         document.getElementById('pec-dob').value = c.dob_iso || '';
         document.getElementById('pec-gender').value = c.gender === 'Nữ' ? 'Nữ' : 'Nam';
-        document.getElementById('pec-blood').value = c.blood_type || '';
         document.getElementById('pec-nid').value = c.national_id || '';
-        document.getElementById('pec-weight').value = c.weight || '';
-        document.getElementById('pec-height').value = c.height || '';
-        document.getElementById('pec-allergy').value = c.allergy || '';
-        document.getElementById('pec-condition').value = c.condition || '';
-        document.getElementById('pec-notes').value = c.fixed_notes || '';
+        document.getElementById('pec-notes').value = c.ghi_chu_ho_so || c.fixed_notes || '';
+        const vitalsEl = document.getElementById('pec-vitals-readonly');
+        if (vitalsEl) {
+            const w = c.weight ? `${c.weight} kg` : 'Chưa đo';
+            const h = c.height ? `${c.height} cm` : 'Chưa đo';
+            vitalsEl.textContent = `${w} · ${h}`;
+        }
         openModal('prof-edit-child-modal');
     }
 
@@ -1038,21 +1052,15 @@ $bookableDoctors = array_values(array_filter($doctors ?? [], fn($d) => ($d['stat
         } catch (err) { showToast('Lỗi', err.message, 'error'); }
     });
 
-    // Polling 2 chiều đồng bộ trạng thái real-time khi không mở modal hay đang nhập liệu
-    setInterval(async () => {
-        const activeEl = document.activeElement;
-        if (activeEl && ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName)) return;
-        if (!document.getElementById('prof-resched-modal')?.classList.contains('hidden')) return;
-        if (!document.getElementById('prof-note-modal')?.classList.contains('hidden')) return;
-        if (!document.getElementById('prof-cancel-modal')?.classList.contains('hidden')) return;
-        if (!document.getElementById('prof-quick-child-modal')?.classList.contains('hidden')) return;
-        if (!document.getElementById('prof-edit-child-modal')?.classList.contains('hidden')) return;
-        try {
-            const r = await fetch(`index.php?page=customer&action=sync_state&since=${_profSyncTick}`);
-            const j = await r.json();
-            if (j.changed) location.reload();
-        } catch (e) {}
-    }, 6500);
+    // Đồng bộ 2 chiều real-time an toàn (hiện thanh thông báo nổi, không làm mất dữ liệu đang nhập)
+    if (window.KcSyncWatcher) {
+        KcSyncWatcher.start({
+            endpoint: 'index.php?page=customer&action=sync_state',
+            initialTick: _profSyncTick,
+            intervalMs: 6000,
+            label: 'Trạng thái lịch khám vừa được phòng khám cập nhật',
+        });
+    }
     </script>
 </body>
 </html>

@@ -1,38 +1,43 @@
 +==============================================================================+
-|          KẾT QUẢ PHÂN TÍCH NGHIỆP VỤ TỔNG HỢP & ĐỒNG BỘ (TV1 + TV2)          |
+|     KẾT QUẢ PHÂN TÍCH NGHIỆP VỤ TỔNG HỢP & ĐỒNG BỘ TOÀN CHU TRÌNH KHÁM       |
+|         (TV1 KHÁCH HÀNG + TV2 LỄ TÂN + TV3 BÁC SĨ + GĐ 4 THU NGÂN/DƯỢC)      |
 |                 HỆ THỐNG QUẢN LÝ PHÒNG KHÁM NHI KHOA KIDCARE                 |
 +==============================================================================+
 
   Dự án     : Hệ thống Quản lý Phòng khám Nhi khoa KidCare
-  Phạm vi   : Giai đoạn 1 (Luồng phía Khách hàng - TV1) & Giai đoạn 2 (Luồng
-              phía Nhân viên Lễ tân - TV2) cho tới điểm bàn giao sang Giai đoạn 3
-              (Màn hình Bác sĩ khám bệnh)
+  Phạm vi   : Khép kín trọn vẹn 4 giai đoạn từ khởi tạo nhu cầu khám bệnh:
+              Giai đoạn 1 (Khách hàng - TV1) -> Giai đoạn 2 (Lễ tân - TV2) ->
+              Giai đoạn 3 (Bác sĩ Nhi khoa - TV3) -> Giai đoạn 4 (Thu ngân,
+              Hóa đơn, In đơn & Quầy Dược FEFO - ra về hoàn tất)
   Nguồn gộp : - Ket_qua_phan_tich_TV1_Khach_hang.txt (bản gốc - giữ làm sao lưu)
               - Ket_qua_phan_tich_TV2_Nhan_vien_Le_tan.txt (bản gốc - giữ làm sao lưu)
-              - Luồng khám bệnh.md & Bộ quy tắc chốt đồng bộ TV1 <-> TV2
+              - Ket_qua_phan_tich_TV3_Bac_si.txt (bản gốc - giữ làm sao lưu)
+              - Luồng khám bệnh.md & Chức_năng.md (đồng bộ GĐ 1 -> GĐ 4)
   Ký hiệu   : (*) Bắt buộc nhập  |  [Khóa] Chỉ xem, không sửa
               [Tự động] Hệ thống tự điền  |  [Đề xuất] Hạng mục mở rộng nhóm cân nhắc
 
 +------------------------------------------------------------------------------+
-| MỤC LỤC ĐIỀU HƯỚNG NHANH                                                     |
+| MỤC LỤC ĐIỀU HƯỚNG NHANH (KHÉP KÍN GIAI ĐOẠN 1 -> GIAI ĐOẠN 4)               |
 +------------------------------------------------------------------------------+
-|  PHẦN I   : TỔNG QUAN HỆ THỐNG, 6 TRANG NHÂN VIÊN & DANH MỤC 17 FORM         |
-|  PHẦN II  : BỘ QUY ƯỚC CHUNG THỐNG NHẤT TOÀN LUỒNG (8 QUY ƯỚC TV1 & TV2)     |
+|  PHẦN I   : TỔNG QUAN TOÀN CHU TRÌNH, 6 TRANG NHÂN VIÊN & DANH MỤC 28 FORM   |
+|  PHẦN II  : BỘ QUY ƯỚC CHUNG THỐNG NHẤT TOÀN LUỒNG (11 QUY ƯỚC GĐ 1 -> 4)    |
 |  PHẦN III : CHI TIẾT LUỒNG PHÍA KHÁCH HÀNG (TV1: KH-1, KH-2, KH-3)           |
-|  PHẦN IV  : CHI TIẾT LUỒNG PHÍA NHÂN VIÊN LỄ TÂN (TV2: LT-1 -> LT-5)         |
-|  PHẦN V   : MA TRẬN ÁNH XẠ ĐỒNG BỘ (TV1 <-> TV2) & 4 HẠNG MỤC [ĐỀ XUẤT]      |
+|  PHẦN IV  : CHI TIẾT LUỒNG PHÍA NHÂN VIÊN LỄ TÂN (TV2: LT-0 -> LT-5)         |
+|  PHẦN V   : CHI TIẾT LUỒNG PHÍA BÁC SĨ NHI KHOA (TV3: BS-1 -> BS-4)          |
+|  PHẦN VI  : CHI TIẾT GIAI ĐOẠN 4 - THU NGÂN, HÓA ĐƠN & QUẦY DƯỢC FEFO (TN)   |
+|  PHẦN VII : MA TRẬN ÁNH XẠ ĐỒNG BỘ TOÀN CHU TRÌNH (TV1 <-> TV2 <-> TV3 <-> 4)|
 +------------------------------------------------------------------------------+
 
 
 ================================================================================
-PHẦN I: TỔNG QUAN HỆ THỐNG, 6 TRANG NHÂN VIÊN & DANH MỤC 17 FORM THỐNG NHẤT
+PHẦN I: TỔNG QUAN HỆ THỐNG, 6 TRANG NHÂN VIÊN & DANH MỤC 28 FORM THỐNG NHẤT
 ================================================================================
 
-1. SƠ ĐỒ LIÊN THÔNG TỔNG QUÁT: TV1 (KHÁCH HÀNG) <-> TV2 (NHÂN VIÊN LỄ TÂN)
+1. SƠ ĐỒ LIÊN THÔNG TỔNG QUÁT TOÀN CHU TRÌNH (GĐ 1 -> GĐ 2 -> GĐ 3 -> GĐ 4)
 --------------------------------------------------------------------------------
 
   +--------------------------------------------------------------------------+
-  | PHẦN A: LUỒNG PHÍA KHÁCH HÀNG (THÀNH VIÊN 1 - ONLINE & TỰ QUẢN LÝ LỊCH)  |
+  | PHẦN A: LUỒNG PHÍA KHÁCH HÀNG (TV1 - GĐ 1: ONLINE & TỰ QUẢN LÝ LỊCH)     |
   +--------------------------------------------------------------------------+
    |-- LUỒNG KH-1: Khách vãng lai (Đăng ký TK mới | Đặt lịch nhanh Trang chủ)
    |-- LUỒNG KH-2: Khách có tài khoản - Cổng Phụ huynh (Đăng nhập, Quản lý hồ
@@ -43,8 +48,10 @@ PHẦN I: TỔNG QUAN HỆ THỐNG, 6 TRANG NHÂN VIÊN & DANH MỤC 17 FORM TH�
                (Đổ thẳng - Không duyệt Online; đồng bộ 2 chiều real-time)
                                        v
   +--------------------------------------------------------------------------+
-  | PHẦN B: LUỒNG PHÍA NHÂN VIÊN LỄ TÂN (THÀNH VIÊN 2 - ĐIỀU PHỐI & QUẦY)    |
+  | PHẦN B: LUỒNG PHÍA NHÂN VIÊN LỄ TÂN (TV2 - GĐ 2: ĐIỀU PHỐI & QUẦY)       |
   +--------------------------------------------------------------------------+
+   |-- LUỒNG LT-0: Điểm danh & Chọn ca làm việc trong ngày (áp dụng cho Nhân
+   |               viên & Bác sĩ ngay khi đăng nhập / mở tài khoản trong ngày)
    |-- LUỒNG LT-1: Quản lý Danh sách Lịch hẹn Online (Lọc lịch sử khám xử lý
    |               spam/xóa hàng loạt, sửa, đổi, hủy & Tab Hoàn tác/Đặt lại,
    |               xử lý BS nghỉ đột xuất, hỗ trợ khách vãng lai qua hotline)
@@ -58,9 +65,37 @@ PHẦN I: TỔNG QUAN HỆ THỐNG, 6 TRANG NHÂN VIÊN & DANH MỤC 17 FORM TH�
    |-- LUỒNG LT-4: Tiếp nhận khách đến khám trực tiếp trong ngày (Walk-in /
    |               khám ngay trong ca đang diễn ra) -> Đo chỉ số & vào Hàng đợi
    |
-   +-- LUỒNG LT-5: Quản lý Danh sách Tiếp nhận & Hàng đợi hôm nay (đầy đủ cột
-                   Trạng thái), gọi khám, chuyển BS, hủy lượt đồng bộ khóa & ẩn
-                   bên Bác sĩ -> Bàn giao bệnh nhi vào phòng Bác sĩ (Giai đoạn 3)
+   +-- LUỒNG LT-5: Quản lý Danh sách khám hôm nay (đầy đủ cột Trạng thái),
+                   gọi khám, chuyển BS, hủy lượt (ẨN tuyệt đối 100% & KHÓA bên
+                   Bác sĩ) -> Bàn giao bệnh nhi vào phòng Bác sĩ (Giai đoạn 3)
+                                       |
+               (Chỉ ca [CHỜ KHÁM] đủ hồ sơ & sinh hiệu; xếp theo giờ hẹn/vào)
+                                       v
+  +--------------------------------------------------------------------------+
+  | PHẦN C: LUỒNG PHÍA BÁC SĨ NHI KHOA (TV3 - GĐ 3: KHÁM 3 BƯỚC & CLS)       |
+  +--------------------------------------------------------------------------+
+   |-- LUỒNG BS-1: Điểm danh ca (LT-0), Trạng thái trực, Lọc & Nhận ca [CHỜ KHÁM]
+   |               (ca [ĐÃ HỦY LƯỢT] ẩn tuyệt đối 100% & khóa cứng phía server)
+   |-- LUỒNG BS-2: Bước 1 - Xem Hồ sơ cố định (ghi_chu_ho_so), Lịch sử khám cũ,
+   |               Dịch vụ BS trước (nhóm nhiều BS) & Cập nhật sinh hiệu động
+   |-- LUỒNG BS-3: Bước 2 - Khám lâm sàng (AI Scribe), Chỉ định dịch vụ / CLS
+   |               (tự gắn & kiểm tra vật tư) -> Nhánh CLS (PK202) / Chuyển tiếp BS
+   +-- LUỒNG BS-4: Bước 3 - Kê đơn thuốc Smart Dosing & CDSS (hết kho cho kê mua
+                   ngoài có cảnh báo đỏ), Hẹn tái khám 3 ca Admin -> Chốt & KHÓA
+                   cứng EMR -> Đẩy sang Giai đoạn 4 (khi toàn bộ nhóm BS đã xong)
+                                       |
+               (Đồng bộ 3 khoản phí + Đơn thuốc điện tử sang Quầy Thu ngân/Dược)
+                                       v
+  +--------------------------------------------------------------------------+
+  | PHẦN D: GIAI ĐOẠN 4 - THU NGÂN, HÓA ĐƠN, IN ĐƠN & QUẦY DƯỢC FEFO         |
+  +--------------------------------------------------------------------------+
+   |-- LUỒNG TN-1: Kiểm tra & chỉnh sửa chi phí 3 nguồn (Tiền khám 1..N BS +
+   |               Dịch vụ/CLS/Vật tư + Bật/tắt thuốc mua tại phòng khám)
+   |-- LUỒNG TN-2: Thu tiền (Tiền mặt / Thẻ / VietQR động), In Hóa đơn / Phiếu
+   |               thu / Đơn thuốc & xử lý Yêu cầu Hoàn tiền / Hủy HĐ (Admin duyệt)
+   +-- LUỒNG TN-3: Quầy Dược cấp phát thuốc theo lô cận hạn nhất (FEFO atomic),
+                   xử lý thiếu lô / đổi thuốc -> Đồng bộ Sổ Y bạ lên Cổng PH TV1
+                   -> [KẾT THÚC CHU TRÌNH KHÁM BỆNH — KHÁCH RA VỀ]
 
 
 2. CẤU TRÚC CÁC TRANG TRÊN MÀN HÌNH NHÂN VIÊN (6 TRANG CHÍNH)
@@ -70,7 +105,7 @@ PHẦN I: TỔNG QUAN HỆ THỐNG, 6 TRANG NHÂN VIÊN & DANH MỤC 17 FORM TH�
   +---+--------------------------+---------------------------------------------+
   | 1 | Trang Tổng quan          | Thống kê nhanh trong ngày (số lịch hẹn, số  |
   |   |                          | ca khám hôm nay theo trạng thái, doanh thu  |
-  |   |                          | / hóa đơn).                                 |
+  |   |                          | / hóa đơn) & hiển thị ca làm đã điểm danh.  |
   | 2 | Danh sách khám           | Hiển thị các ca khám của ngày hôm đó (Tiếp  |
   |   |                          | nhận & Hàng đợi hôm nay có cột Trạng thái   |
   |   |                          | — chi tiết ở Luồng LT-3, LT-4, LT-5).       |
@@ -86,10 +121,10 @@ PHẦN I: TỔNG QUAN HỆ THỐNG, 6 TRANG NHÂN VIÊN & DANH MỤC 17 FORM TH�
   +---+--------------------------+---------------------------------------------+
 
 
-3. DANH MỤC 17 FORM CHUẨN HÓA KHÔNG TRÙNG MÃ (ĐỐI CHIẾU NHANH)
+3. DANH MỤC 28 FORM CHUẨN HÓA KHÔNG TRÙNG MÃ (ĐỐI CHIẾU NHANH TOÀN CHU TRÌNH)
 --------------------------------------------------------------------------------
 
-  [NHÓM KHÁCH HÀNG — 7 FORM (TV1)]
+  [NHÓM KHÁCH HÀNG — 7 FORM (TV1 - GĐ 1)]
   +-----------+------------------------------------------------+---------------+
   | Mã Form   | Tên Form                                       | Thuộc Luồng   |
   +-----------+------------------------------------------------+---------------+
@@ -102,10 +137,11 @@ PHẦN I: TỔNG QUAN HỆ THỐNG, 6 TRANG NHÂN VIÊN & DANH MỤC 17 FORM TH�
   | Form KH-07| Hủy lịch hẹn phía Khách hàng                   | KH-3          |
   +-----------+------------------------------------------------+---------------+
 
-  [NHÓM NHÂN VIÊN LỄ TÂN — 10 FORM (TV2)]
+  [NHÓM NHÂN VIÊN LỄ TÂN — 11 FORM (TV2 - GĐ 2)]
   +-----------+------------------------------------------------+---------------+
   | Mã Form   | Tên Form                                       | Thuộc Luồng   |
   +-----------+------------------------------------------------+---------------+
+  | Form LT-11| Cửa sổ Điểm danh & Chọn ca làm ngày hôm nay    | LT-0          |
   | Form LT-01| Bộ lọc DS Lịch hẹn, Lọc Lịch sử & Xóa hàng loạt| LT-1          |
   | Form LT-02| Xem / Sửa / Đổi lịch hẹn tại Lễ tân            | LT-1          |
   | Form LT-03| Hộp Hủy lịch/Hàng loạt & Tab Lịch đã hủy       | LT-1          |
@@ -120,9 +156,34 @@ PHẦN I: TỔNG QUAN HỆ THỐNG, 6 TRANG NHÂN VIÊN & DANH MỤC 17 FORM TH�
   |           | Hộp Hủy lượt                                   |               |
   +-----------+------------------------------------------------+---------------+
 
+  [NHÓM BÁC SĨ NHI KHOA — 6 FORM (TV3 - GĐ 3)]
+  +-----------+------------------------------------------------+---------------+
+  | Mã Form   | Tên Form                                       | Thuộc Luồng   |
+  +-----------+------------------------------------------------+---------------+
+  | Form BS-01| Bảng Danh sách Ca khám & Trạng thái trực BS    | BS-1          |
+  | Form BS-02| Bước 1: Hồ sơ Bệnh nhi (ghi_chu_ho_so) &       | BS-2          |
+  |           | Sinh hiệu thực tế (nền + chỉ số động Admin)    |               |
+  | Form BS-03| Bước 2: Khám lâm sàng (AI Scribe) & Chỉ định   | BS-3          |
+  |           | Dịch vụ / CLS + Vật tư tiêu hao                |               |
+  | Form BS-04| Trả Kết quả Phòng CLS (PK202 - quyền doc_exam) | BS-3          |
+  | Form BS-05| Chuyển tiếp Bác sĩ / Chuyên khoa khác (Nhánh C)| BS-3          |
+  | Form BS-06| Bước 3: Kê đơn Smart Dosing/CDSS, Hẹn tái khám | BS-4          |
+  |           | (3 ca Admin) & Kết thúc ca khóa cứng EMR       |               |
+  +-----------+------------------------------------------------+---------------+
+
+  [NHÓM THU NGÂN & QUẦY DƯỢC FEFO — 4 FORM (GĐ 4 - TRANG 4 & TRANG 5 NHÂN VIÊN)]
+  +-----------+------------------------------------------------+---------------+
+  | Mã Form   | Tên Form                                       | Thuộc Luồng   |
+  +-----------+------------------------------------------------+---------------+
+  | Form TN-01| Bảng Hóa đơn 3 nguồn & Chỉnh sửa DV / Thuốc    | TN-1          |
+  | Form TN-02| Hộp Thu tiền (Tiền mặt / Thẻ / VietQR) & In đơn| TN-2          |
+  | Form TN-03| Yêu cầu Hoàn tiền / Hủy hóa đơn (gửi Admin)    | TN-2          |
+  | Form TN-04| Quầy Dược: Cấp phát thuốc FEFO & Xử lý thiếu lô| TN-3          |
+  +-----------+------------------------------------------------+---------------+
+
 
 ================================================================================
-PHẦN II: BỘ QUY ƯỚC CHUNG THỐNG NHẤT TOÀN LUỒNG (ÁP DỤNG CHO CẢ TV1 & TV2)
+PHẦN II: BỘ QUY ƯỚC CHUNG THỐNG NHẤT TOÀN LUỒNG (ÁP DỤNG CHO GĐ 1 -> GĐ 4)
 ================================================================================
 
 [QUY ƯỚC 1] KHUNG GIỜ KHÁM 3 CA (LINH HOẠT THEO ADMIN) & LUẬT ĐẶT LỊCH TRONG NGÀY
@@ -324,6 +385,92 @@ PHẦN II: BỘ QUY ƯỚC CHUNG THỐNG NHẤT TOÀN LUỒNG (ÁP DỤNG CHO C�
         trạng thái trong ngày [ĐÃ ĐẾN - THIẾU THÔNG TIN] / [CHỜ KHÁM] / [ĐANG
         KHÁM] / [CHỜ THANH TOÁN] / [ĐÃ THANH TOÁN] / [ĐÃ HỦY LƯỢT]) -> Đồng bộ
         tức thời lên màn hình Lịch hẹn của Khách hàng tại TV1.
+
+
+[QUY ƯỚC 9] ĐIỂM DANH & CHỌN CA LÀM VIỆC TRONG NGÀY (NHÂN VIÊN & BÁC SĨ)
+--------------------------------------------------------------------------------
+  - Đối tượng áp dụng: Toàn bộ Nhân viên và Bác sĩ của phòng khám.
+  - Cơ chế bật cửa sổ tự động:
+      + Khi Nhân viên hoặc Bác sĩ đăng nhập hoặc mở tài khoản lần đầu trong ngày
+        (chưa điểm danh ca làm hôm nay), hệ thống tự động hiện một cửa sổ Điểm
+        danh để chọn ca làm việc của ngày hôm đó trước khi vào làm việc.
+      + Nếu trong cùng ngày đã điểm danh rồi và đăng nhập lại / tải lại trang ->
+        KHÔNG bật lại cửa sổ nữa (hiển thị ca làm đang trực trên góc màn hình /
+        Trang Tổng quan; có nút cập nhật lại nếu đổi ca trong ngày).
+  - Danh sách ca làm & cách chọn linh hoạt:
+      + Các ca làm việc lấy đồng bộ theo khung giờ khám 3 ca do Admin cấu hình
+        tại [QUY ƯỚC 1] (mặc định: Ca sáng 08:00-11:00, Ca chiều 14:00-17:00,
+        Ca tối 18:00-20:00).
+      + Cho phép tích chọn 1 ca lẻ hoặc chọn ghép nhiều ca tùy lịch trực hôm đó:
+        * Ca lẻ   : Chỉ Ca sáng | Chỉ Ca chiều | Chỉ Ca tối.
+        * Ghép ca : Ban ngày (Sáng + Chiều) | Chiều + Tối | Sáng + Tối |
+                    Cả ngày (Sáng + Chiều + Tối).
+  - Liên kết với hệ thống:
+      + Lưu thời điểm điểm danh và các ca làm đã chọn trong ngày của Nhân viên
+        & Bác sĩ.
+      + Riêng với Bác sĩ: Hệ thống dựa vào ca làm Bác sĩ đã điểm danh để biết
+        Bác sĩ đang trực ở những ca nào trong ngày, phục vụ hiển thị đúng danh
+        sách Bác sĩ đang làm việc cho Lễ tân điều phối và cho Khách chọn khám.
+
+
+[QUY ƯỚC 10] AN TOÀN CHUYÊN MÔN BÁC SĨ (GĐ 3), CLS, TỒN KHO & KHÓA CỨNG EMR
+--------------------------------------------------------------------------------
+  - Ẩn tuyệt đối 100% ca [ĐÃ HỦY LƯỢT] bên Bác sĩ:
+      + Khi Lễ tân bấm Hủy lượt ở [CHỜ KHÁM] -> cập nhật hien_thi_ben_bac_si = 0,
+        trang_thai_ca = 'DA_HUY'. Ca bị hủy ẨN hoàn toàn khỏi mọi tab danh sách
+        bên Bác sĩ (không hiện Tab "Đã hủy lượt" ở màn hình BS) và KHÓA CỨNG ở
+        server nếu truy cập URL trực tiếp.
+  - Đồng bộ Hồ sơ & Sinh hiệu Bước 1 (Form BS-02 khớp 1-1 Quy ước 4 & 5):
+      + Không dùng mã bệnh nhi PID / phiếu STT, không tách riêng Nhóm máu / Dị
+        ứng / Bệnh nền và BỎ Sổ tiêm chủng khỏi Bước 1 Bác sĩ.
+      + Hiển thị thống nhất 1 trường Ghi chú hồ sơ (ghi_chu_ho_so) [Khóa] làm
+        nguồn cảnh báo đỏ CDSS dị ứng, cùng 3 chỉ số đo nền (Cân nặng *, Chiều
+        cao, Thân nhiệt *) và các chỉ số đo động cấu hình tại cau_hinh_chi_so_do.
+  - Chốt quyền Phòng CLS (PK202 - Form BS-04):
+      + Không tách thêm vai trò mới; Bác sĩ hoặc nhân sự có quyền chuyên môn
+        `doc_exam` kiêm nhập & trả kết quả CLS (kèm Ghi chú / Tệp đính kèm).
+      + Chặn cứng kết thúc ca ở Bước 3 nếu còn bất kỳ chỉ định CLS nào đang chờ.
+  - Xử lý hết tồn kho Vật tư & Thuốc tại Bước 2 & Bước 3:
+      + Vật tư tiêu hao (Bước 2): Cảnh báo đỏ nổi bật nếu tồn kho không đủ
+        (không chặn cứu khám lâm sàng; ghi nhận thiếu để bổ sung kho vật tư).
+      + Thuốc kê đơn (Bước 3): Kiểm tra tồn kho lô còn hạn ở cả JS và PHP; nếu
+        hết tồn kho lô còn hạn -> hiển thị cảnh báo đỏ rõ và CHO PHÉP kê dưới
+        dạng **Đơn mua ngoài (`duoc_chon_mua = 0`)**, không cộng vào tiền thuốc
+        phải trả tại Quầy Dược phòng khám.
+  - Khóa cứng EMR & Chốt nhóm nhiều Bác sĩ:
+      + Khi Bác sĩ bấm [Kết thúc ca & Chốt bệnh án] -> EMR chuyển [HOAN_TAT] và
+        KHÓA CỨNG 100% (chặn sửa/chốt đè lại ở cả UI lẫn Backend). Nếu trước khi
+        thu tiền phát sinh đổi/bỏ thuốc hoặc thêm dịch vụ thì xử lý tại Quầy Thu
+        ngân GĐ 4; sai sót chuyên môn nghiêm trọng cần Quản trị viên can thiệp.
+      + Ca khám nhiều Bác sĩ chung 1 nhóm: Chỉ sinh hóa đơn chuyển sang GĐ 4 khi
+        TẤT CẢ bác sĩ trong nhóm đã hoàn tất; nếu còn BS khác chưa xong -> chuyển
+        bé sang khám tiếp BS còn lại (BS sau xem được đủ dịch vụ & chẩn đoán của
+        BS trước).
+      + Lịch tái khám ở Bước 3: Chọn Ngày (>= hôm nay) & Khung giờ trống theo 3
+        ca động Admin -> đẩy thẳng vào Quản lý Lịch hẹn TV2 (`TAI_KHAM`, giữ BS
+        cũ, liên kết `ma_luot_kham_truoc`) & đồng bộ lên Cổng Phụ huynh TV1; tự
+        động báo chuyển ca ở Form LT-04 nếu BS nghỉ đột xuất về sau.
+
+
+[QUY ƯỚC 11] KHÉP KÍN GIAI ĐOẠN 4 - THU NGÂN, HÓA ĐƠN & CẤP PHÁT DƯỢC FEFO
+--------------------------------------------------------------------------------
+  - Bóc tách minh bạch 3 nguồn thu trên Hóa đơn viện phí (Trang 4 Nhân viên):
+      (1) Tiền khám Bác sĩ (1 hoặc cộng gộp N bác sĩ trong nhóm khám);
+      (2) Tiền Dịch vụ kỹ thuật / CLS + Tiền Vật tư tiêu hao (tính đúng 1 lần,
+          tuyệt đối không cộng đúp `supply_fee`);
+      (3) Tiền Thuốc phòng khám (chỉ tính các dòng thuốc `duoc_chon_mua = 1`,
+          không tính các dòng thuốc khách chọn mua ngoài hoặc thuốc hết kho).
+  - Rà soát & chỉnh sửa trước thu tiền: Thu ngân được phép thêm/sửa dịch vụ phát
+    sinh và bật/tắt từng dòng thuốc mua tại phòng khám theo nguyện vọng phụ huynh.
+  - Thanh toán & Mở khóa Quầy Dược: Thu tiền qua Tiền mặt / Thẻ / VietQR động ->
+    chuyển [ĐÃ THANH TOÁN], đồng bộ hàng đợi & Cổng Phụ huynh TV1, in Hóa đơn /
+    Phiếu thu / Đơn thuốc và tự động mở khóa đơn thuốc sang Quầy Dược (Trang 5).
+  - Cấp phát FEFO nguyên tử & Kiểm duyệt Hủy/Hoàn:
+      + Xuất kho trừ tồn theo lô còn hạn gần nhất (FEFO) trong giao dịch nguyên
+        tử (atomic transaction), chặn xuất lô đã hết hạn.
+      + Sau khi đã cấp phát (`DA_CAP_PHAT`), KHÓA cứng thao tác sửa đơn thuốc
+        trên hóa đơn; mọi hủy hóa đơn, hoàn tiền hoặc đổi trả thuốc sau thu tiền
+        bắt buộc lập phiếu chờ Quản trị viên phê duyệt.
 
 
 ================================================================================
@@ -631,6 +778,70 @@ PHẦN III: CHI TIẾT LUỒNG PHÍA KHÁCH HÀNG (THÀNH VIÊN 1 - ĐÃ ĐỒNG
 ================================================================================
 PHẦN IV: CHI TIẾT LUỒNG PHÍA NHÂN VIÊN LỄ TÂN (THÀNH VIÊN 2 - ĐÃ ĐỒNG BỘ)
 ================================================================================
+
++------------------------------------------------------------------------------+
+| LUỒNG LT-0: ĐIỂM DANH & CHỌN CA LÀM VIỆC TRONG NGÀY (NHÂN VIÊN & BÁC SĨ)     |
+| (Cửa sổ hiện tự động khi đăng nhập / mở tài khoản; chọn 1 hoặc nhiều ca làm) |
++------------------------------------------------------------------------------+
+
+[LUỒNG MẪU - LUỒNG LT-0]
+
+  [Nhân viên hoặc Bác sĩ đăng nhập / mở tài khoản trên hệ thống trong ngày]
+   |
+   +-- Bước 1: Hệ thống kiểm tra tài khoản hôm nay đã điểm danh chọn ca làm chưa:
+   |    |-- Đã điểm danh hôm nay -> Vào thẳng màn hình làm việc bình thường
+   |    +-- Chưa điểm danh       -> Tự động bật Cửa sổ Điểm danh & Chọn ca làm
+   |                                ngày hôm nay (Form LT-11)
+   |
+   +-- Bước 2: Nhân viên / Bác sĩ tích chọn ca làm việc ngày hôm nay (theo đúng
+   |           khung giờ khám 3 ca do Admin cấu hình tại [QUY ƯỚC 1]):
+   |    |-- Chọn 1 ca lẻ  : Ca sáng (08:00-11:00) | Ca chiều (14:00-17:00) |
+   |    |                   Ca tối (18:00-20:00)
+   |    |-- Chọn ghép ca  : Ban ngày (Sáng + Chiều) | Chiều + Tối | Sáng + Tối |
+   |    |                   Cả ngày (Sáng + Chiều + Tối)
+   |    +-- [Ngoại lệ] Chưa tích chọn ca nào mà bấm Xác nhận -> Báo lỗi yêu cầu
+   |                   chọn ít nhất 1 ca làm việc
+   |
+   +-- Bước 3: Bấm [Xác nhận điểm danh] -> Hệ thống lưu ca làm + giờ điểm danh
+        của ngày hôm nay -> Đóng cửa sổ và vào màn hình làm việc (Trang Tổng
+        quan / Màn hình Bác sĩ; hiển thị rõ các ca đã chọn; nếu có thay đổi đột
+        xuất trong ngày có thể mở lại để cập nhật bổ sung ca làm)
+
+[ĐỐI CHIẾU THAO TÁC, CHỨC NĂNG & FORM CỦA LUỒNG LT-0]
+--------------------------------------------------------------------------------
+  1. Thao tác của Nhân viên / Bác sĩ:
+     Đăng nhập hoặc mở tài khoản -> thấy cửa sổ điểm danh tự hiện lên -> tích
+     chọn 1 ca hoặc nhiều ca làm hôm nay (hoặc bấm chọn nhanh Ban ngày / Cả ngày)
+     -> bấm Xác nhận điểm danh để vào làm việc.
+
+  2. Chức năng chính:
+     - Tự động kiểm tra trạng thái điểm danh trong ngày khi đăng nhập / mở tài
+       khoản (chưa điểm danh thì bật cửa sổ; điểm danh rồi thì vào thẳng).
+     - Chọn ca làm việc linh hoạt theo khung giờ 3 ca của Admin (cho phép tích
+       nhiều ca: Sáng, Chiều, Tối hoặc ghép Sáng+Chiều, Chiều+Tối, Sáng+Tối,
+       Cả ngày).
+     - Lưu lịch sử điểm danh trong ngày (ai làm, làm những ca nào, giờ điểm danh)
+       và cập nhật trạng thái đang trực của Bác sĩ theo từng ca.
+
+  3. Chức năng phụ:
+     - Nút chọn nhanh nhóm ca phổ biến (VD: [Ban ngày: Sáng + Chiều], [Cả ngày]);
+       tự làm mờ ca đã kết thúc giờ làm trong ngày [Đề xuất]; cho phép mở lại
+       từ Trang Tổng quan / thanh menu để bổ sung hoặc điều chỉnh ca làm trong ngày.
+
+  4. Form & Thông tin chi tiết trong Luồng LT-0:
+     --- [Form LT-11] Cửa sổ Điểm danh & Chọn ca làm ngày hôm nay ---
+       + Thông tin tài khoản [Tự động, Khóa]: Họ tên, Vai trò (Nhân viên / Bác sĩ),
+         Ngày làm việc hôm nay.
+       + Chọn ca làm việc (*) (ô tích chọn nhiều, khung giờ lấy tự động từ cấu
+         hình 3 ca của Admin):
+           * [ ] Ca sáng  (mặc định 08:00 - 11:00)
+           * [ ] Ca chiều (mặc định 14:00 - 17:00)
+           * [ ] Ca tối   (mặc định 18:00 - 20:00)
+           * Gợi ý bấm chọn nhanh: [Ban ngày (Sáng + Chiều)] | [Chiều + Tối] |
+             [Sáng + Tối] | [Cả ngày]
+       + Ghi chú (không bắt buộc, VD: xin đến muộn 15 phút, trực thay đồng nghiệp).
+       + Nút thao tác: [Xác nhận điểm danh].
+
 
 +------------------------------------------------------------------------------+
 | LUỒNG LT-1: QUẢN LÝ DANH SÁCH LỊCH HẸN KHÁCH TỰ ĐẶT ONLINE & LỌC SPAM        |
@@ -1077,28 +1288,327 @@ PHẦN IV: CHI TIẾT LUỒNG PHÍA NHÂN VIÊN LỄ TÂN (THÀNH VIÊN 2 - ĐÃ
 
 
 ================================================================================
-PHẦN V: MA TRẬN ÁNH XẠ ĐỒNG BỘ (TV1 <-> TV2) & HẠNG MỤC MỞ RỘNG [ĐỀ XUẤT]
+PHẦN V: CHI TIẾT LUỒNG PHÍA BÁC SĨ NHI KHOA (THÀNH VIÊN 3 — GIAI ĐOẠN 3)
 ================================================================================
 
-A. MA TRẬN ÁNH XẠ TRẠNG THÁI & QUYỀN THAO TÁC GIỮA DB - TV1 - TV2
+  Căn cứ đồng bộ : Ket_qua_phan_tich_TV3_Bac_si.txt + Chốt đồng bộ TV1/TV2/TV3
+                   (Ẩn tuyệt đối 100% ca Hủy lượt, bỏ Sổ tiêm chủng Bước 1,
+                    dùng ghi_chu_ho_so & chỉ số đo động Admin, quyền CLS = doc_exam,
+                    thuốc hết kho cho kê mua ngoài, EMR khóa cứng sau HOAN_TAT).
+
++------------------------------------------------------------------------------+
+| LUỒNG BS-1: TRẠNG THÁI TRỰC, ĐIỂM DANH CA & NHẬN CA TỪ HÀNG ĐỢI (TV2 -> TV3) |
++------------------------------------------------------------------------------+
+
+[LUỒNG MẪU - LUỒNG BS-1]
+
+  [Bác sĩ đăng nhập vào Cổng Bác sĩ]
+   |
+   +-- Bước 1: Kiểm tra điểm danh ca làm hôm nay (liên thông [Luồng LT-0 / Form LT-11]):
+   |    |-- Chưa điểm danh hôm nay -> Tự bật Form LT-11 chọn ca làm (Sáng/Chiều/Tối
+   |    |                             hoặc ghép ca) -> Lưu ca trực trong ngày
+   |    +-- Đã điểm danh           -> Vào thẳng Danh sách Ca khám hôm nay (Form BS-01)
+   |
+   +-- Bước 2: Quản lý trạng thái trực & theo dõi danh sách ca khám hôm nay:
+   |    |-- Trạng thái trực: [Sẵn sàng] | [Đang khám] | [Báo nghỉ ca]
+   |    |    (Khi bấm [Báo nghỉ ca] -> đồng bộ cảnh báo chuyển lịch sang Form LT-04
+   |    |     của Lễ tân; tuyệt đối KHÔNG khóa tài khoản đăng nhập của Bác sĩ)
+   |    |-- Danh sách ca khám nhận tự động từ Hàng đợi TV2 (chỉ ca [CHỜ KHÁM] trở đi
+   |    |   đã đủ hồ sơ cố định & sinh hiệu; KHÔNG có Ca ưu tiên Triage — ai đặt
+   |    |   giờ sớm hơn / vào trước xếp ở trên; KHÔNG có mã PID hay phiếu STT)
+   |    +-- [Quy tắc cứng] Ca bị Lễ tân bấm Hủy lượt ([ĐÃ HỦY LƯỢT] /
+   |        hien_thi_ben_bac_si = 0): ẨN TUYỆT ĐỐI 100% khỏi mọi tab bên Bác sĩ
+   |        và KHÓA CỨNG ở server nếu truy cập trực tiếp bằng URL
+   |
+   +-- Bước 3: Lọc theo Bác sĩ / Phòng / Trạng thái / Tìm kiếm không dấu (Tên bé, SĐT)
+        -> Bấm [Bắt đầu khám] -> Chuyển ca từ [CHỜ KHÁM] sang [ĐANG KHÁM] (đồng bộ
+           real-time sang TV2 & Cổng Phụ huynh TV1) -> Sang [Luồng BS-2]
+        -> Sau khi hoàn tất ca: có thể bấm [Giải phóng buồng] đồng bộ phòng về Sẵn sàng
+
+[ĐỐI CHIẾU THAO TÁC, CHỨC NĂNG & FORM CỦA LUỒNG BS-1]
 --------------------------------------------------------------------------------
-  +---------------------------+----------------------------------+---------------------------+--------------------+---------------------------+
-  | Trạng thái Hệ thống (DB)  | Hiển thị Lễ tân (TV2)            | Hiển thị Khách (TV1)      | Quyền Khách (TV1)  | Quyền Lễ tân (TV2)        |
-  +---------------------------+----------------------------------+---------------------------+--------------------+---------------------------+
-  | [ĐÃ ĐẶT LỊCH] (ngày khác) | DS Lịch hẹn (ẩn cột trạng thái)  | Đã đặt lịch               | Đổi / Ghi chú / Hủy| Sửa / Đổi / Hủy           |
-  | [ĐÃ HỦY] (trước check-in) | Tab "Lịch đã hủy" (nút Hoàn tác) | Đã hủy                    | Chỉ xem            | Hoàn tác / Đặt lại        |
-  | [CHƯA ĐẾN] (hôm nay)      | DS Tiếp nhận: [CHƯA ĐẾN]         | Chưa đến                  | Đổi/Hủy (>= 60p)   | Check-in / Sửa / Hủy      |
-  | [ĐÃ ĐẾN - THIẾU THÔNG TIN]| DS Tiếp nhận: [ĐÃ ĐẾN - THIẾU]   | Đã đến - Thiếu thông tin  | KHÓA Đổi & Hủy     | Bổ sung HS / Đo / Hủy     |
-  | [CHỜ KHÁM]                | Hàng đợi: [CHỜ KHÁM]             | Chờ khám                  | KHÓA Đổi & Hủy     | Đổi BS / Hủy lượt (ẩn BS) |
-  | [ĐANG KHÁM]               | Hàng đợi: [ĐANG KHÁM]            | Đang khám                 | Chỉ xem            | Khóa đổi & hủy            |
-  | [CHỜ THANH TOÁN]          | Hàng đợi: [CHỜ THANH TOÁN]       | Chờ thanh toán            | Chỉ xem            | Sang Giai đoạn 4          |
-  | [ĐÃ THANH TOÁN]           | Hàng đợi: [ĐÃ THANH TOÁN]        | Đã thanh toán             | Chỉ xem            | Hoàn tất                  |
-  | [ĐÃ HỦY LƯỢT]             | Hàng đợi: [ĐÃ HỦY LƯỢT]          | Đã hủy lượt               | Chỉ xem            | Chỉ xem                   |
-  | [KHÁCH VẮNG MẶT]          | Tab Khách vắng mặt               | Vắng mặt                  | Chỉ xem            | Tiếp nhận lại (LT-4)      |
-  +---------------------------+----------------------------------+---------------------------+--------------------+---------------------------+
+  1. Chức năng chính (CN BS-1 & BS-2):
+     - [CN BS-1] Quản lý trạng thái trực, điểm danh ca làm & giải phóng buồng khám.
+     - [CN BS-2] Xem, lọc không dấu & tiếp nhận ca từ Hàng đợi TV2 (ẩn 100% ca hủy lượt).
+  2. Form chi tiết:
+     --- [Form BS-01] Bảng Danh sách Ca khám & Trạng thái trực (Màn hình chính BS) ---
+       + Thanh trạng thái trực (*)  | Sẵn sàng / Đang khám / Báo nghỉ ca + nút mở lại
+                                      Điểm danh ca làm (Form LT-11) & [Giải phóng buồng]
+       + Bộ lọc & tìm kiếm          | Tab (Chờ khám & CLS / Đã hoàn tất / Tất cả hôm nay),
+                                      Lọc Bác sĩ, Lọc Phòng, Ô tìm không dấu Tên bé/SĐT
+       + Dòng ca khám [Tự động, Khóa] (phân trang 15 dòng/trang, STT chỉ đếm dòng):
+                                      Giờ hẹn/vào, Tên/Tuổi/Giới tính bé, Cân nặng/Thân
+                                      nhiệt + chỉ số động Admin, Triệu chứng, Ghi chú hồ
+                                      sơ (nổi bật cảnh báo dị ứng), Thông tin nhóm nhiều BS
+       + Nút thao tác               : [Bắt đầu khám] / [Tiếp tục khám] / [Xem lại EMR]
 
 
-B. CÁC HẠNG MỤC [ĐỀ XUẤT] MỞ RỘNG CÒN LẠI ĐỂ NHÓM CÂN NHẮC KHI THIẾT KẾ DB/CODE
++------------------------------------------------------------------------------+
+| LUỒNG BS-2: BƯỚC 1 KHÁM BỆNH — HỒ SƠ BỆNH NHI & SINH HIỆU THỰC TẾ           |
++------------------------------------------------------------------------------+
+
+[LUỒNG MẪU - LUỒNG BS-2]
+
+  [Bác sĩ mở Bước 1: Hồ sơ Bệnh nhi & Sinh hiệu (Form BS-02)]
+   |
+   +-- 1. Đối chiếu an toàn vùng thông tin [Tự động, Khóa]:
+   |      + Thông tin cố định của bé & người giám hộ (không dùng mã PID, không tách
+   |        Nhóm máu, BỎ Sổ tiêm chủng khỏi Bước 1)
+   |      + Cảnh báo đỏ nổi bật từ [ghi_chu_ho_so] (dị ứng thuốc/thực phẩm, bệnh nền)
+   |      + Lịch sử các lần khám trước của bé tại phòng khám
+   |      + Nếu là ca chuyển tiếp nhiều BS cùng nhóm: hiển thị đủ Dịch vụ, Chẩn đoán
+   |        và Ghi chú của Bác sĩ trước đã khám trong ngày
+   |
+   +-- 2. Kiểm tra & cập nhật sinh hiệu thực tế của lần khám này:
+   |      + 3 chỉ số nền: Cân nặng (kg) (*) [dùng tính liều Smart Dosing], Chiều cao
+   |        (cm), Thân nhiệt 34-43 độ C (*)
+   |      + Các chỉ số mở rộng động lấy từ bảng `cau_hinh_chi_so_do` của Admin
+   |      + Ghi chú Bước 1 (tùy chọn) & Số định danh cá nhân nếu cần bổ sung
+   |
+   +-- 3. Bấm [Lưu] hoặc [Sang Bước 2] -> Tự cập nhật Cân nặng/Chiều cao gần nhất
+          (chỉ đọc) sang Cổng Phụ huynh TV1 -> Chuyển sang [Luồng BS-3]
+
+[ĐỐI CHIẾU THAO TÁC, CHỨC NĂNG & FORM CỦA LUỒNG BS-2]
+--------------------------------------------------------------------------------
+  1. Chức năng chính (CN BS-3):
+     - [CN BS-3] Xem hồ sơ cố định (`ghi_chu_ho_so`), lịch sử khám, dịch vụ BS trước
+       trong nhóm nhiều BS & cập nhật sinh hiệu thực tế (nền + chỉ số động Admin).
+  2. Form chi tiết:
+     --- [Form BS-02] Bước 1: Hồ sơ Bệnh nhi & Sinh hiệu thực tế ---
+       + Vùng đối chiếu [Tự động, Khóa] | Họ tên/Tuổi/Giới tính bé, Người giám hộ & SĐT,
+                                          Ghi chú hồ sơ (`ghi_chu_ho_so` - cảnh báo đỏ CDSS),
+                                          Ghi chú khách TV1 & Lễ tân TV2, Lịch sử khám cũ,
+                                          Dịch vụ & chẩn đoán của BS trước (nếu nhóm nhiều BS)
+       + Chỉ số nền & động lần khám này | Cân nặng (kg) (*), Chiều cao (cm), Thân nhiệt
+                                          34-43°C (*), cùng các chỉ số mở rộng động cấu
+                                          hình bởi Admin trong `cau_hinh_chi_so_do`
+       + Ghi chú Bước 1 (Tùy chọn)      | Ghi chú diễn biến khi tiếp nhận vào phòng khám
+       + Nút thao tác                   : [Lưu], [Sang Bước 2]
+
+
++------------------------------------------------------------------------------+
+| LUỒNG BS-3: BƯỚC 2 KHÁM BỆNH — LÂM SÀNG, CHỈ ĐỊNH CLS & CHUYỂN TIẾP BÁC SĨ  |
++------------------------------------------------------------------------------+
+
+[LUỒNG MẪU - LUỒNG BS-3]
+
+  [Bác sĩ thực hiện Bước 2: Khám lâm sàng & Chỉ định (Form BS-03)]
+   |
+   +-- 1. Ghi nhận Triệu chứng lâm sàng (*), Chẩn đoán (*) (hoặc mã ICD-10) và
+   |      Ghi chú khám (tùy chọn) — có thể bấm [AI Hỗ trợ giọng nói / AI Scribe]
+   |      để tạo bản nháp rồi Bác sĩ kiểm duyệt lại trước khi lưu
+   |
+   +-- 2. Chỉ định dịch vụ thực hiện tại chỗ hoặc CLS (tìm nhanh không dấu):
+   |      + Hệ thống tự gắn định mức vật tư tiêu hao đi kèm (`dich_vu_vat_tu`) và
+   |        kiểm tra tồn kho vật tư -> Hết/thiếu kho hiện CẢNH BÁO ĐỎ rõ ràng
+   |        (không chặn cứu khám lâm sàng, ghi nhận thiếu để quầy vật tư bổ sung)
+   |
+   +-- 3. Rẽ nhánh chuyên môn tại Bước 2:
+        |-- Nhánh A (Không cần chuyển phòng CLS / chuyển tiếp BS):
+        |    -> Bấm [Sang Bước 3] -> Chuyển sang [Luồng BS-4]
+        |
+        |-- Nhánh B (Cần xét nghiệm / thủ thuật phòng CLS - PK202):
+        |    -> Bấm [Chuyển phòng CLS] -> Đẩy phiếu sang Hàng đợi CLS (Form BS-04),
+        |       chuyển trạng thái ca sang [CHỜ KẾT QUẢ CLS] (chặn chốt ca ở Bước 3)
+        |    -> Hỗ trợ [Hủy CLS] nếu thay đổi chỉ định
+        |    -> Bác sĩ / nhân sự có quyền `doc_exam` nhập Kết quả CLS (*) & Ghi chú /
+        |       Tệp đính kèm tại Form BS-04 -> Bấm [Trả kết quả] -> Ca chuyển
+        |       [ĐÃ CÓ KQ CLS], trả kết quả về buồng khám chính -> Sang [Luồng BS-4]
+        |
+        +-- Nhánh C (Cần chuyển tiếp Bác sĩ / Chuyên khoa khác - Form BS-05):
+             -> Chọn BS đích đang Sẵn sàng (CHẶN BS đang nghỉ) + Lý do & Tóm tắt (*)
+             -> Hệ thống mở thêm bệnh án mới CHUNG NHÓM KHÁM cho BS đích
+             -> BS mới thực hiện lại chu trình Bước 1 -> 2 -> 3 (xem đủ dịch vụ &
+                chẩn đoán của BS trước tại Form BS-02)
+
+[ĐỐI CHIẾU THAO TÁC, CHỨC NĂNG & FORM CỦA LUỒNG BS-3]
+--------------------------------------------------------------------------------
+  1. Chức năng chính (CN BS-4, BS-5 & BS-6):
+     - [CN BS-4] Khám lâm sàng, ghi chẩn đoán (có AI Scribe duyệt nháp) & dịch vụ tại chỗ.
+     - [CN BS-5] Chỉ định CLS (tự gắn & cảnh báo tồn kho vật tư), hủy CLS & trả kết quả PK202.
+     - [CN BS-6] Chuyển tiếp Bác sĩ / Chuyên khoa khác (mở bệnh án chung nhóm khám).
+  2. Form chi tiết:
+     --- [Form BS-03] Bước 2: Khám lâm sàng & Chỉ định Dịch vụ / CLS ---
+       + Triệu chứng lâm sàng (*)      | Nhập tay hoặc kiểm duyệt nháp từ AI Scribe
+       + Chẩn đoán (*)                 | Chuỗi chẩn đoán hoặc mã ICD-10, không rỗng
+       + Ghi chú khám (Tùy chọn)       | Ghi chú chuyên môn
+       + Dịch vụ / Chỉ định CLS        | (Tùy chọn) Tìm không dấu; tự gắn vật tư đi kèm
+                                         & cảnh báo đỏ nếu vật tư thiếu/hết tồn kho
+       + Nút thao tác                  : [AI Scribe], [Chuyển phòng CLS], [Hủy CLS],
+                                         [Chuyển tiếp BS], [Lưu nháp], [Sang Bước 3]
+
+     --- [Form BS-04] Trả Kết quả Phòng CLS (PK202 — quyền doc_exam) ---
+       + Thông tin bé & Mục CLS        | [Tự động, Khóa] theo phiếu chỉ định
+       + Kết quả CLS (*)               | Chỉ số / kết luận cận lâm sàng, không rỗng
+       + Ghi chú / Tệp đính kèm        | (Tùy chọn) Mô tả hình ảnh, xét nghiệm bổ sung
+       + Nút thao tác                  : [Trả kết quả]
+
+     --- [Form BS-05] Chuyển tiếp Bác sĩ / Chuyên khoa khác (Nhánh C) ---
+       + Bác sĩ hiện tại               | [Tự động, Khóa]
+       + Bác sĩ nhận (*)               | Chọn BS đang Sẵn sàng (chặn BS đang nghỉ)
+       + Lý do & Tóm tắt đã khám (*)   | Không rỗng để BS mới tiếp nhận ngay
+       + Nút thao tác                  : [Xác nhận chuyển tiếp]
+
+
++------------------------------------------------------------------------------+
+| LUỒNG BS-4: BƯỚC 3 KHÁM BỆNH — KÊ ĐƠN SMART DOSING, TÁI KHÁM & CHỐT EMR     |
++------------------------------------------------------------------------------+
+
+[LUỒNG MẪU - LUỒNG BS-4]
+
+  [Bác sĩ mở Bước 3: Kê đơn thuốc, Hẹn tái khám & Kết thúc ca (Form BS-06)]
+   |
+   +-- 1. Kê đơn thuốc an toàn (tùy chọn nếu bệnh không cần dùng thuốc):
+   |      + Đối chiếu Cân nặng [Khóa] & Cảnh báo dị ứng từ `ghi_chu_ho_so` [Khóa]
+   |      + Tìm nhanh thuốc không dấu (tên / hoạt chất / nhóm) hoặc nạp Đơn thuốc mẫu
+   |      + Gợi ý liều dùng theo cân nặng (Smart Dosing)
+   |      + Hệ thống tự kiểm tra 2 lớp (JS + PHP):
+   |         * CDSS dị ứng / trùng hoạt chất -> Cảnh báo đỏ bắt xác nhận an toàn
+   |         * Tồn kho lô thuốc còn hạn -> Nếu hết tồn kho lô còn hạn: hiện CẢNH BÁO
+   |           ĐỎ rõ ràng và CHO PHÉP kê dạng **Đơn mua ngoài (`duoc_chon_mua = 0`)**,
+   |           không cộng tiền vào hóa đơn Quầy Dược
+   |
+   +-- 2. Hẹn tái khám (tùy chọn):
+   |      + Chọn Ngày tái khám (>= hôm nay) + Khung giờ trống thực tế theo 3 ca động
+   |        Admin (Sáng / Chiều / Tối) + Lời dặn dò gửi phụ huynh
+   |      + Khi chốt ca: tự tạo lịch hẹn loại `TAI_KHAM` giữ nguyên Bác sĩ cũ, liên
+   |        kết `ma_luot_kham_truoc`, đẩy thẳng Quản lý Lịch hẹn TV2 & Cổng PH TV1
+   |
+   +-- 3. Chốt kết thúc ca (Bấm [Kết thúc ca & Chốt bệnh án]):
+        |-- [Chặn cứng] Còn chỉ định CLS ở trạng thái đang chờ -> CHẶN kết thúc ca
+        |-- [Hợp lệ] Lưu & KHÓA CỨNG bệnh án EMR (`trang_thai_ca = HOAN_TAT`,
+        |            `co_khoa_benh_an = 1`; không cho sửa/chốt đè lại sau này):
+        |    |-- Trường hợp A (Nhóm nhiều BS & còn BS khác chưa khám xong):
+        |    |    -> CHƯA xuất hóa đơn; chuyển bé sang khám tiếp BS còn lại
+        |    +-- Trường hợp B (Khám 1 BS HOẶC TẤT CẢ BS trong nhóm đã xong):
+        |         -> Chuyển hàng đợi TV2 & Cổng PH TV1 sang [CHỜ THANH TOÁN]
+        |         -> Đẩy đủ 3 khoản phí (Tiền khám 1..N BS + DV/CLS/Vật tư + Thuốc
+        |            mua tại PK) & Đơn thuốc điện tử sang [PHẦN VI: GIAI ĐOẠN 4]
+
+[ĐỐI CHIẾU THAO TÁC, CHỨC NĂNG & FORM CỦA LUỒNG BS-4]
+--------------------------------------------------------------------------------
+  1. Chức năng chính (CN BS-7 & BS-8):
+     - [CN BS-7] Kê đơn thuốc Smart Dosing & CDSS (dị ứng/trùng chất/tồn kho lô còn hạn;
+       thuốc hết kho cho kê dạng mua ngoài `duoc_chon_mua = 0`).
+     - [CN BS-8] Hẹn tái khám theo 3 ca Admin & Chốt khóa cứng EMR đẩy sang Giai đoạn 4.
+  2. Form chi tiết:
+     --- [Form BS-06] Bước 3: Kê đơn thuốc, Hẹn tái khám & Kết thúc ca ---
+       + Cân nặng & Cảnh báo dị ứng     | [Tự động, Khóa] dùng cho Smart Dosing / CDSS
+       + Nạp đơn thuốc mẫu (Tùy chọn)   | Nạp nhanh phác đồ chuẩn theo chẩn đoán
+       + Danh sách thuốc kê             | (Tùy chọn nếu không kê thuốc; (*) từng dòng:
+                                          Tên thuốc, SL > 0, Liều dùng, Số ngày uống;
+                                          tự gắn cờ `Mua ngoài` nếu hết kho lô còn hạn)
+       + Hẹn tái khám (Tùy chọn)        | Ngày tái khám (>= hôm nay), Khung giờ trống
+                                          theo 3 ca động Admin (Sáng / Chiều / Tối),
+                                          Lời dặn dò gửi phụ huynh
+       + Nút thao tác                   : [Lưu nháp], [Kết thúc ca & Chốt bệnh án]
+                                          (tự khóa nếu còn CLS chờ hoặc EMR đã hoàn tất)
+
+
+================================================================================
+PHẦN VI: CHI TIẾT GIAI ĐOẠN 4 — THU NGÂN, HÓA ĐƠN, IN ĐƠN & QUẦY DƯỢC FEFO
+================================================================================
+
+  Căn cứ đồng bộ : Luồng khám bệnh.md (Mục 3.2 Giai đoạn 4) & Chức_năng.md
+                   (Vai trò 2A Thu ngân & 2B Quầy Dược FEFO — Trang 4 & Trang 5 NV).
+
++------------------------------------------------------------------------------+
+| LUỒNG TN-1 & TN-2: RÀ SOÁT 3 NGUỒN PHÍ, THANH TOÁN & IN HÓA ĐƠN / ĐƠN THUỐC |
++------------------------------------------------------------------------------+
+
+[LUỒNG MẪU - LUỒNG TN-1 & TN-2]
+
+  [Hồ sơ ca bệnh đã hoàn tất từ Bác sĩ đẩy về Quầy Thu ngân (Trang 4 Nhân viên)
+   — trạng thái Hàng đợi & Cổng PH TV1 là [CHỜ THANH TOÁN]]
+   |
+   +-- Bước 1: Kiểm tra & chỉnh sửa chi phí trước khi thu tiền (Form TN-01):
+   |    |-- Rà soát minh bạch 3 nguồn thu:
+   |    |    (1) Tiền khám Bác sĩ (1 BS hoặc gộp đủ N BS trong nhóm khám)
+   |    |    (2) Tiền Dịch vụ / CLS + Vật tư tiêu hao (tính chuẩn 1 lần, không đúp)
+   |    |    (3) Tiền Thuốc mua tại phòng khám (chỉ tính các dòng `duoc_chon_mua = 1`)
+   |    |-- Tùy chọn chỉnh sửa trước khi thu:
+   |    |    + Thêm/điều chỉnh dịch vụ phát sinh tại quầy
+   |    |    + Bật/tắt từng dòng thuốc mua tại PK vs mua ngoài -> Tự tính lại tổng tiền
+   |
+   +-- Bước 2: Thanh toán & Xuất chứng từ (Form TN-02):
+   |    |-- Thu tiền bằng Tiền mặt / Thẻ tại quầy HOẶC Quét mã VietQR động
+   |    |   (khách có TK cũng có thể thanh toán VietQR trực tiếp trên Cổng PH TV1)
+   |    |-- Xác nhận [ĐÃ THANH TOÁN] -> Đồng bộ tức thời lên Hàng đợi TV2 & TV1
+   |    |-- Bấm [In Hóa đơn / Phiếu thu / Đơn thuốc] giao cho phụ huynh
+   |    |-- [Ngoại lệ sau thanh toán] Phát sinh sai sót / khách đổi trả trước khi
+   |    |   phát thuốc -> Lập phiếu [Yêu cầu Hoàn tiền / Hủy hóa đơn] (Form TN-03)
+   |    |   gửi Quản trị viên phê duyệt (chặn tự sửa sau khi đã cấp phát thuốc!)
+   |
+   +-- Bước 3: Rẽ nhánh nhận thuốc:
+        |-- Không có thuốc hoặc khách mua ngoài toàn bộ -> Nhận hóa đơn, đơn thuốc,
+        |   lịch tái khám (nếu có) -> Đồng bộ Sổ Y bạ TV1 -> [HOÀN TẤT RA VỀ]
+        +-- Có mua thuốc tại phòng khám -> Mở khóa đơn sang [Luồng TN-3: Quầy Dược]
+
+
++------------------------------------------------------------------------------+
+| LUỒNG TN-3: QUẦY DƯỢC CẤP PHÁT THUỐC FEFO & HOÀN TẤT CHU TRÌNH KHÁM BỆNH    |
++------------------------------------------------------------------------------+
+
+[LUỒNG MẪU - LUỒNG TN-3]
+
+  [Đơn thuốc đã thanh toán mở khóa sang Quầy Dược (Trang 5 Nhân viên - Form TN-04)]
+   |
+   +-- Bước 1: Dược sĩ / Nhân viên đối chiếu đơn thuốc Bác sĩ kê & trạng thái [ĐÃ THANH TOÁN]
+   +-- Bước 2: Hệ thống kiểm tra tồn kho theo nguyên tắc FEFO (lô còn hạn gần nhất):
+   |    |-- Đủ thuốc còn hạn -> Bấm [Xác nhận cấp phát] (giao dịch nguyên tử atomic):
+   |    |    + Trừ tồn kho chính xác theo từng lô FEFO (chặn xuất lô hết hạn)
+   |    |    + Chuyển đơn sang [ĐÃ CẤP PHÁT] (khóa cứng sửa thuốc trên Hóa đơn)
+   |    |    + Giao thuốc & hướng dẫn liều dùng theo đơn cho phụ huynh
+   |    +-- Thiếu / hết thuốc thực tế:
+   |         + Dừng xuất kho, báo Bác sĩ / Admin xử lý:
+   |           * Đổi thuốc thay thế cùng hoạt chất (có xác nhận Bác sĩ)
+   |           * Hoặc giao đơn mua ngoài & lập phiếu hoàn tiền phần thuốc thiếu
+   |
+   +-- Bước 3: Hoàn tất & Chăm sóc sau khám:
+        + Đồng bộ đầy đủ Sổ Y bạ điện tử, Kết quả khám/CLS, Đơn thuốc, Hóa đơn &
+          Lịch tái khám (nếu có) lên Cổng Phụ huynh TV1 (khách có thể xem lại,
+          gửi Đánh giá 1-5 sao hoặc Khiếu nại gắn hóa đơn)
+        + [KẾT THÚC CHU TRÌNH KHÁM BỆNH — KHÁCH HÀNG RA VỀ]
+
+[FORM CHI TIẾT TRONG GIAI ĐOẠN 4 (4 FORM: TN-01 -> TN-04)]
+--------------------------------------------------------------------------------
+  --- [Form TN-01] Bảng Hóa đơn 3 nguồn & Chỉnh sửa DV / Đơn thuốc (Trang 4 NV) ---
+    + Thông tin bé, phụ huynh, nhóm BS [Tự động, Khóa], 3 nhóm phí tách bạch
+    + Tích bật/tắt `Mua tại PK` cho từng dòng thuốc, nút [+ Thêm dịch vụ], Tự tính tổng
+  --- [Form TN-02] Hộp Thanh toán & In Hóa đơn / Đơn thuốc (Trang 4 NV) ---
+    + Phương thức (*): Tiền mặt / Thẻ / VietQR động, Số tiền thu, Nút [Xác nhận Đã thu]
+    + Nút [In Hóa đơn & Phiếu thu], [In Đơn thuốc chi tiết]
+  --- [Form TN-03] Phiếu Yêu cầu Hoàn tiền / Hủy Hóa đơn (gửi Admin duyệt) ---
+    + Mã hóa đơn [Khóa], Loại yêu cầu (Hoàn tiền chênh lệch / Hoàn đủ / Hủy HĐ), Lý do (*)
+  --- [Form TN-04] Quầy Dược Cấp phát FEFO (Trang 5 NV) ---
+    + 3 Tab (Chờ thanh toán / Chờ cấp phát / Lịch sử cấp phát), chi tiết lô FEFO & HSD
+    + Nút [Xác nhận cấp phát FEFO], [Báo thiếu / Xử lý trả thuốc gửi Admin]
+
+
+================================================================================
+PHẦN VII: MA TRẬN ÁNH XẠ ĐỒNG BỘ TOÀN CHU TRÌNH (TV1 <-> TV2 <-> TV3 <-> GĐ 4)
+================================================================================
+
+A. MA TRẬN ÁNH XẠ TRẠNG THÁI & QUYỀN THAO TÁC GIỮA DB - TV1 - TV2 - TV3 - GĐ 4
+--------------------------------------------------------------------------------
+  +---------------------------+----------------------------+------------------------+------------------------+-------------------------+
+  | Trạng thái Hệ thống (DB)  | Lễ tân / Thu ngân (TV2/GĐ4)| Khách hàng (TV1)       | Bác sĩ (TV3 - GĐ 3)    | Quyền thao tác chính    |
+  +---------------------------+----------------------------+------------------------+------------------------+-------------------------+
+  | [ĐÃ ĐẶT LỊCH] (ngày khác) | DS Lịch hẹn (ẩn cột TT)    | Đã đặt lịch            | Chưa hiển thị          | KH: Đổi/Hủy; LT: Sửa/Hủy|
+  | [ĐÃ HỦY] (trước check-in) | Tab "Lịch đã hủy" (Hoàn tác)| Đã hủy                | Chưa hiển thị          | LT: Hoàn tác / Đặt lại  |
+  | [CHƯA ĐẾN] (hôm nay)      | DS khám: [CHƯA ĐẾN]        | Chưa đến               | Chưa hiển thị          | KH >=60p; LT: Check-in  |
+  | [ĐÃ ĐẾN - THIẾU THÔNG TIN]| DS khám: [THIẾU THÔNG TIN] | Đã đến - Thiếu TT      | Chưa hiển thị          | KH: KHÓA; LT: LT-08/09  |
+  | [CHỜ KHÁM]                | DS khám: [CHỜ KHÁM]        | Chờ khám               | Tab Chờ khám           | LT: Đổi BS/Hủy; BS: Khám|
+  | [ĐÃ HỦY LƯỢT]             | DS khám: [ĐÃ HỦY LƯỢT]     | Đã hủy lượt            | ẨN 100% & KHÓA CỨNG    | Chỉ xem (khóa toàn bộ)  |
+  | [ĐANG KHÁM]               | DS khám: [ĐANG KHÁM]       | Đang khám              | Đang khám (Bước 1-3)   | LT: KHÓA; BS: Khám/CLS  |
+  | [CHỜ KQ CLS]/[ĐÃ CÓ KQ]   | DS khám: [ĐANG KHÁM]       | Đang khám              | Tab Chờ khám/CLS       | BS: Trả KQ PK202/Hủy CLS|
+  | [CHỜ THANH TOÁN]          | DS khám + Trang 4 Thu ngân | Chờ thanh toán (QR)    | Đã hoàn tất (EMR Khóa) | TN: Sửa DV/Thuốc & Thu  |
+  | [ĐÃ THANH TOÁN]           | Trang 4 + Trang 5 Quầy Dược| Đã thanh toán + Sổ Y bạ| Đã hoàn tất (EMR Khóa) | TN: In HĐ; Dược: FEFO   |
+  | [KHÁCH VẮNG MẶT]          | Tab Khách vắng mặt         | Vắng mặt               | Chưa hiển thị          | LT: Tiếp nhận lại (LT-4)|
+  +---------------------------+----------------------------+------------------------+------------------------+-------------------------+
+
+
+B. CÁC HẠNG MỤC [ĐỀ XUẤT] MỞ RỘNG CÒN LẠI ĐỂ NHÓM CÂN NHẮC KHI MỞ RỘNG
 --------------------------------------------------------------------------------
   1. Bảo vệ tầng kỹ thuật cho Nhóm [Chưa có lịch sử khám]: Bổ sung rate-limit
      theo IP / CAPTCHA chống bot tự động spam làm kín slot BS trước khi Lễ tân
@@ -1107,12 +1617,12 @@ B. CÁC HẠNG MỤC [ĐỀ XUẤT] MỞ RỘNG CÒN LẠI ĐỂ NHÓM CÂN NH�
      hiện hộp thoại xác nhận đổi lịch trùng bé ở Form KH-05, cần in đậm rõ Loại
      lịch cũ (VD: Lịch Tái khám Bác sĩ hẹn) để phụ huynh tránh vô tình ghi đè
      mất lịch tái khám.
-  3. Luồng Quên mật khẩu & Đổi mật khẩu (TV1) và Tạo tài khoản tại quầy (TV2):
-     Nếu bật tính năng tạo TK tại quầy, cần chốt cơ chế cấp mật khẩu lần đầu,
-     tự liên kết lịch sử đặt lịch theo SĐT và luồng cấp lại mật khẩu cho TV1.
-  4. Mốc thời gian đệm chuyển [KHÁCH VẮNG MẶT] (VD: quá khung giờ hẹn + 30 phút)
-     và ngưỡng cảnh báo "quá tải" (VD: > 10 ca/BS, < 30p tới giờ hết ca).
+  3. Mở rộng xác thực cấp lại mật khẩu (TV1) qua OTP/Email nếu phòng khám triển
+     khai hạ tầng SMS/SMTP chính thức (hiện tại khóa an toàn yêu cầu xác minh
+     tại Quầy Lễ tân / Admin).
+  4. Mốc thời gian đệm chuyển [KHÁCH VẮNG MẶT] (mặc định quá khung giờ hẹn + 30
+     phút) và ngưỡng cảnh báo "quá tải" (VD: > 10 ca/BS, < 30p tới giờ hết ca).
 
 +==============================================================================+
-|                                 HẾT TÀI LIỆU                                 |
+|                        HẾT TÀI LIỆU TOÀN CHU TRÌNH GĐ 1 -> GĐ 4              |
 +==============================================================================+

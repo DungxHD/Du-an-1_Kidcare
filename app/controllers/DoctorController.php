@@ -7,8 +7,19 @@ class DoctorController
     public function __construct()
     {
         $action = $_GET['action'] ?? 'index';
+        $isJson = ($action === 'referToDoctor');
+        if (!isLoggedIn()) {
+            if ($isJson) {
+                jsonResponse(['success' => false, 'ma_ket_qua' => 'CHUA_DANG_NHAP', 'message' => 'Vui lòng đăng nhập tài khoản Bác sĩ để tiếp tục.'], 401);
+            }
+            header('Location: index.php?page=auth&action=login&err=auth_required');
+            exit;
+        }
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            require_csrf_for_post($isJson);
+        }
         $examActions = ['examinationRecord', 'orderServices', 'transferToLab', 'resetClsOrder', 'cancelClsItem', 'simulateRoomAction', 'saveClsResult', 'releaseRoom', 'simulateLabResult', 'clsQueue', 'completeClsOrder'];
-        $permKey = null;
+        $permKey = 'doc_queue';
         if (in_array($action, ['index', 'dashboard'], true)) {
             $permKey = 'doc_queue';
         } elseif (in_array($action, ['patientInfo', 'examination', 'savePatientProfile'], true)) {
@@ -22,8 +33,14 @@ class DoctorController
         } elseif ($action === 'saveExamStep') {
             $permKey = (isset($_POST['diagnosis']) || isset($_POST['services']) || isset($_POST['supplies'])) ? 'doc_exam' : 'doc_prescribe';
         }
-        if ($permKey !== null) {
-            $this->requirePerm($permKey, $action === 'referToDoctor');
+        $this->requirePerm($permKey, $isJson);
+    }
+
+    private function guardCancelledCase(array $patient): void
+    {
+        if (empty($patient) || !empty($patient['cancelled_by_staff'])) {
+            header('Location: index.php?page=doctor&action=dashboard&err=case_cancelled');
+            exit;
         }
     }
 
@@ -121,6 +138,7 @@ class DoctorController
             'completedCount' => $completedCount,
             'totalCount' => $totalCount,
             'msg' => $_GET['msg'] ?? null,
+            'err' => $_GET['err'] ?? null,
         ]);
     }
 
@@ -211,6 +229,7 @@ class DoctorController
         }
         $this->syncDoctorStatus('busy');
         $patient = ClinicService::getPatientById($patientId, $emrId);
+        $this->guardCancelledCase($patient);
         $emrId = (int)($patient['emr_id'] ?? $emrId);
         if ($emrId > 0) {
             $_SESSION['doctor_active_emr'][$patientId] = $emrId;
@@ -242,6 +261,7 @@ class DoctorController
         $this->syncDoctorStatus('busy');
 
         $patient = ClinicService::getPatientById($patientId, $emrId);
+        $this->guardCancelledCase($patient);
         $services = ClinicService::getServices(true);
         $supplies = ClinicService::getSupplies(true);
         $rooms = ClinicService::getRooms();
@@ -272,6 +292,7 @@ class DoctorController
         $this->syncDoctorStatus('busy');
 
         $patient = ClinicService::getPatientById($patientId, $emrId);
+        $this->guardCancelledCase($patient);
         $savedRecord = ClinicService::getExaminationRecord($patientId);
         $draft = ClinicService::getActiveConsultation($patientId) ?? $savedRecord ?? [];
 
@@ -435,6 +456,7 @@ class DoctorController
         $emrId = (int)($_POST['emr_id'] ?? $_SESSION['doctor_active_emr'][$patientId] ?? 0);
         $draft = ClinicService::getActiveConsultation($patientId) ?? [];
         $patient = ClinicService::getPatientById($patientId, $emrId);
+        $this->guardCancelledCase($patient);
 
         $diagnosis = trim($_POST['diagnosis'] ?? $draft['diagnosis'] ?? 'Viêm đường hô hấp trên');
         $services = $_POST['services'] ?? $draft['services'] ?? [];
@@ -443,7 +465,8 @@ class DoctorController
         $medications = $_POST['medications'] ?? $draft['medications'] ?? [];
         $followUp = trim($_POST['follow_up'] ?? $draft['follow_up'] ?? 'Không hẹn tái khám');
         $followUpDateRaw = trim($_POST['follow_up_date'] ?? '');
-        $followUpPeriod = (($_POST['follow_up_period'] ?? $draft['follow_up_period'] ?? 'morning') === 'afternoon') ? 'afternoon' : 'morning';
+        $rawPeriod = strtolower(trim((string)($_POST['follow_up_period'] ?? $draft['follow_up_period'] ?? 'morning')));
+        $followUpPeriod = in_array($rawPeriod, ['morning', 'afternoon', 'evening'], true) ? $rawPeriod : 'morning';
         $isNoFollowUp = ($followUpDateRaw === '' && ($followUp === '' || mb_stripos($followUp, 'không hẹn', 0, 'UTF-8') !== false));
         $advice = trim($_POST['advice'] ?? $draft['advice'] ?? '');
 
@@ -588,13 +611,18 @@ class DoctorController
                     'patient_id' => $patientId,
                     'patient' => $patient['patient_name'] ?? 'Bệnh nhi',
                     'phone' => $patientPhone,
+                    'parent_name' => $patient['parent_name'] ?? 'Phụ huynh',
                     'doctor' => $docProfile['name'],
+                    'doctors' => [$docProfile['name']],
                     'date' => $followUpDate,
                     'time' => $followUpTime,
                     'room' => $docProfile['room'],
                     'type' => 'Tái khám',
+                    'appointment_type' => 'TAI_KHAM',
+                    'ma_luot_kham_truoc' => $ownEmrId > 0 ? $ownEmrId : null,
+                    'source' => 'STAFF',
                     'reason' => 'Tái khám: ' . $diagnosis,
-                    'skip_notification' => true,
+                    'skip_notification' => false,
                     'skip_clinical_sync' => true,
                 ]);
                 if (!empty($created['id'])) {
@@ -746,6 +774,7 @@ class DoctorController
             'phone' => $patientPhone,
         ]);
 
+        WorkflowStore::bumpSyncTick('exam_finished');
         header('Location: index.php?page=doctor&action=dashboard&tab=completed&msg=finished');
         exit;
     }

@@ -24,16 +24,49 @@
         <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm col-span-2 lg:col-span-1">
             <div class="text-xs font-semibold text-slate-500">Đơn chờ cấp thuốc</div>
             <div class="font-display font-extrabold text-3xl text-accent-teal mt-2"><?= (int)$stats['pending_dispensing'] ?></div>
-            <a href="index.php?page=staff&action=dispensing" class="text-[11px] font-bold text-accent-teal hover:underline mt-1 inline-block">Mở Quầy Dược →</a>
+            <a href="index.php?page=staff&action=pharmacy" class="text-[11px] font-bold text-accent-teal hover:underline mt-1 inline-block">Mở Quản lý Thuốc →</a>
         </div>
     </div>
+
+    <?php if (!empty($statusBreakdown) || !empty($todayApptStats)): ?>
+        <!-- Thống kê chi tiết hôm nay (Đủ 8 trạng thái Danh sách khám & Lịch hẹn hôm nay) -->
+        <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="font-display font-bold text-sm text-secondary">Toàn Cảnh Vận Hành Hôm Nay (<?= date('d/m/Y') ?>)</h2>
+                <div class="text-xs text-slate-600 flex flex-wrap gap-3">
+                    <span>Tổng lịch hẹn hôm nay: <strong class="text-secondary"><?= (int)($todayApptStats['tong_lich_hen_hom_nay'] ?? 0) ?></strong></span>
+                    <span>Chưa có LS khám: <strong class="text-amber-700"><?= (int)($todayApptStats['chua_co_lich_su'] ?? 0) ?></strong></span>
+                    <span>Lịch đã hủy: <strong class="text-rose-600"><?= (int)($todayApptStats['da_huy'] ?? 0) ?></strong></span>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 text-center text-xs">
+                <?php
+                $sbMeta = [
+                    ['chua_den', 'Chưa đến', 'bg-sky-50 text-sky-700 border-sky-200'],
+                    ['da_den_thieu_thong_tin', 'Thiếu TT', 'bg-orange-50 text-orange-700 border-orange-200'],
+                    ['cho_kham', 'Chờ khám', 'bg-emerald-50 text-emerald-700 border-emerald-200'],
+                    ['dang_kham', 'Đang khám', 'bg-indigo-50 text-indigo-700 border-indigo-200'],
+                    ['cho_thanh_toan', 'Chờ TT', 'bg-amber-50 text-amber-800 border-amber-200'],
+                    ['da_thanh_toan', 'Đã TT', 'bg-emerald-100 text-emerald-800 border-emerald-300'],
+                    ['da_huy_luot', 'Hủy lượt', 'bg-rose-50 text-rose-700 border-rose-200'],
+                    ['khach_vang_mat', 'Vắng mặt', 'bg-slate-100 text-slate-700 border-slate-300'],
+                ];
+                foreach ($sbMeta as [$k, $lbl, $cls]): ?>
+                    <div class="p-2.5 rounded-2xl border <?= $cls ?>">
+                        <div class="text-[11px] font-semibold truncate"><?= $lbl ?></div>
+                        <div class="font-display font-extrabold text-lg mt-0.5"><?= (int)($statusBreakdown[$k] ?? 0) ?></div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    <?php endif; ?>
 
     <!-- Room Overview + Urgent Billing -->
     <div class="grid lg:grid-cols-12 gap-6">
         <div class="lg:col-span-7 bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-3">
             <div class="flex items-center justify-between">
                 <h2 class="font-display font-bold text-base text-secondary">Trạng Thái Buồng Khám</h2>
-                <a href="index.php?page=staff&action=scheduling" class="text-xs font-bold text-accent hover:underline">Điều phối →</a>
+                <a href="index.php?page=staff&action=reception" class="text-xs font-bold text-accent hover:underline">Danh sách khám →</a>
             </div>
             <div class="grid sm:grid-cols-2 gap-3">
                 <?php foreach ($rooms as $r): ?>
@@ -145,10 +178,10 @@
                 <p class="text-xs text-slate-500 mt-0.5">Thứ tự tự động theo giờ hẹn / thời điểm tiếp nhận sớm hơn ở trên.</p>
             </div>
             <div class="flex gap-2">
-                <button type="button" onclick="kcStaffCallNext()" class="px-4 py-2 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer">
-                    <i data-lucide="megaphone" class="w-3.5 h-3.5"></i> Gọi bé tiếp theo
-                </button>
-                <a href="index.php?page=staff&action=reception" class="px-3.5 py-2 rounded-xl border border-dominant-border text-xs font-bold text-secondary hover:bg-secondary-light">Chi tiết</a>
+                <a href="index.php?page=staff&action=new_visit" class="px-4 py-2 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold transition flex items-center gap-1.5">
+                    <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Tiếp nhận ca mới
+                </a>
+                <a href="index.php?page=staff&action=reception" class="px-3.5 py-2 rounded-xl border border-dominant-border text-xs font-bold text-secondary hover:bg-secondary-light">Chi tiết Danh sách khám</a>
             </div>
         </div>
         <?php if (empty($nextQueue)): ?>
@@ -179,13 +212,3 @@
         <?php endif; ?>
     </div>
 </div>
-
-<script>
-async function kcStaffCallNext() {
-    try {
-        const res = await kcPost('index.php?page=staff&action=queue_call_next', {});
-        showToast('Đã gọi số', res.message, 'success');
-        setTimeout(() => location.reload(), 700);
-    } catch (err) { showToast('Thông báo', err.message, 'warning'); }
-}
-</script>

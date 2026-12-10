@@ -1,25 +1,36 @@
 <?php
 /**
- * DoctorModel - Hồ sơ chuyên môn & trạng thái realtime của Bác sĩ (SQL PDO).
+ * DoctorModel - Hồ sơ chuyên môn, trạng thái trực & lịch nghỉ có thời hạn của Bác sĩ (SQL PDO).
+ * - Đánh dấu BS nghỉ đột xuất (setStatus('off', nghi_tu, nghi_den, ly_do)) KHÔNG khóa tài khoản đăng nhập của BS.
  */
 class DoctorModel
 {
     const STATUS_MAP = [
         'available' => ['db' => 'SAN_SANG', 'text' => 'Đang rảnh (Sẵn sàng khám)', 'class' => 'success'],
         'busy' => ['db' => 'DANG_KHAM', 'text' => 'Đang khám bệnh nhi', 'class' => 'warning'],
-        'off' => ['db' => 'NGHI_CA', 'text' => 'Tạm nghỉ hôm nay', 'class' => 'danger'],
+        'off' => ['db' => 'NGHI_CA', 'text' => 'Tạm nghỉ', 'class' => 'danger'],
     ];
 
     private static function formatRow(array $r, int $reviewsCount = 0): array
     {
         $dbSt = $r['trang_thai_realtime'] ?? 'SAN_SANG';
         $isActiveUser = !empty($r['trang_thai_hoat_dong']);
-        $appStatus = !$isActiveUser || $dbSt === 'NGHI_CA' ? 'off' : ($dbSt === 'DANG_KHAM' ? 'busy' : 'available');
+        $nghiTu = !empty($r['nghi_tu']) ? (string)$r['nghi_tu'] : null;
+        $nghiDen = !empty($r['nghi_den']) ? (string)$r['nghi_den'] : null;
+        $lyDoNghi = !empty($r['ly_do_nghi']) ? (string)$r['ly_do_nghi'] : '';
+
+        $todayNow = date('Y-m-d H:i:s');
+        $inLeaveWindow = ($nghiTu !== null && $nghiDen !== null && $todayNow >= $nghiTu && $todayNow <= $nghiDen);
+        $appStatus = (!$isActiveUser || $dbSt === 'NGHI_CA' || $inLeaveWindow)
+            ? 'off'
+            : ($dbSt === 'DANG_KHAM' ? 'busy' : 'available');
         $meta = self::STATUS_MAP[$appStatus];
+
         return [
             'id' => (int)$r['ma_bac_si_id'],
             'staff_id' => (int)$r['ma_nguoi_dung_id'],
             'name' => $r['ho_va_ten'],
+            'specialty_id' => (int)$r['ma_chuyen_khoa_id'],
             'specialty' => $r['ten_chuyen_khoa'],
             'title' => $r['chuc_danh_hien_thi'] ?: ($r['hoc_ham_hoc_vi'] . ' ' . $r['ten_chuyen_khoa']),
             'degree' => $r['hoc_ham_hoc_vi'] ?? 'BS.CKI',
@@ -31,10 +42,13 @@ class DoctorModel
             'status' => $appStatus,
             'status_text' => $meta['text'],
             'status_class' => $meta['class'],
+            'nghi_tu' => $nghiTu,
+            'nghi_den' => $nghiDen,
+            'ly_do_nghi' => $lyDoNghi,
             'current_room' => $r['buong_kham_mac_dinh'] ?: 'PK101',
             'phone' => $r['so_dien_thoai'] ?? '',
             'email' => $r['email_lien_he'] ?? '',
-            'work_days' => $r['lich_kham_tuan'] ?: 'Thứ 2 - Thứ 7 (08:00 - 17:30)',
+            'work_days' => $r['lich_kham_tuan'] ?: 'Thứ 2 - Thứ 7 (08:00 - 20:00)',
             'price' => (float)($r['gia_kham_niem_yet'] ?? 200000),
             'bio' => $r['mo_ta_chuyen_khoa'] ?: ('Bác sĩ chuyên khoa ' . $r['ten_chuyen_khoa'] . ' tại KidCare.'),
         ];
@@ -76,8 +90,33 @@ class DoctorModel
         return array_values(array_filter(self::all(), fn($d) => $d['status'] !== 'off'));
     }
 
-    public static function setStatus($id, string $status): array
+    /**
+     * Kiểm tra bác sĩ có đang nghỉ vào đúng ngày (hoặc khung giờ) chỉ định không
+     */
+    public static function isDoctorOffOnDate(array $doc, string $dateIso, ?string $timeStart = null): bool
     {
+        $nghiTu = trim((string)($doc['nghi_tu'] ?? ''));
+        $nghiDen = trim((string)($doc['nghi_den'] ?? ''));
+        if ($nghiTu !== '' && $nghiDen !== '') {
+            $checkPoint = $timeStart !== null
+                ? ($dateIso . ' ' . substr($timeStart, 0, 5) . ':00')
+                : ($dateIso . ' 12:00:00');
+            if ($checkPoint >= $nghiTu && $checkPoint <= $nghiDen) {
+                return true;
+            }
+            // Nếu có khoảng nghỉ xác định và ngày đặt nằm ngoài khoảng nghỉ -> KHÔNG chặn ngày khác!
+            return false;
+        }
+        return ($doc['status'] ?? '') === 'off';
+    }
+
+    public static function setStatus(
+        $id,
+        string $status,
+        ?string $nghiTu = null,
+        ?string $nghiDen = null,
+        ?string $lyDoNghi = null
+    ): array {
         if (!isset(self::STATUS_MAP[$status])) {
             return ['error' => 'Trạng thái bác sĩ không hợp lệ.'];
         }
@@ -86,8 +125,17 @@ class DoctorModel
             return ['error' => 'Không tìm thấy bác sĩ.'];
         }
         $dbSt = self::STATUS_MAP[$status]['db'];
-        Database::execute("UPDATE ho_so_bac_si SET trang_thai_realtime = ? WHERE ma_bac_si_id = ?", [$dbSt, (int)$id]);
-        Database::execute("UPDATE nguoi_dung SET trang_thai_hoat_dong = ? WHERE ma_nguoi_dung_id = ?", [$status === 'off' ? 0 : 1, $doc['staff_id']]);
+        if ($status === 'off') {
+            Database::execute(
+                "UPDATE ho_so_bac_si SET trang_thai_realtime = ?, nghi_tu = ?, nghi_den = ?, ly_do_nghi = ? WHERE ma_bac_si_id = ?",
+                [$dbSt, $nghiTu, $nghiDen, $lyDoNghi, (int)$id]
+            );
+        } else {
+            Database::execute(
+                "UPDATE ho_so_bac_si SET trang_thai_realtime = ?, nghi_tu = NULL, nghi_den = NULL, ly_do_nghi = NULL WHERE ma_bac_si_id = ?",
+                [$dbSt, (int)$id]
+            );
+        }
         return self::find($id) ?? ['error' => 'Lỗi cập nhật bác sĩ.'];
     }
 }

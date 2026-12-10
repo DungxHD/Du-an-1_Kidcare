@@ -69,10 +69,17 @@
                     <span class="px-3 py-1.5 rounded-xl bg-dominant-bg border border-dominant-border font-semibold text-slate-700">
                         Thân nhiệt: <strong class="<?= (float)$patient['temp'] >= 38 ? 'text-red-600' : 'text-emerald-700' ?>"><?= htmlspecialchars($patient['temp']) ?>°C</strong>
                     </span>
-                    <span class="px-3 py-1.5 rounded-xl bg-dominant-bg border border-dominant-border font-semibold text-slate-700">
-                        SpO2 / Nhịp thở: <strong class="text-emerald-700"><?= htmlspecialchars($patient['spo2'] ?? '98') ?>% · <?= htmlspecialchars($patient['nhip_tho'] ?? '28') ?> l/p</strong>
-                    </span>
+                    <?php foreach ((array)($patient['chi_so_mo_rong'] ?? []) as $cs): if (!is_array($cs) || ($cs['gia_tri'] ?? '') === '') continue; ?>
+                        <span class="px-3 py-1.5 rounded-xl bg-teal-50/70 border border-teal-200 font-semibold text-teal-900">
+                            <?= htmlspecialchars((string)($cs['ten_hien_thi'] ?? '')) ?>: <strong><?= htmlspecialchars((string)$cs['gia_tri']) ?><?= !empty($cs['don_vi']) ? ' ' . htmlspecialchars((string)$cs['don_vi']) : '' ?></strong>
+                        </span>
+                    <?php endforeach; ?>
                 </div>
+                <?php if (!empty($patient['ghi_chu_ho_so'])): ?>
+                    <div class="p-3 rounded-2xl bg-rose-50/80 border border-rose-200 text-xs text-rose-900">
+                        <strong>Ghi chú hồ sơ bệnh nhi (Dị ứng / Bệnh nền / Đặc thù):</strong> <?= htmlspecialchars((string)$patient['ghi_chu_ho_so']) ?>
+                    </div>
+                <?php endif; ?>
 
                 <!-- Separated Notes from Customer & Reception Staff -->
                 <div class="grid sm:grid-cols-2 gap-3 text-xs">
@@ -92,6 +99,7 @@
 
             <!-- Doctor Editable Clinical Profile & Case Notes Form -->
             <form method="POST" action="index.php?page=doctor&action=savePatientProfile" class="bg-white rounded-3xl p-5 sm:p-6 border border-dominant-border shadow-sm space-y-4 text-xs">
+                <?= csrf_field() ?>
                 <input type="hidden" name="patient_id" value="<?= $pid ?>">
                 <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-dominant-border">
                     <h3 class="font-display font-bold text-base text-secondary flex items-center gap-2">

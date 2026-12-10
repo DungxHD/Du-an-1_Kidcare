@@ -47,6 +47,9 @@ $aiEndpoint = $isCustomerSession
                 </div>
             </div>
             <div class="px-3 py-2 flex flex-wrap gap-1.5 border-t border-dominant-border bg-white">
+                <?php if ($isCustomerSession): ?>
+                    <button type="button" onclick="kcStartAiBooking()" class="px-2.5 py-1 rounded-full bg-accent text-white text-[11px] font-bold hover:bg-accent-hover transition">🤖 Đặt lịch nhanh 6 bước</button>
+                <?php endif; ?>
                 <button type="button" onclick="kcQuickAi('Bé bị sốt 38.6 độ thì xử lý sao?')" class="px-2.5 py-1 rounded-full bg-secondary-light text-secondary text-[11px] font-medium hover:bg-secondary hover:text-white transition">Bé sốt 38.6°C</button>
                 <button type="button" onclick="kcQuickAi('Bé ho có đờm khám bác sĩ nào?')" class="px-2.5 py-1 rounded-full bg-secondary-light text-secondary text-[11px] font-medium hover:bg-secondary hover:text-white transition">Bé ho khò khè</button>
                 <button type="button" onclick="kcQuickAi('Giờ mở cửa của phòng khám?')" class="px-2.5 py-1 rounded-full bg-secondary-light text-secondary text-[11px] font-medium hover:bg-secondary hover:text-white transition">Giờ khám</button>
@@ -119,6 +122,34 @@ function kcQuickAi(text) {
     document.getElementById('kc-ai-input').value = text;
     document.getElementById('kc-ai-form').dispatchEvent(new Event('submit', { cancelable: true }));
 }
+async function kcStartAiBooking() {
+    const msgs = document.getElementById('kc-ai-messages');
+    if (!msgs) return;
+    try {
+        const res = await kcPost('index.php?page=customer&action=ai_booking_start', {});
+        const replyHtml = escapeHtml(res.reply || '').replace(/\n/g, '<br>');
+        msgs.insertAdjacentHTML('beforeend', `<div class="bg-white border border-accent/40 rounded-2xl rounded-tl-none p-3 text-xs text-slate-700 leading-relaxed shadow-sm">${replyHtml}</div>`);
+    } catch (err) {
+        msgs.insertAdjacentHTML('beforeend', `<div class="bg-red-50 border border-red-200 text-red-700 rounded-2xl p-3 text-xs">${escapeHtml(err.message)}</div>`);
+    }
+    msgs.scrollTop = msgs.scrollHeight;
+}
+function kcAppendBotReply(msgs, res) {
+    const replyHtml = escapeHtml(res.reply || '').replace(/\n/g, '<br>');
+    let actionsHtml = '';
+    if (Array.isArray(res.actions) && res.actions.length) {
+        actionsHtml = '<div class="flex flex-wrap gap-1.5 mt-2 pt-2 border-t border-dominant-border">' + res.actions.map((act) => {
+            if (act.trigger === 'ai_booking_start') {
+                return `<button type="button" onclick="kcStartAiBooking()" class="px-2.5 py-1 rounded-full bg-accent text-white text-[11px] font-bold hover:bg-accent-hover transition">${escapeHtml(act.label || 'Để AI đặt lịch giúp')}</button>`;
+            }
+            if (act.url) {
+                return `<a href="${escapeHtml(act.url)}" class="px-2.5 py-1 rounded-full bg-secondary-light text-secondary text-[11px] font-bold hover:bg-secondary hover:text-white transition">${escapeHtml(act.label || 'Mở')}</a>`;
+            }
+            return '';
+        }).join('') + '</div>';
+    }
+    msgs.insertAdjacentHTML('beforeend', `<div class="bg-white border border-dominant-border rounded-2xl rounded-tl-none p-3 text-xs text-slate-700 leading-relaxed shadow-sm">${replyHtml}${actionsHtml}</div>`);
+}
 document.addEventListener('DOMContentLoaded', () => {
     const form = document.getElementById('kc-ai-form');
     const msgs = document.getElementById('kc-ai-messages');
@@ -133,8 +164,7 @@ document.addEventListener('DOMContentLoaded', () => {
         msgs.scrollTop = msgs.scrollHeight;
         try {
             const res = await kcPost('<?= $aiEndpoint ?>', { message: text });
-            const replyHtml = escapeHtml(res.reply || '').replace(/\n/g, '<br>');
-            msgs.insertAdjacentHTML('beforeend', `<div class="bg-white border border-dominant-border rounded-2xl rounded-tl-none p-3 text-xs text-slate-700 leading-relaxed shadow-sm">${replyHtml}</div>`);
+            kcAppendBotReply(msgs, res);
         } catch (err) {
             msgs.insertAdjacentHTML('beforeend', `<div class="bg-red-50 border border-red-200 text-red-700 rounded-2xl p-3 text-xs">${escapeHtml(err.message)}</div>`);
         }

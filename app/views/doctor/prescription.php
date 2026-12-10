@@ -109,7 +109,9 @@ $draftMeds = array_values((array)($draft['medications'] ?? []));
 
         <!-- Right: Prescription Form & Finalize -->
         <form id="formPrescriptionStep3" method="POST" action="index.php?page=doctor&action=finishExamination" class="lg:col-span-7 bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-5">
+            <?= csrf_field() ?>
             <input type="hidden" name="patient_id" value="<?= $pid ?>">
+            <input type="hidden" name="emr_id" value="<?= (int)($patient['emr_id'] ?? 0) ?>">
 
             <div>
                 <label class="block text-xs font-bold uppercase tracking-wider text-secondary mb-1.5">Chẩn đoán cuối cùng</label>
@@ -127,10 +129,18 @@ $draftMeds = array_values((array)($draft['medications'] ?? []));
             </div>
 
             <!-- Follow-up & Doctor Advice -->
-            <div class="grid sm:grid-cols-2 gap-4 pt-4 border-t border-dominant-border text-xs">
+            <div class="grid sm:grid-cols-3 gap-4 pt-4 border-t border-dominant-border text-xs">
                 <div>
                     <label class="font-bold block mb-1.5">Ngày hẹn tái khám (nếu có)</label>
                     <input type="date" name="follow_up_date" min="<?= date('Y-m-d', strtotime('+1 day')) ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm">
+                </div>
+                <div>
+                    <label class="font-bold block mb-1.5">Ca tái khám dự kiến</label>
+                    <select name="follow_up_period" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
+                        <option value="morning">Ca Sáng (08:00 - 11:00)</option>
+                        <option value="afternoon">Ca Chiều (14:00 - 17:00)</option>
+                        <option value="evening">Ca Tối (18:00 - 20:00)</option>
+                    </select>
                 </div>
                 <div>
                     <label class="font-bold block mb-1.5">Hoặc ghi chú hẹn tái khám</label>

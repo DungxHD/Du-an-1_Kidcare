@@ -37,19 +37,19 @@
                             </div>
                         </div>
                         <div class="flex gap-1.5">
-                            <button type="button" onclick='kcEditChild(<?= json_encode($c, JSON_UNESCAPED_UNICODE) ?>)' class="px-3 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold text-secondary hover:bg-secondary-light">Sửa</button>
+                            <button type="button" onclick="kcEditChild(<?= json_attr($c) ?>)" class="px-3 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold text-secondary hover:bg-secondary-light">Sửa</button>
                             <button type="button" onclick="kcDeleteChild(<?= (int)$c['id'] ?>)" class="px-3 py-1.5 rounded-xl border border-red-200 text-xs font-semibold text-red-600 hover:bg-red-50">Xóa</button>
                         </div>
                     </div>
 
                     <div class="grid grid-cols-3 gap-3 text-center text-xs">
                         <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
-                            <div class="text-slate-500">Cân nặng</div>
-                            <div class="font-bold text-base text-secondary mt-0.5"><?= !empty($c['weight']) ? htmlspecialchars($c['weight']) . ' kg' : 'Chưa cập nhật' ?></div>
+                            <div class="text-slate-500">Cân nặng gần nhất</div>
+                            <div class="font-bold text-base text-secondary mt-0.5"><?= !empty($c['weight']) ? htmlspecialchars($c['weight']) . ' kg' : 'Chưa đo' ?></div>
                         </div>
                         <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
-                            <div class="text-slate-500">Chiều cao</div>
-                            <div class="font-bold text-base text-secondary mt-0.5"><?= !empty($c['height']) ? htmlspecialchars($c['height']) . ' cm' : 'Chưa cập nhật' ?></div>
+                            <div class="text-slate-500">Chiều cao gần nhất</div>
+                            <div class="font-bold text-base text-secondary mt-0.5"><?= !empty($c['height']) ? htmlspecialchars($c['height']) . ' cm' : 'Chưa đo' ?></div>
                         </div>
                         <div class="p-3 rounded-2xl bg-dominant-bg border border-dominant-border">
                             <div class="text-slate-500">Lần khám hoàn tất</div>
@@ -59,18 +59,14 @@
                     </div>
 
                     <div class="grid sm:grid-cols-2 gap-x-4 gap-y-1 text-xs bg-dominant-bg/50 p-3 rounded-xl border border-dominant-border">
-                        <div><span class="text-slate-500">Mã HS:</span> <strong><?= htmlspecialchars($c['code'] ?? '') ?></strong></div>
-                        <div><span class="text-slate-500">Nhóm máu:</span> <strong><?= htmlspecialchars(!empty($c['blood_type']) ? $c['blood_type'] : 'Chưa cập nhật') ?></strong></div>
                         <div><span class="text-slate-500">Mã định danh / KS:</span> <strong><?= htmlspecialchars(!empty($c['national_id']) ? $c['national_id'] : 'Chưa cập nhật') ?></strong></div>
                         <div><span class="text-slate-500">Người giám hộ:</span> <strong><?= htmlspecialchars($c['guardian'] ?? '') ?> (<?= htmlspecialchars($c['guardian_phone'] ?? '') ?>)</strong></div>
                     </div>
 
-                    <div class="p-3.5 rounded-2xl text-xs space-y-1 <?= empty($c['allergies_list']) ? 'bg-emerald-50 border border-emerald-200 text-emerald-800' : 'bg-red-50 border border-red-200 text-red-800' ?>">
-                        <div><strong>Tiền sử dị ứng:</strong> <?= htmlspecialchars($c['allergy']) ?></div>
-                        <div><strong>Bệnh nền / Lưu ý:</strong> <?= htmlspecialchars($c['condition']) ?></div>
-                        <?php if (!empty($c['fixed_notes'])): ?>
-                            <div><strong>Ghi chú y tế cố định:</strong> <?= htmlspecialchars($c['fixed_notes']) ?></div>
-                        <?php endif; ?>
+                    <?php $ghiChuHoSo = trim((string)($c['ghi_chu_ho_so'] ?? ($c['fixed_notes'] ?? ''))); ?>
+                    <div class="p-3.5 rounded-2xl text-xs <?= $ghiChuHoSo === '' ? 'bg-emerald-50 border border-emerald-200 text-emerald-800' : 'bg-red-50 border border-red-200 text-red-800' ?>">
+                        <strong>Ghi chú hồ sơ bé (Dị ứng / Bệnh nền / Đặc thù):</strong>
+                        <span><?= $ghiChuHoSo !== '' ? htmlspecialchars($ghiChuHoSo) : 'Không ghi nhận lưu ý đặc biệt' ?></span>
                     </div>
                 </div>
             <?php endforeach; endif; ?>
@@ -104,13 +100,11 @@
                     <div><label class="font-bold block mb-1">Ngày sinh *</label><input type="date" name="dob" required max="<?= date('Y-m-d') ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
                     <div><label class="font-bold block mb-1">Giới tính *</label><select name="gender" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select></div>
                 </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div><label class="font-bold block mb-1">Cân nặng (kg)</label><input type="number" step="0.1" min="0.5" max="150" name="weight" placeholder="VD: 14.5" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                    <div><label class="font-bold block mb-1">Chiều cao (cm)</label><input type="number" step="0.5" min="30" max="220" name="height" placeholder="VD: 95" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Mã định danh / Giấy khai sinh (tùy chọn)</label><input type="text" name="national_id" placeholder="Tùy chọn" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Ghi chú hồ sơ bé (Dị ứng / Bệnh nền / Đặc thù — tùy chọn)</label><textarea name="ghi_chu_ho_so" rows="3" placeholder="VD: Dị ứng Penicillin, hen phế quản nhẹ, bé sợ kim tiêm..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></textarea></div>
+                <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-[11px] text-sky-800">
+                    Cân nặng &amp; Chiều cao sẽ được đo và cập nhật thực tế tại mỗi lần khám.
                 </div>
-                <div><label class="font-bold block mb-1">Tiền sử dị ứng thuốc/thức ăn</label><input type="text" name="allergy" placeholder="VD: Không ghi nhận / Dị ứng Penicillin" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Bệnh nền</label><input type="text" name="condition" placeholder="VD: Không có / Hen phế quản nhẹ" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Ghi chú y tế cố định</label><input type="text" name="fixed_notes" placeholder="VD: Nhóm máu, thói quen..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
                 <button type="submit" class="w-full py-3 rounded-2xl bg-accent text-white font-bold text-sm mt-2">Lưu hồ sơ bé</button>
             </form>
         </div>
@@ -132,18 +126,17 @@
                     </div>
                     <div class="text-slate-700"><strong><?= htmlspecialchars($parent['name'] ?? '') ?></strong> · <?= htmlspecialchars($parent['phone'] ?? '') ?><?= !empty($parent['relation']) ? ' (' . htmlspecialchars($parent['relation']) . ')' : '' ?></div>
                 </div>
+                <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-[11px] text-slate-600">
+                    <span>Chỉ số lần khám gần nhất (chỉ đọc):</span>
+                    <strong id="edit-child-vitals-readonly" class="text-secondary">Chưa đo</strong>
+                </div>
                 <div><label class="font-bold block mb-1">Họ tên bé *</label><input type="text" name="name" id="edit-child-name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
                 <div class="grid grid-cols-2 gap-3">
                     <div><label class="font-bold block mb-1">Ngày sinh</label><input type="date" name="dob" id="edit-child-dob" max="<?= date('Y-m-d') ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
                     <div><label class="font-bold block mb-1">Giới tính</label><select name="gender" id="edit-child-gender" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select></div>
                 </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div><label class="font-bold block mb-1">Cân nặng (kg)</label><input type="number" step="0.1" min="0.5" max="150" name="weight" id="edit-child-weight" placeholder="VD: 14.5" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"></div>
-                    <div><label class="font-bold block mb-1">Chiều cao (cm)</label><input type="number" step="0.5" min="30" max="220" name="height" id="edit-child-height" placeholder="VD: 95" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"></div>
-                </div>
-                <div><label class="font-bold block mb-1">Dị ứng</label><input type="text" name="allergy" id="edit-child-allergy" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Bệnh nền</label><input type="text" name="condition" id="edit-child-condition" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Ghi chú y tế cố định</label><input type="text" name="fixed_notes" id="edit-child-notes" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Mã định danh / Giấy khai sinh</label><input type="text" name="national_id" id="edit-child-nid" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Ghi chú hồ sơ bé (Dị ứng / Bệnh nền / Đặc thù)</label><textarea name="ghi_chu_ho_so" id="edit-child-notes" rows="3" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></textarea></div>
                 <button type="submit" class="w-full py-3 rounded-2xl bg-secondary text-white font-bold text-sm">Cập nhật thông tin</button>
             </form>
         </div>
@@ -166,11 +159,12 @@
         document.getElementById('edit-child-name').value = c.name;
         document.getElementById('edit-child-dob').value = c.dob_iso || '';
         document.getElementById('edit-child-gender').value = c.gender === 'Nữ' ? 'Nữ' : 'Nam';
-        document.getElementById('edit-child-weight').value = c.weight || '';
-        document.getElementById('edit-child-height').value = c.height || '';
-        document.getElementById('edit-child-allergy').value = c.allergy;
-        document.getElementById('edit-child-condition').value = c.condition;
-        document.getElementById('edit-child-notes').value = c.fixed_notes || '';
+        document.getElementById('edit-child-nid').value = c.national_id || '';
+        document.getElementById('edit-child-notes').value = c.ghi_chu_ho_so || c.fixed_notes || '';
+        const vr = document.getElementById('edit-child-vitals-readonly');
+        if (vr) {
+            vr.textContent = `${c.weight ? c.weight + ' kg' : 'Chưa đo'} · ${c.height ? c.height + ' cm' : 'Chưa đo'}`;
+        }
         openModal('modal-edit-child');
     }
     document.getElementById('form-edit-child')?.addEventListener('submit', async (e) => {

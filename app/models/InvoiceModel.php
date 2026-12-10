@@ -318,7 +318,8 @@ class InvoiceModel
 
         $meds = self::normalizeMedications($medications);
         $medFee = self::sumSelected($meds);
-        $newTotal = $inv['exam_fee'] + $inv['service_fee'] + $inv['supply_fee'] + $medFee;
+        // Lưu ý: $inv['service_fee'] đã bằng service_only_fee + supply_fee (tránh cộng trùng supply_fee)
+        $newTotal = $inv['exam_fee'] + $inv['service_fee'] + $medFee;
         $rawRow = Database::fetchOne("SELECT chi_tiet_json FROM hoa_don_vien_phi WHERE ma_hoa_don_id=?", [$inv['db_id']]);
         $meta = json_decode((string)($rawRow['chi_tiet_json'] ?? ''), true) ?: [];
         $meta['medications'] = $meds;
@@ -413,6 +414,7 @@ class InvoiceModel
             'channel' => 'Website',
             'phone' => $inv['phone'],
         ]);
+        WorkflowStore::bumpSyncTick('invoice_paid');
         return self::find($inv['id']) ?? $inv;
     }
 

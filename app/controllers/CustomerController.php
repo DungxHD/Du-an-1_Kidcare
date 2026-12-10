@@ -4,6 +4,37 @@
  */
 class CustomerController
 {
+    private const JSON_ACTIONS = [
+        'cancel_appointment', 'slots_schedule', 'booking_slots', 'add_child', 'update_child',
+        'delete_child', 'add_vaccine', 'booking_submit', 'reschedule_appointment', 'update_booking_note',
+        'update_account', 'change_password', 'sync_state', 'pay_invoice', 'mark_notification_read',
+        'mark_all_notifications_read', 'ai_booking_start', 'ai_chat', 'ai_chat_clear',
+        'submit_feedback', 'submit_complaint',
+    ];
+
+    public function __construct()
+    {
+        $action = str_replace('-', '_', $_GET['action'] ?? 'index');
+        $isJson = in_array($action, self::JSON_ACTIONS, true)
+            || strtolower((string)($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest';
+
+        if (!isLoggedIn() || getCurrentRole() !== 'customer' || getActiveCustomerPhone() === '') {
+            if ($isJson) {
+                jsonResponse([
+                    'success' => false,
+                    'ma_ket_qua' => 'CHUA_DANG_NHAP',
+                    'message' => 'Vui lòng đăng nhập tài khoản Phụ huynh để thực hiện thao tác này.',
+                ], 401);
+            }
+            header('Location: index.php?page=auth&action=login&err=auth_required');
+            exit;
+        }
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            require_csrf_for_post($isJson);
+        }
+    }
+
     private function phone(): string
     {
         return getActiveCustomerPhone();
@@ -94,7 +125,8 @@ class CustomerController
             return ['reply' => 'Dạ anh/chị vui lòng nhập triệu chứng hoặc câu hỏi để em hỗ trợ nhé.', 'actions' => null, 'matched' => true];
         }
         if (str_contains($text, 'mở cửa') || str_contains($text, 'giờ làm việc') || str_contains($text, 'mấy giờ')) {
-            return ['reply' => 'Dạ phòng khám KidCare làm việc từ 07:30 đến 20:30 tất cả các ngày trong tuần, kể cả Thứ Bảy & Chủ Nhật. Anh/chị nên đặt lịch trước để được ưu tiên vào khám ngay không phải chờ lâu ạ.', 'actions' => $bookingActions, 'matched' => true];
+            $sh = WorkflowStore::getShiftConfig()['shifts'];
+            return ['reply' => "Dạ phòng khám KidCare làm việc 3 ca mỗi ngày: Ca sáng ({$sh['morning']['range']}), Ca chiều ({$sh['afternoon']['range']}) và Ca tối ({$sh['evening']['range']}). Phụ huynh có thể đặt trước ở các ca chưa bắt đầu; nếu cần khám ngay trong ca đang diễn ra vui lòng đến trực tiếp quầy Lễ tân ạ.", 'actions' => $bookingActions, 'matched' => true];
         }
         if (str_contains($text, 'sốt')) {
             return ['reply' => 'Dạ khi bé sốt ≥ 38.5°C, anh/chị có thể cho bé uống Paracetamol liều chuẩn 10-15 mg/kg/lần (cách 4-6 giờ), chườm ấm và bù nước. Nếu sốt cao liên tục > 48h, li bì, thở nhanh hoặc co giật cần đưa bé khám ngay với PGS.TS.BS Nguyễn Thị Thanh Hà (Nhi Tổng Quát).', 'actions' => $bookingActions, 'matched' => true];
@@ -106,10 +138,11 @@ class CustomerController
             return ['reply' => 'Dạ với triệu chứng tiêu hóa (tiêu chảy/nôn/đau bụng), anh/chị cho bé uống Oresol pha đúng tỷ lệ từng ngụm nhỏ để chống mất nước và tránh đồ nhiều dầu mỡ. Nếu bé đi phân lỏng > 6 lần/ngày hoặc sốt cao, vui lòng đặt lịch khám sớm ạ.', 'actions' => $bookingActions, 'matched' => true];
         }
         if (str_contains($text, 'đặt lịch') || str_contains($text, 'lịch khám') || str_contains($text, 'đặt hẹn')) {
-            return ['reply' => 'Dạ anh/chị có thể chọn "Tự đặt lịch khám" để tự chọn khung giờ 15 phút, hoặc nhấn "Để AI đặt lịch giúp" ngay bên dưới nhé!', 'actions' => $bookingActions, 'matched' => true];
+            $slotMin = (int)(WorkflowStore::getShiftConfig()['slot_minutes'] ?? 60);
+            return ['reply' => "Dạ anh/chị có thể chọn \"Tự đặt lịch khám\" để chọn khung giờ ({$slotMin} phút/khung), hoặc nhấn \"Để AI đặt lịch giúp\" để KidBot hỗ trợ nhanh qua 6 bước ngay bên dưới nhé!", 'actions' => $bookingActions, 'matched' => true];
         }
         return [
-            'reply' => 'Dạ em đã ghi nhận triệu chứng: "' . htmlspecialchars($message) . '". Để chẩn đoán chính xác và an toàn cho bé, anh/chị có thể đặt lịch khám trực tuyến ngay trên hệ thống ạ.',
+            'reply' => 'Dạ em đã ghi nhận triệu chứng: "' . $message . '". Để chẩn đoán chính xác và an toàn cho bé, anh/chị có thể đặt lịch khám trực tuyến ngay trên hệ thống ạ.',
             'actions' => $bookingActions,
             'matched' => false,
         ];
@@ -247,12 +280,19 @@ class CustomerController
                 }
                 $d = $state['data'];
                 $parent = ProfileModel::customer();
+                $parentId = (int)($parent['id'] ?? 0);
+                if ($locked = WorkflowStore::isUserAccountLocked($this->phone(), $parentId)) {
+                    $_SESSION['ai_booking'] = ['active' => false];
+                    return ['reply' => 'Dạ rất tiếc tài khoản của anh/chị đang bị khóa quyền đặt lịch online: ' . $locked['reason']];
+                }
+                $hasHistory = WorkflowStore::hasVisitHistory($this->phone(), $parentId, false);
                 $docInputs = !empty($d['doctor_id']) ? [(int)$d['doctor_id']] : [];
                 $result = AppointmentModel::createBookingGroup([
                     'patient_id' => (int)($d['child_id'] ?? 0),
                     'allow_placeholder' => !empty($d['allow_placeholder']),
                     'patient' => $d['child_name'],
                     'parent_name' => $parent['name'] ?? '',
+                    'parent_user_id' => $parentId,
                     'phone' => $this->phone(),
                     'doctors' => $docInputs,
                     'date' => $d['date'],
@@ -261,7 +301,7 @@ class CustomerController
                     'appointment_type' => $d['appointment_type'] ?? 'Đích danh BS',
                     'reason' => $d['reason'],
                     'notes' => 'Tóm tắt KidBot AI: ' . $d['reason'],
-                    'enforce_single_open_rule' => true,
+                    'enforce_single_open_rule' => $hasHistory,
                 ]);
                 $_SESSION['ai_booking'] = ['active' => false];
                 if (!empty($result['conflict'])) {
@@ -291,15 +331,19 @@ class CustomerController
         if (!$appt || $appt['phone'] !== $this->phone()) {
             jsonResponse(['error' => 'Không tìm thấy lịch hẹn.'], 404);
         }
-        $reason = trim($_POST['reason'] ?? '');
-        $result = AppointmentModel::cancel($id, $reason !== '' ? $reason : 'Phụ huynh chủ động hủy lịch', [
+        $reason = trim((string)($_POST['reason'] ?? ''));
+        if ($reason === '') {
+            jsonResponse(['error' => 'Vui lòng nhập Lý do hủy lịch hẹn (*).'], 422);
+        }
+        $result = AppointmentModel::cancel($id, $reason, [
             'is_customer' => true,
             'actor' => 'customer',
+            'require_reason' => true,
         ]);
         if (isset($result['error'])) {
             jsonResponse($result, 400);
         }
-        jsonResponse(['success' => true, 'appointment' => $result]);
+        jsonResponse(['success' => true, 'message' => 'Đã hủy lịch hẹn thành công.', 'appointment' => $result]);
     }
 
     public function booking()
@@ -392,57 +436,56 @@ class CustomerController
     public function add_child()
     {
         $parent = ProfileModel::customer();
+        // KH-04: Tuyệt đối KHÔNG nhận cân nặng / chiều cao từ phụ huynh (chỉ đo tại quầy ở Form LT-09)
+        $ghiChuHoSo = trim((string)($_POST['ghi_chu_ho_so'] ?? ($_POST['fixed_notes'] ?? ($_POST['notes'] ?? ''))));
         $result = PatientModel::create([
-            'name' => trim($_POST['name'] ?? ''),
-            'dob' => trim($_POST['dob'] ?? ''),
+            'name' => trim((string)($_POST['name'] ?? '')),
+            'dob' => trim((string)($_POST['dob'] ?? '')),
             'gender' => in_array($_POST['gender'] ?? 'Nam', ['female', 'Nữ', 'NU'], true) ? 'Nữ' : 'Nam',
-            'weight' => trim($_POST['weight'] ?? ''),
-            'height' => trim($_POST['height'] ?? ''),
-            'blood_type' => trim($_POST['blood_type'] ?? ''),
-            'national_id' => trim($_POST['national_id'] ?? ''),
-            'allergy' => trim($_POST['allergy'] ?? ''),
-            'condition' => trim($_POST['condition'] ?? ''),
-            'fixed_notes' => trim($_POST['fixed_notes'] ?? ($_POST['notes'] ?? '')),
-            'guardian' => trim($_POST['guardian'] ?? '') ?: ($parent['name'] ?? ''),
+            'national_id' => trim((string)($_POST['national_id'] ?? '')),
+            'ghi_chu_ho_so' => $ghiChuHoSo,
+            'guardian' => trim((string)($_POST['guardian'] ?? '')) ?: ($parent['name'] ?? ''),
             'guardian_phone' => $this->phone(),
-            'parent_relation' => trim($_POST['parent_relation'] ?? ($parent['relation'] ?? 'Cha/Mẹ')),
-            'secondary_phone' => trim($_POST['secondary_phone'] ?? ($parent['secondary_phone'] ?? '')),
-            'address' => trim($_POST['address'] ?? ($parent['address'] ?? '')),
-            'parent_cccd' => trim($_POST['parent_cccd'] ?? ($parent['cccd'] ?? '')),
+            'parent_relation' => trim((string)($_POST['parent_relation'] ?? ($parent['relation'] ?? 'Cha/Mẹ'))),
+            'secondary_phone' => trim((string)($_POST['secondary_phone'] ?? ($parent['secondary_phone'] ?? ''))),
+            'email' => trim((string)($_POST['email'] ?? ($parent['email'] ?? ''))),
+            'address' => trim((string)($_POST['address'] ?? ($parent['address'] ?? ''))),
+            'parent_cccd' => trim((string)($_POST['parent_cccd'] ?? ($parent['cccd'] ?? ''))),
             'parent_user_id' => (int)($parent['id'] ?? 0),
-        ]);
+        ], false);
         if (isset($result['error'])) {
             jsonResponse($result, 400);
         }
         WorkflowStore::bumpSyncTick('customer_child_added');
-        jsonResponse(['success' => true, 'child' => $result]);
+        jsonResponse(['success' => true, 'message' => 'Đã thêm hồ sơ bệnh nhi thành công.', 'child' => $result]);
     }
 
     public function update_child()
     {
-        $id = trim($_POST['id'] ?? '');
+        $id = trim((string)($_POST['id'] ?? ''));
         if (!$this->ownsChild($id)) {
             jsonResponse(['error' => 'Không tìm thấy hồ sơ bệnh nhi.'], 404);
         }
+        // KH-04: Phụ huynh KHÔNG được sửa cân nặng / chiều cao; trường Ghi chú hợp nhất về 1 ô ghi_chu_ho_so
         $data = [];
-        $nullableFields = ['allergy', 'condition', 'fixed_notes', 'blood_type', 'national_id', 'parent_relation', 'secondary_phone', 'address', 'parent_cccd', 'weight', 'height'];
+        $nullableFields = ['ghi_chu_ho_so', 'fixed_notes', 'national_id', 'parent_relation', 'secondary_phone', 'email', 'address', 'parent_cccd'];
         foreach (array_merge(['name', 'dob', 'gender', 'guardian'], $nullableFields) as $field) {
             if (array_key_exists($field, $_POST)) {
                 $val = trim((string)$_POST[$field]);
-                if (in_array($field, ['weight', 'height'], true) && $val !== '' && (!is_numeric($val) || (float)$val < 0)) {
-                    jsonResponse(['error' => 'Cân nặng và chiều cao phải là số hợp lệ.'], 400);
-                }
                 if ($val !== '' || in_array($field, $nullableFields, true)) {
                     $data[$field] = $val;
                 }
             }
         }
-        $result = PatientModel::update($id, $data, true);
+        if (isset($data['fixed_notes']) && !isset($data['ghi_chu_ho_so'])) {
+            $data['ghi_chu_ho_so'] = $data['fixed_notes'];
+        }
+        $result = PatientModel::update($id, $data, false);
         if (isset($result['error'])) {
             jsonResponse($result, 400);
         }
         WorkflowStore::bumpSyncTick('customer_child_updated');
-        jsonResponse(['success' => true, 'child' => $result]);
+        jsonResponse(['success' => true, 'message' => 'Đã cập nhật hồ sơ bệnh nhi thành công.', 'child' => $result]);
     }
 
     public function delete_child()
@@ -514,12 +557,30 @@ class CustomerController
 
         $apptTypeRaw = trim((string)($_POST['appointment_type'] ?? ''));
         $requestedType = $apptTypeRaw !== '' ? AppointmentModel::mapHinhThucKham($apptTypeRaw) : '';
+        $hasAccountHistory = WorkflowStore::hasVisitHistory($phone, $parentId, false);
+        $maLuotKhamTruoc = (int)($_POST['ma_luot_kham_truoc'] ?? 0);
+
         if ($requestedType === 'TAI_KHAM') {
             $hasScheduled = WorkflowStore::hasScheduledFollowUp($phone, $parentId, $child ? (int)$child['id'] : 0);
-            if (!$hasScheduled) {
-                jsonResponse(['error' => 'Đặt lịch tái khám chỉ khả dụng khi đã có lịch hẹn tái khám từ Bác sĩ hoặc Nhân viên phòng khám.'], 400);
+            if (!$hasAccountHistory && !$hasScheduled) {
+                jsonResponse(['error' => 'Loại lịch Tái khám chỉ khả dụng khi bé đã có ít nhất 1 lượt khám trước đó hoặc có lịch hẹn tái khám từ Bác sĩ.'], 400);
             }
             $hinhThucDb = 'TAI_KHAM';
+            // Nếu có chọn lượt khám trước nhưng chưa chọn bác sĩ, tự gợi ý bác sĩ cũ
+            if (empty($doctorIds) && $maLuotKhamTruoc > 0) {
+                $prevDocId = (int)Database::fetchValue("SELECT ma_bac_si_id FROM benh_an_dien_tu_emr WHERE ma_benh_an_id=?", [$maLuotKhamTruoc], 0);
+                if ($prevDocId > 0) {
+                    $doctorIds = [(string)$prevDocId];
+                }
+            }
+        } elseif ($requestedType === 'KHAM_THUONG') {
+            $hinhThucDb = 'KHAM_THUONG';
+            $doctorIds = [];
+        } elseif ($requestedType === 'DICH_DANH_BAC_SI') {
+            if (empty($doctorIds)) {
+                jsonResponse(['error' => 'Vui lòng chọn ít nhất 1 Bác sĩ cho hình thức Đích danh BS.'], 400);
+            }
+            $hinhThucDb = 'DICH_DANH_BAC_SI';
         } else {
             // Tự phân loại dựa trên việc phụ huynh có chọn bác sĩ cụ thể hay không
             $hinhThucDb = !empty($doctorIds) ? 'DICH_DANH_BAC_SI' : 'KHAM_THUONG';
@@ -536,7 +597,9 @@ class CustomerController
             jsonResponse(['error' => 'Vui lòng chọn ngày khám và khung giờ dự kiến.'], 400);
         }
 
-        if ($child) {
+        // Quy ước 7: Chỉ áp dụng quy tắc "1 bé tối đa 1 lịch mở + Popup xác nhận đổi lịch" khi tài khoản ĐÃ CÓ LỊCH SỬ KHÁM.
+        // Tài khoản chưa có lịch sử khám vẫn cho đặt (không bị chặn), được gắn nhãn CHUA_CO_LICH_SU_KHAM cho Lễ tân lọc quản lý.
+        if ($child && $hasAccountHistory) {
             $openAppts = WorkflowStore::findOpenAppointmentsForChild((int)$child['id']);
             if (!empty($openAppts)) {
                 $existing = $openAppts[0];
@@ -544,12 +607,13 @@ class CustomerController
                 if (!$confirmReplace) {
                     $docText = !empty($existing['doctors']) ? implode(', ', $existing['doctors']) : 'Nhân viên tự sắp xếp';
                     $msg = "Bé {$child['name']} hiện đã có lịch hẹn vào ngày {$existing['date']}, khung giờ {$existing['slot_label']} (Loại lịch: {$existing['type']}, Bác sĩ: {$docText}). Bạn có muốn chỉnh sửa / đổi lịch hiện tại sang ngày mới không?";
-                    if ($existing['is_follow_up']) {
+                    if (!empty($existing['is_follow_up'])) {
                         $msg .= " (Lưu ý: đây là lịch Tái khám theo hẹn của bác sĩ)";
                     }
                     jsonResponse([
                         'success' => false,
                         'conflict' => true,
+                        'ma_ket_qua' => 'TRUNG_LICH_BE',
                         'existing' => $existing,
                         'message' => $msg,
                     ], 200);
@@ -566,12 +630,18 @@ class CustomerController
                     jsonResponse(['error' => $res['error']], 400);
                 }
                 if ($reason !== '') {
-                    Database::execute("UPDATE phieu_hen_kham SET trieu_chung_ban_dau=? WHERE ma_phieu_hen_id=?", [$reason, (int)$res['db_id']]);
+                    $grpCode = trim((string)($res['group_code'] ?? ''));
+                    if ($grpCode !== '') {
+                        Database::execute("UPDATE phieu_hen_kham SET trieu_chung_ban_dau=? WHERE ma_nhom_dat_lich=?", [$reason, $grpCode]);
+                    } else {
+                        Database::execute("UPDATE phieu_hen_kham SET trieu_chung_ban_dau=? WHERE ma_phieu_hen_id=?", [$reason, (int)$res['db_id']]);
+                    }
                     $res = AppointmentModel::find((int)$res['db_id']) ?? $res;
                 }
                 jsonResponse([
                     'success' => true,
                     'replaced' => true,
+                    'ma_ket_qua' => 'THANH_CONG',
                     'message' => 'Đã cập nhật lịch hẹn mới thành công!',
                     'appointment' => $res,
                     'appointments' => [$res],
@@ -592,6 +662,7 @@ class CustomerController
             'time' => $slotTime,
             'channel_label' => 'Cổng Phụ huynh',
             'appointment_type' => $hinhThucLabel,
+            'ma_luot_kham_truoc' => $maLuotKhamTruoc > 0 ? $maLuotKhamTruoc : null,
             'reason' => $reason,
             'notes' => $notes,
         ]);
@@ -618,17 +689,44 @@ class CustomerController
     public function home_appointments()
     {
         $phone = $this->phone();
+        $childFilter = (int)($_GET['child_id'] ?? 0);
+        $statusFilter = trim((string)($_GET['status_filter'] ?? 'all'));
+        $trangHienTai = max(1, (int)($_GET['trang'] ?? 1));
+        $soDongMoiTrang = max(1, min(50, (int)($_GET['so_dong_moi_trang'] ?? 15)));
+
         $appointments = AppointmentModel::byPhone($phone);
+        if ($childFilter > 0) {
+            $appointments = array_values(array_filter($appointments, fn($a) => (int)($a['patient_id'] ?? 0) === $childFilter));
+        }
+
         $upcomingAppts = array_values(array_filter($appointments, fn($a) => !in_array($a['workflow_status'] ?? '', ['da_thanh_toan', 'da_huy', 'da_huy_luot', 'khach_vang_mat'], true)));
         $pastAppts = array_values(array_filter($appointments, fn($a) => in_array($a['workflow_status'] ?? '', ['da_thanh_toan'], true)));
         $cancelledAppts = array_values(array_filter($appointments, fn($a) => in_array($a['workflow_status'] ?? '', ['da_huy', 'da_huy_luot', 'khach_vang_mat'], true)));
 
+        $listForPaging = match ($statusFilter) {
+            'past' => $pastAppts,
+            'cancelled' => $cancelledAppts,
+            'upcoming' => $upcomingAppts,
+            default => $appointments,
+        };
+        $pt = BoKiemTraDuLieu::chuan_hoa_phan_trang($trangHienTai, $soDongMoiTrang, count($listForPaging));
+        $pagedAppointments = array_slice($listForPaging, $pt['vi_tri_bat_dau'], $pt['so_dong_moi_trang']);
+        foreach ($pagedAppointments as $idx => &$item) {
+            $item['stt_dong'] = $pt['vi_tri_bat_dau'] + $idx + 1;
+        }
+        unset($item);
+
         $data = [
             'pageTitle' => 'Lịch hẹn khám của bé',
             'parent' => ProfileModel::customer(),
+            'children' => PatientModel::childrenOf($phone),
             'upcomingAppts' => $upcomingAppts,
             'pastAppts' => $pastAppts,
             'cancelledAppts' => $cancelledAppts,
+            'pagedAppointments' => $pagedAppointments,
+            'phanTrang' => $pt,
+            'childFilter' => $childFilter,
+            'statusFilter' => $statusFilter,
             'specialties' => ClinicService::getSpecialties(),
             'doctors' => DoctorModel::all(),
             'syncTick' => WorkflowStore::getSyncTick(),
@@ -672,29 +770,27 @@ class CustomerController
         if (!$appt || $appt['phone'] !== $this->phone()) {
             jsonResponse(['error' => 'Không tìm thấy lịch hẹn.'], 404);
         }
+        // Form KH-06: Phụ huynh chỉ tự đổi Ngày khám, Ca/Khung giờ và Ghi chú (khóa Loại lịch & Bác sĩ)
         $opts = [
             'is_customer' => true,
         ];
         if (array_key_exists('notes', $_POST)) {
             $opts['notes'] = trim((string)$_POST['notes']);
         }
-        if (array_key_exists('appointment_type', $_POST)) {
-            $opts['appointment_type'] = trim((string)$_POST['appointment_type']);
-        }
-        if (!empty($_POST['doctor_ids'])) {
-            $opts['doctors'] = is_array($_POST['doctor_ids']) ? $_POST['doctor_ids'] : explode(',', (string)$_POST['doctor_ids']);
-        }
         $result = AppointmentModel::reschedule($id, trim((string)($_POST['date'] ?? '')), trim((string)($_POST['time'] ?? '')), $opts);
         if (isset($result['error'])) {
             jsonResponse($result, 400);
         }
-        jsonResponse(['success' => true, 'appointment' => $result]);
+        jsonResponse(['success' => true, 'message' => 'Đã đổi lịch hẹn thành công.', 'appointment' => $result]);
     }
 
     public function update_booking_note()
     {
-        $id = trim($_POST['id'] ?? '');
-        $note = trim($_POST['notes'] ?? '');
+        $id = trim((string)($_POST['id'] ?? ''));
+        $note = trim((string)($_POST['notes'] ?? ''));
+        if ($note === '') {
+            jsonResponse(['error' => 'Vui lòng nhập nội dung ghi chú muốn bổ sung.'], 422);
+        }
         $appt = AppointmentModel::find($id);
         if (!$appt || $appt['phone'] !== $this->phone()) {
             jsonResponse(['error' => 'Không tìm thấy lịch hẹn.'], 404);
@@ -703,13 +799,43 @@ class CustomerController
         if (!$guard['allowed']) {
             jsonResponse(['error' => $guard['reason']], 400);
         }
-        Database::execute("UPDATE phieu_hen_kham SET ghi_chu_khach_hang=? WHERE ma_phieu_hen_id=?", [$note !== '' ? $note : null, $appt['db_id']]);
-        Database::execute("UPDATE benh_an_dien_tu_emr SET ghi_chu_khach_hang=? WHERE ma_phieu_hen_id=? AND trang_thai_ca!='HOAN_TAT'", [$note !== '' ? $note : null, $appt['db_id']]);
-        WorkflowStore::patchMeta('wf_appt_' . (int)$appt['db_id'], [
-            'customer_updated_at' => date('d/m/Y H:i'),
+        $stamp = '[' . date('H:i d/m') . '] ';
+        $oldNote = trim((string)($appt['notes'] ?? ''));
+        $mergedNote = $oldNote !== '' ? ($oldNote . "\n" . $stamp . $note) : ($stamp . $note);
+
+        $grpCode = trim((string)($appt['group_code'] ?? ''));
+        $nowSql = date('Y-m-d H:i:s');
+        if ($grpCode !== '') {
+            $sibIds = array_map(
+                fn($r) => (int)$r['ma_phieu_hen_id'],
+                Database::fetchAll("SELECT ma_phieu_hen_id FROM phieu_hen_kham WHERE ma_nhom_dat_lich=?", [$grpCode])
+            );
+        } else {
+            $sibIds = [(int)$appt['db_id']];
+        }
+        foreach ($sibIds as $sid) {
+            Database::execute(
+                "UPDATE phieu_hen_kham SET ghi_chu_khach_hang=?, co_khach_vua_cap_nhat=1, thoi_diem_cap_nhat=? WHERE ma_phieu_hen_id=?",
+                [$mergedNote, $nowSql, $sid]
+            );
+            Database::execute(
+                "UPDATE benh_an_dien_tu_emr SET ghi_chu_khach_hang=? WHERE ma_phieu_hen_id=? AND trang_thai_ca!='HOAN_TAT'",
+                [$mergedNote, $sid]
+            );
+            WorkflowStore::patchMeta('wf_appt_' . $sid, [
+                'customer_updated_at' => date('d/m/Y H:i'),
+                'customer_updated_note' => true,
+            ]);
+        }
+        NotificationModel::create([
+            'title' => 'Phụ huynh vừa bổ sung ghi chú lịch hẹn',
+            'content' => 'Phụ huynh bé ' . ($appt['patient'] ?? '') . ' (' . ($appt['date'] ?? '') . ' ' . ($appt['time'] ?? '') . ') vừa bổ sung ghi chú: ' . $note,
+            'channel' => 'Hệ thống',
+            'role_target' => 'STAFF',
+            'phone' => $appt['phone'] ?? '',
         ]);
         WorkflowStore::bumpSyncTick('customer_note_updated');
-        jsonResponse(['success' => true, 'message' => 'Đã lưu ghi chú gửi bác sĩ & lễ tân.', 'notes' => $note]);
+        jsonResponse(['success' => true, 'message' => 'Đã lưu ghi chú gửi bác sĩ & lễ tân.', 'notes' => $mergedNote]);
     }
 
     public function account()
@@ -764,7 +890,7 @@ class CustomerController
             'pendingInvoices' => $pendingInvoices,
             'totalSpent' => $totalSpent,
             'doctors' => DoctorModel::all(),
-            'aiHistory' => ClinicService::getAiChatHistory($phone),
+            'aiHistory' => ClinicService::getAiChatHistory($this->aiSessionKey()),
             'feedbacks' => FeedbackModel::publicReviews(),
             'settings' => ClinicService::getSettings(),
         ];
@@ -774,36 +900,36 @@ class CustomerController
 
     public function update_account()
     {
-        $secPhone = preg_replace('/\D+/', '', trim((string)($_POST['secondary_phone'] ?? '')));
-        $cccd = preg_replace('/\D+/', '', trim((string)($_POST['cccd'] ?? '')));
-        if ($secPhone !== '' && !preg_match('/^0\d{9}$/', $secPhone)) {
-            jsonResponse(['error' => 'SĐT phụ phải gồm đúng 10 chữ số bắt đầu bằng số 0.'], 400);
-        }
-        if ($cccd !== '' && !preg_match('/^\d{12}$/', $cccd)) {
-            jsonResponse(['error' => 'Số CCCD phải gồm đúng 12 chữ số.'], 400);
-        }
         $result = ProfileModel::updateCustomer([
             'name' => $_POST['name'] ?? '',
             'email' => $_POST['email'] ?? '',
             'address' => $_POST['address'] ?? '',
             'gender' => $_POST['gender'] ?? '',
             'relation' => $_POST['relation'] ?? '',
-            'secondary_phone' => $secPhone,
-            'cccd' => $cccd,
+            'secondary_phone' => $_POST['secondary_phone'] ?? '',
+            'cccd' => $_POST['cccd'] ?? '',
         ]);
         if (isset($result['error'])) {
             jsonResponse($result, 400);
         }
-        jsonResponse(['success' => true, 'profile' => $result]);
+        jsonResponse(['success' => true, 'message' => 'Đã cập nhật thông tin tài khoản thành công.', 'profile' => $result]);
     }
 
     public function change_password()
     {
         $parent = ProfileModel::customer();
+        $oldPass = (string)($_POST['old_password'] ?? '');
+        $newPass = (string)($_POST['new_password'] ?? '');
+        if (array_key_exists('confirm_password', $_POST)) {
+            $confirmPass = (string)$_POST['confirm_password'];
+            if ($newPass !== $confirmPass) {
+                jsonResponse(['success' => false, 'error' => 'Mật khẩu mới và xác nhận mật khẩu không trùng khớp.'], 400);
+            }
+        }
         $res = ClinicService::changeUserPassword(
             (int)($parent['id'] ?? 0),
-            (string)($_POST['old_password'] ?? ''),
-            (string)($_POST['new_password'] ?? '')
+            $oldPass,
+            $newPass
         );
         if (!empty($res['error'])) {
             jsonResponse(['success' => false, 'error' => $res['error']], 400);
@@ -908,12 +1034,29 @@ class CustomerController
 
     public function ai_assistant()
     {
+        $viewFile = VIEW_PATH . '/customer/ai-assistant.php';
+        if (file_exists($viewFile)) {
+            $data = [
+                'pageTitle' => $this->getPageTitle('ai_assistant'),
+                'parent' => ProfileModel::customer(),
+                'children' => PatientModel::childrenOf($this->phone()),
+                'aiHistory' => ClinicService::getAiChatHistory($this->aiSessionKey()),
+                'shiftsConfig' => WorkflowStore::getShiftConfig(),
+            ];
+            extract($data);
+            require $viewFile;
+            return;
+        }
         header('Location: index.php?page=customer&action=account&tab=booking');
         exit;
     }
 
     public function ai_booking_start()
     {
+        $parent = ProfileModel::customer();
+        if ($locked = WorkflowStore::isUserAccountLocked($this->phone(), (int)($parent['id'] ?? 0))) {
+            jsonResponse(['success' => false, 'error' => 'Tài khoản của bạn đang bị khóa quyền đặt lịch online: ' . $locked['reason']], 403);
+        }
         $children = PatientModel::childrenOf($this->phone());
         $_SESSION['ai_booking'] = ['active' => true, 'step' => 'child', 'children' => $children, 'data' => []];
         $lines = ['0. Chưa có thông tin bé (Bổ sung hồ sơ bé tại quầy Lễ tân)'];
@@ -933,7 +1076,8 @@ class CustomerController
         }
         ClinicService::appendAiChatMessage($this->aiSessionKey(), 'user', $message);
 
-        if (!empty($_SESSION['ai_booking']['active']) && in_array(mb_strtolower($message, 'UTF-8'), ['hủy', 'huỷ', 'thoát', 'dừng', 'dừng lại'], true)) {
+        $lowerClean = BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau($message);
+        if (!empty($_SESSION['ai_booking']['active']) && in_array($lowerClean, ['huy', 'thoat', 'dung', 'dung lai', 'cancel'], true)) {
             $_SESSION['ai_booking'] = ['active' => false];
             $reply = 'Dạ em đã dừng việc đặt lịch tự động. Anh/chị cần hỗ trợ gì thêm không?';
             ClinicService::appendAiChatMessage($this->aiSessionKey(), 'bot', $reply);

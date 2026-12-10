@@ -120,10 +120,33 @@
         };
     }
 
+    function getCsrfToken() {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        return meta ? (meta.getAttribute('content') || '') : '';
+    }
+
+    function ensureFormCsrf(form) {
+        if (!form || String(form.method || '').toUpperCase() !== 'POST') return;
+        const token = getCsrfToken();
+        if (!token) return;
+        let inp = form.querySelector('input[name="_csrf"], input[name="csrf_token"]');
+        if (!inp) {
+            inp = document.createElement('input');
+            inp.type = 'hidden';
+            inp.name = '_csrf';
+            form.appendChild(inp);
+        }
+        inp.value = token;
+    }
+
     async function kcPost(url, data) {
+        const csrfToken = getCsrfToken();
         let body;
         if (data instanceof FormData) {
             body = data;
+            if (csrfToken && !body.has('_csrf')) {
+                body.append('_csrf', csrfToken);
+            }
         } else {
             body = new URLSearchParams();
             if (data && typeof data === 'object') {
@@ -133,11 +156,17 @@
                     }
                 });
             }
+            if (csrfToken && !body.has('_csrf')) {
+                body.append('_csrf', csrfToken);
+            }
         }
+        const headers = { 'X-Requested-With': 'XMLHttpRequest' };
+        if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
+
         const resp = await fetch(url, {
             method: 'POST',
             body,
-            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            headers,
         });
         const text = await resp.text();
         let json;
@@ -146,8 +175,12 @@
         } catch (e) {
             throw new Error('Phản hồi máy chủ không hợp lệ: ' + text.slice(0, 120));
         }
+        // Quy ước 7: Không ném lỗi khi backend trả về popup xác nhận trùng lịch bé
+        if (json && (json.conflict === true || json.ma_ket_qua === 'TRUNG_LICH_BE')) {
+            return json;
+        }
         if (!resp.ok || json.error || json.success === false) {
-            const err = new Error(json.message || json.error || 'Thao tác không thành công.');
+            const err = new Error(json.message || json.error || json.thong_bao || 'Thao tác không thành công.');
             err.payload = json;
             err.status = resp.status;
             throw err;
@@ -155,8 +188,83 @@
         return json;
     }
 
+    /**
+     * Đồng bộ Real-time 2 chiều không phá hủy dữ liệu đang nhập (thay cho location.reload() cứng)
+     */
+    const KcSyncWatcher = {
+        start({ endpoint, initialTick = 0, intervalMs = 6000, onData = null, label = 'Có cập nhật mới từ phòng khám' } = {}) {
+            if (!endpoint) return null;
+            let currentTick = Number(initialTick) || 0;
+            let bannerEl = null;
+
+            const isUserBusy = () => {
+                const openModals = document.querySelectorAll('.kc-modal:not(.hidden), #global-modal:not(.hidden), [id$="-modal"]:not(.hidden), #kc-shared-conflict-modal:not(.hidden), #kc-shared-confirm-modal:not(.hidden)');
+                if (openModals.length > 0) return true;
+                const ae = document.activeElement;
+                if (ae && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ae.tagName)) return true;
+                return false;
+            };
+
+            const showBanner = () => {
+                if (!bannerEl) {
+                    bannerEl = document.createElement('div');
+                    bannerEl.id = 'kc-sync-update-banner';
+                    bannerEl.className = 'fixed bottom-5 left-1/2 -translate-x-1/2 z-[105] flex items-center gap-3 px-4 py-3 rounded-2xl bg-secondary text-white shadow-2xl border border-white/20 text-xs font-semibold no-print';
+                    bannerEl.innerHTML = `
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+                        <span>${escapeHtml(label)}</span>
+                        <button type="button" id="kc-sync-reload-now" class="px-3 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white font-bold transition">Tải lại ngay</button>
+                        <button type="button" id="kc-sync-dismiss" class="text-white/75 hover:text-white px-1.5">✕</button>
+                    `;
+                    document.body.appendChild(bannerEl);
+                    bannerEl.querySelector('#kc-sync-reload-now')?.addEventListener('click', () => {
+                        window.location.reload();
+                    });
+                    bannerEl.querySelector('#kc-sync-dismiss')?.addEventListener('click', () => {
+                        bannerEl.classList.add('hidden');
+                    });
+                }
+                bannerEl.classList.remove('hidden');
+            };
+
+            const timer = setInterval(async () => {
+                if (document.hidden) return;
+                try {
+                    const sep = endpoint.includes('?') ? '&' : '?';
+                    const resp = await fetch(`${endpoint}${sep}since=${encodeURIComponent(currentTick)}`, {
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    });
+                    if (!resp.ok) return;
+                    const json = await resp.json();
+                    if (!json || !json.success) return;
+                    if (json.tick) currentTick = Number(json.tick);
+                    if (json.changed) {
+                        if (typeof onData === 'function') {
+                            const handled = onData(json, isUserBusy());
+                            if (handled === true) return;
+                        }
+                        showBanner();
+                    }
+                } catch (_err) {
+                    // Bỏ qua lỗi mạng thoáng qua
+                }
+            }, Math.max(4000, Number(intervalMs) || 6000));
+
+            return {
+                stop: () => clearInterval(timer),
+                getTick: () => currentTick,
+            };
+        },
+    };
+
     document.addEventListener('DOMContentLoaded', () => {
         refreshIcons();
+        document.querySelectorAll('form').forEach(ensureFormCsrf);
+        document.addEventListener('submit', (e) => {
+            if (e.target && e.target.tagName === 'FORM') {
+                ensureFormCsrf(e.target);
+            }
+        }, true);
 
         document.addEventListener('click', (e) => {
             const opener = e.target.closest('[data-modal-open]');
@@ -190,6 +298,8 @@
     global.closeModal = closeModal;
     global.kcModal = kcModal;
     global.kcPost = kcPost;
+    global.KcSyncWatcher = KcSyncWatcher;
+    global.getCsrfToken = getCsrfToken;
     global.refreshLucideIcons = refreshIcons;
     global.escapeHtml = escapeHtml;
 })(window);

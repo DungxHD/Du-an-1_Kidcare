@@ -4,14 +4,18 @@ $doctors = $doctors ?? [];
 $specialties = $specialties ?? [];
 $doctorWaitCounts = $doctorWaitCounts ?? [];
 $shiftsConfig = $shiftsConfig ?? WorkflowStore::getShiftConfig();
-$staffLogs = $staffLogs ?? [];
 $todayIso = date('Y-m-d');
 
-$activeStatuses = ['da_dat_lich', 'chua_den', 'da_den_thieu_thong_tin', 'cho_kham', 'dang_kham', 'cho_thanh_toan', 'da_thanh_toan'];
-$cancelledStatuses = ['da_huy', 'da_huy_luot', 'khach_vang_mat'];
+// Theo đặc tả Trang 3 (LT-01): Tab Lịch hiệu lực chỉ chứa Đã đặt lịch / Chưa đến; Tab Lịch đã hủy chỉ chứa Đã hủy (được Hoàn tác)
+$activeStatuses = ['da_dat_lich', 'chua_den'];
+$cancelledStatuses = ['da_huy'];
+$filteredApptsForPage = array_values(array_filter(
+    $appointments,
+    fn($a) => in_array($a['workflow_status'] ?? 'da_dat_lich', array_merge($activeStatuses, $cancelledStatuses), true)
+));
 
-$activeCount = count(array_filter($appointments, fn($a) => in_array($a['workflow_status'] ?? 'da_dat_lich', $activeStatuses, true)));
-$cancelledCount = count(array_filter($appointments, fn($a) => in_array($a['workflow_status'] ?? '', $cancelledStatuses, true)));
+$activeCount = count(array_filter($filteredApptsForPage, fn($a) => in_array($a['workflow_status'] ?? 'da_dat_lich', $activeStatuses, true)));
+$cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workflow_status'] ?? '') === 'da_huy'));
 ?>
 <div class="space-y-6">
     <?php if (!empty($lockedDoctorAlerts)): ?>
@@ -22,7 +26,7 @@ $cancelledCount = count(array_filter($appointments, fn($a) => in_array($a['workf
                     <div>• <strong><?= htmlspecialchars($al['doctor_name']) ?></strong>: <?= (int)$al['appointment_count'] ?> lịch hẹn cần chuyển bác sĩ.</div>
                 <?php endforeach; ?>
             </div>
-            <button type="button" onclick="openModal('modal-reassign-doc')" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition cursor-pointer">Điều phối BS nghỉ ca</button>
+            <button type="button" onclick="kcOpenReassignModal()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition cursor-pointer">Điều phối BS nghỉ ca</button>
         </div>
     <?php endif; ?>
 
@@ -55,7 +59,13 @@ $cancelledCount = count(array_filter($appointments, fn($a) => in_array($a['workf
                     <option value="Khám thường">Khám thường</option>
                     <option value="Tái khám">Tái khám</option>
                 </select>
-                <select id="appt-channel-filter" onchange="kcFilterAppts()" class="px-3 py-2.5 rounded-xl border border-dominant-border text-xs font-semibold bg-white">
+                <select id="appt-spec-filter" onchange="kcFilterAppts(true)" class="px-3 py-2.5 rounded-xl border border-dominant-border text-xs font-semibold bg-white">
+                    <option value="">Tất cả chuyên khoa</option>
+                    <?php foreach ($specialties as $sp): ?>
+                        <option value="<?= htmlspecialchars($sp['name']) ?>"><?= htmlspecialchars($sp['name']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <select id="appt-channel-filter" onchange="kcFilterAppts(true)" class="px-3 py-2.5 rounded-xl border border-dominant-border text-xs font-semibold bg-white">
                     <option value="">Tất cả kênh đặt</option>
                     <option value="Website - Đặt nhanh">Website - Đặt nhanh</option>
                     <option value="Cổng Phụ huynh">Cổng Phụ huynh</option>
@@ -65,7 +75,6 @@ $cancelledCount = count(array_filter($appointments, fn($a) => in_array($a['workf
                 </select>
             </div>
             <div class="flex flex-wrap gap-2">
-                <button type="button" onclick="openModal('modal-staff-logs')" class="px-3.5 py-2.5 rounded-xl border border-dominant-border text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">Nhật ký</button>
                 <button type="button" onclick="kcOpenReassignModal()" class="px-3.5 py-2.5 rounded-xl border border-dominant-border text-xs font-bold text-secondary hover:bg-secondary-light cursor-pointer">Chuyển ca BS nghỉ</button>
                 <button type="button" onclick="kcOpenNewAppt()" class="px-4 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-md flex items-center gap-1.5 cursor-pointer">
                     <i data-lucide="plus" class="w-4 h-4"></i> Tạo Lịch Hẹn Mới
@@ -77,12 +86,12 @@ $cancelledCount = count(array_filter($appointments, fn($a) => in_array($a['workf
         <div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-dominant-border/70 text-xs">
             <div class="flex flex-wrap items-center gap-1.5">
                 <span class="text-slate-500 font-semibold mr-1">Thời gian:</span>
-                <button type="button" data-qdate="today" onclick="kcSetQuickDateMode('today')" class="kc-qdate-btn px-3 py-1.5 rounded-xl font-bold bg-secondary text-white shadow-sm cursor-pointer">Trong ngày (Hôm nay)</button>
+                <button type="button" data-qdate="all" onclick="kcSetQuickDateMode('all')" class="kc-qdate-btn px-3 py-1.5 rounded-xl font-bold bg-secondary text-white shadow-sm cursor-pointer">Tất cả</button>
+                <button type="button" data-qdate="today" onclick="kcSetQuickDateMode('today')" class="kc-qdate-btn px-3 py-1.5 rounded-xl font-semibold border border-dominant-border text-slate-600 hover:bg-secondary-light cursor-pointer">Trong ngày (Hôm nay)</button>
                 <button type="button" data-qdate="other_day" onclick="kcSetQuickDateMode('other_day')" class="kc-qdate-btn px-3 py-1.5 rounded-xl font-semibold border border-dominant-border text-slate-600 hover:bg-secondary-light cursor-pointer">Đặt ngày khác (&gt; hôm nay)</button>
                 <button type="button" data-qdate="next1" onclick="kcSetQuickDateMode('next1')" class="kc-qdate-btn px-3 py-1.5 rounded-xl font-semibold border border-dominant-border text-slate-600 hover:bg-secondary-light cursor-pointer">+1 ngày</button>
                 <button type="button" data-qdate="next3" onclick="kcSetQuickDateMode('next3')" class="kc-qdate-btn px-3 py-1.5 rounded-xl font-semibold border border-dominant-border text-slate-600 hover:bg-secondary-light cursor-pointer">+3 ngày</button>
                 <button type="button" data-qdate="past" onclick="kcSetQuickDateMode('past')" class="kc-qdate-btn px-3 py-1.5 rounded-xl font-semibold border border-dominant-border text-slate-600 hover:bg-amber-50 hover:text-amber-800 cursor-pointer">Quá khứ</button>
-                <button type="button" data-qdate="all" onclick="kcSetQuickDateMode('all')" class="kc-qdate-btn px-3 py-1.5 rounded-xl font-semibold border border-dominant-border text-slate-600 hover:bg-slate-100 cursor-pointer">Tất cả</button>
             </div>
             <div class="flex items-center gap-2">
                 <input type="date" id="appt-dt-from" onchange="kcSetQuickDateMode('custom'); kcFilterAppts()" class="px-2.5 py-1.5 rounded-xl border border-dominant-border text-xs">
@@ -105,7 +114,7 @@ $cancelledCount = count(array_filter($appointments, fn($a) => in_array($a['workf
             <button type="button" id="tab-btn-cancelled" onclick="kcSwitchApptTab('cancelled')"
                 class="px-4 py-2.5 rounded-2xl text-xs font-bold transition-all bg-white border border-dominant-border text-slate-600 hover:bg-rose-50 hover:text-rose-800 flex items-center gap-2 cursor-pointer">
                 <i data-lucide="archive-x" class="w-4 h-4"></i>
-                Lịch đã hủy / Vắng mặt (Có hoàn tác)
+                Lịch đã hủy (Có hoàn tác)
                 <span id="tab-count-cancelled" class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[11px]"><?= $cancelledCount ?></span>
             </button>
         </div>
@@ -138,11 +147,11 @@ $cancelledCount = count(array_filter($appointments, fn($a) => in_array($a['workf
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-dominant-border" id="appt-table-body">
-                    <?php if (empty($appointments)): ?>
+                    <?php if (empty($filteredApptsForPage)): ?>
                         <tr><td colspan="7" class="px-6 py-10 text-center text-slate-400">Chưa có lịch hẹn nào.</td></tr>
-                    <?php else: foreach ($appointments as $a):
+                    <?php else: foreach ($filteredApptsForPage as $a):
                         $wfKey = $a['workflow_status'] ?? 'da_dat_lich';
-                        $isCancelled = in_array($wfKey, $cancelledStatuses, true);
+                        $isCancelled = ($wfKey === 'da_huy');
                         $tabGroup = $isCancelled ? 'cancelled' : 'active';
                         $histGroup = $a['history_group'] ?? 'no_history';
                         $searchText = mb_strtolower(($a['patient'] ?? '') . ' ' . ($a['parent_name'] ?? '') . ' ' . ($a['phone'] ?? '') . ' ' . ($a['doctor'] ?? '') . ' ' . ($a['reason'] ?? '') . ' ' . ($a['customer_note'] ?? ''), 'UTF-8');
@@ -151,6 +160,7 @@ $cancelledCount = count(array_filter($appointments, fn($a) => in_array($a['workf
                             data-tab="<?= $tabGroup ?>"
                             data-wf="<?= htmlspecialchars($wfKey) ?>"
                             data-doc="<?= htmlspecialchars($a['doctor']) ?>"
+                            data-spec="<?= htmlspecialchars($a['specialty'] ?? '') ?>"
                             data-shift="<?= htmlspecialchars($a['shift_key'] ?? 'morning') ?>"
                             data-history="<?= htmlspecialchars($histGroup) ?>"
                             data-type="<?= htmlspecialchars($a['appointment_type']) ?>"
@@ -206,10 +216,10 @@ $cancelledCount = count(array_filter($appointments, fn($a) => in_array($a['workf
                                             ? 'px-3 py-1.5 rounded-xl border border-amber-500 bg-amber-50 text-amber-800 hover:bg-amber-600 hover:text-white text-xs font-bold cursor-pointer'
                                             : 'px-3 py-1.5 rounded-xl border border-secondary text-secondary hover:bg-secondary hover:text-white text-xs font-bold cursor-pointer';
                                     ?>
-                                        <button type="button" onclick='kcOpenEditAppt(<?= json_encode($a, JSON_UNESCAPED_UNICODE) ?>)' class="<?= $editBtnClass ?>"><?= $editBtnLabel ?></button>
-                                        <button type="button" onclick='kcOpenCancelApptModal([<?= json_encode($a, JSON_UNESCAPED_UNICODE) ?>])' class="px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold cursor-pointer">Hủy</button>
+                                        <button type="button" onclick="kcOpenEditAppt(<?= json_attr($a) ?>)" class="<?= $editBtnClass ?>"><?= $editBtnLabel ?></button>
+                                        <button type="button" onclick="kcOpenCancelApptModal([<?= json_attr($a) ?>])" class="px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold cursor-pointer">Hủy</button>
                                     <?php else: ?>
-                                        <button type="button" onclick='kcOpenRestoreAppt(<?= json_encode($a, JSON_UNESCAPED_UNICODE) ?>)' class="px-3.5 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-sm cursor-pointer">Hoàn tác / Đặt lại</button>
+                                        <button type="button" onclick="kcOpenRestoreAppt(<?= json_attr($a) ?>)" class="px-3.5 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-sm cursor-pointer">Hoàn tác / Đặt lại</button>
                                     <?php endif; ?>
                                 </div>
                             </td>
@@ -220,6 +230,10 @@ $cancelledCount = count(array_filter($appointments, fn($a) => in_array($a['workf
                     </tr>
                 </tbody>
             </table>
+        </div>
+        <div id="appt-pagination-bar" class="px-5 py-3.5 bg-dominant-bg/60 border-t border-dominant-border flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+            <div id="appt-pagination-info" class="font-semibold">Hiển thị 0–0 / 0 lịch hẹn</div>
+            <div id="appt-pagination-controls" class="flex flex-wrap items-center gap-1.5"></div>
         </div>
     </div>
 </div>
@@ -242,7 +256,6 @@ $cancelledCount = count(array_filter($appointments, fn($a) => in_array($a['workf
                     <button type="button" onclick="kcResetNewApptCustomer(true)" class="px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs font-semibold hover:bg-slate-50 cursor-pointer">Khách mới</button>
                 </div>
                 <div id="na-cust-results" class="space-y-1.5 max-h-36 overflow-y-auto"></div>
-                <div id="na-locked-warning" class="hidden p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold"></div>
             </div>
 
             <div class="grid sm:grid-cols-3 gap-3">
@@ -278,7 +291,7 @@ $cancelledCount = count(array_filter($appointments, fn($a) => in_array($a['workf
                 </div>
                 <div id="na-past-visits-wrap" class="hidden">
                     <label class="font-bold block mb-1 text-orange-800">Lần khám trước (tự gợi ý BS cũ)</label>
-                    <select id="na-past-visit" onchange="kcOnPickStaffPastVisit(this)" class="w-full px-3 py-2.5 rounded-xl border border-orange-300 bg-orange-50/40 text-xs font-semibold">
+                    <select name="ma_luot_kham_truoc" id="na-past-visit" onchange="kcOnPickStaffPastVisit(this)" class="w-full px-3 py-2.5 rounded-xl border border-orange-300 bg-orange-50/40 text-xs font-semibold">
                         <option value="">-- Chọn đợt khám cũ --</option>
                     </select>
                 </div>
@@ -324,8 +337,7 @@ $cancelledCount = count(array_filter($appointments, fn($a) => in_array($a['workf
             </div>
 
             <div class="flex flex-wrap gap-2 pt-2">
-                <button type="submit" data-mode="close" class="flex-1 py-3 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm cursor-pointer">Lưu lịch hẹn</button>
-                <button type="button" onclick="kcSubmitNewApptAndAddSibling()" class="px-4 py-3 rounded-2xl bg-secondary hover:bg-secondary-dark text-white font-bold text-xs cursor-pointer">Lưu &amp; Đặt thêm bé khác</button>
+                <button type="submit" data-mode="close" class="w-full py-3 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm cursor-pointer">Lưu lịch hẹn</button>
             </div>
         </form>
     </div>
@@ -449,20 +461,21 @@ $cancelledCount = count(array_filter($appointments, fn($a) => in_array($a['workf
         </div>
         <form id="reassign-doc-form" class="space-y-3.5 text-xs">
             <input type="hidden" name="scope" value="all_upcoming">
+            <input type="hidden" name="absent_doctor_id" id="ra-absent-doc-id" value="">
             <div class="grid sm:grid-cols-2 gap-3">
                 <div>
                     <label class="font-bold block mb-1">Bác sĩ đang nghỉ *</label>
-                    <select name="absent_doctor" id="ra-absent-doc" required onchange="kcRenderReassignAffected()" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
+                    <select name="absent_doctor" id="ra-absent-doc" required onchange="kcOnAbsentDocChanged()" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
                         <?php foreach ($doctors as $d): ?>
-                            <option value="<?= htmlspecialchars($d['name']) ?>"><?= htmlspecialchars($d['name']) ?> (<?= htmlspecialchars($d['status_text']) ?>)</option>
+                            <option value="<?= htmlspecialchars($d['name']) ?>" data-doc-id="<?= (int)$d['id'] ?>" data-spec-id="<?= (int)($d['specialty_id'] ?? 0) ?>"><?= htmlspecialchars($d['name']) ?> · <?= htmlspecialchars($d['specialty']) ?> (<?= htmlspecialchars($d['status_text']) ?>)</option>
                         <?php endforeach; ?>
                     </select>
                 </div>
                 <div>
                     <label class="font-bold block mb-1">Hình thức xử lý *</label>
                     <select name="reassign_action" id="ra-action" onchange="kcOnReassignActionChanged()" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white font-semibold">
-                        <option value="reassign">Chuyển sang Bác sĩ thay thế</option>
-                        <option value="reschedule">Dời sang ngày / giờ khác</option>
+                        <option value="reassign">Chuyển sang Bác sĩ thay thế (cùng chuyên khoa)</option>
+                        <option value="reschedule">Dời sang ngày / khung giờ khác</option>
                         <option value="cancel">Hủy lịch (Khách không đồng ý đổi)</option>
                     </select>
                 </div>
@@ -476,13 +489,13 @@ $cancelledCount = count(array_filter($appointments, fn($a) => in_array($a['workf
                 <label class="font-bold block mb-1">Bác sĩ thay thế cùng chuyên khoa *</label>
                 <select name="replacement_doctor" id="ra-rep-doc" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
                     <?php foreach ($doctors as $d): if (($d['status'] ?? '') === 'off') continue; ?>
-                        <option value="<?= htmlspecialchars($d['name']) ?>"><?= htmlspecialchars($d['name']) ?> · <?= htmlspecialchars($d['specialty']) ?> (<?= htmlspecialchars($d['current_room']) ?>)</option>
+                        <option value="<?= htmlspecialchars($d['name']) ?>" data-doc-id="<?= (int)$d['id'] ?>" data-spec-id="<?= (int)($d['specialty_id'] ?? 0) ?>"><?= htmlspecialchars($d['name']) ?> · <?= htmlspecialchars($d['specialty']) ?> (<?= htmlspecialchars($d['current_room']) ?>)</option>
                     <?php endforeach; ?>
                 </select>
             </div>
             <div id="ra-resched-wrap" class="hidden grid sm:grid-cols-2 gap-3">
-                <div><label class="font-bold block mb-1">Dời sang ngày mới *</label><input type="date" name="new_date" id="ra-new-date" min="<?= $todayIso ?>" value="<?= $todayIso ?>" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Giờ mới (VD: 08:00) *</label><input type="time" name="new_time" value="08:00" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Dời sang ngày mới *</label><input type="date" name="new_date" id="ra-new-date" min="<?= $todayIso ?>" value="<?= $todayIso ?>" onchange="kcSyncReassignSlots()" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Khung giờ dự kiến mới (theo 3 ca) *</label><select name="new_time" id="ra-new-time" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm bg-white"></select></div>
             </div>
             <div>
                 <div class="flex items-center justify-between mb-1">
@@ -493,32 +506,6 @@ $cancelledCount = count(array_filter($appointments, fn($a) => in_array($a['workf
             </div>
             <button type="submit" class="w-full py-3 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm cursor-pointer">Thực hiện điều phối &amp; Đồng bộ lên Cổng Phụ huynh</button>
         </form>
-    </div>
-</div>
-
-<!-- Modal Nhật ký thao tác Lễ tân -->
-<div id="modal-staff-logs" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-2xl w-full p-6 space-y-4 shadow-2xl border border-dominant-border max-h-[85vh] overflow-y-auto">
-        <div class="flex items-center justify-between">
-            <h3 class="font-display font-bold text-lg text-secondary">Nhật Ký Thao Tác Quầy Lễ Tân</h3>
-            <button type="button" data-modal-close="modal-staff-logs" class="p-1 rounded-xl hover:bg-slate-100 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
-        </div>
-        <div class="divide-y divide-dominant-border text-xs">
-            <?php if (empty($staffLogs)): ?>
-                <div class="py-6 text-center text-slate-400">Chưa có nhật ký thao tác nào được ghi lại.</div>
-            <?php else: foreach ($staffLogs as $lg): ?>
-                <div class="py-2.5 flex items-start justify-between gap-3">
-                    <div>
-                        <span class="font-bold text-secondary"><?= htmlspecialchars($lg['action']) ?></span> · <strong class="text-slate-900"><?= htmlspecialchars($lg['target']) ?></strong>
-                        <?php if (!empty($lg['detail'])): ?><div class="text-slate-500 mt-0.5"><?= htmlspecialchars($lg['detail']) ?></div><?php endif; ?>
-                    </div>
-                    <div class="text-right shrink-0 text-[11px] text-slate-400">
-                        <div><?= htmlspecialchars($lg['actor']) ?></div>
-                        <div><?= htmlspecialchars($lg['time']) ?></div>
-                    </div>
-                </div>
-            <?php endforeach; endif; ?>
-        </div>
     </div>
 </div>
 
@@ -536,7 +523,9 @@ const _staffAllAppts = <?= json_encode(array_values(array_map(fn($x) => [
     'workflow_status' => $x['workflow_status'] ?? 'da_dat_lich',
 ], $appointments)), JSON_UNESCAPED_UNICODE) ?>;
 let _apptTab = 'active';
-let _quickDateMode = 'today';
+let _quickDateMode = 'all';
+let _apptPage = 1;
+const _apptPageSize = 15;
 let _staffApptSyncTick = <?= (int)($syncTick ?? 1) ?>;
 
 function kcNormText(str) {
@@ -580,9 +569,16 @@ function kcSwitchApptTab(tab) {
     kcFilterAppts();
 }
 
-function kcFilterAppts() {
+function kcGoApptPage(page) {
+    _apptPage = Math.max(1, page || 1);
+    kcFilterAppts(false);
+}
+
+function kcFilterAppts(resetPage = true) {
+    if (resetPage) _apptPage = 1;
     const q = kcNormText((document.getElementById('appt-search').value || '').trim());
     const doc = document.getElementById('appt-doc-filter').value;
+    const spec = document.getElementById('appt-spec-filter')?.value || '';
     const shift = document.getElementById('appt-shift-filter').value;
     const hist = document.getElementById('appt-history-filter').value;
     const tp = document.getElementById('appt-type-filter').value;
@@ -593,9 +589,10 @@ function kcFilterAppts() {
     const rows = document.querySelectorAll('.appt-row');
     let actCount = 0;
     let canCount = 0;
-    let visStt = 0;
+    const matchedCurrentTab = [];
 
     rows.forEach(r => {
+        r.classList.add('hidden');
         const dIso = r.dataset.dateIso || '';
         let dateOk = true;
         if (_quickDateMode === 'today') dateOk = (dIso === _todayIso);
@@ -611,6 +608,7 @@ function kcFilterAppts() {
         const matchFilters = dateOk
             && (!q || kcNormText(r.dataset.search || '').includes(q))
             && (!doc || r.dataset.doc === doc)
+            && (!spec || (r.dataset.spec || '') === spec)
             && (!shift || r.dataset.shift === shift)
             && (!hist || r.dataset.history === hist)
             && (!tp || r.dataset.type === tp)
@@ -619,20 +617,48 @@ function kcFilterAppts() {
         if (matchFilters) {
             if (r.dataset.tab === 'active') actCount++;
             else canCount++;
-        }
-
-        const show = matchFilters && (r.dataset.tab === _apptTab);
-        r.classList.toggle('hidden', !show);
-        if (show) {
-            visStt++;
-            const sttCell = r.querySelector('.appt-stt-cell');
-            if (sttCell) sttCell.textContent = visStt;
+            if (r.dataset.tab === _apptTab) {
+                matchedCurrentTab.push(r);
+            }
         }
     });
 
+    const total = matchedCurrentTab.length;
+    const totalPages = Math.max(1, Math.ceil(total / _apptPageSize));
+    if (_apptPage > totalPages) _apptPage = totalPages;
+    const startIdx = (_apptPage - 1) * _apptPageSize;
+    const endIdx = Math.min(total, startIdx + _apptPageSize);
+
+    for (let i = startIdx; i < endIdx; i++) {
+        const row = matchedCurrentTab[i];
+        row.classList.remove('hidden');
+        const sttCell = row.querySelector('.appt-stt-cell');
+        if (sttCell) sttCell.textContent = i + 1;
+    }
+
     document.getElementById('tab-count-active').textContent = actCount;
     document.getElementById('tab-count-cancelled').textContent = canCount;
-    document.getElementById('appt-empty-filter-row').classList.toggle('hidden', visStt > 0);
+    document.getElementById('appt-empty-filter-row').classList.toggle('hidden', total > 0);
+
+    const infoEl = document.getElementById('appt-pagination-info');
+    if (infoEl) {
+        infoEl.textContent = total > 0
+            ? `Hiển thị ${startIdx + 1}–${endIdx} / ${total} lịch hẹn (Trang ${_apptPage}/${totalPages})`
+            : 'Hiển thị 0–0 / 0 lịch hẹn';
+    }
+    const ctrlEl = document.getElementById('appt-pagination-controls');
+    if (ctrlEl) {
+        if (total <= _apptPageSize) {
+            ctrlEl.innerHTML = '';
+        } else {
+            let btns = `<button type="button" onclick="kcGoApptPage(${_apptPage - 1})" ${_apptPage <= 1 ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg border border-dominant-border bg-white font-bold ${_apptPage <= 1 ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-50 cursor-pointer'}">Trước</button>`;
+            for (let p = 1; p <= totalPages; p++) {
+                btns += `<button type="button" onclick="kcGoApptPage(${p})" class="px-2.5 py-1.5 rounded-lg border font-bold cursor-pointer ${p === _apptPage ? 'bg-secondary text-white border-secondary' : 'bg-white border-dominant-border text-slate-600 hover:bg-slate-50'}">${p}</button>`;
+            }
+            btns += `<button type="button" onclick="kcGoApptPage(${_apptPage + 1})" ${_apptPage >= totalPages ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg border border-dominant-border bg-white font-bold ${_apptPage >= totalPages ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-50 cursor-pointer'}">Sau</button>`;
+            ctrlEl.innerHTML = btns;
+        }
+    }
     kcRefreshBulkCount();
 }
 
@@ -662,7 +688,7 @@ function kcClearBulkSelection() {
 }
 
 function kcRefreshBulkCount() {
-    const cbs = Array.from(document.querySelectorAll('.appt-row-cb:checked'));
+    const cbs = Array.from(document.querySelectorAll('.appt-row:not(.hidden) .appt-row-cb:checked'));
     const btn = document.getElementById('btn-bulk-cancel');
     const clr = document.getElementById('btn-bulk-clear');
     const cnt = document.getElementById('bulk-selected-count');
@@ -689,7 +715,7 @@ function kcOpenCancelApptModal(items) {
 }
 
 function kcBulkCancelSelected() {
-    const cbs = Array.from(document.querySelectorAll('.appt-row-cb:checked'));
+    const cbs = Array.from(document.querySelectorAll('.appt-row:not(.hidden) .appt-row-cb:checked'));
     if (!cbs.length) return;
     const ids = cbs.map(c => parseInt(c.value, 10));
     const items = _staffAllAppts.filter(a => ids.includes(a.db_id));
@@ -750,11 +776,13 @@ function kcOnNewApptTypeChanged() {
 
 function kcOnPickStaffPastVisit(sel) {
     const opt = sel.selectedOptions && sel.selectedOptions[0];
-    if (!opt || !opt.value) return;
-    const docId = opt.value;
-    document.querySelectorAll('.na-doc-cb').forEach(cb => {
-        cb.checked = (!cb.disabled && cb.value === docId);
-    });
+    if (!opt) return;
+    const docId = opt.getAttribute('data-doc-id') || '';
+    if (docId) {
+        document.querySelectorAll('.na-doc-cb').forEach(cb => {
+            cb.checked = (!cb.disabled && cb.value === docId);
+        });
+    }
     kcSyncStaffSlots('na');
 }
 
@@ -766,7 +794,6 @@ function kcResetNewApptCustomer(clearPhoneName = true) {
     document.getElementById('na-reason').value = '';
     document.getElementById('na-notes').value = '';
     document.getElementById('na-cust-results').innerHTML = '';
-    document.getElementById('na-locked-warning').classList.add('hidden');
     const pvSel = document.getElementById('na-past-visit');
     if (pvSel) pvSel.innerHTML = '<option value="">-- Chọn đợt khám cũ --</option>';
     document.getElementById('na-past-visits-wrap')?.classList.add('hidden');
@@ -782,19 +809,11 @@ function kcLookupCustomerForNewAppt() {
     clearTimeout(_naLookupTimer);
     const q = (document.getElementById('na-cust-lookup').value || '').trim();
     const box = document.getElementById('na-cust-results');
-    const warn = document.getElementById('na-locked-warning');
-    if (!q) { box.innerHTML = ''; warn.classList.add('hidden'); return; }
+    if (!q) { box.innerHTML = ''; return; }
     _naLookupTimer = setTimeout(async () => {
         try {
-            const isNum = /^\d+$/.test(q);
-            const r = await fetch('index.php?page=staff&action=search_patient&' + (isNum ? 'phone=' : 'name=') + encodeURIComponent(q));
+            const r = await fetch('index.php?page=staff&action=search_patient&q=' + encodeURIComponent(q));
             const j = await r.json();
-            if (j.locked_warning) {
-                warn.textContent = '⚠️ CẢNH BÁO TÀI KHOẢN ĐANG BỊ KHÓA: ' + (j.locked_warning.reason || 'Khách bị hạn chế đặt online.');
-                warn.classList.remove('hidden');
-            } else {
-                warn.classList.add('hidden');
-            }
             const pats = j.patients || [];
             if (!pats.length) {
                 box.innerHTML = '<div class="text-slate-500">Không tìm thấy hồ sơ cũ — nhập trực tiếp ở bên dưới.</div>';
@@ -803,7 +822,7 @@ function kcLookupCustomerForNewAppt() {
             box.innerHTML = pats.map(p => `
                 <div class="p-2 rounded-xl bg-white border border-dominant-border flex items-center justify-between gap-2">
                     <div>
-                        <strong>${escapeHtml(p.name)}</strong> (${escapeHtml(p.age)}) · PH: ${escapeHtml(p.guardian)} (${escapeHtml(p.phone)})
+                        <strong>${escapeHtml(p.name)}</strong> (${escapeHtml(p.age)}) · PH: ${escapeHtml(p.guardian)} (${escapeHtml(p.sdt_che_giua || p.phone)})
                     </div>
                     <button type="button" onclick='kcPickLookupPatient(${JSON.stringify(p).replace(/'/g, '&#39;')})' class="px-2.5 py-1 rounded-lg bg-secondary text-white font-bold cursor-pointer">Chọn bé này</button>
                 </div>`).join('');
@@ -817,17 +836,13 @@ function kcPickLookupPatient(p) {
     document.getElementById('na-phone').value = p.phone || '';
     document.getElementById('na-patient').value = p.name || '';
     document.getElementById('na-dob').value = p.dob_iso || '';
-    if (p.locked_account) {
-        const w = document.getElementById('na-locked-warning');
-        w.textContent = '⚠️ CẢNH BÁO: Tài khoản phụ huynh này đang bị khóa (' + (p.locked_account.reason || 'Liên hệ kiểm tra') + '). Nhân viên vẫn có thể đặt hộ trực tiếp.';
-        w.classList.remove('hidden');
-    }
     const pvSel = document.getElementById('na-past-visit');
     if (pvSel) {
         pvSel.innerHTML = '<option value="">-- Chọn đợt khám cũ --</option>';
         (p.past_visits || []).forEach(v => {
             const opt = document.createElement('option');
-            opt.value = v.doctor_id || '';
+            opt.value = v.id || '';
+            opt.setAttribute('data-doc-id', v.doctor_id || '');
             opt.textContent = `${v.date} · ${v.doctor} (${v.diagnosis || 'Khám nhi'})`;
             pvSel.appendChild(opt);
         });
@@ -966,15 +981,54 @@ document.getElementById('edit-appt-form')?.addEventListener('submit', async (e) 
 });
 
 function kcOpenReassignModal() {
+    kcOnAbsentDocChanged();
     kcOnReassignActionChanged();
-    kcRenderReassignAffected();
     openModal('modal-reassign-doc');
+}
+
+function kcOnAbsentDocChanged() {
+    const absSel = document.getElementById('ra-absent-doc');
+    const opt = absSel?.selectedOptions?.[0];
+    const absId = opt?.getAttribute('data-doc-id') || '';
+    const absSpec = opt?.getAttribute('data-spec-id') || '';
+    const hiddenId = document.getElementById('ra-absent-doc-id');
+    if (hiddenId) hiddenId.value = absId;
+
+    // Lọc danh sách BS thay thế cùng chuyên khoa & khác BS đang nghỉ
+    const repSel = document.getElementById('ra-rep-doc');
+    if (repSel) {
+        let firstEnabled = '';
+        Array.from(repSel.options).forEach(o => {
+            const sameDoc = o.getAttribute('data-doc-id') === absId;
+            const diffSpec = absSpec && absSpec !== '0' && o.getAttribute('data-spec-id') && o.getAttribute('data-spec-id') !== absSpec;
+            o.hidden = sameDoc || diffSpec;
+            o.disabled = sameDoc || diffSpec;
+            if (!o.disabled && !firstEnabled) firstEnabled = o.value;
+        });
+        if (firstEnabled) repSel.value = firstEnabled;
+    }
+    kcRenderReassignAffected();
+}
+
+async function kcSyncReassignSlots() {
+    const dEl = document.getElementById('ra-new-date');
+    const tEl = document.getElementById('ra-new-time');
+    if (!dEl || !tEl || !window.KcBookingFlow) return;
+    try {
+        const sch = await KcBookingFlow.fetchSchedule({
+            endpoint: 'index.php?page=staff&action=slots_schedule',
+            date: dEl.value,
+            doctors: [],
+        });
+        KcBookingFlow.syncSelectWithSchedule(tEl, sch, '');
+    } catch (e) {}
 }
 
 function kcOnReassignActionChanged() {
     const act = document.getElementById('ra-action')?.value || 'reassign';
     document.getElementById('ra-replacement-wrap')?.classList.toggle('hidden', act !== 'reassign');
     document.getElementById('ra-resched-wrap')?.classList.toggle('hidden', act !== 'reschedule');
+    if (act === 'reschedule') kcSyncReassignSlots();
 }
 
 function kcRenderReassignAffected() {
@@ -1055,15 +1109,13 @@ document.addEventListener('DOMContentLoaded', () => {
     kcFilterAppts();
 });
 
-// Đồng bộ 2 chiều real-time từ Khách hàng & Quầy tiếp nhận
-setInterval(async () => {
-    const anyModal = Array.from(document.querySelectorAll('.kc-modal')).some(m => !m.classList.contains('hidden'));
-    const activeEl = document.activeElement;
-    if (anyModal || (activeEl && ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName))) return;
-    try {
-        const r = await fetch(`index.php?page=staff&action=sync_tick&since=${_staffApptSyncTick}`);
-        const j = await r.json();
-        if (j.changed) location.reload();
-    } catch (e) {}
-}, 6000);
+// Đồng bộ 2 chiều real-time an toàn (hiện thanh thông báo nổi, không làm mất dữ liệu đang nhập)
+if (window.KcSyncWatcher) {
+    KcSyncWatcher.start({
+        endpoint: 'index.php?page=staff&action=sync_tick',
+        initialTick: _staffApptSyncTick,
+        intervalMs: 6000,
+        label: 'Danh sách Lịch hẹn vừa có cập nhật mới từ Cổng Phụ huynh / Quầy',
+    });
+}
 </script>

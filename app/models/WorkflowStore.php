@@ -167,38 +167,6 @@ class WorkflowStore
         return $nextTick;
     }
 
-    public static function appendStaffLog(
-        string $actorName,
-        string $actorRole,
-        string $action,
-        string $target,
-        string $detail = ''
-    ): void {
-        self::invalidateCache('wf_staff_logs');
-        $logs = self::getMeta('wf_staff_logs', []);
-        array_unshift($logs, [
-            'id' => uniqid('log_', true),
-            'time' => date('H:i:s d/m/Y'),
-            'iso_time' => date('Y-m-d H:i:s'),
-            'actor' => $actorName !== '' ? $actorName : 'Lễ tân',
-            'role' => $actorRole !== '' ? $actorRole : 'nhan_vien',
-            'action' => $action,
-            'target' => $target,
-            'detail' => $detail,
-        ]);
-        if (count($logs) > 250) {
-            $logs = array_slice($logs, 0, 250);
-        }
-        self::setMeta('wf_staff_logs', $logs);
-    }
-
-    public static function getStaffLogs(int $limit = 100): array
-    {
-        self::invalidateCache('wf_staff_logs');
-        $logs = self::getMeta('wf_staff_logs', []);
-        return array_slice($logs, 0, max(1, $limit));
-    }
-
     public static function checkGuestRateLimit(
         string $phone,
         string $ip = '',
@@ -270,6 +238,9 @@ class WorkflowStore
         if ($oldSlot === '' || $oldSlot === '15') {
             $updates['slot_minutes'] = '60';
         }
+        if (empty($rawSettings['max_per_slot'])) {
+            $updates['max_per_slot'] = '1';
+        }
         if (empty($rawSettings['no_show_grace_minutes'])) {
             $updates['no_show_grace_minutes'] = '30';
         }
@@ -339,7 +310,7 @@ class WorkflowStore
         self::ensureTimezone();
         $settings = $settings ?? ClinicService::getSettings();
         $slotMinutes = max(15, min(120, (int)($settings['slot_minutes'] ?? 60)));
-        $maxPerSlot = max(1, min(20, (int)($settings['max_per_slot'] ?? 2)));
+        $maxPerSlot = max(1, min(20, (int)($settings['max_per_slot'] ?? 1)));
         $graceMinutes = max(5, min(120, (int)($settings['no_show_grace_minutes'] ?? 30)));
 
         $defs = [
@@ -356,6 +327,24 @@ class WorkflowStore
                 self::parseShiftRange((string)($settings['evening_hours'] ?? '18:00 - 20:00'), '18:00', '20:00')
             ),
         ];
+
+        // Ưu tiên đồng bộ bảng cau_hinh_ca_kham nếu Admin đã cấu hình động trực tiếp
+        try {
+            $caRows = Database::fetchAll("SELECT ma_ca, ten_ca, gio_bat_dau, gio_ket_thuc, do_dai_khung_phut FROM cau_hinh_ca_kham WHERE dang_ap_dung = 1");
+            $keyMap = ['SANG' => 'morning', 'CHIEU' => 'afternoon', 'TOI' => 'evening'];
+            foreach ($caRows as $cr) {
+                $k = $keyMap[strtoupper((string)$cr['ma_ca'])] ?? null;
+                if ($k !== null && isset($defs[$k])) {
+                    $parsed = self::parseShiftRange($cr['gio_bat_dau'] . ' - ' . $cr['gio_ket_thuc'], $defs[$k]['start_str'], $defs[$k]['end_str']);
+                    $defs[$k] = array_merge($defs[$k], ['label' => (string)$cr['ten_ca']], $parsed);
+                    if (!empty($cr['do_dai_khung_phut'])) {
+                        $slotMinutes = max(15, min(120, (int)$cr['do_dai_khung_phut']));
+                    }
+                }
+            }
+        } catch (Throwable $e) {
+            // Bỏ qua nếu bảng chưa khởi tạo
+        }
 
         return [
             'slot_minutes' => $slotMinutes,
@@ -420,21 +409,30 @@ class WorkflowStore
         }
         if ($dateIso === $todayIso) {
             $nowMin = (int)date('H') * 60 + (int)date('i');
-            if ($nowMin >= $shift['start_min']) {
-                $periodPhrase = match ($shiftKey) {
-                    'morning' => 'buổi sáng',
-                    'afternoon' => 'buổi chiều',
-                    'evening' => 'buổi tối',
-                    default => mb_strtolower($shift['label'], 'UTF-8'),
-                };
+            $periodPhrase = match ($shiftKey) {
+                'morning' => 'buổi sáng',
+                'afternoon' => 'buổi chiều',
+                'evening' => 'buổi tối',
+                default => mb_strtolower($shift['label'], 'UTF-8'),
+            };
+            if ($nowMin >= $shift['end_min']) {
                 return [
                     'locked' => true,
+                    'code' => 'CA_DA_KET_THUC',
                     'period_phrase' => $periodPhrase,
-                    'reason' => "Bạn không thể đặt lịch {$periodPhrase} khi ca đang bắt đầu ({$shift['range']}). Nếu vẫn muốn đặt lịch, vui lòng chọn các ca còn lại hoặc chọn sang ngày mới, hoặc có thể đến trực tiếp tại phòng khám để khám.",
+                    'reason' => "Ca {$periodPhrase} ({$shift['range']}) đã kết thúc. Vui lòng chọn các ca còn lại trong ngày hoặc chọn ngày khác.",
+                ];
+            }
+            if ($nowMin >= $shift['start_min']) {
+                return [
+                    'locked' => true,
+                    'code' => 'CA_DANG_DIEN_RA',
+                    'period_phrase' => $periodPhrase,
+                    'reason' => "Không thể đặt lịch {$periodPhrase} khi ca đang diễn ra ({$shift['range']}). Vui lòng chọn ca sau / ngày khác, hoặc đến trực tiếp phòng khám để tiếp nhận ngay (Walk-in).",
                 ];
             }
         }
-        return ['locked' => false, 'period_phrase' => '', 'reason' => ''];
+        return ['locked' => false, 'code' => '', 'period_phrase' => '', 'reason' => ''];
     }
 
     private static function fetchActiveBookingsOnDate(string $dateIso): array
@@ -533,10 +531,7 @@ class WorkflowStore
         $dateBookings = $isPastDate ? [] : self::fetchActiveBookingsOnDate($dateIso);
 
         $activeDoctors = array_values(array_filter($allDoctors, function ($doc) use ($dateIso) {
-            if (($doc['status'] ?? '') === 'off') {
-                return false;
-            }
-            if ($dateIso === date('Y-m-d') && ClinicService::isDoctorOff((string)$doc['name'])) {
+            if (DoctorModel::isDoctorOffOnDate($doc, $dateIso)) {
                 return false;
             }
             return true;
@@ -601,9 +596,9 @@ class WorkflowStore
                         $cursorIdx = $idx;
                         $allPlaced = true;
                         foreach ($selectedDoctors as $doc) {
-                            if (($doc['status'] ?? '') === 'off') {
+                            if (DoctorModel::isDoctorOffOnDate($doc, $dateIso, $timeStart)) {
                                 $allPlaced = false;
-                                $slotReason = "Bác sĩ {$doc['name']} đang tạm nghỉ trực.";
+                                $slotReason = "Bác sĩ {$doc['name']} đang tạm nghỉ vào thời gian này.";
                                 break;
                             }
                             $placed = false;
@@ -646,7 +641,7 @@ class WorkflowStore
                         }
                     } elseif (count($selectedDoctors) === 1) {
                         $doc = $selectedDoctors[0];
-                        if (($doc['status'] ?? '') === 'off') {
+                        if (DoctorModel::isDoctorOffOnDate($doc, $dateIso, $timeStart)) {
                             $slotAvailable = false;
                             $slotReason = "Bác sĩ {$doc['name']} đang tạm nghỉ trực.";
                         } else {
@@ -972,40 +967,48 @@ class WorkflowStore
         return $placeholderPatientId;
     }
 
-    public static function hasVisitHistory(string $phone, int $userId = 0): bool
+    public static function hasVisitHistory(string $phone, int $userId = 0, bool $isGuestOrigin = false): bool
     {
+        // Quy ước 7: Khách vãng lai chưa có tài khoản luôn thuộc nhóm [Chưa có lịch sử khám]
+        if ($isGuestOrigin) {
+            return false;
+        }
         $cleanPhone = preg_replace('/\s+/', '', trim($phone));
+        if ($userId <= 0 && $cleanPhone !== '') {
+            $uid = Database::fetchValue("SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE so_dien_thoai = ? AND ma_vai_tro_id = 5 LIMIT 1", [$cleanPhone]);
+            if (!$uid) {
+                return false;
+            }
+            $userId = (int)$uid;
+        }
+        if ($userId <= 0) {
+            return false;
+        }
         $placeholders = self::getPlaceholderIds();
 
-        if ($cleanPhone !== '' || $userId > 0) {
-            $cond = [];
-            $params = [];
-            if ($cleanPhone !== '') {
-                $cond[] = "bn.so_dien_thoai_tra_cuu = ?";
-                $params[] = $cleanPhone;
-            }
-            if ($userId > 0) {
-                $cond[] = "bn.ma_phu_huynh_nguoi_dung_id = ?";
-                $params[] = $userId;
-            }
-            $where = '(' . implode(' OR ', $cond) . ')';
+        $cond = ["bn.ma_phu_huynh_nguoi_dung_id = ?"];
+        $params = [$userId];
+        if ($cleanPhone !== '') {
+            $cond[] = "bn.so_dien_thoai_tra_cuu = ?";
+            $params[] = $cleanPhone;
+        }
+        $where = '(' . implode(' OR ', $cond) . ')';
 
-            $rows = Database::fetchAll(
-                "SELECT bn.ma_benh_nhi_id, bn.so_lan_kham,
-                        (SELECT COUNT(*) FROM benh_an_dien_tu_emr e WHERE e.ma_benh_nhi_id = bn.ma_benh_nhi_id AND e.trang_thai_ca = 'HOAN_TAT') AS done_emr,
-                        (SELECT COUNT(*) FROM phieu_hen_kham ph WHERE ph.ma_benh_nhi_id = bn.ma_benh_nhi_id AND ph.trang_thai_lich_hen = 'HOAN_TAT') AS done_appt
-                 FROM ho_so_benh_nhi bn
-                 WHERE {$where}",
-                $params
-            );
-            foreach ($rows as $r) {
-                $id = (int)$r['ma_benh_nhi_id'];
-                if (!empty($placeholders[$id])) {
-                    continue;
-                }
-                if ((int)$r['so_lan_kham'] > 0 || (int)$r['done_emr'] > 0 || (int)$r['done_appt'] > 0) {
-                    return true;
-                }
+        $rows = Database::fetchAll(
+            "SELECT bn.ma_benh_nhi_id, bn.so_lan_kham,
+                    (SELECT COUNT(*) FROM benh_an_dien_tu_emr e WHERE e.ma_benh_nhi_id = bn.ma_benh_nhi_id AND e.trang_thai_ca = 'HOAN_TAT') AS done_emr,
+                    (SELECT COUNT(*) FROM phieu_hen_kham ph WHERE ph.ma_benh_nhi_id = bn.ma_benh_nhi_id AND ph.trang_thai_lich_hen = 'HOAN_TAT') AS done_appt
+             FROM ho_so_benh_nhi bn
+             WHERE {$where}",
+            $params
+        );
+        foreach ($rows as $r) {
+            $id = (int)$r['ma_benh_nhi_id'];
+            if (!empty($placeholders[$id])) {
+                continue;
+            }
+            if ((int)$r['so_lan_kham'] > 0 || (int)$r['done_emr'] > 0 || (int)$r['done_appt'] > 0) {
+                return true;
             }
         }
         return false;
@@ -1123,19 +1126,23 @@ class WorkflowStore
                 $typeDb = (string)($r['hinh_thuc_kham'] ?? 'DICH_DANH_BAC_SI');
                 $typeText = $typeDb === 'KHAM_THUONG' ? 'Khám thường' : ($typeDb === 'TAI_KHAM' ? 'Tái khám' : 'Đích danh BS');
                 $timeShort = substr((string)$r['khung_gio_hen'], 0, 5);
+                $dateVn = ClinicService::toVnDate((string)$r['ngay_hen_kham']);
                 $grouped[$key] = [
                     'id' => $id,
                     'group_code' => $grp,
                     'group_ids' => [$id],
                     'patient_id' => (int)$r['ma_benh_nhi_id'],
                     'child_name' => (string)$r['ho_va_ten_cua_be'],
+                    'date' => $dateVn,
                     'date_iso' => (string)$r['ngay_hen_kham'],
-                    'date_vn' => ClinicService::toVnDate((string)$r['ngay_hen_kham']),
+                    'date_vn' => $dateVn,
                     'time' => $timeShort,
                     'slot_label' => self::formatSlotLabel($timeShort),
                     'doctors' => array_filter([(string)($r['ten_bac_si'] ?? ($meta['assigned_doctor_placeholder'] ?? 'Nhân viên tự sắp xếp'))]),
                     'type' => $typeText,
+                    'loai_lich_hen' => $typeDb,
                     'is_follow_up' => $typeDb === 'TAI_KHAM',
+                    'is_checked_in' => ((string)$r['trang_thai_lich_hen'] === 'DA_CHECK_IN' || !empty($meta['arrived_at'])),
                     'db_status' => (string)$r['trang_thai_lich_hen'],
                     'notes' => (string)($r['ghi_chu_khach_hang'] ?? ''),
                 ];
@@ -1190,12 +1197,12 @@ class WorkflowStore
         $row = null;
         if ($userId > 0) {
             $row = Database::fetchOne(
-                "SELECT ma_nguoi_dung_id, ho_va_ten, so_dien_thoai, trang_thai_hoat_dong FROM nguoi_dung WHERE ma_nguoi_dung_id = ?",
+                "SELECT ma_nguoi_dung_id, ho_va_ten, so_dien_thoai, trang_thai_hoat_dong, ly_do_khoa FROM nguoi_dung WHERE ma_nguoi_dung_id = ?",
                 [$userId]
             );
         } elseif ($cleanPhone !== '') {
             $row = Database::fetchOne(
-                "SELECT ma_nguoi_dung_id, ho_va_ten, so_dien_thoai, trang_thai_hoat_dong
+                "SELECT ma_nguoi_dung_id, ho_va_ten, so_dien_thoai, trang_thai_hoat_dong, ly_do_khoa
                  FROM nguoi_dung
                  WHERE so_dien_thoai = ?
                  ORDER BY ma_nguoi_dung_id DESC LIMIT 1",
@@ -1204,11 +1211,12 @@ class WorkflowStore
         }
         if ($row && empty($row['trang_thai_hoat_dong'])) {
             $uMeta = self::getMeta('wf_user_' . (int)$row['ma_nguoi_dung_id'], []);
+            $lyDo = trim((string)($row['ly_do_khoa'] ?? '')) ?: trim((string)($uMeta['lock_reason'] ?? ''));
             return [
                 'locked' => true,
                 'user_id' => (int)$row['ma_nguoi_dung_id'],
                 'name' => (string)$row['ho_va_ten'],
-                'reason' => trim((string)($uMeta['lock_reason'] ?? 'Tài khoản phụ huynh đang bị khóa quyền đặt lịch online. Vui lòng liên hệ quầy Lễ tân để được hỗ trợ.')),
+                'reason' => $lyDo !== '' ? $lyDo : 'Tài khoản phụ huynh đang bị khóa quyền đặt lịch online. Vui lòng liên hệ quầy Lễ tân để được hỗ trợ.',
             ];
         }
         return null;
@@ -1278,7 +1286,7 @@ class WorkflowStore
             if (!empty($apptMeta['no_show']) || str_contains(mb_strtolower((string)($apptRow['ly_do_huy'] ?? '')), 'vắng mặt')) {
                 return [
                     'key' => 'khach_vang_mat',
-                    'label' => 'Khách vắng mặt',
+                    'label' => 'Vắng mặt',
                     'badge_class' => 'bg-slate-100 text-slate-700 border-slate-300',
                     'stage' => 'no_show',
                 ];

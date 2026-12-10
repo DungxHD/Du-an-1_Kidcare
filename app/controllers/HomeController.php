@@ -90,13 +90,22 @@ class HomeController
 
     public function contact_submit()
     {
+        require_csrf_for_post(true);
         $name = trim((string)($_POST['name'] ?? ''));
-        $phone = trim((string)($_POST['phone'] ?? ''));
+        $phoneRaw = trim((string)($_POST['phone'] ?? ''));
         $message = trim((string)($_POST['message'] ?? ''));
-        if ($name === '' || $phone === '' || $message === '') {
-            jsonResponse(['success' => false, 'message' => 'Vui lòng điền đầy đủ Họ tên, Số điện thoại và Nội dung liên hệ.'], 422);
+        $chkName = BoKiemTraDuLieu::kiem_tra_ho_ten($name, 'Họ tên');
+        if (!$chkName['hop_le']) {
+            jsonResponse(['success' => false, 'message' => $chkName['loi']], 422);
         }
-        jsonResponse(['success' => true, 'message' => 'Cảm ơn ' . $name . '! Bộ phận CSKH KidCare đã tiếp nhận thông tin và sẽ liên hệ lại qua số ' . $phone . ' trong vòng 15 phút.']);
+        $chkPhone = BoKiemTraDuLieu::chuan_hoa_va_kiem_tra_sdt($phoneRaw);
+        if (!$chkPhone['hop_le']) {
+            jsonResponse(['success' => false, 'message' => $chkPhone['loi']], 422);
+        }
+        if ($message === '') {
+            jsonResponse(['success' => false, 'message' => 'Vui lòng nhập Nội dung liên hệ.'], 422);
+        }
+        jsonResponse(['success' => true, 'message' => 'Cảm ơn ' . $chkName['gia_tri'] . '! Bộ phận CSKH KidCare đã tiếp nhận thông tin và sẽ liên hệ lại qua số ' . $chkPhone['sdt_chuan'] . ' trong vòng 15 phút.']);
     }
 
     public function slots_schedule()
@@ -117,36 +126,43 @@ class HomeController
      */
     public function guest_booking()
     {
+        require_csrf_for_post(true);
         if (!empty($_POST['website'])) {
             jsonResponse(['success' => false, 'message' => 'Yêu cầu không hợp lệ.'], 422);
         }
 
-        $parentName = trim((string)($_POST['parent_name'] ?? ''));
-        $phone = preg_replace('/\D+/', '', trim((string)($_POST['phone'] ?? '')));
+        $parentNameRaw = trim((string)($_POST['parent_name'] ?? ''));
+        $phoneRaw = trim((string)($_POST['phone'] ?? ''));
         $date = trim((string)($_POST['date'] ?? ''));
         $time = trim((string)($_POST['time'] ?? ''));
         $notes = trim((string)($_POST['notes'] ?? ''));
         $specialty = trim((string)($_POST['specialty'] ?? ''));
-        $apptType = trim((string)($_POST['appointment_type'] ?? 'Đặt thường'));
+        $apptTypeRaw = trim((string)($_POST['appointment_type'] ?? ''));
         $reason = trim((string)($_POST['reason'] ?? '')) ?: $notes;
 
-        if ($parentName === '' || $phone === '') {
-            jsonResponse(['success' => false, 'message' => 'Vui lòng nhập đầy đủ Họ tên phụ huynh và Số điện thoại.'], 422);
+        $chkName = BoKiemTraDuLieu::kiem_tra_ho_ten($parentNameRaw, 'Họ tên phụ huynh');
+        if (!$chkName['hop_le']) {
+            jsonResponse(['success' => false, 'ma_ket_qua' => 'DU_LIEU_KHONG_HOP_LE', 'message' => $chkName['loi'], 'loi_theo_truong' => ['parent_name' => $chkName['loi']]], 422);
         }
-        if (!preg_match('/^0\d{9}$/', $phone)) {
-            jsonResponse(['success' => false, 'message' => 'Số điện thoại phụ huynh phải gồm đúng 10 chữ số và bắt đầu bằng số 0.'], 422);
+        $parentName = $chkName['gia_tri'];
+
+        $chkPhone = BoKiemTraDuLieu::chuan_hoa_va_kiem_tra_sdt($phoneRaw);
+        if (!$chkPhone['hop_le']) {
+            jsonResponse(['success' => false, 'ma_ket_qua' => 'DU_LIEU_KHONG_HOP_LE', 'message' => $chkPhone['loi'], 'loi_theo_truong' => ['phone' => $chkPhone['loi']]], 422);
         }
+        $phone = $chkPhone['sdt_chuan'];
+
         if ($date === '' || $time === '') {
-            jsonResponse(['success' => false, 'message' => 'Vui lòng chọn Ngày khám và Khung giờ dự kiến trong ca đang mở.'], 422);
+            jsonResponse(['success' => false, 'ma_ket_qua' => 'DU_LIEU_KHONG_HOP_LE', 'message' => 'Vui lòng chọn Ngày khám và Khung giờ dự kiến trong ca đang mở.'], 422);
         }
 
         $rate = WorkflowStore::checkGuestRateLimit($phone, (string)($_SERVER['REMOTE_ADDR'] ?? ''));
         if (empty($rate['allowed'])) {
-            jsonResponse(['success' => false, 'message' => $rate['message']], 429);
+            jsonResponse(['success' => false, 'ma_ket_qua' => 'GIOI_HAN_TAN_SUAT', 'message' => $rate['message']], 429);
         }
 
         if ($locked = WorkflowStore::isUserAccountLocked($phone)) {
-            jsonResponse(['success' => false, 'message' => 'Tài khoản gắn với SĐT này đang bị khóa quyền đặt lịch online: ' . $locked['reason']], 403);
+            jsonResponse(['success' => false, 'ma_ket_qua' => 'TAI_KHOAN_BI_KHOA', 'message' => 'Tài khoản gắn với SĐT này đang bị khóa quyền đặt lịch online: ' . $locked['reason']], 403);
         }
 
         $doctorIds = [];
@@ -157,8 +173,16 @@ class HomeController
         } elseif (!empty($_POST['doctor_id']) && (int)$_POST['doctor_id'] > 0) {
             $doctorIds = [(int)$_POST['doctor_id']];
         }
+        $doctorIds = array_values(array_unique(array_filter(array_map('trim', $doctorIds), fn($v) => $v !== '' && $v !== '0' && $v !== 'any')));
 
-        $hinhThuc = !empty($doctorIds) ? 'Đặt đích danh' : 'Khám thường';
+        $requestedDbType = $apptTypeRaw !== '' ? AppointmentModel::mapHinhThucKham($apptTypeRaw) : '';
+        if ($requestedDbType === 'DICH_DANH_BAC_SI' && empty($doctorIds)) {
+            jsonResponse(['success' => false, 'ma_ket_qua' => 'DU_LIEU_KHONG_HOP_LE', 'message' => 'Vui lòng chọn ít nhất 1 Bác sĩ cho hình thức Đặt đích danh.'], 422);
+        }
+        if ($requestedDbType === 'KHAM_THUONG') {
+            $doctorIds = [];
+        }
+        $hinhThuc = !empty($doctorIds) ? 'Đích danh BS' : 'Khám thường';
 
         $appt = AppointmentModel::createBookingGroup([
             'patient_id' => 0,
@@ -189,6 +213,7 @@ class HomeController
 
         jsonResponse([
             'success' => true,
+            'ma_ket_qua' => 'THANH_CONG',
             'message' => 'Đặt lịch thành công! Đến phòng khám bạn chỉ cần đọc Tên phụ huynh & Số điện thoại tại quầy Lễ tân để hoàn tất tiếp nhận.',
             'confirmation' => [
                 'parent_name' => $parentName,
@@ -201,7 +226,6 @@ class HomeController
                 'notes' => $notes,
                 'status_label' => 'Đã đặt lịch',
             ],
-            'appointment' => $appt,
         ]);
     }
 
@@ -233,7 +257,7 @@ class HomeController
             ]);
         }
         if (!$reply) {
-            $reply = 'Dạ KidBot đã ghi nhận câu hỏi "' . htmlspecialchars($message) . '". Phụ huynh hãy sử dụng Công cụ Tính Liều Hạ Sốt Chuẩn Y Khoa ở bên dưới hoặc đặt lịch khám trực tiếp với PGS.TS.BS Nguyễn Thị Thanh Hà (PK101) để được tư vấn chính xác nhất ạ.';
+            $reply = 'Dạ KidBot đã ghi nhận câu hỏi "' . $message . '". Phụ huynh có thể sử dụng Công cụ Tính Liều Hạ Sốt hoặc đăng nhập để KidBot AI hỗ trợ đặt lịch khám 6 bước nhanh gọn ạ.';
         }
         ClinicService::appendAiChatMessage($sessKey, 'bot', $reply);
         jsonResponse(['success' => true, 'reply' => $reply]);

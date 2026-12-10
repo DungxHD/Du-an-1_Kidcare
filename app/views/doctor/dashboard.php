@@ -1,4 +1,15 @@
 <div class="space-y-6">
+    <?php if (!empty($err)): ?>
+        <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs sm:text-sm font-semibold flex items-center gap-2">
+            <i data-lucide="shield-alert" class="w-4 h-4 shrink-0"></i>
+            <span>
+                <?= match ($err) {
+                    'case_cancelled' => 'Ca khám này đã bị Lễ tân Hủy lượt và khóa tự động — không thể mở hồ sơ thăm khám.',
+                    default => 'Không thể truy cập ca khám yêu cầu.',
+                } ?>
+            </span>
+        </div>
+    <?php endif; ?>
     <?php if (!empty($msg)): ?>
         <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-semibold flex items-center gap-2">
             <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i>
@@ -53,9 +64,11 @@
     <div class="grid md:grid-cols-2 gap-4">
         <?php if (empty($appointments)): ?>
             <div class="col-span-full bg-white rounded-3xl p-10 border border-dominant-border text-center text-sm text-slate-500">Không có ca khám nào trong danh mục này.</div>
-        <?php else: foreach ($appointments as $app):
+        <?php else: foreach ($appointments as $rowIdx => $app):
             $st = $app['status'] ?? 'waiting';
             $isPrio = !empty($app['priority']);
+            $chiSoExtra = (array)($app['chi_so_mo_rong'] ?? []);
+            $ghiChuHoSo = trim((string)($app['ghi_chu_ho_so'] ?? ''));
             $badgeCls = match ($st) {
                 'waiting_results' => 'bg-amber-100 text-amber-800 border-amber-200',
                 'ready_results' => 'bg-emerald-100 text-emerald-700 border-emerald-200',
@@ -68,7 +81,7 @@
                 <div class="space-y-3">
                     <div class="flex items-start justify-between gap-2">
                         <div class="flex items-center gap-3">
-                            <span class="px-3 py-1.5 rounded-xl <?= $isPrio ? 'bg-red-600' : 'bg-secondary' ?> text-white font-display font-bold text-xs whitespace-nowrap">STT <?= htmlspecialchars($app['stt']) ?></span>
+                            <span class="px-3 py-1.5 rounded-xl <?= $isPrio ? 'bg-red-600' : 'bg-secondary' ?> text-white font-display font-bold text-xs whitespace-nowrap">#<?= $rowIdx + 1 ?></span>
                             <div>
                                 <div class="font-display font-bold text-base text-slate-900 flex flex-wrap items-center gap-2">
                                     <span><?= htmlspecialchars($app['patient_name']) ?></span>
@@ -78,7 +91,7 @@
                                         </span>
                                     <?php endif; ?>
                                 </div>
-                                <div class="text-xs text-slate-500 mt-0.5"><?= htmlspecialchars($app['gender']) ?> · <?= htmlspecialchars($app['age_text']) ?> · <?= htmlspecialchars($app['weight']) ?> kg · <?= htmlspecialchars($app['temp']) ?>°C · <?= htmlspecialchars($app['room']) ?></div>
+                                <div class="text-xs text-slate-500 mt-0.5"><?= htmlspecialchars($app['gender']) ?> · <?= htmlspecialchars($app['age_text']) ?> · <?= htmlspecialchars($app['weight']) ?> kg · <?= htmlspecialchars($app['height']) ?> cm · <?= htmlspecialchars($app['temp']) ?>°C · <?= htmlspecialchars($app['room']) ?></div>
                             </div>
                         </div>
                         <span class="px-2.5 py-1 rounded-full text-xs font-bold border whitespace-nowrap <?= $badgeCls ?>"><?= htmlspecialchars($app['status_text']) ?></span>
@@ -87,6 +100,21 @@
                     <div class="p-3.5 rounded-2xl bg-dominant-bg text-xs space-y-1.5">
                         <div>Bác sĩ: <strong class="text-secondary"><?= htmlspecialchars($app['doctor']) ?></strong> · SĐT: <?= htmlspecialchars($app['phone']) ?></div>
                         <div><strong class="text-slate-700">Triệu chứng lâm sàng:</strong> <span class="text-slate-800 font-medium"><?= htmlspecialchars($app['clinical_symptoms'] ?? $app['reason']) ?></span></div>
+                        <?php if (!empty($chiSoExtra)): ?>
+                            <div class="flex flex-wrap gap-1.5 pt-0.5">
+                                <?php foreach ($chiSoExtra as $cs): if (!is_array($cs) || ($cs['gia_tri'] ?? '') === '') continue; ?>
+                                    <span class="px-2 py-0.5 rounded-lg bg-white border border-dominant-border text-[11px] font-semibold text-slate-700">
+                                        <?= htmlspecialchars((string)($cs['ten_hien_thi'] ?? '')) ?>: <strong class="text-secondary"><?= htmlspecialchars((string)$cs['gia_tri']) ?><?= !empty($cs['don_vi']) ? ' ' . htmlspecialchars((string)$cs['don_vi']) : '' ?></strong>
+                                    </span>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
+                        <?php if ($ghiChuHoSo !== ''): ?>
+                            <div class="text-rose-800 bg-rose-50/90 border border-rose-200 rounded-xl px-2.5 py-1.5 font-semibold flex items-start gap-1.5">
+                                <i data-lucide="alert-triangle" class="w-3.5 h-3.5 mt-0.5 shrink-0"></i>
+                                <span><strong>Ghi chú hồ sơ bé:</strong> <?= htmlspecialchars($ghiChuHoSo) ?></span>
+                            </div>
+                        <?php endif; ?>
                         <?php if (!empty($app['customer_note'])): ?>
                             <div class="text-sky-900 bg-sky-50/90 border border-sky-200 rounded-xl px-2.5 py-1.5">
                                 <strong>Phụ huynh dặn dò:</strong> <?= htmlspecialchars($app['customer_note']) ?>

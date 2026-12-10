@@ -24,11 +24,26 @@
             </a>
         </div>
 
-        <!-- Tabs -->
-        <div class="flex gap-2 border-b border-dominant-border">
-            <button type="button" onclick="kcApptTab('upcoming')" id="appt-tab-upcoming" class="px-5 py-3 text-sm font-bold text-secondary border-b-2 border-secondary">Đang theo dõi / Sắp tới (<?= count($upcomingAppts) ?>)</button>
-            <button type="button" onclick="kcApptTab('past')" id="appt-tab-past" class="px-5 py-3 text-sm font-semibold text-slate-500 hover:text-secondary">Đã thanh toán (<?= count($pastAppts) ?>)</button>
-            <button type="button" onclick="kcApptTab('cancelled')" id="appt-tab-cancelled" class="px-5 py-3 text-sm font-semibold text-slate-500 hover:text-secondary">Đã hủy / Vắng mặt (<?= count($cancelledAppts) ?>)</button>
+        <!-- Filter by child + Tabs -->
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-dominant-border pb-2">
+            <div class="flex gap-2">
+                <button type="button" onclick="kcApptTab('upcoming')" id="appt-tab-upcoming" class="px-5 py-3 text-sm font-bold text-secondary border-b-2 border-secondary">Đang theo dõi / Sắp tới (<?= count($upcomingAppts) ?>)</button>
+                <button type="button" onclick="kcApptTab('past')" id="appt-tab-past" class="px-5 py-3 text-sm font-semibold text-slate-500 hover:text-secondary">Đã thanh toán (<?= count($pastAppts) ?>)</button>
+                <button type="button" onclick="kcApptTab('cancelled')" id="appt-tab-cancelled" class="px-5 py-3 text-sm font-semibold text-slate-500 hover:text-secondary">Đã hủy / Vắng mặt (<?= count($cancelledAppts) ?>)</button>
+            </div>
+            <?php if (!empty($children)): ?>
+                <form method="GET" action="index.php" class="flex items-center gap-2 text-xs">
+                    <input type="hidden" name="page" value="customer">
+                    <input type="hidden" name="action" value="home_appointments">
+                    <label class="font-bold text-slate-600">Lọc theo bé:</label>
+                    <select name="child_id" onchange="this.form.submit()" class="px-3 py-1.5 rounded-xl border border-dominant-border bg-white font-semibold">
+                        <option value="0">Tất cả các bé</option>
+                        <?php foreach ($children as $ch): ?>
+                            <option value="<?= (int)$ch['id'] ?>" <?= (int)($childFilter ?? 0) === (int)$ch['id'] ? 'selected' : '' ?>><?= htmlspecialchars($ch['name']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </form>
+            <?php endif; ?>
         </div>
 
         <?php
@@ -70,11 +85,11 @@
                         <?php if ($key === 'upcoming'): ?>
                             <?php if ($canMod): ?>
                                 <div class="flex flex-wrap gap-2 pt-1">
-                                    <button type="button" onclick='kcOpenCustNote(<?= (int)$a["db_id"] ?>, <?= json_encode($a["customer_note"] ?? "", JSON_UNESCAPED_UNICODE) ?>)'
+                                    <button type="button" onclick="kcOpenCustNote(<?= (int)$a['db_id'] ?>, <?= json_attr($a['customer_note'] ?? '') ?>)"
                                         class="px-3.5 py-2 rounded-xl border border-teal-200 bg-teal-50/50 text-accent-teal hover:bg-accent-teal hover:text-white text-xs font-bold transition">Thêm ghi chú</button>
-                                    <button type="button" onclick='kcOpenReschedule(<?= json_encode($a, JSON_UNESCAPED_UNICODE) ?>)'
+                                    <button type="button" onclick="kcOpenReschedule(<?= json_attr($a) ?>)"
                                         class="flex-1 py-2 rounded-xl border border-secondary text-secondary hover:bg-secondary hover:text-white text-xs font-bold transition cursor-pointer">Đổi ngày / giờ</button>
-                                    <button type="button" onclick='kcOpenCancelModal(<?= json_encode($a, JSON_UNESCAPED_UNICODE) ?>)'
+                                    <button type="button" onclick="kcOpenCancelModal(<?= json_attr($a) ?>)"
                                         class="px-4 py-2 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold transition cursor-pointer">Hủy lịch</button>
                                 </div>
                             <?php elseif ($lockMsg !== ''): ?>
@@ -261,20 +276,15 @@
         }
     });
 
-    // Polling đồng bộ 2 chiều real-time (không reload nếu đang mở modal)
-    setInterval(async () => {
-        const anyModalOpen = !document.getElementById('reschedule-modal').classList.contains('hidden')
-            || !document.getElementById('cust-note-modal').classList.contains('hidden')
-            || !document.getElementById('cancel-appt-modal').classList.contains('hidden');
-        if (anyModalOpen) return;
-        try {
-            const res = await fetch(`index.php?page=customer&action=sync_state&since=${_custHomeSyncTick}`);
-            const j = await res.json();
-            if (j.changed) {
-                location.reload();
-            }
-        } catch (e) {}
-    }, 6000);
+    // Đồng bộ 2 chiều real-time an toàn (hiện thanh thông báo nổi, không làm mất dữ liệu đang nhập)
+    if (window.KcSyncWatcher) {
+        KcSyncWatcher.start({
+            endpoint: 'index.php?page=customer&action=sync_state',
+            initialTick: _custHomeSyncTick,
+            intervalMs: 6000,
+            label: 'Lịch hẹn của bé vừa có cập nhật mới từ phòng khám',
+        });
+    }
     </script>
 </body>
 </html>

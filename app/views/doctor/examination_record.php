@@ -85,6 +85,7 @@ $docDefaultRoom = trim((string)($patient['room'] ?? 'PK101')) ?: 'PK101';
     <div class="grid lg:grid-cols-12 gap-6 items-start">
         <!-- Main Clinical Form -->
         <form id="formExamStep2" method="POST" action="index.php?page=doctor&action=saveExamStep" class="lg:col-span-7 bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-5">
+            <?= csrf_field() ?>
             <input type="hidden" name="patient_id" value="<?= $pid ?>">
             <input type="hidden" name="next_step" value="prescription">
             <input type="hidden" name="has_services_flag" value="1">
