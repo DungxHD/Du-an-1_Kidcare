@@ -9,7 +9,7 @@ class DoctorController
         $action = $_GET['action'] ?? 'index';
         $examActions = ['examinationRecord', 'orderServices', 'transferToLab', 'resetClsOrder', 'cancelClsItem', 'simulateRoomAction', 'saveClsResult', 'releaseRoom', 'simulateLabResult', 'clsQueue', 'completeClsOrder'];
         $permKey = null;
-        if (in_array($action, ['index', 'dashboard'], true)) {
+        if (in_array($action, ['index', 'dashboard', 'setDutyStatus'], true)) {
             $permKey = 'doc_queue';
         } elseif (in_array($action, ['patientInfo', 'examination', 'savePatientProfile'], true)) {
             $permKey = 'doc_patient_info';
@@ -20,7 +20,8 @@ class DoctorController
         } elseif ($action === 'referToDoctor') {
             $permKey = 'doc_exam';
         } elseif ($action === 'saveExamStep') {
-            $permKey = (isset($_POST['diagnosis']) || isset($_POST['services']) || isset($_POST['supplies'])) ? 'doc_exam' : 'doc_prescribe';
+            $isPrescribeSave = isset($_POST['has_medications_flag']) || (isset($_POST['medications']) && !isset($_POST['services']) && !isset($_POST['has_services_flag']));
+            $permKey = $isPrescribeSave ? 'doc_prescribe' : 'doc_exam';
         }
         if ($permKey !== null) {
             $this->requirePerm($permKey, $action === 'referToDoctor');
@@ -48,32 +49,95 @@ class DoctorController
 
     private function syncDoctorStatus(string $status): void
     {
-        $_SESSION['doctor_status'] = ($status === 'busy') ? 'busy' : 'online';
+        $validStatus = in_array($status, ['available', 'busy', 'off'], true) ? $status : 'available';
+        $_SESSION['doctor_status'] = $validStatus === 'busy' ? 'busy' : ($validStatus === 'off' ? 'off' : 'online');
         $currentStaff = ClinicService::getCurrentStaff();
         $staffId = (int)($currentStaff['id'] ?? 0);
         foreach (DoctorModel::all() as $doc) {
             if ($staffId > 0 && (int)$doc['staff_id'] === $staffId) {
-                DoctorModel::setStatus($doc['id'], $status);
+                DoctorModel::setStatus($doc['id'], $validStatus);
                 break;
             }
         }
     }
 
+    public function setDutyStatus()
+    {
+        $st = trim((string)($_POST['status'] ?? $_GET['status'] ?? 'available'));
+        if (!in_array($st, ['available', 'busy', 'off'], true)) {
+            $st = 'available';
+        }
+        $docId = (int)($_POST['doctor_id'] ?? 0);
+        if ($docId > 0) {
+            DoctorModel::setStatus($docId, $st);
+        } else {
+            $this->syncDoctorStatus($st);
+        }
+        header('Location: index.php?page=doctor&action=dashboard&msg=duty_updated');
+        exit;
+    }
+
     public function dashboard()
     {
-        $this->syncDoctorStatus('available');
+        $allDocs = DoctorModel::all();
+        $currentStaff = ClinicService::getCurrentStaff();
+        $currentDoctor = null;
+        foreach ($allDocs as $d) {
+            if ($currentStaff && (int)$d['staff_id'] === (int)($currentStaff['id'] ?? 0)) {
+                $currentDoctor = $d;
+                break;
+            }
+        }
+        if ($currentDoctor === null && !empty($allDocs)) {
+            $currentDoctor = $allDocs[0];
+        }
+        if ($currentDoctor && ($currentDoctor['status'] ?? '') === 'busy') {
+            $this->syncDoctorStatus('available');
+            $allDocs = DoctorModel::all();
+            foreach ($allDocs as $d) {
+                if ((int)$d['id'] === (int)$currentDoctor['id']) {
+                    $currentDoctor = $d;
+                    break;
+                }
+            }
+        }
+
         // Ca khám nhiều bác sĩ: mỗi bác sĩ có bệnh án riêng nên liệt kê theo từng bệnh án.
         $appointments = ClinicService::getAppointments(true);
+        $cancelledCases = ClinicService::getCancelledDoctorQueueCases();
         $tab = $_GET['tab'] ?? 'waiting';
         $doctorFilter = trim($_GET['doctor'] ?? '');
+        $roomFilter = trim($_GET['room'] ?? '');
+        $searchQuery = trim($_GET['search'] ?? '');
+        $needle = mb_strtolower($searchQuery, 'UTF-8');
+
+        $matchesCommon = function (array $app) use ($doctorFilter, $roomFilter, $needle): bool {
+            if ($doctorFilter !== '' && !ClinicService::isSameDoctor($app['doctor'] ?? '', $doctorFilter)) {
+                return false;
+            }
+            if ($roomFilter !== '' && strcasecmp((string)($app['room'] ?? ''), $roomFilter) !== 0) {
+                return false;
+            }
+            if ($needle !== '') {
+                $hay = mb_strtolower(
+                    ($app['patient_name'] ?? '') . ' ' . ($app['phone'] ?? '') . ' ' . ($app['patient_code'] ?? '') . ' ' . ($app['parent_name'] ?? ''),
+                    'UTF-8'
+                );
+                if (!str_contains($hay, $needle)) {
+                    return false;
+                }
+            }
+            return true;
+        };
 
         $filtered = [];
         $waitingCount = 0;
         $completedCount = 0;
+        $cancelledCount = 0;
         $totalCount = 0;
 
         foreach ($appointments as $app) {
-            if ($doctorFilter !== '' && !ClinicService::isSameDoctor($app['doctor'] ?? '', $doctorFilter)) {
+            if (!$matchesCommon($app)) {
                 continue;
             }
             $totalCount++;
@@ -92,12 +156,43 @@ class DoctorController
             }
         }
 
-        usort($filtered, fn($a, $b) => strcmp((string)($a['stt'] ?? ''), (string)($b['stt'] ?? '')));
+        foreach ($cancelledCases as $cc) {
+            if (!$matchesCommon($cc)) {
+                continue;
+            }
+            $cancelledCount++;
+            $totalCount++;
+            if ($tab === 'cancelled' || $tab === 'all') {
+                $filtered[] = $cc;
+            }
+        }
 
-        foreach ($filtered as &$appItem) {
+        // Bỏ Ca ưu tiên: sắp xếp đồng bộ TV2 theo ca mở trước, giờ hẹn/tiếp đón sớm nhất ở trên
+        usort($filtered, function ($a, $b) {
+            $rank = fn($st) => match ($st) {
+                'in_progress', 'ready_results', 'waiting_results', 'waiting' => 0,
+                'completed' => 1,
+                default => 2,
+            };
+            $ra = $rank($a['status'] ?? 'waiting');
+            $rb = $rank($b['status'] ?? 'waiting');
+            if ($ra !== $rb) return $ra <=> $rb;
+            $tc = strcmp((string)($a['time'] ?? ''), (string)($b['time'] ?? ''));
+            return $tc !== 0 ? $tc : strcmp((string)($a['stt'] ?? ''), (string)($b['stt'] ?? ''));
+        });
+
+        $perPage = 8;
+        $totalFiltered = count($filtered);
+        $totalPages = max(1, (int)ceil($totalFiltered / $perPage));
+        $currentPage = max(1, min($totalPages, (int)($_GET['p'] ?? 1)));
+        $pagedAppointments = array_slice($filtered, ($currentPage - 1) * $perPage, $perPage);
+
+        foreach ($pagedAppointments as &$appItem) {
             $pId = (int)($appItem['patient_id'] ?? 0);
-            $appItem['ordered_services'] = [];
-            if ($pId > 0) {
+            if (!isset($appItem['ordered_services'])) {
+                $appItem['ordered_services'] = [];
+            }
+            if ($pId > 0 && ($appItem['status'] ?? '') !== 'cancelled_turn') {
                 $appItem['ordered_services'] = Database::fetchAll(
                     "SELECT d.ten_dich_vu_ky_thuat AS name, c.ma_buong_thuc_hien AS room, c.trang_thai_thuc_hien AS status
                      FROM chi_dinh_dich_vu c
@@ -113,12 +208,21 @@ class DoctorController
 
         renderDashboard('doctor', 'dashboard', [
             'pageTitle' => 'Danh sách Ca khám hôm nay',
-            'appointments' => $filtered,
-            'doctors' => DoctorModel::all(),
+            'appointments' => $pagedAppointments,
+            'doctors' => $allDocs,
+            'currentDoctor' => $currentDoctor,
+            'rooms' => ClinicService::getRooms(),
             'doctorFilter' => $doctorFilter,
+            'roomFilter' => $roomFilter,
+            'searchQuery' => $searchQuery,
             'currentTab' => $tab,
+            'currentPage' => $currentPage,
+            'totalPages' => $totalPages,
+            'perPage' => $perPage,
+            'totalFiltered' => $totalFiltered,
             'waitingCount' => $waitingCount,
             'completedCount' => $completedCount,
+            'cancelledCount' => $cancelledCount,
             'totalCount' => $totalCount,
             'msg' => $_GET['msg'] ?? null,
         ]);
@@ -162,6 +266,7 @@ class DoctorController
         $patientId = (int)($_POST['patient_id'] ?? 0);
         $srvId = (int)($_POST['service_id'] ?? 0);
         $resultText = trim((string)($_POST['result'] ?? ''));
+        $clsNote = trim((string)($_POST['cls_note'] ?? ''));
         $staff = ClinicService::getCurrentStaff();
         $updater = $staff ? $staff['full_name'] : 'BS Phòng chức năng';
 
@@ -176,6 +281,7 @@ class DoctorController
             $clsItems[$srvId] = [
                 'status' => 'done',
                 'result' => $resultText !== '' ? $resultText : 'Đã hoàn thành thực hiện.',
+                'note' => $clsNote,
                 'updated_by' => $updater,
                 'room' => $prevRoom,
             ];
@@ -226,6 +332,9 @@ class DoctorController
             'patient' => $patient,
             'patientFull' => PatientModel::find($patientId),
             'pastVisits' => ClinicService::getPatientPastVisits($patientId),
+            'groupPriorDoctors' => !empty($patient['visit_group'])
+                ? ClinicService::getGroupPriorDoctorServices((string)$patient['visit_group'], (int)($patient['emr_id'] ?? 0))
+                : [],
             'savedRecord' => ClinicService::getExaminationRecord($patientId),
             'services' => ClinicService::getServices(true),
             'medications' => ClinicService::getMedications(),
@@ -248,6 +357,11 @@ class DoctorController
         $labResult = ClinicService::getLabResult($patientId);
         $savedRecord = ClinicService::getExaminationRecord($patientId);
         $draft = ClinicService::getActiveConsultation($patientId) ?? $savedRecord ?? [];
+        $curDocName = ClinicService::currentDoctorName() ?: ($patient['doctor'] ?? '');
+        $availableDoctors = array_values(array_filter(
+            DoctorModel::available(),
+            fn($d) => !ClinicService::isSameDoctor($d['name'] ?? '', $curDocName)
+        ));
 
         renderDashboard('doctor', 'examination_record', [
             'pageTitle' => 'Bước 2: Ghi Kết quả Khám & Chỉ định CLS — ' . ($patient['patient_name'] ?? 'Bệnh nhi'),
@@ -256,6 +370,8 @@ class DoctorController
             'supplies' => $supplies,
             'medications' => ClinicService::getMedications(),
             'rooms' => $rooms,
+            'availableDoctors' => $availableDoctors,
+            'currentDoctorName' => $curDocName,
             'labResult' => $labResult,
             'savedRecord' => $savedRecord,
             'draft' => $draft,
@@ -274,6 +390,20 @@ class DoctorController
         $patient = ClinicService::getPatientById($patientId, $emrId);
         $savedRecord = ClinicService::getExaminationRecord($patientId);
         $draft = ClinicService::getActiveConsultation($patientId) ?? $savedRecord ?? [];
+        $shiftCfg = WorkflowStore::getShiftConfig();
+        $followUpSlots = [];
+        $slotStep = max(15, (int)($shiftCfg['slot_minutes'] ?? 60));
+        foreach ($shiftCfg['shifts'] as $shift) {
+            for ($t = (int)$shift['start_min']; $t < (int)$shift['end_min']; $t += $slotStep) {
+                $endSlot = min((int)$shift['end_min'], $t + $slotStep);
+                if ($endSlot > $t) {
+                    $followUpSlots[] = WorkflowStore::minutesToTime($t) . ' - ' . WorkflowStore::minutesToTime($endSlot);
+                }
+            }
+        }
+        if (empty($followUpSlots)) {
+            $followUpSlots = ['08:00 - 09:00', '09:00 - 10:00', '10:00 - 11:00', '14:00 - 15:00', '15:00 - 16:00', '16:00 - 17:00', '18:00 - 19:00', '19:00 - 20:00'];
+        }
 
         renderDashboard('doctor', 'prescription', [
             'pageTitle' => 'Bước 3: Kê đơn Smart Dosing & Tái khám — ' . ($patient['patient_name'] ?? 'Bệnh nhi'),
@@ -282,6 +412,7 @@ class DoctorController
             'templates' => ClinicService::getPrescriptionTemplates(),
             'savedRecord' => $savedRecord,
             'draft' => $draft,
+            'followUpSlots' => $followUpSlots,
             'pendingClsServices' => $this->getPendingClsServices($patientId, $draft, $patient),
             'currentStep' => 3,
             'msg' => $_GET['msg'] ?? null,
@@ -295,6 +426,12 @@ class DoctorController
             $nextStep = $_POST['next_step'] ?? 'prescription';
             $draft = ClinicService::getActiveConsultation($patientId) ?? [];
 
+            if (isset($_POST['clinical_symptoms'])) {
+                $draft['clinical_symptoms'] = trim($_POST['clinical_symptoms']);
+            }
+            if (isset($_POST['doctor_note'])) {
+                $draft['doctor_note'] = trim($_POST['doctor_note']);
+            }
             if (isset($_POST['diagnosis'])) {
                 $draft['diagnosis'] = trim($_POST['diagnosis']);
             }
@@ -362,9 +499,17 @@ class DoctorController
             }
             if (isset($_POST['medications'])) {
                 $draft['medications'] = $_POST['medications'];
+            } elseif (isset($_POST['has_medications_flag'])) {
+                $draft['medications'] = [];
             }
             if (isset($_POST['follow_up'])) {
                 $draft['follow_up'] = trim($_POST['follow_up']);
+            }
+            if (isset($_POST['follow_up_date'])) {
+                $draft['follow_up_date'] = trim((string)$_POST['follow_up_date']);
+            }
+            if (isset($_POST['follow_up_slot'])) {
+                $draft['follow_up_slot'] = trim((string)$_POST['follow_up_slot']);
             }
             if (isset($_POST['advice'])) {
                 $draft['advice'] = trim($_POST['advice']);
@@ -372,7 +517,8 @@ class DoctorController
 
             ClinicService::saveActiveConsultation($patientId, $draft);
             $target = in_array($nextStep, ['patientInfo', 'examinationRecord', 'prescription'], true) ? $nextStep : 'examinationRecord';
-            header("Location: index.php?page=doctor&action={$target}&patient_id={$patientId}");
+            $msgQ = (($_POST['save_mode'] ?? '') === 'draft' && $target === 'prescription') ? '&msg=draft_saved' : '';
+            header("Location: index.php?page=doctor&action={$target}&patient_id={$patientId}{$msgQ}");
             exit;
         }
     }
@@ -443,8 +589,16 @@ class DoctorController
         $medications = $_POST['medications'] ?? $draft['medications'] ?? [];
         $followUp = trim($_POST['follow_up'] ?? $draft['follow_up'] ?? 'Không hẹn tái khám');
         $followUpDateRaw = trim($_POST['follow_up_date'] ?? '');
-        $followUpPeriod = (($_POST['follow_up_period'] ?? $draft['follow_up_period'] ?? 'morning') === 'afternoon') ? 'afternoon' : 'morning';
-        $isNoFollowUp = ($followUpDateRaw === '' && ($followUp === '' || mb_stripos($followUp, 'không hẹn', 0, 'UTF-8') !== false));
+        $followUpSlotRaw = trim($_POST['follow_up_slot'] ?? '');
+        $followUpTimePicked = '';
+        if ($followUpSlotRaw !== '' && preg_match('/^(\d{2}:\d{2})/', $followUpSlotRaw, $sm)) {
+            $followUpTimePicked = $sm[1];
+            $hourNum = (int)substr($followUpTimePicked, 0, 2);
+            $followUpPeriod = $hourNum >= 18 ? 'evening' : ($hourNum >= 13 ? 'afternoon' : 'morning');
+        } else {
+            $followUpPeriod = (($_POST['follow_up_period'] ?? $draft['follow_up_period'] ?? 'morning') === 'afternoon') ? 'afternoon' : 'morning';
+        }
+        $isNoFollowUp = ($followUpDateRaw === '' || $followUpSlotRaw === 'Không hẹn tái khám');
         $advice = trim($_POST['advice'] ?? $draft['advice'] ?? '');
 
         $mergedDraft = array_merge($draft, [
@@ -504,10 +658,12 @@ class DoctorController
             $usage = $item['usage'] ?? 'Uống theo chỉ dẫn';
             $note = trim($item['note'] ?? '');
 
+            $days = max(1, (int)($item['days'] ?? 5));
             $formattedMeds[$k] = [
                 'med_id' => $matchedMed ? (int)$matchedMed['id'] : (int)($item['med_id'] ?? 0),
                 'name' => $item['name'],
                 'qty' => $qty,
+                'days' => $days,
                 'unit' => $unit,
                 'usage' => $usage,
                 'note' => $note,
@@ -575,15 +731,15 @@ class DoctorController
         if (!$isNoFollowUp && $followUpDate !== null) {
             $existingAppt = ($followUpAppointmentId !== '') ? AppointmentModel::find($followUpAppointmentId) : null;
             if ($existingAppt && $existingAppt['status'] === 'waiting') {
-                if ($existingAppt['date'] !== $followUpDate) {
-                    $followUpTime = AppointmentModel::findFirstAvailableSlot($docProfile['name'], $followUpDate, $followUpPeriod);
+                if ($existingAppt['date'] !== $followUpDate || ($followUpTimePicked !== '' && ($existingAppt['time'] ?? '') !== $followUpTimePicked)) {
+                    $followUpTime = $followUpTimePicked !== '' ? $followUpTimePicked : AppointmentModel::findFirstAvailableSlot($docProfile['name'], $followUpDate, $followUpPeriod);
                     AppointmentModel::reschedule($followUpAppointmentId, $followUpDate, $followUpTime);
                 } else {
                     $followUpTime = $existingAppt['time'];
                 }
                 AppointmentModel::update($followUpAppointmentId, ['reason' => 'Tái khám: ' . $diagnosis]);
             } else {
-                $followUpTime = AppointmentModel::findFirstAvailableSlot($docProfile['name'], $followUpDate, $followUpPeriod);
+                $followUpTime = $followUpTimePicked !== '' ? $followUpTimePicked : AppointmentModel::findFirstAvailableSlot($docProfile['name'], $followUpDate, $followUpPeriod);
                 $created = AppointmentModel::create([
                     'patient_id' => $patientId,
                     'patient' => $patient['patient_name'] ?? 'Bệnh nhi',
@@ -810,6 +966,8 @@ class DoctorController
         $draft = ClinicService::getActiveConsultation($patientId) ?? [];
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            if (isset($_POST['clinical_symptoms'])) $draft['clinical_symptoms'] = trim($_POST['clinical_symptoms']);
+            if (isset($_POST['doctor_note'])) $draft['doctor_note'] = trim($_POST['doctor_note']);
             $draft['diagnosis'] = trim($_POST['diagnosis'] ?? '');
             $draft['cls_request_note'] = trim($_POST['cls_request_note'] ?? '');
             $draft['assigned_doctor'] = trim($_POST['assigned_doctor'] ?? 'BS.CKII Phạm Minh Thư — PK202');
@@ -990,7 +1148,14 @@ class DoctorController
             foreach ((array)($_POST['cls_results'] ?? []) as $sid => $txt) {
                 $sid = (int)$sid;
                 if (!in_array($sid, $selectedServices, true)) $selectedServices[] = $sid;
-                $clsItems[$sid] = ['status' => 'done', 'result' => trim((string)$txt) ?: 'Đã hoàn thành thực hiện.', 'updated_by' => $updater];
+                $prev = $clsItems[$sid] ?? [];
+                $clsItems[$sid] = [
+                    'status' => 'done',
+                    'result' => trim((string)$txt) ?: 'Đã hoàn thành thực hiện.',
+                    'note' => trim((string)($_POST['cls_notes'][$sid] ?? ($prev['note'] ?? ''))),
+                    'room' => $prev['room'] ?? ($draft['service_rooms'][$sid] ?? 'PK202'),
+                    'updated_by' => $updater,
+                ];
             }
             $draft['services'] = $selectedServices;
             $draft['cls_items'] = $clsItems;

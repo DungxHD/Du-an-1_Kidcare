@@ -15,7 +15,7 @@
                 </a>
             </div>
             <h2 class="font-display font-bold text-lg text-secondary flex items-center gap-2">
-                <i data-lucide="microscope" class="w-5 h-5 text-accent"></i> Hàng Đợi Thực Hiện Cận Lâm Sàng &amp; Thủ Thuật Chuyển Phòng
+                <i data-lucide="microscope" class="w-5 h-5 text-accent"></i> Form 4: Trả Kết Quả Phòng Cận Lâm Sàng (PK202)
             </h2>
             <p class="text-xs text-slate-500 mt-0.5">Khi Bác sĩ chỉ định dịch vụ chuyển sang buồng khác (VD: PK202), phiếu chờ hiển thị tại đây để nhập kết quả thực tế trả về.</p>
         </div>
@@ -39,9 +39,10 @@
                 <div class="bg-white rounded-3xl p-6 border border-amber-200 shadow-sm space-y-4">
                     <div class="flex items-start justify-between gap-3">
                         <div>
-                            <div class="flex items-center gap-2">
+                            <div class="flex flex-wrap items-center gap-2">
                                 <span class="px-2.5 py-0.5 rounded-full bg-accent text-white text-xs font-bold"><?= htmlspecialchars($ord['target_room']) ?></span>
                                 <span class="px-2.5 py-0.5 rounded-full bg-secondary-light text-secondary text-xs font-bold"><?= htmlspecialchars($ord['patient_code']) ?></span>
+                                <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">Tự động · Khóa thông tin phiếu</span>
                             </div>
                             <h3 class="font-display font-bold text-base text-slate-900 mt-1.5"><?= htmlspecialchars($ord['patient_name']) ?> (<?= htmlspecialchars($ord['age']) ?> · <?= htmlspecialchars($ord['weight']) ?> kg)</h3>
                             <div class="text-xs text-slate-500">Chỉ định từ: <strong><?= htmlspecialchars($ord['ordering_doctor']) ?></strong> (<?= htmlspecialchars($ord['ordering_room']) ?>)</div>
@@ -69,12 +70,16 @@
                         <input type="hidden" name="patient_id" value="<?= (int)$ord['patient_id'] ?>">
                         <input type="hidden" name="service_id" value="<?= (int)$ord['service_id'] ?>">
                         <div>
-                            <label class="font-bold block mb-1 text-slate-700">Kết quả Cận lâm sàng / Thủ thuật *</label>
+                            <label class="font-bold block mb-1 text-slate-700">Kết quả CLS <span class="text-red-500">*</span></label>
                             <input type="text" name="result" required placeholder="VD: Dương tính Cúm A (+) · Ct: 21.4 hoặc Niêm mạc họng xung huyết..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-xs">
                         </div>
-                        <div class="flex gap-2">
-                            <button type="submit" class="flex-1 py-2.5 rounded-xl bg-accent-teal hover:bg-teal-700 text-white font-bold text-xs transition">
-                                Trả Kết Quả Về Phòng Khám Chính
+                        <div>
+                            <label class="font-bold block mb-1 text-slate-700">Ghi chú / Tệp đính kèm <span class="text-slate-400 font-normal">(Tùy chọn)</span></label>
+                            <input type="text" name="cls_note" placeholder="VD: Mô tả hình ảnh siêu âm/X-quang, tên tệp ảnh XQ_01.jpg hoặc nhận xét kỹ thuật viên..." class="w-full px-3.5 py-2 rounded-xl border border-dominant-border text-xs">
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="submit" class="flex-1 py-2.5 px-4 rounded-xl bg-accent-teal hover:bg-teal-700 text-white font-bold text-xs transition cursor-pointer flex items-center justify-center gap-1.5">
+                                <i data-lucide="send" class="w-3.5 h-3.5"></i> Trả kết quả
                             </button>
                             <a href="index.php?page=doctor&action=examinationRecord&patient_id=<?= (int)$ord['patient_id'] ?>" class="px-3.5 py-2.5 rounded-xl border border-dominant-border text-slate-600 font-semibold hover:bg-dominant-bg">Mở Ca Khám</a>
                         </div>

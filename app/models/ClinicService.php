@@ -1778,7 +1778,7 @@ class ClinicService
                    AND EXISTS (SELECT 1 FROM hang_doi_kham_benh hq WHERE hq.ma_benh_nhi_id = e.ma_benh_nhi_id AND hq.trang_thai = 'cancelled')
                    AND NOT EXISTS (SELECT 1 FROM hang_doi_kham_benh hq2 WHERE hq2.ma_benh_nhi_id = e.ma_benh_nhi_id AND hq2.trang_thai != 'cancelled')
                )
-             ORDER BY e.la_du_thao_nhap DESC, (CASE WHEN e.trang_thai_ca != 'HOAN_TAT' THEN 1 ELSE 0 END) DESC, e.ma_benh_an_id DESC"
+             ORDER BY e.la_du_thao_nhap DESC, (CASE WHEN e.trang_thai_ca != 'HOAN_TAT' THEN 1 ELSE 0 END) DESC, COALESCE(ph.khung_gio_hen, TIME(e.thoi_diem_kham)) ASC, e.ma_benh_an_id ASC"
         );
 
         $seenPatients = [];
@@ -1801,8 +1801,8 @@ class ClinicService
             $st = self::mapDbEmrStatus((string)$r['trang_thai_ca'], !empty($r['la_du_thao_nhap']));
             $sttNum = (int)($r['so_thu_tu_tiep_don'] ?? $r['ma_benh_an_id']);
             $qStt = trim((string)($r['q_stt'] ?? ''));
-            $isPriority = !empty($r['q_prio']) || !empty($r['muc_do_uu_tien']);
-            $priorityReason = trim((string)($r['q_reason'] ?: ($r['ly_do_uu_tien'] ?? '')));
+            $isPriority = false;
+            $priorityReason = '';
             $clinicalSymptoms = trim((string)($r['trieu_chung_lam_sang'] ?? '')) ?: trim((string)($r['trieu_chung_ban_dau'] ?? '')) ?: 'Khám bệnh chuyên khoa Nhi';
             $customerNote = trim((string)($r['ghi_chu_khach_hang'] ?? '')) ?: trim((string)($r['ph_customer_note'] ?? ''));
             $staffNote = trim((string)($r['ghi_chu_tiep_don'] ?? ''));
@@ -1847,9 +1847,73 @@ class ClinicService
                 'priority_reason' => $priorityReason,
                 'status' => $st['status'],
                 'status_text' => $st['text'],
+                'can_start' => true,
             ];
         }
         return $list;
+    }
+
+    /** Các lượt bị quầy Lễ tân (TV2) hủy lượt trong ngày để hiển thị trạng thái khóa bên Bác sĩ. */
+    public static function getCancelledDoctorQueueCases(): array
+    {
+        $rows = Database::fetchAll(
+            "SELECT h.ma_hang_doi_id, h.so_thu_tu, h.gio_tiep_nhan, h.ngay_hang_doi,
+                    b.ma_benh_nhi_id, b.ma_dinh_danh_y_te_pid, b.ho_va_ten_cua_be, b.ngay_thang_nam_sinh,
+                    b.gioi_tinh_cua_be, b.ho_ten_nguoi_giam_ho, b.so_dien_thoai_tra_cuu,
+                    b.co_do_tien_su_di_ung, b.benh_nen, b.can_nang_kg,
+                    u.ho_va_ten AS doctor_name, pk.ma_dinh_danh_buong, pk.ten_buong_kham,
+                    ph.trieu_chung_ban_dau, ph.khung_gio_hen,
+                    e.ma_benh_an_id, e.than_nhiet_do_c
+             FROM hang_doi_kham_benh h
+             JOIN ho_so_benh_nhi b ON b.ma_benh_nhi_id = h.ma_benh_nhi_id
+             LEFT JOIN ho_so_bac_si bs ON bs.ma_bac_si_id = h.ma_bac_si_id
+             LEFT JOIN nguoi_dung u ON u.ma_nguoi_dung_id = bs.ma_nguoi_dung_id
+             LEFT JOIN buong_kham pk ON pk.ma_buong_kham_id = h.ma_buong_kham_id
+             LEFT JOIN phieu_hen_kham ph ON ph.ma_phieu_hen_id = h.ma_phieu_hen_id
+             LEFT JOIN benh_an_dien_tu_emr e ON e.ma_benh_an_id = h.ma_benh_an_id
+             WHERE h.trang_thai = 'cancelled'
+               AND h.ngay_hang_doi = ?
+             ORDER BY h.ma_hang_doi_id DESC",
+            [date('Y-m-d')]
+        );
+        $qMetas = WorkflowStore::getMetaByPrefix('wf_q_');
+        $out = [];
+        foreach ($rows as $r) {
+            $sttCode = (string)($r['so_thu_tu'] ?? '');
+            $meta = $qMetas[$sttCode] ?? [];
+            $pid = (int)$r['ma_benh_nhi_id'];
+            $out[] = [
+                'id' => $pid,
+                'emr_id' => (int)($r['ma_benh_an_id'] ?? 0),
+                'patient_id' => $pid,
+                'patient_code' => $r['ma_dinh_danh_y_te_pid'] ?: ('PID-' . $pid),
+                'stt' => $sttCode !== '' ? str_replace('STT-', '', $sttCode) : sprintf('%02d', (int)$r['ma_hang_doi_id']),
+                'patient_name' => $r['ho_va_ten_cua_be'],
+                'gender' => ($r['gioi_tinh_cua_be'] ?? 'NAM') === 'NU' ? 'Nữ' : 'Nam',
+                'age_text' => self::calcAge($r['ngay_thang_nam_sinh']),
+                'weight' => (string)(float)($r['can_nang_kg'] ?? 0),
+                'temp' => (string)(float)($r['than_nhiet_do_c'] ?? 37.0),
+                'parent_name' => $r['ho_ten_nguoi_giam_ho'],
+                'phone' => $r['so_dien_thoai_tra_cuu'],
+                'allergy' => $r['co_do_tien_su_di_ung'] ?: 'Không ghi nhận',
+                'condition' => $r['benh_nen'] ?: 'Không có',
+                'doctor' => $r['doctor_name'] ?? 'Bác sĩ Nhi khoa',
+                'room' => $r['ma_dinh_danh_buong'] ?? 'PK101',
+                'room_name' => $r['ten_buong_kham'] ?? 'Phòng khám 01',
+                'reason' => $r['trieu_chung_ban_dau'] ?: 'Đã hủy lượt tiếp đón',
+                'clinical_symptoms' => $r['trieu_chung_ban_dau'] ?: '',
+                'staff_note' => !empty($meta['cancel_reason']) ? ('Lý do hủy TV2: ' . $meta['cancel_reason']) : 'Quầy Lễ tân đã hủy lượt.',
+                'visit_group' => '',
+                'time' => $r['khung_gio_hen'] ? substr((string)$r['khung_gio_hen'], 0, 5) : substr((string)($r['gio_tiep_nhan'] ?? date('H:i')), 0, 5),
+                'priority' => false,
+                'priority_reason' => '',
+                'status' => 'cancelled_turn',
+                'status_text' => 'Đã hủy lượt',
+                'can_start' => false,
+                'ordered_services' => [],
+            ];
+        }
+        return $out;
     }
 
     public static function getPatientById($id, int $emrId = 0): array
@@ -2152,6 +2216,38 @@ class ClinicService
         return $out;
     }
 
+    /** Dịch vụ và chẩn đoán của bác sĩ khác trong cùng nhóm khám (Bước 1 xem đối chiếu). */
+    public static function getGroupPriorDoctorServices(string $groupCode, int $excludeEmrId = 0): array
+    {
+        if (trim($groupCode) === '') {
+            return [];
+        }
+        $out = [];
+        foreach (self::getVisitGroupEmrs($groupCode) as $r) {
+            $eid = (int)($r['ma_benh_an_id'] ?? 0);
+            if ($excludeEmrId > 0 && $eid === $excludeEmrId) {
+                continue;
+            }
+            $srvs = Database::fetchAll(
+                "SELECT dv.ten_dich_vu_ky_thuat AS name, cd.ma_buong_thuc_hien AS room, cd.ket_qua_xet_nghiem_test AS result, cd.trang_thai_thuc_hien AS status
+                 FROM chi_dinh_dich_vu cd
+                 JOIN danh_muc_dich_vu dv ON dv.ma_dich_vu_id = cd.ma_dich_vu_id
+                 WHERE cd.ma_benh_an_id = ? AND cd.trang_thai_thuc_hien != 'DA_HUY'",
+                [$eid]
+            );
+            $out[] = [
+                'emr_id' => $eid,
+                'doctor' => $r['doctor_name'],
+                'room' => $r['room_code'] ?? '',
+                'diagnosis' => trim((string)($r['ket_luan_chan_doan'] ?? '')),
+                'symptoms' => trim((string)($r['trieu_chung_lam_sang'] ?? '')),
+                'doctor_note' => trim((string)($r['ghi_chu_kham'] ?? '')),
+                'services' => $srvs,
+            ];
+        }
+        return $out;
+    }
+
     /** Đã khám xong toàn bộ bác sĩ trong nhóm hay chưa. */
     public static function isVisitGroupComplete(string $groupCode): bool
     {
@@ -2297,6 +2393,9 @@ class ClinicService
             "UPDATE ho_so_benh_nhi SET can_nang_kg=?, chieu_cao_cm=?, nhom_mau=?, co_do_tien_su_di_ung=?, benh_nen=?, ho_ten_nguoi_giam_ho=?, so_dien_thoai_tra_cuu=? WHERE ma_benh_nhi_id=?",
             [$weight, $height, $bloodType, $allergy, $condition, $parentName, $phone, $patientId]
         );
+        if (array_key_exists('national_id', $data)) {
+            WorkflowStore::patchMeta('wf_pat_' . $patientId, ['national_id' => trim((string)$data['national_id'])]);
+        }
 
         $emr = self::getOrCreateActiveEmrRow($patientId);
         if ($emr) {
@@ -2466,10 +2565,12 @@ class ClinicService
         $emrId = (int)$emr['ma_benh_an_id'];
         $diag = trim((string)($draft['diagnosis'] ?? $emr['ket_luan_chan_doan'] ?? 'Đang thăm khám'));
         $advice = trim((string)($draft['advice'] ?? $emr['loi_dan_do_bac_si'] ?? ''));
+        $symVal = trim((string)($draft['clinical_symptoms'] ?? $emr['trieu_chung_lam_sang'] ?? ''));
+        $docNote = trim((string)($draft['doctor_note'] ?? $emr['ghi_chu_kham'] ?? ''));
 
         Database::execute(
-            "UPDATE benh_an_dien_tu_emr SET ket_luan_chan_doan=?, loi_dan_do_bac_si=?, du_thao_json=? WHERE ma_benh_an_id=?",
-            [$diag !== '' ? $diag : 'Đang thăm khám', $advice, json_encode($draft, JSON_UNESCAPED_UNICODE), $emrId]
+            "UPDATE benh_an_dien_tu_emr SET ket_luan_chan_doan=?, trieu_chung_lam_sang=?, ghi_chu_kham=?, loi_dan_do_bac_si=?, du_thao_json=? WHERE ma_benh_an_id=?",
+            [$diag !== '' ? $diag : 'Đang thăm khám', $symVal, $docNote, $advice, json_encode($draft, JSON_UNESCAPED_UNICODE), $emrId]
         );
 
         // Đồng bộ chi_dinh_dich_vu theo services + cls_items
@@ -2608,11 +2709,12 @@ class ClinicService
                 $unitPrice = (float)($medCatalog[$mid]['price_sell'] ?? 0);
                 $lineTotal = $unitPrice * $qty;
                 $totalMed += $lineTotal;
+                $days = max(1, (int)($m['days'] ?? 5));
                 $lotId = $medCatalog[$mid]['lots'][0]['id'] ?? null;
                 Database::insert(
                     "INSERT INTO chi_tiet_don_thuoc (ma_don_thuoc_id, ma_thuoc_id, ma_lo_kho_id, so_luong_cap_phat, don_gia_tai_thoi_diem_ke, lieu_uong_mot_lan_tinh_ml, tan_suat_uong_trong_ngay, so_ngay_uong_thuoc, duoc_chon_mua, thanh_tien_dong_thuoc)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, 5, 1, ?)",
-                    [$presId, $mid, $lotId, $qty, $unitPrice, $m['usage'] ?? 'Theo hướng dẫn', $m['note'] ?? 'Sau ăn', $lineTotal]
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)",
+                    [$presId, $mid, $lotId, $qty, $unitPrice, $m['usage'] ?? 'Theo hướng dẫn', $m['note'] ?? 'Sau ăn', $days, $lineTotal]
                 );
             }
             Database::execute("UPDATE don_thuoc_dien_tu SET tong_tien_thuoc_trong_don = ? WHERE ma_don_thuoc_id = ?", [$totalMed, $presId]);
