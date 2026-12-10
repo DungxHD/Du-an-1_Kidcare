@@ -1009,6 +1009,7 @@ class DoctorController
 
         if ($existingPendingInv === null) {
             $invoice = InvoiceModel::create([
+                'emr_id' => $ownEmrId,
                 'patient' => $patient['patient_name'] ?? 'Bệnh nhi',
                 'phone' => $patientPhone,
                 'doctor' => $docProfile['name'],

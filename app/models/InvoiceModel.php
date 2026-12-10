@@ -164,13 +164,35 @@ class InvoiceModel
             $newPat = PatientModel::create(['name' => $data['patient'], 'dob' => date('Y-m-d', strtotime('-2 years')), 'guardian_phone' => $data['phone']]);
             $pid = (int)($newPat['id'] ?? 1);
         }
-        $case = ClinicService::ensureClinicalCaseForVisit([
-            'patient_id' => $pid,
-            'patient_name' => $data['patient'],
-            'phone' => $data['phone'],
-            'doctor' => $data['doctor'] ?? '',
-        ]);
-        $emrId = (int)$case['emr_id'];
+        $emrId = !empty($data['emr_id']) ? (int)$data['emr_id'] : 0;
+        if ($emrId > 0) {
+            $existsEmr = (int)Database::fetchValue("SELECT COUNT(*) FROM benh_an_dien_tu_emr WHERE ma_benh_an_id = ?", [$emrId]);
+            if ($existsEmr <= 0) {
+                $emrId = 0;
+            }
+        }
+        $visitGroupCode = trim((string)($data['visit_group'] ?? ''));
+        if ($emrId <= 0 && $visitGroupCode !== '') {
+            $emrId = (int)Database::fetchValue(
+                "SELECT ma_benh_an_id FROM benh_an_dien_tu_emr WHERE ma_nhom_kham = ? AND trang_thai_ca != 'DA_HUY' ORDER BY ma_benh_an_id DESC LIMIT 1",
+                [$visitGroupCode]
+            );
+        }
+        if ($emrId <= 0) {
+            $emrId = (int)Database::fetchValue(
+                "SELECT ma_benh_an_id FROM benh_an_dien_tu_emr WHERE ma_benh_nhi_id = ? AND DATE(thoi_diem_kham) = ? AND trang_thai_ca != 'DA_HUY' ORDER BY ma_benh_an_id DESC LIMIT 1",
+                [$pid, date('Y-m-d')]
+            );
+        }
+        if ($emrId <= 0) {
+            $case = ClinicService::ensureClinicalCaseForVisit([
+                'patient_id' => $pid,
+                'patient_name' => $data['patient'],
+                'phone' => $data['phone'],
+                'doctor' => $data['doctor'] ?? '',
+            ]);
+            $emrId = (int)($case['emr_id'] ?? 0);
+        }
 
         $settings = ClinicService::getSettings();
         $examFee = isset($data['exam_fee']) ? (float)$data['exam_fee'] : (float)($settings['exam_fee'] ?? 200000);
@@ -315,6 +337,9 @@ class InvoiceModel
         if (!$inv) return ['error' => 'Không tìm thấy hóa đơn.'];
         if ($inv['status'] !== 'paid') return ['error' => 'Chỉ điều chỉnh được hóa đơn đã thanh toán.'];
         if ($inv['refund_status'] === 'refund_pending') return ['error' => 'Hóa đơn đang chờ duyệt hoàn tiền.'];
+        if (DispensingModel::hasDispensedByInvoice($inv['id'])) {
+            return ['error' => 'Đơn thuốc đã được Quầy Dược cấp phát (ĐÃ CẤP PHÁT), đã khóa cứng không thể sửa thuốc trên hóa đơn.'];
+        }
 
         $meds = self::normalizeMedications($medications);
         $medFee = self::sumSelected($meds);
@@ -345,6 +370,7 @@ class InvoiceModel
             'channel' => 'Website',
             'phone' => $inv['phone'],
         ]);
+        WorkflowStore::bumpSyncTick('invoice_updated');
         return self::find($inv['id']) ?? $inv;
     }
 
@@ -399,7 +425,14 @@ class InvoiceModel
         if ($inv['status'] === 'cancel_pending' || $inv['status'] === 'cancelled') return ['error' => 'Hóa đơn đang chờ hủy hoặc đã hủy.'];
         if (empty($method)) return ['error' => 'Vui lòng chọn hình thức thanh toán.'];
 
-        $dbMethod = $method === 'cash' ? 'TIEN_MAT_TAI_QUAY' : ($method === 'card' ? 'THE_NGAN_HANG' : 'VIETQR_CHUYEN_KHOAN');
+        $mNorm = mb_strtolower(trim((string)$method), 'UTF-8');
+        if (in_array($mNorm, ['cash', 'tien_mat', 'tien_mat_tai_quay', 'tiền mặt', 'tien mat'], true)) {
+            $dbMethod = 'TIEN_MAT_TAI_QUAY';
+        } elseif (in_array($mNorm, ['card', 'the', 'thẻ', 'thẻ ngân hàng', 'the_ngan_hang', 'pos'], true)) {
+            $dbMethod = 'THE_NGAN_HANG';
+        } else {
+            $dbMethod = 'VIETQR_CHUYEN_KHOAN';
+        }
         $staff = ClinicService::getCurrentStaff();
         $cashierId = ($staff && $staff['role'] !== 'customer') ? $staff['id'] : null;
 
@@ -450,6 +483,7 @@ class InvoiceModel
             "UPDATE hoa_don_vien_phi SET trang_thai_thanh_toan='CHO_DUYET_HUY', ly_do_huy_hoan=?, chi_tiet_json=? WHERE ma_hoa_don_id=?",
             [$reasonText, json_encode($meta, JSON_UNESCAPED_UNICODE), $inv['db_id']]
         );
+        WorkflowStore::bumpSyncTick('invoice_cancel_requested');
         return self::find($inv['id']) ?? $inv;
     }
 
@@ -484,6 +518,7 @@ class InvoiceModel
             "UPDATE hoa_don_vien_phi SET trang_thai_thanh_toan='CHO_DUYET_HOAN', ly_do_huy_hoan=?, chi_tiet_json=? WHERE ma_hoa_don_id=?",
             [$meta['refund_request']['reason'], json_encode($meta, JSON_UNESCAPED_UNICODE), $inv['db_id']]
         );
+        WorkflowStore::bumpSyncTick('invoice_refund_requested');
         return self::find($inv['id']) ?? $inv;
     }
 
@@ -508,6 +543,7 @@ class InvoiceModel
             "UPDATE hoa_don_vien_phi SET tien_hoan_tra=?, trang_thai_thanh_toan=?, ly_do_huy_hoan=?, chi_tiet_json=? WHERE ma_hoa_don_id=?",
             [$newTotalRefund, $isFull ? 'DA_HOAN_TIEN' : 'DA_THANH_TOAN', $reason ?: 'Hoàn tiền viện phí', json_encode($meta, JSON_UNESCAPED_UNICODE), $inv['db_id']]
         );
+        WorkflowStore::bumpSyncTick('invoice_refunded');
         return self::find($inv['id']) ?? $inv;
     }
 }

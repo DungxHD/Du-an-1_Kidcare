@@ -75,14 +75,20 @@ class DispensingModel
     {
         $rows = Database::fetchAll(
             "SELECT d.*, b.ma_benh_nhi_id, b.ho_va_ten_cua_be, b.ho_ten_nguoi_giam_ho, b.so_dien_thoai_tra_cuu, b.ngay_thang_nam_sinh,
-                    u.ho_va_ten AS doctor_name, pk.ma_dinh_danh_buong AS room_code, h.ma_dinh_danh_hoa_don AS invoice_code
+                    u.ho_va_ten AS doctor_name, pk.ma_dinh_danh_buong AS room_code,
+                    COALESCE(
+                        h.ma_dinh_danh_hoa_don,
+                        (SELECT hg.ma_dinh_danh_hoa_don FROM hoa_don_vien_phi hg
+                         WHERE e.ma_nhom_kham IS NOT NULL AND e.ma_nhom_kham != '' AND hg.ma_nhom_kham = e.ma_nhom_kham AND hg.trang_thai_thanh_toan != 'DA_HUY'
+                         ORDER BY hg.ma_hoa_don_id DESC LIMIT 1)
+                    ) AS invoice_code
              FROM don_thuoc_dien_tu d
              JOIN benh_an_dien_tu_emr e ON e.ma_benh_an_id = d.ma_benh_an_id
              JOIN ho_so_benh_nhi b ON b.ma_benh_nhi_id = e.ma_benh_nhi_id
              JOIN ho_so_bac_si bs ON bs.ma_bac_si_id = e.ma_bac_si_id
              JOIN nguoi_dung u ON u.ma_nguoi_dung_id = bs.ma_nguoi_dung_id
              JOIN buong_kham pk ON pk.ma_buong_kham_id = e.ma_buong_kham_id
-             LEFT JOIN hoa_don_vien_phi h ON h.ma_benh_an_id = d.ma_benh_an_id
+             LEFT JOIN hoa_don_vien_phi h ON h.ma_benh_an_id = d.ma_benh_an_id AND h.trang_thai_thanh_toan != 'DA_HUY'
              ORDER BY d.ma_don_thuoc_id DESC"
         );
         $list = array_map([self::class, 'formatRow'], $rows);
@@ -111,40 +117,73 @@ class DispensingModel
         return self::all(['phone' => trim((string)$phone)]);
     }
 
+    /**
+     * Lấy toàn bộ ma_benh_an_id gắn với hóa đơn (hỗ trợ cả ca 1 BS lẫn ca gộp nhóm nhiều BS ma_nhom_kham)
+     */
+    private static function resolveGroupEmrIdsByInvoice(string $invoiceId): array
+    {
+        if ($invoiceId === '') return [];
+        $inv = Database::fetchOne(
+            "SELECT ma_benh_an_id, ma_nhom_kham FROM hoa_don_vien_phi WHERE ma_dinh_danh_hoa_don = ? LIMIT 1",
+            [$invoiceId]
+        );
+        if (!$inv) return [];
+        $ids = [];
+        $emrId = (int)($inv['ma_benh_an_id'] ?? 0);
+        if ($emrId > 0) $ids[$emrId] = true;
+        $grp = trim((string)($inv['ma_nhom_kham'] ?? ''));
+        if ($grp === '' && $emrId > 0) {
+            $grp = trim((string)Database::fetchValue("SELECT ma_nhom_kham FROM benh_an_dien_tu_emr WHERE ma_benh_an_id = ?", [$emrId]));
+        }
+        if ($grp !== '') {
+            foreach (Database::fetchAll("SELECT ma_benh_an_id FROM benh_an_dien_tu_emr WHERE ma_nhom_kham = ?", [$grp]) as $r) {
+                $ids[(int)$r['ma_benh_an_id']] = true;
+            }
+        }
+        return array_keys($ids);
+    }
+
     public static function activateByInvoice(string $invoiceId): void
     {
-        if ($invoiceId === '') return;
-        $emrId = Database::fetchValue("SELECT ma_benh_an_id FROM hoa_don_vien_phi WHERE ma_dinh_danh_hoa_don = ?", [$invoiceId]);
-        if ($emrId) {
-            Database::execute("UPDATE don_thuoc_dien_tu SET trang_thai_cap_phat='CHO_CAP_PHAT', ghi_chu_duoc=NULL WHERE ma_benh_an_id=? AND trang_thai_cap_phat='CHO_THANH_TOAN'", [$emrId]);
-        }
+        $emrIds = self::resolveGroupEmrIdsByInvoice($invoiceId);
+        if (empty($emrIds)) return;
+        $in = implode(',', array_fill(0, count($emrIds), '?'));
+        Database::execute(
+            "UPDATE don_thuoc_dien_tu SET trang_thai_cap_phat='CHO_CAP_PHAT', ghi_chu_duoc=NULL WHERE ma_benh_an_id IN ({$in}) AND trang_thai_cap_phat='CHO_THANH_TOAN'",
+            $emrIds
+        );
     }
 
     public static function cancelByInvoice(string $invoiceId, string $statusText = 'Khách không mua tại phòng khám'): void
     {
-        if ($invoiceId === '') return;
-        $emrId = Database::fetchValue("SELECT ma_benh_an_id FROM hoa_don_vien_phi WHERE ma_dinh_danh_hoa_don = ?", [$invoiceId]);
-        if ($emrId) {
-            Database::execute("UPDATE don_thuoc_dien_tu SET trang_thai_cap_phat='THIEU_THUOC', ghi_chu_duoc=? WHERE ma_benh_an_id=? AND trang_thai_cap_phat!='DA_CAP_PHAT'", [$statusText, $emrId]);
-        }
+        $emrIds = self::resolveGroupEmrIdsByInvoice($invoiceId);
+        if (empty($emrIds)) return;
+        $in = implode(',', array_fill(0, count($emrIds), '?'));
+        Database::execute(
+            "UPDATE don_thuoc_dien_tu SET trang_thai_cap_phat='THIEU_THUOC', ghi_chu_duoc=? WHERE ma_benh_an_id IN ({$in}) AND trang_thai_cap_phat!='DA_CAP_PHAT'",
+            array_merge([$statusText], $emrIds)
+        );
     }
 
     public static function hasDispensedByInvoice(string $invoiceId): bool
     {
-        if ($invoiceId === '') return false;
+        $emrIds = self::resolveGroupEmrIdsByInvoice($invoiceId);
+        if (empty($emrIds)) return false;
+        $in = implode(',', array_fill(0, count($emrIds), '?'));
         $cnt = (int)Database::fetchValue(
-            "SELECT COUNT(*) FROM don_thuoc_dien_tu d JOIN hoa_don_vien_phi h ON h.ma_benh_an_id=d.ma_benh_an_id WHERE h.ma_dinh_danh_hoa_don=? AND d.trang_thai_cap_phat='DA_CAP_PHAT'",
-            [$invoiceId]
+            "SELECT COUNT(*) FROM don_thuoc_dien_tu WHERE ma_benh_an_id IN ({$in}) AND trang_thai_cap_phat='DA_CAP_PHAT'",
+            $emrIds
         );
         return $cnt > 0;
     }
 
     public static function syncSelectedByInvoice(string $invoiceId, array $medications): void
     {
-        $emrId = Database::fetchValue("SELECT ma_benh_an_id FROM hoa_don_vien_phi WHERE ma_dinh_danh_hoa_don = ?", [$invoiceId]);
-        if (!$emrId) return;
-        $pres = Database::fetchOne("SELECT * FROM don_thuoc_dien_tu WHERE ma_benh_an_id=? LIMIT 1", [$emrId]);
-        if (!$pres || $pres['trang_thai_cap_phat'] === 'DA_CAP_PHAT') return;
+        $emrIds = self::resolveGroupEmrIdsByInvoice($invoiceId);
+        if (empty($emrIds)) return;
+        $in = implode(',', array_fill(0, count($emrIds), '?'));
+        $presList = Database::fetchAll("SELECT * FROM don_thuoc_dien_tu WHERE ma_benh_an_id IN ({$in})", $emrIds);
+        if (empty($presList)) return;
 
         $selectedIds = [];
         $selectedNames = [];
@@ -154,17 +193,22 @@ class DispensingModel
                 if (!empty($m['name'])) $selectedNames[mb_strtolower(trim((string)$m['name']), 'UTF-8')] = true;
             }
         }
-        $rows = Database::fetchAll("SELECT c.*, t.ten_biet_duoc_thuong_mai FROM chi_tiet_don_thuoc c JOIN danh_muc_thuoc t ON t.ma_thuoc_id=c.ma_thuoc_id WHERE c.ma_don_thuoc_id=?", [$pres['ma_don_thuoc_id']]);
-        $anySel = false;
-        foreach ($rows as $r) {
-            $sel = isset($selectedIds[(int)$r['ma_thuoc_id']]) || isset($selectedNames[mb_strtolower($r['ten_biet_duoc_thuong_mai'], 'UTF-8')]);
-            if ($sel) $anySel = true;
-            Database::execute("UPDATE chi_tiet_don_thuoc SET duoc_chon_mua=? WHERE ma_chi_tiet_don_id=?", [$sel ? 1 : 0, $r['ma_chi_tiet_don_id']]);
-        }
-        if (!$anySel) {
-            self::cancelByInvoice($invoiceId);
-        } elseif ($pres['trang_thai_cap_phat'] === 'THIEU_THUOC') {
-            Database::execute("UPDATE don_thuoc_dien_tu SET trang_thai_cap_phat='CHO_THANH_TOAN', ghi_chu_duoc=NULL WHERE ma_don_thuoc_id=?", [$pres['ma_don_thuoc_id']]);
+        $invPaid = (string)Database::fetchValue("SELECT trang_thai_thanh_toan FROM hoa_don_vien_phi WHERE ma_dinh_danh_hoa_don = ?", [$invoiceId]) === 'DA_THANH_TOAN';
+        foreach ($presList as $pres) {
+            if ($pres['trang_thai_cap_phat'] === 'DA_CAP_PHAT') continue;
+            $rows = Database::fetchAll("SELECT c.*, t.ten_biet_duoc_thuong_mai FROM chi_tiet_don_thuoc c JOIN danh_muc_thuoc t ON t.ma_thuoc_id=c.ma_thuoc_id WHERE c.ma_don_thuoc_id=?", [$pres['ma_don_thuoc_id']]);
+            $anySel = false;
+            foreach ($rows as $r) {
+                $sel = isset($selectedIds[(int)$r['ma_thuoc_id']]) || isset($selectedNames[mb_strtolower($r['ten_biet_duoc_thuong_mai'], 'UTF-8')]);
+                if ($sel) $anySel = true;
+                Database::execute("UPDATE chi_tiet_don_thuoc SET duoc_chon_mua=? WHERE ma_chi_tiet_don_id=?", [$sel ? 1 : 0, $r['ma_chi_tiet_don_id']]);
+            }
+            if (!$anySel) {
+                Database::execute("UPDATE don_thuoc_dien_tu SET trang_thai_cap_phat='THIEU_THUOC', ghi_chu_duoc='Khách không mua tại phòng khám' WHERE ma_don_thuoc_id=?", [$pres['ma_don_thuoc_id']]);
+            } elseif ($pres['trang_thai_cap_phat'] === 'THIEU_THUOC') {
+                $reopenSt = $invPaid ? 'CHO_CAP_PHAT' : 'CHO_THANH_TOAN';
+                Database::execute("UPDATE don_thuoc_dien_tu SET trang_thai_cap_phat=?, ghi_chu_duoc=NULL WHERE ma_don_thuoc_id=?", [$reopenSt, $pres['ma_don_thuoc_id']]);
+            }
         }
     }
 
@@ -177,26 +221,53 @@ class DispensingModel
         if ($order['status'] === 'dispensed') {
             return ['error' => 'Đơn này đã được cấp phát trước đó.'];
         }
-        foreach ($order['items'] as $item) {
-            $med = !empty($item['med_id']) ? MedicationModel::find((int)$item['med_id']) : MedicationModel::findByNameContains($item['name']);
-            if ($med) {
+        if ($order['status'] === 'waiting_payment') {
+            return ['error' => 'Hóa đơn chưa được thanh toán (CHỜ THANH TOÁN), không thể cấp phát thuốc tại Quầy Dược.'];
+        }
+        if ($order['status'] === 'cancelled') {
+            return ['error' => 'Đơn thuốc đã hủy / khách không mua tại phòng khám.'];
+        }
+        if (empty($order['items'])) {
+            return ['error' => 'Đơn thuốc không có dòng thuốc mua tại phòng khám nào cần cấp phát.'];
+        }
+
+        // Giao dịch nguyên tử (atomic) theo Luồng TN-3: lỗi 1 thuốc sẽ rollback toàn bộ tồn kho lô FEFO
+        $startedTx = Database::beginTransaction();
+        try {
+            foreach ($order['items'] as $item) {
+                $med = !empty($item['med_id']) ? MedicationModel::find((int)$item['med_id']) : MedicationModel::findByNameContains($item['name']);
+                if (!$med) {
+                    throw new RuntimeException('Không tìm thấy thuốc "' . ($item['name'] ?? '') . '" trong kho dược.');
+                }
                 $res = MedicationModel::dispense($med['id'], (int)$item['qty']);
                 if (isset($res['error'])) {
-                    return $res;
+                    throw new RuntimeException((string)$res['error']);
                 }
             }
+            $actor = ClinicService::getCurrentStaff();
+            Database::execute(
+                "UPDATE don_thuoc_dien_tu SET trang_thai_cap_phat='DA_CAP_PHAT', nguoi_cap_thuoc=?, thoi_gian_cap_phat=? WHERE ma_don_thuoc_id=?",
+                [$actor['full_name'] ?? 'DS. Lê Thị Hoa', date('Y-m-d H:i:s'), $order['db_id']]
+            );
+            if ($startedTx) {
+                Database::commit();
+            }
+        } catch (Throwable $e) {
+            if ($startedTx && Database::inTransaction()) {
+                Database::rollBack();
+            }
+            return ['error' => $e->getMessage()];
         }
-        $actor = ClinicService::getCurrentStaff();
-        Database::execute(
-            "UPDATE don_thuoc_dien_tu SET trang_thai_cap_phat='DA_CAP_PHAT', nguoi_cap_thuoc=?, thoi_gian_cap_phat=? WHERE ma_don_thuoc_id=?",
-            [$actor['full_name'] ?? 'DS. Lê Thị Hoa', date('Y-m-d H:i:s'), $order['db_id']]
-        );
-        NotificationModel::create([
-            'title' => 'Đã cấp phát thuốc cho bé ' . $order['patient_name'],
-            'content' => 'Đơn thuốc ' . $order['code'] . ' đã được Dược sĩ kiểm tra và cấp phát kèm hướng dẫn liều dùng.',
-            'channel' => 'Website',
-            'phone' => $order['phone'] ?: CUSTOMER_DEMO_PHONE,
-        ]);
+
+        if (!empty($order['phone'])) {
+            NotificationModel::create([
+                'title' => 'Đã cấp phát thuốc cho bé ' . $order['patient_name'],
+                'content' => 'Đơn thuốc ' . $order['code'] . ' đã được Dược sĩ kiểm tra và cấp phát kèm hướng dẫn liều dùng.',
+                'channel' => 'Website',
+                'phone' => $order['phone'],
+            ]);
+        }
+        WorkflowStore::bumpSyncTick('dispensed');
         return self::find($order['id']) ?? $order;
     }
 

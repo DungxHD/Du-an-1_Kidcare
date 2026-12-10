@@ -244,11 +244,12 @@ class AppointmentModel
             }
         }
 
-        // Map hóa đơn chính xác theo ma_benh_an_id & ma_phieu_hen_id (KHÔNG join bừa theo ma_benh_nhi_id!)
+        // Map hóa đơn chính xác theo ma_benh_an_id, ma_phieu_hen_id & ma_nhom_kham (hỗ trợ cả ca gộp nhiều BS)
         $invoiceByEmr = [];
         $invoiceByAppt = [];
+        $invoiceByGroup = [];
         foreach (Database::fetchAll(
-            "SELECT hd.*, e.ma_phieu_hen_id
+            "SELECT hd.*, e.ma_phieu_hen_id, COALESCE(hd.ma_nhom_kham, e.ma_nhom_kham) AS eff_group
              FROM hoa_don_vien_phi hd
              JOIN benh_an_dien_tu_emr e ON e.ma_benh_an_id = hd.ma_benh_an_id
              WHERE hd.trang_thai_thanh_toan != 'DA_HUY'
@@ -256,11 +257,21 @@ class AppointmentModel
         ) as $inv) {
             $emrId = (int)($inv['ma_benh_an_id'] ?? 0);
             $apId = (int)($inv['ma_phieu_hen_id'] ?? 0);
+            $grp = trim((string)($inv['eff_group'] ?? ''));
             if ($emrId > 0 && !isset($invoiceByEmr[$emrId])) {
                 $invoiceByEmr[$emrId] = $inv;
             }
             if ($apId > 0 && !isset($invoiceByAppt[$apId])) {
                 $invoiceByAppt[$apId] = $inv;
+            }
+            if ($grp !== '' && !isset($invoiceByGroup[$grp])) {
+                $invoiceByGroup[$grp] = $inv;
+            }
+        }
+        $emrGroupMap = [];
+        if (!empty($invoiceByGroup)) {
+            foreach (Database::fetchAll("SELECT ma_benh_an_id, ma_nhom_kham FROM benh_an_dien_tu_emr WHERE ma_nhom_kham IS NOT NULL AND ma_nhom_kham != ''") as $eg) {
+                $emrGroupMap[(int)$eg['ma_benh_an_id']] = trim((string)$eg['ma_nhom_kham']);
             }
         }
 
@@ -281,14 +292,17 @@ class AppointmentModel
             }
         }
 
-        $list = array_map(function ($r) use ($apptMetas, $patMetas, $queueByAppt, $queueByPatToday, $invoiceByEmr, $invoiceByAppt, $accountHistoryMap, $today) {
+        $list = array_map(function ($r) use ($apptMetas, $patMetas, $queueByAppt, $queueByPatToday, $invoiceByEmr, $invoiceByAppt, $invoiceByGroup, $emrGroupMap, $accountHistoryMap, $today) {
             $dbId = (int)$r['ma_phieu_hen_id'];
             $pid = (int)($r['ma_benh_nhi_id'] ?? 0);
             $qRow = $queueByAppt[$dbId] ?? (($pid > 0 && $r['ngay_hen_kham'] === $today && ($r['trang_thai_lich_hen'] ?? '') === 'DA_CHECK_IN') ? ($queueByPatToday[$pid] ?? null) : null);
             $emrId = $qRow ? (int)($qRow['ma_benh_an_id'] ?? 0) : 0;
+            $emrGrp = $emrId > 0 ? ($emrGroupMap[$emrId] ?? '') : '';
             $invRow = ($emrId > 0 && isset($invoiceByEmr[$emrId]))
                 ? $invoiceByEmr[$emrId]
-                : ($invoiceByAppt[$dbId] ?? null);
+                : (($emrGrp !== '' && isset($invoiceByGroup[$emrGrp]))
+                    ? $invoiceByGroup[$emrGrp]
+                    : ($invoiceByAppt[$dbId] ?? null));
             return self::formatRow(
                 $r,
                 $apptMetas[(string)$dbId] ?? [],
@@ -363,6 +377,15 @@ class AppointmentModel
                 "SELECT * FROM hoa_don_vien_phi WHERE ma_benh_an_id = ? AND trang_thai_thanh_toan != 'DA_HUY' ORDER BY ma_hoa_don_id DESC LIMIT 1",
                 [$emrId]
             );
+            if (!$invRow) {
+                $emrGrp = trim((string)Database::fetchValue("SELECT ma_nhom_kham FROM benh_an_dien_tu_emr WHERE ma_benh_an_id = ?", [$emrId]));
+                if ($emrGrp !== '') {
+                    $invRow = Database::fetchOne(
+                        "SELECT * FROM hoa_don_vien_phi WHERE ma_nhom_kham = ? AND trang_thai_thanh_toan != 'DA_HUY' ORDER BY ma_hoa_don_id DESC LIMIT 1",
+                        [$emrGrp]
+                    );
+                }
+            }
         }
         if (!$invRow) {
             $invRow = Database::fetchOne(

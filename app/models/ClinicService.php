@@ -1419,16 +1419,30 @@ class ClinicService
     public static function normalizeMedication(array $medRow, array $lots = []): array
     {
         usort($lots, fn($a, $b) => strcmp($a['expiry'] ?? '9999-12-31', $b['expiry'] ?? '9999-12-31'));
+        $todayIso = date('Y-m-d');
         $totalStock = 0;
+        $expiredStock = 0;
+        $nearestValidLot = null;
         foreach ($lots as $l) {
-            if (($l['status'] ?? 'KHA_DUNG') !== 'DA_HUY') {
-                $totalStock += max(0, (int)($l['qty'] ?? 0));
+            if (($l['status'] ?? 'KHA_DUNG') === 'DA_HUY') {
+                continue;
+            }
+            $q = max(0, (int)($l['qty'] ?? 0));
+            $exp = (string)($l['expiry'] ?? '');
+            $isExpired = ($exp !== '' && $exp < $todayIso);
+            if ($isExpired) {
+                $expiredStock += $q;
+            } else {
+                $totalStock += $q;
+                if ($nearestValidLot === null && $q > 0 && ($l['status'] ?? 'KHA_DUNG') === 'KHA_DUNG') {
+                    $nearestValidLot = $l;
+                }
             }
         }
         $minStock = (int)(self::getSettings()['low_stock_threshold'] ?? 20);
         $priceSell = (int)round((float)($medRow['gia_ban_le_niem_yet'] ?? 0));
-        $nearestLot = $lots[0]['lot_no'] ?? 'CHƯA NHẬP';
-        $nearestExpiry = $lots[0]['expiry'] ?? '';
+        $nearestLot = $nearestValidLot['lot_no'] ?? ($lots[0]['lot_no'] ?? 'CHƯA NHẬP');
+        $nearestExpiry = $nearestValidLot['expiry'] ?? ($lots[0]['expiry'] ?? '');
 
         return [
             'id' => (int)$medRow['ma_thuoc_id'],
@@ -1449,6 +1463,7 @@ class ClinicService
             'min_stock' => $minStock,
             'stock_qty' => $totalStock,
             'stock' => $totalStock,
+            'expired_stock' => $expiredStock,
             'nearest_lot' => $nearestLot,
             'nearest_expiry' => $nearestExpiry,
             'lot' => $nearestLot,

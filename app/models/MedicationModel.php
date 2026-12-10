@@ -35,7 +35,8 @@ class MedicationModel
     }
 
     /**
-     * Xuất kho theo nguyên tắc FEFO: ưu tiên trừ lô có HSD gần nhất trước
+     * Xuất kho theo nguyên tắc FEFO: chỉ xuất lô KHA_DUNG CÒN HẠN (han_su_dung_fefo >= hôm nay),
+     * ưu tiên trừ lô có HSD gần nhất trước; chặn tuyệt đối xuất lô hết hạn.
      */
     public static function dispense($id, $qty): array
     {
@@ -47,16 +48,20 @@ class MedicationModel
         if (!$med) {
             return ['error' => 'Không tìm thấy thuốc trong kho.'];
         }
-        if ((int)$med['stock_qty'] < $qty) {
-            return ['error' => 'Kho không đủ số lượng "' . $med['name'] . '" (còn ' . $med['stock_qty'] . ', cần ' . $qty . ').'];
-        }
-
+        $todayIso = date('Y-m-d');
         $lots = Database::fetchAll(
             "SELECT * FROM kho_duoc_so_lo_han_dung
-             WHERE ma_thuoc_id = ? AND trang_thai_lo_thuoc = 'KHA_DUNG' AND so_luong_ton_kho_thuc_te > 0
+             WHERE ma_thuoc_id = ?
+               AND trang_thai_lo_thuoc = 'KHA_DUNG'
+               AND so_luong_ton_kho_thuc_te > 0
+               AND han_su_dung_fefo >= ?
              ORDER BY han_su_dung_fefo ASC, ma_lo_kho_id ASC",
-            [(int)$id]
+            [(int)$id, $todayIso]
         );
+        $validTotal = array_sum(array_map(fn($l) => max(0, (int)$l['so_luong_ton_kho_thuc_te']), $lots));
+        if ($validTotal < $qty) {
+            return ['error' => 'Kho không đủ lô còn hạn cho "' . $med['name'] . '" (tồn còn hạn: ' . $validTotal . ', cần: ' . $qty . ').'];
+        }
 
         $remaining = $qty;
         foreach ($lots as $lot) {
@@ -71,6 +76,9 @@ class MedicationModel
                 [$newQty, (int)$lot['ma_lo_kho_id']]
             );
             $remaining -= $take;
+        }
+        if ($remaining > 0) {
+            return ['error' => 'Không thể khấu trừ đủ tồn kho FEFO cho "' . $med['name'] . '".'];
         }
         return self::find($id) ?? $med;
     }

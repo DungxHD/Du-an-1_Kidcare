@@ -1,6 +1,6 @@
 # 📋 Tài Liệu Vai Trò, Chức Năng & Đề Xuất Cải Thiện Hệ Thống KidCare
 
-> **Mục đích tài liệu:** Tổng hợp đầy đủ các vai trò, chức năng của hệ thống phòng khám Nhi khoa **KidCare** (đã đồng bộ nghiệp vụ Giai đoạn 1–2 theo [Ket_qua_phan_tich_Gop_TV1_TV2_Dong_bo.txt](./Phan_cong_nhom/Ket_qua_phan_tich_Gop_TV1_TV2_Dong_bo.txt), đối chiếu code `duan1`) và danh sách 30 hạng mục đề xuất cải thiện theo mức độ ưu tiên (`P0` → `P1` → `P2`).
+> **Mục đích tài liệu:** Tổng hợp đầy đủ các vai trò, chức năng của hệ thống phòng khám Nhi khoa **KidCare** (đã đồng bộ trọn vẹn toàn chu trình Giai đoạn 1–4 với 28 Form & 11 Quy ước theo [Ket_qua_phan_tich_Gop_TV1_TV2_Dong_bo.txt](./Phan_cong_nhom/Ket_qua_phan_tich_Gop_TV1_TV2_Dong_bo.txt), đối chiếu code `duan1`) và danh sách 30 hạng mục đề xuất cải thiện theo mức độ ưu tiên (`P0` → `P1` → `P2`).
 
 ---
 
@@ -40,8 +40,8 @@ flowchart TD
 | :---: | :--- | :--- | :--- |
 | **0** | **Khách Vãng Lai** | Chưa đăng nhập | Xem thông tin công khai, đặt lịch nhanh không tạo hồ sơ giả (3 ca động Admin, khóa ca đang diễn ra, không dùng mã hẹn — đổi/hủy qua hotline), hỏi KidBot AI, đăng ký/đăng nhập, chọn nhanh Demo |
 | **1** | **Phụ Huynh / Khách Hàng** | Cổng Phụ huynh | Quản lý hồ sơ cố định nhiều bé (chỉ số gần nhất chỉ đọc) & sổ tiêm chủng, đặt lịch 3 loại (1..N BS nối tiếp; 1 lịch mở/bé với TK đã khám), xem/đổi/hủy đồng bộ 2 chiều real-time (`>= 60p`, trước check-in), lịch sử khám & tái khám, thanh toán VietQR, KidBot AI, thông báo, đánh giá & khiếu nại |
-| **2** | **Nhân Viên** | **2A.** Lễ Tân & Thu Ngân<br>**2B.** Quầy Dược (FEFO) | **2A:** Quản lý DS Lịch hẹn (bỏ duyệt Online, ẩn cột trạng thái + Tab Lịch đã hủy có Hoàn tác, lọc Lịch sử khám xóa hàng loạt spam), đặt hộ 1..N BS, tra cứu trực tiếp & tra cứu chéo Tên+NS (không mã hẹn/mã bé/phát STT), tiếp nhận đo mới sinh hiệu (`[ĐÃ ĐẾN - THIẾU THÔNG TIN]` → `[CHỜ KHÁM]`), hủy lượt khóa & ẩn bên BS, thu ngân & hóa đơn<br>**2B:** Theo dõi đơn thuốc, cấp phát theo lô FEFO, kiểm kê/nhập tồn kho & cảnh báo thiếu thuốc |
-| **3** | **Bác Sĩ Nhi Khoa** | Cổng Bác sĩ | Quản lý ca khám đủ thông tin ở `[CHỜ KHÁM]` (tự khóa & ẩn ca `[ĐÃ HỦY LƯỢT]`), hồ sơ & sổ tiêm chủng, khám lâm sàng & AI Scribe, chỉ định/xử lý CLS, kê đơn Smart Dosing & khóa bệnh án EMR |
+| **2** | **Nhân Viên** | **2A.** Lễ Tân & Thu Ngân (6 Trang NV)<br>**2B.** Quầy Dược (FEFO) | **2A:** Điểm danh & chọn ca làm đầu ngày (`Form LT-11`), Quản lý DS Lịch hẹn (bỏ duyệt Online, ẩn cột trạng thái + Tab Lịch đã hủy có Hoàn tác, lọc Lịch sử khám xóa hàng loạt spam), đặt hộ 1..N BS, tra cứu trực tiếp Tên bé & SĐT (`Form LT-05`, không dùng mã hẹn/mã bé/phát STT), tiếp nhận đo mới sinh hiệu nền + chỉ số động Admin (`[ĐÃ ĐẾN - THIẾU THÔNG TIN]` → `[CHỜ KHÁM]`), hủy lượt khóa & ẩn 100% bên BS, thu ngân 3 nguồn & hóa đơn (`Form TN-01..03`)<br>**2B:** Theo dõi đơn thuốc, cấp phát theo lô FEFO còn hạn nguyên tử (`Form TN-04`), khóa sửa thuốc hóa đơn sau phát, kiểm kê/nhập tồn kho & cảnh báo thiếu thuốc |
+| **3** | **Bác Sĩ Nhi Khoa** | Cổng Bác sĩ (`Form BS-01..06`) | Điểm danh ca (`Form LT-11`), quản lý trạng thái trực & ca khám `[CHỜ KHÁM]` (ẩn tuyệt đối 100% & khóa cứng ca `[ĐÃ HỦY LƯỢT]`), Bước 1 đối chiếu `ghi_chu_ho_so` hợp nhất & dịch vụ BS trước + cập nhật sinh hiệu động, Bước 2 khám lâm sàng/AI Scribe + chỉ định/xử lý CLS `PK202` (`doc_exam`, `ghi_chu_cls`) + chuyển tiếp BS (`Form BS-05`), Bước 3 kê đơn Smart Dosing/CDSS (hết kho tự chuyển `Mua ngoài`), hẹn tái khám 3 ca & khóa cứng EMR (`HOAN_TAT`) |
 | **4** | **Quản Trị Viên (Admin)** | 3 Miền (`M1`–`M9`) + Demo | Vận hành & Giám sát (`M1`, `M2`, `M9` — cấu hình động khung giờ 3 ca khám), Nhân sự & Khách hàng (`M3`, `M4`), Kho/Danh mục & Kiểm duyệt (`M5`, `M6`, `M7`, `M8`), Tiện ích Demo & Kiểm thử |
 
 ---
@@ -148,18 +148,18 @@ flowchart LR
     R2A --> G4["Lịch hẹn & Phân buồng"]
     R2A --> G5["Thu ngân & Hóa đơn"]
 
-    G1 --> F1["Xem tổng quan doanh thu Tiền mặt, VietQR & tình hình phòng khám"]
-    G1 --> F2["Theo dõi cảnh báo thuốc tồn thấp, hết hạn & bác sĩ bị khóa / tạm nghỉ"]
-    G1 --> F3["Tra cứu trực tiếp không dấu (Tên bé, SĐT, Tên PH) & Tra cứu chéo Tên+NS (Form LT-05)"]
+    G1 --> F1["Xem tổng quan doanh thu Tiền mặt, VietQR, số lịch/ca hôm nay & ca đã điểm danh (LT-11)"]
+    G1 --> F2["Theo dõi cảnh báo thuốc tồn thấp, hết hạn & bác sĩ tạm nghỉ ca"]
+    G1 --> F3["Tra cứu trực tiếp không dấu theo Tên bé & SĐT chính/phụ có che số giữa (Form LT-05)"]
 
     G2 --> F4["Tiếp nhận hẹn & Walk-in (LT-3/4): linh động đến sớm/muộn, dời nhầm ngày (LT-07)"]
-    G2 --> F5["Tạo/sửa Hồ sơ cố định & Thêm bé cho gia đình (LT-08 khớp KH-04; bổ sung khi Thiếu thông tin)"]
-    G2 --> F6["Đo & nhập MỚI sinh hiệu lần khám (LT-09: Cân nặng, Chiều cao, Thân nhiệt, Triệu chứng)"]
+    G2 --> F5["Tạo/sửa Hồ sơ cố định & Thêm bé cho gia đình (LT-08 khớp KH-04; ghi_chu_ho_so hợp nhất)"]
+    G2 --> F6["Đo & nhập MỚI sinh hiệu nền + chỉ số động Admin (LT-09: Cân nặng, Chiều cao, Thân nhiệt, Triệu chứng)"]
     G2 --> F7["Chọn 1..N BS mở bệnh án nháp CHỜ KHÁM vào Hàng đợi (không phát phiếu STT; khóa sửa TV1)"]
 
     G3 --> F8["Xem/lọc DS Tiếp nhận & Hàng đợi đủ cột Trạng thái + Tab Vắng mặt (Form LT-10)"]
-    G3 --> F9["Gọi tên, gọi lại, tạm hoãn, đánh dấu cùng gia đình & vào phòng ĐANG KHÁM"]
-    G3 --> F10["Lúc CHỜ KHÁM: Chuyển 1 ca/hàng loạt BS & Hủy lượt (ĐÃ HỦY LƯỢT - khóa & ẩn bên BS, báo TV1)"]
+    G3 --> F9["Gọi tên theo thứ tự giờ hẹn/vào, đánh dấu cùng gia đình & vào phòng ĐANG KHÁM"]
+    G3 --> F10["Lúc CHỜ KHÁM: Chuyển 1 ca/hàng loạt BS & Hủy lượt (ĐÃ HỦY LƯỢT - ẩn 100% & khóa bên BS, báo TV1)"]
 
     G4 --> F11["Gán bác sĩ vào buồng, xác nhận có mặt & đánh dấu Tạm nghỉ ca"]
     G4 --> F12["Quản lý ca làm việc, lịch trực & ngày nghỉ của bác sĩ"]
@@ -177,9 +177,9 @@ flowchart LR
 
 | Nhóm chức năng (2A) | Danh sách chức năng cụ thể |
 | :--- | :--- |
-| **Tổng quan & Cảnh báo** | • Xem tổng quan doanh thu Tiền mặt, VietQR & tình hình phòng khám trong ngày<br>• Theo dõi cảnh báo thuốc/vật tư tồn thấp, hết hạn & bác sĩ bị khóa / tạm nghỉ ca<br>• **Tra cứu trực tiếp** (`Form LT-05`, gõ đâu hiện đó, không phân biệt dấu) theo **Tên bé, SĐT, Tên người giám hộ** + **Tra cứu chéo (Tên bé + Ngày sinh)** chống trùng hồ sơ (không dùng mã lịch hẹn hay mã bệnh nhi) |
-| **Tiếp nhận & Check-in (`LT-3`, `LT-4`)** | • Xác nhận khách có lịch hẹn (`[CHƯA ĐẾN]`) đã có mặt: linh động nhận khách **đến sớm** vào khám trước khung giờ, khách đến muộn còn trong ca, xử lý **đi nhầm ngày** (`Form LT-07`, đồng bộ TV1), nhận Walk-in ngay trong ca đang diễn ra<br>• Tạo mới, sửa & **Thêm bé cho gia đình** trên **Hồ sơ Bệnh nhi cố định** (`Form LT-08` khớp 1-1 `Form KH-04`; tự rơi vào `[ĐÃ ĐẾN - THIẾU THÔNG TIN]` & khóa ngay Đổi/Hủy TV1 với vãng lai hoặc TK chưa có bé)<br>• Đo & nhập **MỚI** chỉ số từng lần khám tại `Form LT-09` (`Cân nặng *`, `Chiều cao`, `Thân nhiệt 34-43°C *`, `Triệu chứng *`; tự đồng bộ Cân nặng/Chiều cao gần nhất chỉ đọc sang TV1)<br>• Chọn 1..N BS (hiện số ca chờ & báo thời gian chờ), mở bệnh án nháp `[CHỜ KHÁM]` đưa thẳng vào Hàng đợi (xếp theo giờ đặt / vào trước ở trên — **không cấp phiếu STT**; cột STT chỉ đếm dòng bảng UI) |
-| **Điều phối Hàng đợi (`LT-5`, `Form LT-10`)** | • Xem & lọc **Danh sách Tiếp nhận & Hàng đợi hôm nay** có đầy đủ cột Trạng thái (`[CHƯA ĐẾN]`, `[ĐÃ ĐẾN - THIẾU THÔNG TIN]`, `[CHỜ KHÁM]`, `[ĐANG KHÁM]`, `[CHỜ THANH TOÁN]`, `[ĐÃ THANH TOÁN]`, `[ĐÃ HỦY LƯỢT]` + Tab Khách vắng mặt; đồng bộ real-time lên Cổng Phụ huynh TV1)<br>• Gọi tên, gọi lại (đếm số lần), tạm hoãn `[Đề xuất]`, đánh dấu 2–3 bé cùng gia đình & xác nhận vào phòng `[ĐANG KHÁM]`<br>• Khi đang `[CHỜ KHÁM]`: Chuyển 1 ca lẻ hoặc chuyển ca hàng loạt BS; **Hủy lượt** chuyển `[ĐÃ HỦY LƯỢT]`, hủy bệnh án nháp, **KHÓA nút & ẨN hoàn toàn khỏi danh sách Bác sĩ**, đồng bộ sang TV1 (khóa từ `[ĐANG KHÁM]` trở đi) |
+| **Tổng quan & Cảnh báo** | • Điểm danh & chọn ca làm việc đầu ngày (`Form LT-11` / `Luồng LT-0`, hỗ trợ 1 ca lẻ hoặc ghép nhiều ca theo 3 ca Admin)<br>• Xem tổng quan doanh thu Tiền mặt, VietQR & số lịch hẹn/ca khám theo trạng thái trong ngày (`Trang 1`)<br>• Theo dõi cảnh báo thuốc/vật tư tồn thấp, hết hạn & bác sĩ tạm nghỉ ca<br>• **Tra cứu trực tiếp** (`Form LT-05`, gõ đâu hiện đó, không phân biệt dấu) theo đúng **Tên bé & SĐT (chính/phụ)** kèm che số giữa `sdt_che_giua` (không dùng mã lịch hẹn hay mã bệnh nhi) |
+| **Tiếp nhận & Check-in (`LT-3`, `LT-4`)** | • Xác nhận khách có lịch hẹn (`[CHƯA ĐẾN]`) đã có mặt: linh động nhận khách **đến sớm** vào khám trước khung giờ, khách đến muộn còn trong ca, xử lý **đi nhầm ngày** (`Form LT-07`, đồng bộ TV1), nhận Walk-in ngay trong ca đang diễn ra<br>• Tạo mới, sửa & **Thêm bé cho gia đình** trên **Hồ sơ Bệnh nhi cố định** (`Form LT-08` khớp 1-1 `Form KH-04`, hợp nhất `ghi_chu_ho_so`; tự rơi vào `[ĐÃ ĐẾN - THIẾU THÔNG TIN]` & khóa ngay Đổi/Hủy TV1 với vãng lai hoặc TK chưa có bé)<br>• Đo & nhập **MỚI** chỉ số từng lần khám tại `Form LT-09` (`Cân nặng *`, `Chiều cao`, `Thân nhiệt 34-43°C *`, `Triệu chứng *` + chỉ số mở rộng động `cau_hinh_chi_so_do` do Admin cấu hình; tự đồng bộ Cân nặng/Chiều cao gần nhất chỉ đọc sang TV1)<br>• Chọn 1..N BS đang trực theo ca điểm danh (hiện số ca chờ), mở bệnh án nháp `[CHỜ KHÁM]` đưa thẳng vào Hàng đợi (xếp theo giờ đặt / vào trước ở trên — **không cấp phiếu STT**; cột STT chỉ đếm dòng bảng UI) |
+| **Điều phối Hàng đợi (`LT-5`, `Form LT-10`)** | • Xem & lọc **Danh sách khám hôm nay** (`Trang 2`) có đầy đủ cột Trạng thái (`[CHƯA ĐẾN]`, `[ĐÃ ĐẾN - THIẾU THÔNG TIN]`, `[CHỜ KHÁM]`, `[ĐANG KHÁM]`, `[CHỜ THANH TOÁN]`, `[ĐÃ THANH TOÁN]`, `[ĐÃ HỦY LƯỢT]` + Tab Khách vắng mặt; đồng bộ real-time lên Cổng Phụ huynh TV1)<br>• Gọi tên theo thứ tự giờ hẹn/vào, đánh dấu 2–3 bé cùng gia đình & xác nhận vào phòng `[ĐANG KHÁM]`<br>• Khi đang `[CHỜ KHÁM]`: Chuyển 1 ca lẻ hoặc chuyển ca hàng loạt BS; **Hủy lượt** chuyển `[ĐÃ HỦY LƯỢT]`, hủy bệnh án nháp, **KHÓA cứng & ẨN tuyệt đối 100% khỏi danh sách Bác sĩ**, đồng bộ sang TV1 (khóa từ `[ĐANG KHÁM]` trở đi) |
 | **Lịch hẹn & Phân buồng (`LT-1`, `LT-2`)** | • Gán bác sĩ vào buồng & xác nhận có mặt hoặc đánh dấu Tạm nghỉ ca (không khóa tài khoản); quản lý lịch trực & ngày nghỉ BS<br>• Quản lý **Danh sách Lịch hẹn** (**bỏ duyệt Online**, bảng chính ẩn cột trạng thái chỉ hiện lịch hiệu lực, tách **Tab `"Lịch đã hủy"`** kèm nút `[Hoàn tác / Đặt lại]` kiểm tra lại slot trống); tự chuyển lịch đến ngày sang DS Tiếp nhận hôm nay `[CHƯA ĐẾN]`<br>• **Bộ lọc theo Lịch sử khám (`[Chưa có lịch sử khám]` vs `[Đã có lịch sử khám]`)** + tích chọn **Xóa / Hủy hàng loạt** lịch ảo/spam (`Form LT-01`, `LT-03`); nhận cập nhật real-time khi khách tự đổi/hủy/thêm ghi chú từ TV1 và hỗ trợ khách vãng lai qua hotline<br>• Đặt lịch hộ (`Form LT-06`): 3 loại lịch (`Khám thường`, `Đích danh 1..N BS nối tiếp`, `Tái khám`), khóa ca đang diễn ra (hỏi khám ngay -> chuyển Walk-in `LT-4`), cảnh báo trùng lịch bé, ghi đè trùng giờ có lý do, in phiếu hẹn & đồng bộ lên Cổng Phụ huynh TV1<br>• Điều phối chuyển lịch khi BS nghỉ đột xuất (`Form LT-04`) & đồng bộ tức thời sang Cổng Phụ huynh TV1 |
 | **Thu ngân & Hóa đơn** | • Xem, tìm/lọc hóa đơn 3 nguồn & tạo hóa đơn lẻ tại quầy, thêm dịch vụ & thuốc theo đơn bác sĩ<br>• Bật/tắt thuốc mua tại phòng khám trước khi thanh toán<br>• Thu tiền mặt hoặc VietQR động, xác nhận thanh toán & kích hoạt đơn sang Quầy Dược<br>• Đối soát giao dịch, quản lý công nợ & thanh toán một phần<br>• Chỉnh giảm thuốc trên HĐ đã thu trước khi phát (gửi Admin duyệt hoàn)<br>• Gửi yêu cầu Hủy hóa đơn hoặc Hoàn tiền lên Admin phê duyệt<br>• In phiếu thu tiền, hóa đơn viện phí chi tiết & xem lịch sử thanh toán<br>• Thống kê doanh thu theo ngày, tháng, ca trực & phương thức thanh toán |
 
@@ -216,42 +216,40 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    R3["3. Bác Sĩ Nhi Khoa"] --> G1["Danh sách Ca khám"]
-    R3 --> G2["Bước 1: Hồ sơ & Sổ tiêm chủng"]
-    R3 --> G3["Bước 2: Khám lâm sàng & Chỉ định CLS"]
-    R3 --> G4["Bước 3: Kê đơn & Hoàn tất bệnh án"]
+    R3["3. Bác Sĩ Nhi Khoa"] --> G1["Danh sách Ca khám & Ca trực (BS-01)"]
+    R3 --> G2["Bước 1: Hồ sơ & Sinh hiệu động (BS-02)"]
+    R3 --> G3["Bước 2: Khám, CLS & Chuyển BS (BS-03..05)"]
+    R3 --> G4["Bước 3: Kê đơn & Khóa EMR (BS-06)"]
     R3 --> G5["Tiện ích Demo & Kiểm thử"]
 
-    G1 --> F1["Xem & lọc ca khám đủ thông tin ở CHỜ KHÁM hôm nay (tự khóa & ẩn ca ĐÃ HỦY LƯỢT)"]
-    G1 --> F2["Tự cập nhật trạng thái trực (Sẵn sàng, Đang khám, Báo nghỉ ca)"]
+    G1 --> F1["Điểm danh ca (LT-11), xem & lọc ca CHỜ KHÁM hôm nay (ẩn 100% & khóa cứng ca ĐÃ HỦY LƯỢT)"]
+    G1 --> F2["Tự cập nhật trạng thái trực (Sẵn sàng, Đang khám, Báo nghỉ ca gửi cảnh báo LT-04)"]
     G1 --> F3["Giải phóng buồng khám đồng bộ về trạng thái sẵn sàng"]
 
-    G2 --> F4["Xem sinh hiệu, tiền sử dị ứng, bệnh nền & lịch sử các lần khám trước"]
-    G2 --> F5["Cập nhật cân nặng, chiều cao, nhiệt độ, SpO2, nhịp thở & ghi chú BS"]
-    G2 --> F6["Xem toàn bộ Sổ tiêm chủng & ghi nhận mũi tiêm chính thức tại KidCare"]
+    G2 --> F4["Đối chiếu ghi_chu_ho_so hợp nhất (cảnh báo đỏ CDSS), lịch sử khám & dịch vụ BS trước trong nhóm"]
+    G2 --> F5["Cập nhật sinh hiệu thực tế (nền + chỉ số động cau_hinh_chi_so_do) & ghi chú Bước 1 (giữ khóa ghi_chu_ho_so)"]
 
     G3 --> F7["Ghi triệu chứng, chẩn đoán & dùng AI Scribe (Push-to-Talk/gõ nhanh) duyệt nháp"]
-    G3 --> F8["Tìm kiếm nhanh không dấu & chỉ định dịch vụ kỹ thuật, CLS"]
-    G3 --> F9["Tự gắn & kiểm tra tồn kho vật tư tiêu hao bắt buộc/gợi ý đi kèm"]
-    G3 --> F10["Chuyển phiếu sang Hàng đợi Phòng CLS (PK202), lọc theo mã buồng"]
-    G3 --> F11["Hủy mục CLS hoặc nhập & trả kết quả CLS về buồng khám chính"]
+    G3 --> F8["Tìm kiếm nhanh không dấu & chỉ định dịch vụ kỹ thuật, CLS (cảnh báo đỏ nếu vật tư hết kho)"]
+    G3 --> F9["Chuyển phiếu sang Phòng CLS PK202 (quyền doc_exam), nhập kết quả + ghi_chu_cls hoặc Hủy CLS"]
+    G3 --> F10["Chuyển tiếp BS / Chuyên khoa khác (Form BS-05: chặn BS nghỉ ca, mở EMR chung nhóm khám)"]
 
-    G4 --> F12["Tìm kiếm nhanh thuốc không dấu theo tên, hoạt chất hoặc nhóm thuốc"]
-    G4 --> F13["Gợi ý liều Smart Dosing theo cân nặng & nạp nhanh đơn thuốc mẫu"]
-    G4 --> F14["Kiểm tra CDSS dị ứng/trùng hoạt chất & tồn kho lô còn hạn (JS + PHP)"]
-    G4 --> F15["Chặn chốt khi còn CLS chờ; khóa EMR, hẹn tái khám, đồng bộ HĐ 2A & đơn 2B"]
+    G4 --> F12["Tìm kiếm nhanh thuốc không dấu theo tên, hoạt chất hoặc nhóm thuốc & nạp Đơn mẫu"]
+    G4 --> F13["Gợi ý liều Smart Dosing theo cân nặng & kiểm tra CDSS dị ứng/trùng hoạt chất/tồn lô còn hạn"]
+    G4 --> F14["Thuốc hết tồn lô còn hạn tự cảnh báo đỏ & chuyển đơn Mua ngoài (duoc_chon_mua = 0)"]
+    G4 --> F15["Chặn chốt khi còn CLS chờ; hẹn tái khám 3 ca (TAI_KHAM); khóa cứng EMR & đẩy GĐ 4 khi cả nhóm BS xong"]
 
     G5 --> F16["Mô phỏng trả nhanh kết quả phòng CLS để kiểm thử (chế độ Demo)"]
-    G5 --> F17["Khôi phục dữ liệu mẫu ca khám (chỉ bật trong chế độ Demo)"]
+    G5 --> F17["Khôi phục dữ liệu mẫu ca khám (chỉ quyền adm_staff + POST trong chế độ Demo)"]
 ```
 
 | Nhóm chức năng | Danh sách chức năng cụ thể |
 | :--- | :--- |
-| **Danh sách Ca khám** | • Xem & lọc ca khám hôm nay (chỉ hiển thị ca đủ hồ sơ & sinh hiệu đã vào `[CHỜ KHÁM]`; tự khóa nút & ẩn hoàn toàn ca bị Lễ tân hủy sang `[ĐÃ HỦY LƯỢT]`)<br>• Tự cập nhật trạng thái trực (Sẵn sàng, Đang khám, Báo nghỉ ca)<br>• Giải phóng buồng khám đồng bộ về trạng thái sẵn sàng |
-| **Bước 1: Hồ sơ & Sổ tiêm chủng** | • Xem sinh hiệu, tiền sử dị ứng, bệnh nền & lịch sử các lần khám trước<br>• Cập nhật cân nặng, chiều cao, nhiệt độ, SpO2, nhịp thở & ghi chú BS<br>• Xem toàn bộ Sổ tiêm chủng & ghi nhận mũi tiêm chính thức tại KidCare |
-| **Bước 2: Khám lâm sàng & Chỉ định CLS** | • Ghi triệu chứng, chẩn đoán & dùng AI Scribe (Push-to-Talk/gõ nhanh) duyệt nháp<br>• Tìm kiếm nhanh không dấu & chỉ định dịch vụ kỹ thuật, CLS<br>• Tự gắn & kiểm tra tồn kho vật tư tiêu hao bắt buộc/gợi ý đi kèm<br>• Chuyển phiếu sang Hàng đợi Phòng CLS (PK202), lọc theo mã buồng<br>• Hủy mục CLS hoặc nhập & trả kết quả CLS về buồng khám chính |
-| **Bước 3: Kê đơn & Hoàn tất bệnh án** | • Tìm kiếm nhanh thuốc không dấu theo tên, hoạt chất hoặc nhóm thuốc<br>• Gợi ý liều Smart Dosing theo cân nặng & nạp nhanh đơn thuốc mẫu<br>• Kiểm tra CDSS dị ứng/trùng hoạt chất & tồn kho lô còn hạn (JS + PHP)<br>• Chặn chốt khi còn CLS chờ; khóa EMR, hẹn tái khám, đồng bộ HĐ 2A & đơn 2B |
-| **Tiện ích Demo & Kiểm thử** | • Mô phỏng trả nhanh kết quả phòng CLS để kiểm thử (chế độ Demo)<br>• Khôi phục dữ liệu mẫu ca khám (chỉ bật trong chế độ Demo) |
+| **Danh sách Ca khám (`Form BS-01`)** | • Điểm danh ca làm việc đầu ngày (`Form LT-11`) và xem/lọc ca khám hôm nay (chỉ hiển thị ca `[CHỜ KHÁM]` trở đi; **ẩn tuyệt đối 100% & khóa cứng phía server** ca bị Lễ tân hủy sang `[ĐÃ HỦY LƯỢT]`)<br>• Tự cập nhật trạng thái trực (Sẵn sàng, Đang khám, Báo nghỉ ca gửi cảnh báo sang `Form LT-04` không khóa tài khoản)<br>• Giải phóng buồng khám đồng bộ về trạng thái sẵn sàng |
+| **Bước 1: Hồ sơ & Sinh hiệu (`Form BS-02`)** | • Đối chiếu hồ sơ cố định với `ghi_chu_ho_so` hợp nhất (cảnh báo đỏ CDSS, khóa không cho ghi đè), lịch sử các lần khám trước & hộp đối chiếu dịch vụ/chẩn đoán của BS trước (khi thuộc nhóm nhiều BS)<br>• Cập nhật sinh hiệu thực tế lần khám (3 chỉ số nền + chỉ số động `cau_hinh_chi_so_do`), mã định danh & ghi chú Bước 1 (tự đồng bộ cân nặng/chiều cao gần nhất chỉ đọc sang TV1) |
+| **Bước 2: Khám, CLS & Chuyển BS (`Form BS-03..05`)** | • Ghi triệu chứng, chẩn đoán & dùng AI Scribe (Push-to-Talk/gõ nhanh) duyệt nháp<br>• Tìm kiếm nhanh không dấu & chỉ định dịch vụ kỹ thuật, CLS; tự gắn vật tư tiêu hao đi kèm (hết tồn kho hiện cảnh báo đỏ nhưng không chặn cứu khám)<br>• Chuyển phiếu sang Hàng đợi Phòng CLS (`PK202`, phân quyền `doc_exam`), Hủy CLS hoặc nhập & trả kết quả kèm `ghi_chu_cls` về buồng khám chính<br>• Chuyển tiếp Bác sĩ / Chuyên khoa khác (`Form BS-05`, chặn chọn BS đang nghỉ/không trực ca, bắt buộc lý do, mở thêm bệnh án chung nhóm khám) |
+| **Bước 3: Kê đơn & Khóa EMR (`Form BS-06`)** | • Tìm kiếm nhanh thuốc không dấu theo tên, hoạt chất hoặc nhóm thuốc; gợi ý liều Smart Dosing theo cân nặng & nạp nhanh đơn thuốc mẫu<br>• Kiểm tra CDSS dị ứng/trùng hoạt chất & tồn kho lô còn hạn (JS + PHP); thuốc hết tồn kho lô còn hạn tự cảnh báo đỏ & chuyển **Đơn mua ngoài (`duoc_chon_mua = 0`)** không cộng tiền vào hóa đơn Quầy Dược<br>• Chặn chốt khi còn CLS chờ; hẹn tái khám loại `TAI_KHAM` giữ đúng BS cũ hỗ trợ đủ 3 ca Admin; **khóa cứng EMR (`HOAN_TAT`, `co_khoa_benh_an = 1`)** & đồng bộ Hóa đơn 3 nguồn + Đơn thuốc sang GĐ 4 khi toàn bộ nhóm BS đã hoàn tất |
+| **Tiện ích Demo & Kiểm thử** | • Mô phỏng trả nhanh kết quả phòng CLS để kiểm thử (chế độ Demo)<br>• Khôi phục dữ liệu mẫu ca khám (chỉ quyền `adm_staff` + POST trong chế độ Demo) |
 
 ---
 

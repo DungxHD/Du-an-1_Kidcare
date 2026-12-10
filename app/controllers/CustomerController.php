@@ -252,6 +252,9 @@ class CustomerController
                         $openHints[] = "{$sh['label']}: " . implode(', ', $availLabels);
                     }
                 }
+                if (empty($openHints)) {
+                    return ['reply' => "Dạ các khung giờ ngày {$date} hiện đã kín chỗ. Anh/chị vui lòng chọn ngày khám tiếp theo giúp em nhé!"];
+                }
                 $state['data']['date'] = $date;
                 $state['step'] = 'time';
                 $_SESSION['ai_booking'] = $state;

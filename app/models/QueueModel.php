@@ -128,7 +128,8 @@ class QueueModel
                     u.ho_va_ten AS doctor_name, pk.ma_dinh_danh_buong AS room_code, pk.ten_buong_kham,
                     ph.khung_gio_hen, ph.hinh_thuc_kham, ph.trieu_chung_ban_dau,
                     emr.can_nang_thuc_te_kg, emr.chieu_cao_cm, emr.than_nhiet_do_c,
-                    emr.trieu_chung_lam_sang, emr.chi_so_mo_rong_json AS emr_chi_so_mo_rong_json
+                    emr.trieu_chung_lam_sang, emr.chi_so_mo_rong_json AS emr_chi_so_mo_rong_json,
+                    emr.ma_nhom_kham AS emr_visit_group
              FROM hang_doi_kham_benh h
              JOIN ho_so_benh_nhi b ON b.ma_benh_nhi_id = h.ma_benh_nhi_id
              LEFT JOIN ho_so_bac_si bs ON bs.ma_bac_si_id = h.ma_bac_si_id
@@ -143,8 +144,9 @@ class QueueModel
 
         $qMetas = WorkflowStore::getMetaByPrefix('wf_q_');
 
-        // Map hóa đơn chính xác theo ma_benh_an_id (KHÔNG join bừa theo ma_benh_nhi_id!)
+        // Map hóa đơn chính xác theo ma_benh_an_id & ma_nhom_kham (hỗ trợ cả ca gộp nhiều BS)
         $invByEmr = [];
+        $invByGroup = [];
         foreach (Database::fetchAll(
             "SELECT * FROM hoa_don_vien_phi WHERE trang_thai_thanh_toan != 'DA_HUY' ORDER BY ma_hoa_don_id DESC"
         ) as $inv) {
@@ -152,12 +154,20 @@ class QueueModel
             if ($emrId > 0 && !isset($invByEmr[$emrId])) {
                 $invByEmr[$emrId] = $inv;
             }
+            $grp = trim((string)($inv['ma_nhom_kham'] ?? ''));
+            if ($grp !== '' && !isset($invByGroup[$grp])) {
+                $invByGroup[$grp] = $inv;
+            }
         }
 
-        $list = array_map(function ($r) use ($qMetas, $invByEmr) {
+        $list = array_map(function ($r) use ($qMetas, $invByEmr, $invByGroup) {
             $num = (string)($r['so_thu_tu'] ?? '');
             $emrId = (int)($r['ma_benh_an_id'] ?? 0);
-            return self::formatRow($r, $qMetas[$num] ?? [], $emrId > 0 ? ($invByEmr[$emrId] ?? null) : null);
+            $grp = trim((string)($r['emr_visit_group'] ?? ''));
+            $invRow = ($emrId > 0 && isset($invByEmr[$emrId]))
+                ? $invByEmr[$emrId]
+                : ($grp !== '' ? ($invByGroup[$grp] ?? null) : null);
+            return self::formatRow($r, $qMetas[$num] ?? [], $invRow);
         }, $rows);
 
         // Quy ước 4: Sắp xếp thuần theo giờ đặt / vào trước ở trên (không có tạm hoãn/triage thủ công)
@@ -193,7 +203,8 @@ class QueueModel
                     u.ho_va_ten AS doctor_name, pk.ma_dinh_danh_buong AS room_code, pk.ten_buong_kham,
                     ph.khung_gio_hen, ph.hinh_thuc_kham, ph.trieu_chung_ban_dau,
                     emr.can_nang_thuc_te_kg, emr.chieu_cao_cm, emr.than_nhiet_do_c,
-                    emr.trieu_chung_lam_sang, emr.chi_so_mo_rong_json AS emr_chi_so_mo_rong_json
+                    emr.trieu_chung_lam_sang, emr.chi_so_mo_rong_json AS emr_chi_so_mo_rong_json,
+                    emr.ma_nhom_kham AS emr_visit_group
              FROM hang_doi_kham_benh h
              JOIN ho_so_benh_nhi b ON b.ma_benh_nhi_id = h.ma_benh_nhi_id
              LEFT JOIN ho_so_bac_si bs ON bs.ma_bac_si_id = h.ma_bac_si_id
@@ -228,10 +239,17 @@ class QueueModel
             return null;
         }
         $emrId = (int)($row['ma_benh_an_id'] ?? 0);
+        $grp = trim((string)($row['emr_visit_group'] ?? ''));
         $invRow = $emrId > 0 ? Database::fetchOne(
             "SELECT * FROM hoa_don_vien_phi WHERE ma_benh_an_id = ? AND trang_thai_thanh_toan != 'DA_HUY' ORDER BY ma_hoa_don_id DESC LIMIT 1",
             [$emrId]
         ) : null;
+        if (!$invRow && $grp !== '') {
+            $invRow = Database::fetchOne(
+                "SELECT * FROM hoa_don_vien_phi WHERE ma_nhom_kham = ? AND trang_thai_thanh_toan != 'DA_HUY' ORDER BY ma_hoa_don_id DESC LIMIT 1",
+                [$grp]
+            );
+        }
         return self::formatRow($row, null, $invRow);
     }
 
