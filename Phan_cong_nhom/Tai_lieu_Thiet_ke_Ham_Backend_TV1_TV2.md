@@ -108,7 +108,7 @@
 | **KH-2 / Form KH-03** | `dang_nhap_cong_phu_huynh($ket_noi, $dinh_danh, $mat_khau)` | Đăng nhập SĐT/Username/Email + Bcrypt, chống sai 5 lần/5 phút, kiểm tra TK bị khóa, nhận diện sẵn số bé & lịch sử khám. |
 | **KH-2 (Bảo mật)** | `doi_mat_khau_phu_huynh($ket_noi, $ma_tk, $cu, $moi, $nhap_lai)` | Đổi mật khẩu an toàn, xử lý đủ lỗi sai MK cũ / trùng MK cũ / nhập lại không khớp. |
 | **KH-2 / Hồ sơ bé** | `lay_danh_sach_ho_so_be($ket_noi, $ma_tk)` | Lấy danh sách các bé kèm tuổi tự tính & Cân nặng/Chiều cao gần nhất chỉ đọc (`Empty State` chuẩn). |
-| **KH-2 / Form KH-04** | `luu_ho_so_benh_nhi_co_dinh($ket_noi, $ma_tk, $du_lieu, $ma_be)` | Thêm/sửa hồ sơ bé cố định & 4 trường mở rộng phụ huynh (khớp `LT-08`), chặn trùng bé cùng nhà, không cho sửa đè chỉ số y khoa. |
+| **KH-2 / Form KH-04** | `luu_ho_so_benh_nhi_co_dinh($ket_noi, $ma_tk, $du_lieu, $ma_be)` | Thêm/sửa hồ sơ bé cố định (gộp chung 1 trường `ghi_chu_ho_so`, bỏ Nhóm máu) & 4 trường mở rộng phụ huynh (khớp `LT-08`), chặn trùng bé cùng nhà, không cho sửa đè chỉ số y khoa. |
 | **KH-2 / Hồ sơ bé** | `xoa_ho_so_benh_nhi($ket_noi, $ma_tk, $ma_be)` | Chặn xóa cứng khi bé đã có lịch sử khám (`so_lan_kham > 0`) hoặc còn lịch hẹn đang mở. |
 | **KH-2 / Form KH-05** | `dat_lich_online_da_dang_nhap($ket_noi, $ma_tk, $du_lieu)` | Đặt lịch 3 loại (`KHAM_THUONG`, `DICH_DANH_BS` 1..N BS nối tiếp, `TAI_KHAM`); cho đặt nhanh nếu chưa có hồ sơ bé; luật `1 lịch mở/bé` + Popup đổi lịch trùng bé cho nhóm có lịch sử khám. |
 | **KH-2 / KidBot AI** | `xu_ly_dat_lich_kidbot_ai($ket_noi, $ma_tk, $tin_nhan, &$phien)` | Máy trạng thái 6 bước (`Bé → Triệu chứng → BS → Ngày → Giờ → Xác nhận`), gõ `"hủy"`/`"dừng"` thoát ở mọi bước, tự đổ tóm tắt vào ghi chú. |
@@ -130,34 +130,34 @@
 | **Trang 3 · LT-1 / Form LT-01, 03** | `xoa_hoac_huy_hang_loat_lich_spam($ket_noi, $ma_nv, $ds_id, $ly_do)` | Tích chọn nhiều lịch (từ lọc `[Chưa có lịch sử khám]`) để Xóa/Hủy hàng loạt trong Transaction. |
 | **Trang 3 · LT-1 / Form LT-03** | `hoan_tac_hoac_dat_lai_lich_da_huy($ket_noi, $ma_nv, $id, $ngay, $gio)` | Khôi phục lịch từ Tab `"Lịch đã hủy"` sau khi kiểm tra lại 3 ca & slot trống (nếu kín trả dữ liệu cũ để đặt lại giờ mới); đồng bộ TV1. |
 | **Trang 3 · LT-1 / Form LT-04** | `xu_ly_bac_si_nghi_dot_xuat($ket_noi, $ma_nv, $ma_bs, ...)` | Đánh dấu BS nghỉ, liệt kê lịch ảnh hưởng kèm SĐT gọi báo, gợi ý BS cùng chuyên khoa & xử lý Chuyển BS / Dời ngày / Hủy (+ đồng bộ TV1). |
-| **LT-2..4 / Form LT-05** | `tra_cuu_khach_hang_truc_tiep($ket_noi, $tu_khoa, $live, $trang)` | Tìm trực tiếp không dấu (Tên bé / SĐT / Tên PH); hỗ trợ Live Search `LIMIT 15` & bảng DS khách hàng phân trang 15 dòng/trang. |
-| **LT-3..4 / Form LT-05** | `tra_cuu_cheo_ten_va_ngay_sinh($ket_noi, $ten_be, $ngay_sinh)` | Tra cứu chéo chống trùng hồ sơ khi người nhà đọc SĐT khác; trả hồ sơ cũ kèm SĐT che giữa (`090xxx4567`) và dị ứng. |
+| **LT-2..4 / Form LT-05** | `tra_cuu_khach_hang_truc_tiep($ket_noi, $tu_khoa, $live, $trang)` | Thanh tra cứu hồ sơ thống nhất theo **Tên bé** (không dấu) & **SĐT** (chính/phụ, tự đổi `+84`); trả kèm `sdt_che_giua` (`090xxx4567`) & `ghi_chu_ho_so`; hỗ trợ Live Search `LIMIT 15` & phân trang `15 dòng/trang`. |
 | **Trang 3 · LT-2 / Form LT-06** | `tao_moi_lich_hen_ho_offline($ket_noi, $ma_nv, $du_lieu)` | Đặt hộ Offline (3 loại lịch, 1..N BS nối tiếp), khóa ca đang diễn ra (trả số ca chờ chuyển LT-4), cảnh báo trùng lịch bé, ghi đè có lý do, đồng bộ TV1 & trả thông tin xác nhận nhắc lại khách. |
 | **Trang 2 · LT-3 / Bước 1–2** | `xac_nhan_khach_co_mat_theo_lich($ket_noi, $ma_nv, $id)` | Xác nhận có mặt (linh động nhận sớm vào khám ngay), phát hiện đi nhầm ngày, chặn BS nghỉ/trùng lượt, chuyển `DA_DEN_THIEU_THONG_TIN` & **khóa ngay Đổi/Hủy TV1**. |
 | **Trang 2 · LT-3 / Form LT-07** | `xu_ly_lich_di_nham_ngay($ket_noi, $ma_nv, $id, $hanh_dong, $ly_do)` | Dời lịch ngày khác về hôm nay (`DOI_VE_HOM_NAY`, đồng bộ TV1) hoặc giữ nguyên lịch cũ (`GIU_LICH_CU`). |
-| **Trang 2 · LT-3..4 / Form LT-08** | `luu_ho_so_benh_nhi_tai_quay($ket_noi, $ma_nv, $du_lieu, $che_do, $id)` | 3 chế độ (`TAO_MOI` / `SUA` / `THEM_BE_MOI` - "Thêm bé cho tài khoản này"), khớp 1-1 `Form KH-04`, cảnh báo trùng Tên+NS, tự gắn chung TK phụ huynh theo SĐT, hỗ trợ tạo TK tại quầy `[Đề xuất]`. |
-| **Trang 2 · LT-3..4 / Form LT-09** | `tiep_nhan_do_chi_so_va_vao_hang_doi($ket_noi, $ma_nv, $du_lieu)` | **Điểm hội tụ duy nhất:** đo mới sinh hiệu (`Cân nặng *`, `Chiều cao`, `Thân nhiệt *`, `Triệu chứng *`), tự đồng bộ chỉ số gần nhất chỉ đọc sang TV1, chọn `1..N BS`, đẩy vào **Danh sách khám** `[CHO_KHAM]` (`hien_thi_ben_bac_si = 1`) & báo giờ chờ dự kiến. |
-| **Trang 2 · LT-5 / Form LT-10** | `lay_danh_sach_tiep_nhan_va_hang_doi_hom_nay($ket_noi, $bo_loc)` | Bảng **Danh sách khám hôm nay** đủ cột Trạng thái + Tab Vắng mặt, xếp thuần theo giờ đặt / vào trước ở trên (không phát phiếu STT), đánh `stt_dong`, tính `so_phut_da_cho`. |
+| **Trang 2 · LT-3..4 / Form LT-08** | `luu_ho_so_benh_nhi_tai_quay($ket_noi, $ma_nv, $du_lieu, $che_do, $id)` | 3 chế độ (`TAO_MOI` / `SUA` / `THEM_BE_MOI` - "Thêm bé cho tài khoản này"), khớp 1-1 `Form KH-04` (1 trường `ghi_chu_ho_so` gộp + `so_dinh_danh_ca_nhan`), cảnh báo trùng Tên+NS, tự gắn chung TK theo SĐT, hỗ trợ tạo TK tại quầy `[Đề xuất]`. |
+| **Trang 2 · LT-3..4 / Form LT-09** | `tiep_nhan_do_chi_so_va_vao_hang_doi($ket_noi, $ma_nv, $du_lieu)` | **Điểm hội tụ duy nhất:** đo mới 4 chỉ số mặc định (`Cân nặng *`, `Chiều cao`, `Thân nhiệt *`, `Triệu chứng *`) + tự động kiểm tra & lưu `chi_so_mo_rong_json` theo cấu hình động Admin (`cau_hinh_chi_so_do`), đồng bộ chỉ số gần nhất chỉ đọc sang TV1, chọn `1..N BS`, đẩy vào `[CHO_KHAM]` (`hien_thi_ben_bac_si = 1`). |
+| **Trang 2 · LT-5 / Form LT-10** | `lay_danh_sach_tiep_nhan_va_hang_doi_hom_nay($ket_noi, $bo_loc)` | Bảng **Danh sách khám hôm nay** đủ cột Trạng thái + Tab Vắng mặt, xếp thuần theo giờ đặt / vào trước ở trên (không phát phiếu STT), trả kèm `ghi_chu_ho_so` & `co_ghi_chu_ho_so`, đánh `stt_dong`, tính `so_phut_da_cho`. |
 | **Trang 2 · LT-5 / Gọi khám** | `goi_ten_hoac_bat_dau_vao_kham($ket_noi, $ma_nv, $ma_luot, $hd)` | `GOI_TEN` (gọi tên bé tại sảnh) & `VAO_KHAM` (xác nhận có mặt chuyển `DANG_KHAM`, khóa đổi/hủy & đồng bộ TV1). |
 | **Trang 2 · LT-5 / Form LT-10** | `chuyen_bac_si_trong_hang_doi($ket_noi, $ma_nv, $bs_moi, ...)` | Chuyển 1 ca lẻ (`MOT_CA`) hoặc hàng loạt (`HANG_LOAT`) khi đang `CHO_KHAM`, chặn BS nghỉ & đồng bộ TV1. |
 | **Trang 2 · LT-5 / Form LT-10** | `huy_luot_hang_doi($ket_noi, $ma_nv, $ma_luot, $ly_do, $ghi_chu)` | Hủy lượt khi đang `CHO_KHAM` → `DA_HUY_LUOT`, set `hien_thi_ben_bac_si = 0` (**KHÓA & ẨN bên Bác sĩ**), đồng bộ lịch hẹn & TV1. |
-| **Bàn giao Giai đoạn 3** | `lay_danh_sach_ca_kham_cho_bac_si($ket_noi, $ma_bs, $ngay)` | Chỉ trả các ca đủ hồ sơ/chỉ số có `hien_thi_ben_bac_si = 1` và `trang_thai IN ('CHO_KHAM', 'DANG_KHAM')`. |
+| **Bàn giao Giai đoạn 3** | `lay_danh_sach_ca_kham_cho_bac_si($ket_noi, $ma_bs, $ngay)` | Chỉ trả các ca đủ hồ sơ/chỉ số có `hien_thi_ben_bac_si = 1` và `trang_thai IN ('CHO_KHAM', 'DANG_KHAM')`, kèm `ghi_chu_ho_so` & mảng `chi_so_mo_rong` đã giải mã. |
 
 ### 3.3. Tầng Tiện ích & Khởi tạo CSDL — Class `BoKiemTraDuLieu` (`BoKiemTraDuLieu.php`)
-Gồm các hàm dùng chung cho cả TV1 & TV2: `tao_ket_qua`, `tra_ve_json`, `lay_thoi_diem_hien_tai`, `chuan_hoa_chuoi_khong_dau`, `chuan_hoa_va_kiem_tra_sdt`, `che_giua_so_dien_thoai`, `kiem_tra_ho_ten`, `kiem_tra_email_tuy_chon`, `kiem_tra_cccd_tuy_chon`, `kiem_tra_mat_khau`, `ma_hoa_mat_khau`, `kiem_tra_khop_mat_khau`, `kiem_tra_khoa_dang_nhap_tam_thoi`, `ghi_nhan_dang_nhap_sai`, `xoa_dem_dang_nhap_sai`, `kiem_tra_ngay_sinh_be`, `tinh_tuoi_hien_thi`, `kiem_tra_chi_so_sinh_hieu`, `lay_cau_hinh_3_ca_kham`, `tao_cac_khung_gio_trong_ca`, `chuyen_gio_thanh_phut`, `xac_dinh_ca_tu_khung_gio`, `kiem_tra_dieu_kien_thoi_gian_dat_lich`, `lay_danh_sach_khung_gio_trong`, `tu_dong_xep_khung_noi_tiep_nhieu_bac_si`, `kiem_tra_co_lich_su_kham`, `chuan_hoa_phan_trang`, `gui_thong_bao_dong_bo`, `tao_bang_csdl_chuan_tv1_tv2`.
+Gồm các hàm dùng chung cho cả TV1 & TV2: `tao_ket_qua`, `tra_ve_json`, `lay_thoi_diem_hien_tai`, `chuan_hoa_chuoi_khong_dau`, `chuan_hoa_va_kiem_tra_sdt`, `che_giua_so_dien_thoai`, `kiem_tra_ho_ten`, `kiem_tra_email_tuy_chon`, `kiem_tra_cccd_tuy_chon`, `kiem_tra_mat_khau`, `ma_hoa_mat_khau`, `kiem_tra_khop_mat_khau`, `kiem_tra_khoa_dang_nhap_tam_thoi`, `ghi_nhan_dang_nhap_sai`, `xoa_dem_dang_nhap_sai`, `kiem_tra_ngay_sinh_be`, `tinh_tuoi_hien_thi`, `lay_cau_hinh_chi_so_do`, `kiem_tra_chi_so_sinh_hieu`, `lay_cau_hinh_3_ca_kham`, `tao_cac_khung_gio_trong_ca`, `chuyen_gio_thanh_phut`, `xac_dinh_ca_tu_khung_gio`, `kiem_tra_dieu_kien_thoi_gian_dat_lich`, `lay_danh_sach_khung_gio_trong`, `tu_dong_xep_khung_noi_tiep_nhieu_bac_si`, `kiem_tra_co_lich_su_kham`, `chuan_hoa_phan_trang`, `gui_thong_bao_dong_bo`, `tao_bang_csdl_chuan_tv1_tv2`.
 
 ---
 
-## 4. CẤU TRÚC 8 BẢNG CSDL CHUẨN HÓA (TƯƠNG THÍCH MYSQL 8.0 & SQLITE)
+## 4. CẤU TRÚC 9 BẢNG CSDL CHUẨN HÓA (TƯƠNG THÍCH MYSQL 8.0 & SQLITE)
 
-Được tạo tự động bằng `BoKiemTraDuLieu::tao_bang_csdl_chuan_tv1_tv2($pdo)` — gọn sạch tuyệt đối, không thừa bảng hay cột ngoài đặc tả:
+Được tạo tự động bằng `BoKiemTraDuLieu::tao_bang_csdl_chuan_tv1_tv2($pdo)` — gọn sạch tuyệt đối, khớp 100% đặc tả:
 1. `tai_khoan_nguoi_dung`: Tài khoản đa vai trò, mật khẩu Bcrypt 1 chiều, trạng thái khóa + `ly_do_khoa` (chặn đặt Online ở KH-2), 4 trường mở rộng phụ huynh.
-2. `cau_hinh_ca_kham`: 3 ca động do Admin cấu hình (mặc định Sáng `08:00-11:00`, Chiều `14:00-17:00`, Tối `18:00-20:00`, slot `60` phút).
-3. `chuyen_khoa` & 4. `bac_si`: Quản lý chuyên khoa, phòng khám, trạng thái trực & lịch nghỉ đột xuất (`nghi_tu`, `nghi_den`, `ly_do_nghi`).
-5. `ho_so_benh_nhi`: Chứa **duy nhất thông tin cố định** của bé & phụ huynh + 2 cột chỉ đọc `can_nang_gan_nhat_kg`, `chieu_cao_gan_nhat_cm` tự cập nhật từ `Form LT-09`.
-6. `lich_hen`: **`ma_benh_nhi` cho phép `NULL`** (không tạo hồ sơ bé giả cho vãng lai / TK chưa có bé), không dùng mã lịch hẹn, có `ma_nhom_lich`, `nhan_lich_su_kham`, `co_khach_vua_cap_nhat`, `so_lan_doi_lich`, `ly_do_huy`, `thoi_diem_huy`.
-7. `luot_tiep_nhan_hang_doi`: Chứa toàn bộ **chỉ số đo MỚI theo từng lần khám** (`can_nang_kg`, `chieu_cao_cm`, `than_nhiet_do_c`, `trieu_chung_hom_nay`, `mach`, `nhip_tho`, `spo2`), không phát phiếu STT, có cờ **`hien_thi_ben_bac_si`** (`1`/`0`) khóa & ẩn ngay ca bị hủy lượt bên Bác sĩ.
-8. `thong_bao_dong_bo`: Kênh đồng bộ 2 chiều real-time giữa Cổng Phụ huynh (TV1) và Quầy Lễ tân (TV2).
+2. `cau_hinh_ca_kham`: 3 ca động do Admin cấu hình (mặc định Sáng `08:00-11:00`, Chiều `14:00-17:00`, Tối `18:00-20:00`, slot `60` phút; bộ TV1+TV2 chỉ đọc).
+3. `cau_hinh_chi_so_do`: Cấu hình động các chỉ số đo mở rộng của phòng khám do Admin quản trị (hỗ trợ `SO_THUC`, `SO_NGUYEN`, `CHUOI` như huyết áp `"110/70"`; bộ TV1+TV2 chỉ đọc qua `lay_cau_hinh_chi_so_do()`, chức năng thêm/sửa/bật-tắt thuộc phân hệ Admin riêng).
+4. `chuyen_khoa` & 5. `bac_si`: Quản lý chuyên khoa, phòng khám, trạng thái trực & lịch nghỉ đột xuất (`nghi_tu`, `nghi_den`, `ly_do_nghi`).
+6. `ho_so_benh_nhi`: Chứa **duy nhất thông tin cố định** của bé & phụ huynh (gộp chung 1 cột `ghi_chu_ho_so` cho dị ứng/bệnh nền/lưu ý, bỏ `nhom_mau`) + 2 cột chỉ đọc `can_nang_gan_nhat_kg`, `chieu_cao_gan_nhat_cm` tự cập nhật từ `Form LT-09`.
+7. `lich_hen`: **`ma_benh_nhi` cho phép `NULL`** (không tạo hồ sơ bé giả cho vãng lai / TK chưa có bé), không dùng mã lịch hẹn, có `ma_nhom_lich`, `nhan_lich_su_kham`, `co_khach_vua_cap_nhat`, `so_lan_doi_lich`, `ly_do_huy`, `thoi_diem_huy`.
+8. `luot_tiep_nhan_hang_doi`: Chứa **4 chỉ số mặc định đo MỚI theo từng lần khám** (`can_nang_kg`, `chieu_cao_cm`, `than_nhiet_do_c`, `trieu_chung_hom_nay`) + cột `chi_so_mo_rong_json` lưu ảnh chụp các chỉ số mở rộng theo cấu hình Admin (không khóa cứng), không phát phiếu STT, có cờ **`hien_thi_ben_bac_si`** (`1`/`0`) khóa & ẩn ngay ca bị hủy lượt bên Bác sĩ.
+9. `thong_bao_dong_bo`: Kênh đồng bộ 2 chiều real-time giữa Cổng Phụ huynh (TV1) và Quầy Lễ tân (TV2).
 
 ---
 
@@ -168,7 +168,7 @@ Gồm các hàm dùng chung cho cả TV1 & TV2: `tao_ket_qua`, `tra_ve_json`, `l
 // Bước 1: Nạp toàn bộ tầng Backend chỉ bằng 1 dòng duy nhất
 require_once __DIR__ . '/Phan_cong_nhom/Backend_TV1_TV2/KhoiTaoBackend.php';
 
-// Bước 2: Khởi tạo PDO (MySQL hoặc SQLite) & đảm bảo 8 bảng chuẩn sẵn sàng
+// Bước 2: Khởi tạo PDO (MySQL hoặc SQLite) & đảm bảo 9 bảng chuẩn sẵn sàng
 $pdo = new PDO('mysql:host=127.0.0.1;dbname=kidcare_moi;charset=utf8mb4', 'root', '', [
     PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
 ]);

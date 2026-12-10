@@ -967,11 +967,13 @@ class NghiepVuLeTan
      * ========================================================================
      * Mục đích:
      *   Tìm kiếm trực tiếp không phân biệt dấu tiếng Việt (gõ đâu hiện đó) theo
-     *   Tên bé, SĐT (tự chuẩn hóa +84) hoặc Tên người giám hộ; hỗ trợ cả chế độ
-     *   Live Search (LIMIT 15) lẫn chế độ xem Danh sách khách hàng có phân trang.
+     *   Thanh tra cứu hồ sơ thống nhất theo Tên bé (không dấu) và Số điện thoại
+     *   (chính + phụ, tự chuẩn hóa +84/84 -> 0); trả kèm SĐT che giữa (090xxx4567)
+     *   để xác minh khi người nhà đọc SĐT khác ở Luồng LT-4; hỗ trợ cả Live Search
+     *   (LIMIT 15) lẫn chế độ xem Danh sách khách hàng có phân trang.
      * Biến đầu vào:
      *   - $ket_noi            : Kết nối PDO.
-     *   - $tu_khoa            : Chuỗi gõ tìm kiếm (để rỗng nếu xem toàn bộ danh sách phân trang).
+     *   - $tu_khoa            : Chuỗi gõ tìm kiếm Tên bé hoặc SĐT (để rỗng nếu xem toàn bộ DS).
      *   - $che_do_live_search : true -> giới hạn tối đa 15 gợi ý nhanh; false -> phân trang chuẩn.
      *   - $trang              : Số trang hiện tại (khi không dùng Live Search).
      *   - $so_dong_moi_trang  : Số dòng/trang (mặc định 15).
@@ -996,15 +998,13 @@ class NghiepVuLeTan
                 $ds_tho,
                 static function (array $b) use ($tk_khong_dau, $sdt_tim): bool {
                     $ten_be_kd = BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau((string)$b['ho_ten_be']);
-                    $ten_ph_kd = BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau((string)$b['ho_ten_nguoi_giam_ho']);
                     $sdt_chinh = (string)$b['so_dien_thoai'];
                     $sdt_phu = (string)($b['so_dien_thoai_phu'] ?? '');
 
                     return str_contains($ten_be_kd, $tk_khong_dau)
-                        || str_contains($ten_ph_kd, $tk_khong_dau)
                         || str_contains($sdt_chinh, $sdt_tim)
                         || str_contains($sdt_chinh, $tk_khong_dau)
-                        || ($sdt_phu !== '' && str_contains($sdt_phu, $sdt_tim));
+                        || ($sdt_phu !== '' && (str_contains($sdt_phu, $sdt_tim) || str_contains($sdt_phu, $tk_khong_dau)));
                 }
             ));
         }
@@ -1024,7 +1024,7 @@ class NghiepVuLeTan
                 true,
                 'DANH_SACH_RONG',
                 $tu_khoa_sach !== ''
-                    ? "Không tìm thấy hồ sơ nào khớp với \"{$tu_khoa_sach}\". Bạn có thể dùng Tra cứu chéo (Tên bé + Ngày sinh) hoặc Tạo mới hồ sơ."
+                    ? "Không tìm thấy hồ sơ nào khớp với \"{$tu_khoa_sach}\". Bạn có thể thử tìm lại theo Tên bé hoặc bấm Tạo mới hồ sơ."
                     : 'Chưa có hồ sơ khách hàng nào trong hệ thống.',
                 [],
                 [],
@@ -1044,82 +1044,16 @@ class NghiepVuLeTan
                 'gioi_tinh'             => $b['gioi_tinh'],
                 'ho_ten_nguoi_giam_ho'  => $b['ho_ten_nguoi_giam_ho'],
                 'so_dien_thoai'         => $b['so_dien_thoai'],
+                'sdt_che_giua'          => BoKiemTraDuLieu::che_giua_so_dien_thoai((string)$b['so_dien_thoai']),
                 'so_dien_thoai_phu'     => $b['so_dien_thoai_phu'],
-                'tien_su_di_ung'        => $b['tien_su_di_ung'],
-                'benh_nen'              => $b['benh_nen'],
+                'ghi_chu_ho_so'         => $b['ghi_chu_ho_so'],
+                'co_ghi_chu_ho_so'      => !empty($b['ghi_chu_ho_so']),
                 'so_lan_kham'           => (int)$b['so_lan_kham'],
                 'lan_kham_cuoi'         => $b['lan_kham_cuoi'],
             ];
         }
 
         return BoKiemTraDuLieu::tao_ket_qua(true, 'THANH_CONG', 'Tìm thấy ' . count($ds_tho) . ' hồ sơ phù hợp.', $ket_qua, [], $phan_trang);
-    }
-
-    /**
-     * ========================================================================
-     * [LUỒNG LT-3 / LT-4 | FORM LT-05] TRA CỨU CHÉO (TÊN BÉ + NGÀY SINH)
-     * ========================================================================
-     * Mục đích:
-     *   Chống tạo trùng hồ sơ khi người nhà khác (ông/bà/bố) đưa bé đi khám đọc
-     *   SĐT khác với SĐT lần khám trước; trả về hồ sơ cũ kèm SĐT che giữa (090xxx4567)
-     *   để bảo toàn tiền sử dị ứng.
-     * Biến đầu vào:
-     *   - $ket_noi   : Kết nối PDO.
-     *   - $ho_ten_be : Họ tên bé cần tra cứu chéo (*).
-     *   - $ngay_sinh : Ngày sinh của bé (*).
-     */
-    public static function tra_cuu_cheo_ten_va_ngay_sinh(PDO $ket_noi, string $ho_ten_be, string $ngay_sinh): array
-    {
-        $kt_ten = BoKiemTraDuLieu::kiem_tra_ho_ten($ho_ten_be, 'Họ tên bé', true);
-        $kt_ns = BoKiemTraDuLieu::kiem_tra_ngay_sinh_be($ngay_sinh);
-        $loi = [];
-        if (!$kt_ten['hop_le']) {
-            $loi['ho_ten_be'] = $kt_ten['loi'];
-        }
-        if (!$kt_ns['hop_le']) {
-            $loi['ngay_sinh'] = $kt_ns['loi'];
-        }
-        if (!empty($loi)) {
-            return BoKiemTraDuLieu::tao_ket_qua(false, 'LOI_DU_LIEU', 'Cần nhập đúng Họ tên bé và Ngày sinh để tra cứu chéo.', null, $loi);
-        }
-
-        $ten_kd = BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau((string)$kt_ten['gia_tri']);
-        $stmt = $ket_noi->prepare(
-            'SELECT ma_benh_nhi, ho_ten_be, ngay_sinh, gioi_tinh, ho_ten_nguoi_giam_ho,
-                    so_dien_thoai, tien_su_di_ung, benh_nen, so_lan_kham
-             FROM ho_so_benh_nhi
-             WHERE ho_ten_be_khong_dau = ? AND ngay_sinh = ?'
-        );
-        $stmt->execute([$ten_kd, $kt_ns['gia_tri']]);
-        $cac_ho_so = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-        if (empty($cac_ho_so)) {
-            return BoKiemTraDuLieu::tao_ket_qua(
-                true,
-                'KHONG_TRUNG_HO_SO',
-                'Không tìm thấy hồ sơ cũ trùng Tên và Ngày sinh. Bạn có thể yên tâm tạo hồ sơ bé mới.',
-                []
-            );
-        }
-
-        $ds_che_sdt = array_map(static fn(array $r): array => [
-            'ma_benh_nhi'          => (int)$r['ma_benh_nhi'],
-            'ho_ten_be'            => $r['ho_ten_be'],
-            'ngay_sinh'            => $r['ngay_sinh'],
-            'gioi_tinh'            => $r['gioi_tinh'],
-            'ho_ten_nguoi_giam_ho' => $r['ho_ten_nguoi_giam_ho'],
-            'sdt_che_giua'         => BoKiemTraDuLieu::che_giua_so_dien_thoai((string)$r['so_dien_thoai']),
-            'tien_su_di_ung'       => $r['tien_su_di_ung'],
-            'benh_nen'             => $r['benh_nen'],
-            'so_lan_kham'          => (int)$r['so_lan_kham'],
-        ], $cac_ho_so);
-
-        return BoKiemTraDuLieu::tao_ket_qua(
-            true,
-            'TIM_THAY_HO_SO_CU',
-            'Phát hiện hồ sơ bé cũ trùng Tên và Ngày sinh! Hãy xác minh với phụ huynh để dùng lại hồ sơ cũ (bảo toàn tiền sử dị ứng) và thêm SĐT phụ.',
-            $ds_che_sdt
-        );
     }
 
     /**
@@ -1703,7 +1637,7 @@ class NghiepVuLeTan
                      ho_ten_nguoi_giam_ho = ?, so_dien_thoai = ?, so_dien_thoai_phu = ?,
                      moi_quan_he = ?, email = ?, dia_chi = ?, so_cccd = ?,
                      ho_ten_be = ?, ho_ten_be_khong_dau = ?, ngay_sinh = ?, gioi_tinh = ?,
-                     nhom_mau = ?, tien_su_di_ung = ?, benh_nen = ?, so_dinh_danh_ca_nhan = ?, ghi_chu_co_dinh = ?
+                     so_dinh_danh_ca_nhan = ?, ghi_chu_ho_so = ?
                  WHERE ma_benh_nhi = ?'
             )->execute([
                 $ma_tk_ph,
@@ -1718,11 +1652,8 @@ class NghiepVuLeTan
                 $ten_be_kd,
                 $kt_ns['gia_tri'],
                 $gioi_tinh,
-                trim((string)($du_lieu['nhom_mau'] ?? '')) ?: null,
-                trim((string)($du_lieu['tien_su_di_ung'] ?? '')) ?: null,
-                trim((string)($du_lieu['benh_nen'] ?? '')) ?: null,
                 trim((string)($du_lieu['so_dinh_danh_ca_nhan'] ?? '')) ?: null,
-                trim((string)($du_lieu['ghi_chu_co_dinh'] ?? '')) ?: null,
+                trim((string)($du_lieu['ghi_chu_ho_so'] ?? '')) ?: null,
                 $ma_benh_nhi,
             ]);
 
@@ -1734,9 +1665,8 @@ class NghiepVuLeTan
             'INSERT INTO ho_so_benh_nhi
              (ma_tai_khoan_phu_huynh, ho_ten_nguoi_giam_ho, so_dien_thoai, so_dien_thoai_phu,
               moi_quan_he, email, dia_chi, so_cccd, ho_ten_be, ho_ten_be_khong_dau,
-              ngay_sinh, gioi_tinh, nhom_mau, tien_su_di_ung, benh_nen, so_dinh_danh_ca_nhan,
-              ghi_chu_co_dinh, ngay_tao)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+              ngay_sinh, gioi_tinh, so_dinh_danh_ca_nhan, ghi_chu_ho_so, ngay_tao)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         )->execute([
             $ma_tk_ph,
             $kt_ten_ph['gia_tri'],
@@ -1750,11 +1680,8 @@ class NghiepVuLeTan
             $ten_be_kd,
             $kt_ns['gia_tri'],
             $gioi_tinh,
-            trim((string)($du_lieu['nhom_mau'] ?? '')) ?: null,
-            trim((string)($du_lieu['tien_su_di_ung'] ?? '')) ?: null,
-            trim((string)($du_lieu['benh_nen'] ?? '')) ?: null,
             trim((string)($du_lieu['so_dinh_danh_ca_nhan'] ?? '')) ?: null,
-            trim((string)($du_lieu['ghi_chu_co_dinh'] ?? '')) ?: null,
+            trim((string)($du_lieu['ghi_chu_ho_so'] ?? '')) ?: null,
             $thoi_diem,
         ]);
         $ma_be_moi = (int)$ket_noi->lastInsertId();
@@ -1798,7 +1725,7 @@ class NghiepVuLeTan
      *   - $ma_nhan_vien      : ID nhân viên Lễ tân.
      *   - $du_lieu           : ['ma_benh_nhi', 'ma_lich_hen', 'danh_sach_bac_si',
      *                           'can_nang_kg', 'chieu_cao_cm', 'than_nhiet_do_c',
-     *                           'trieu_chung_hom_nay', 'mach', 'nhip_tho', 'spo2',
+     *                           'trieu_chung_hom_nay', 'chi_so_mo_rong' (tùy cấu hình Admin),
      *                           'nguoi_dua_di_ten', 'nguoi_dua_di_sdt', 'ghi_chu_gui_bac_si'].
      *   - $thoi_diem_gia_lap : Mốc thời gian hiện tại (tùy chọn).
      */
@@ -1824,8 +1751,9 @@ class NghiepVuLeTan
             return BoKiemTraDuLieu::tao_ket_qua(false, 'KHONG_TIM_THAY_HO_SO', 'Không tìm thấy hồ sơ bệnh nhi.');
         }
 
-        // Validate chỉ số đo MỚI của lần khám này
-        $kt_sinh_hieu = BoKiemTraDuLieu::kiem_tra_chi_so_sinh_hieu($du_lieu);
+        // Đọc cấu hình chỉ số đo động từ bảng cau_hinh_chi_so_do & kiểm tra chỉ số đo MỚI (Quy ước 5)
+        $cau_hinh_mo_rong = BoKiemTraDuLieu::lay_cau_hinh_chi_so_do($ket_noi, true);
+        $kt_sinh_hieu = BoKiemTraDuLieu::kiem_tra_chi_so_sinh_hieu($du_lieu, $cau_hinh_mo_rong);
         if (!$kt_sinh_hieu['hop_le']) {
             return BoKiemTraDuLieu::tao_ket_qua(
                 false,
@@ -1897,14 +1825,18 @@ class NghiepVuLeTan
         try {
             $ket_noi->beginTransaction();
 
+            $chi_so_mo_rong_json = !empty($chi_so['chi_so_mo_rong'])
+                ? json_encode($chi_so['chi_so_mo_rong'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+                : null;
+
             $ds_ma_luot_tao = [];
             $stmt_chen = $ket_noi->prepare(
                 "INSERT INTO luot_tiep_nhan_hang_doi
                  (ma_nhom_kham, ma_lich_hen, ma_benh_nhi, ma_bac_si, phong_kham,
                   ngay_kham, gio_hen_goc, thoi_diem_tiep_nhan, can_nang_kg, chieu_cao_cm, than_nhiet_do_c,
-                  trieu_chung_hom_nay, mach, nhip_tho, spo2, nguoi_dua_di_ten, nguoi_dua_di_sdt,
+                  trieu_chung_hom_nay, chi_so_mo_rong_json, nguoi_dua_di_ten, nguoi_dua_di_sdt,
                   ghi_chu_gui_bac_si, trang_thai, hien_thi_ben_bac_si, ma_nhan_vien_tiep_nhan)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CHO_KHAM', 1, ?)"
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CHO_KHAM', 1, ?)"
             );
 
             foreach ($ds_bs_thong_tin as $bs) {
@@ -1921,9 +1853,7 @@ class NghiepVuLeTan
                     $chi_so['chieu_cao_cm'],
                     $chi_so['than_nhiet_do_c'],
                     $chi_so['trieu_chung_hom_nay'],
-                    $chi_so['mach'],
-                    $chi_so['nhip_tho'],
-                    $chi_so['spo2'],
+                    $chi_so_mo_rong_json,
                     trim((string)($du_lieu['nguoi_dua_di_ten'] ?? '')) ?: null,
                     trim((string)($du_lieu['nguoi_dua_di_sdt'] ?? '')) ?: null,
                     trim((string)($du_lieu['ghi_chu_gui_bac_si'] ?? '')) ?: null,
@@ -2015,7 +1945,7 @@ class NghiepVuLeTan
 
         // 1. Nhóm lịch hẹn hôm nay chưa vào Hàng đợi (CHUA_DEN, DA_DEN_THIEU_THONG_TIN, KHACH_VANG_MAT)
         $stmt_lich = $ket_noi->prepare(
-            "SELECT l.*, b.ho_ten_be, b.ngay_sinh, b.tien_su_di_ung, bs.ho_ten AS ten_bac_si, bs.phong_kham
+            "SELECT l.*, b.ho_ten_be, b.ngay_sinh, b.ghi_chu_ho_so, bs.ho_ten AS ten_bac_si, bs.phong_kham
              FROM lich_hen l
              LEFT JOIN ho_so_benh_nhi b ON b.ma_benh_nhi = l.ma_benh_nhi
              LEFT JOIN bac_si bs ON bs.ma_bac_si = l.ma_bac_si
@@ -2039,13 +1969,14 @@ class NghiepVuLeTan
                 'so_phut_da_cho'      => 0,
                 'trang_thai'          => $l['trang_thai'],
                 'nhan_trang_thai'     => BoKiemTraDuLieu::NHAN_TRANG_THAI_KHACH_HANG[$l['trang_thai']] ?? $l['trang_thai'],
-                'canh_bao_di_ung'     => $l['tien_su_di_ung'],
+                'ghi_chu_ho_so'       => $l['ghi_chu_ho_so'],
+                'co_ghi_chu_ho_so'    => !empty($l['ghi_chu_ho_so']),
             ];
         }
 
         // 2. Nhóm đã tiếp nhận vào Hàng đợi (CHO_KHAM -> DANG_KHAM -> CHO_THANH_TOAN -> DA_THANH_TOAN | DA_HUY_LUOT)
         $stmt_hd = $ket_noi->prepare(
-            'SELECT h.*, b.ho_ten_be, b.ngay_sinh, b.ho_ten_nguoi_giam_ho, b.so_dien_thoai, b.tien_su_di_ung,
+            'SELECT h.*, b.ho_ten_be, b.ngay_sinh, b.ho_ten_nguoi_giam_ho, b.so_dien_thoai, b.ghi_chu_ho_so,
                     bs.ho_ten AS ten_bac_si
              FROM luot_tiep_nhan_hang_doi h
              INNER JOIN ho_so_benh_nhi b ON b.ma_benh_nhi = h.ma_benh_nhi
@@ -2075,7 +2006,8 @@ class NghiepVuLeTan
                 'so_phut_da_cho'      => $so_phut_cho,
                 'trang_thai'          => $h['trang_thai'],
                 'nhan_trang_thai'     => BoKiemTraDuLieu::NHAN_TRANG_THAI_KHACH_HANG[$h['trang_thai']] ?? $h['trang_thai'],
-                'canh_bao_di_ung'     => $h['tien_su_di_ung'],
+                'ghi_chu_ho_so'       => $h['ghi_chu_ho_so'],
+                'co_ghi_chu_ho_so'    => !empty($h['ghi_chu_ho_so']),
             ];
         }
 
@@ -2083,11 +2015,14 @@ class NghiepVuLeTan
         $loc_bs = !empty($bo_loc['ma_bac_si']) ? (int)$bo_loc['ma_bac_si'] : null;
         $loc_phong = trim((string)($bo_loc['phong_kham'] ?? ''));
         $loc_tt = strtoupper(trim((string)($bo_loc['trang_thai'] ?? '')));
-        $tu_khoa_kd = BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau((string)($bo_loc['tu_khoa'] ?? ''));
+        $tu_khoa_tho = trim((string)($bo_loc['tu_khoa'] ?? ''));
+        $tu_khoa_kd = BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau($tu_khoa_tho);
+        $kt_sdt_loc = $tu_khoa_tho !== '' ? BoKiemTraDuLieu::chuan_hoa_va_kiem_tra_sdt($tu_khoa_tho, false) : ['hop_le' => false, 'gia_tri' => null];
+        $sdt_loc = ($kt_sdt_loc['hop_le'] && $kt_sdt_loc['gia_tri'] !== null) ? (string)$kt_sdt_loc['gia_tri'] : $tu_khoa_kd;
 
         $da_loc = array_values(array_filter(
             $tong_hop,
-            static function (array $m) use ($loc_bs, $loc_phong, $loc_tt, $tu_khoa_kd): bool {
+            static function (array $m) use ($loc_bs, $loc_phong, $loc_tt, $tu_khoa_kd, $sdt_loc): bool {
                 if ($loc_bs !== null && $m['ma_bac_si'] !== $loc_bs) {
                     return false;
                 }
@@ -2099,8 +2034,8 @@ class NghiepVuLeTan
                 }
                 if ($tu_khoa_kd !== '') {
                     $ten_kd = BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau((string)$m['ten_be']);
-                    $ph_kd = BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau((string)$m['ho_ten_nguoi_giam_ho']);
-                    if (!str_contains($ten_kd, $tu_khoa_kd) && !str_contains($ph_kd, $tu_khoa_kd) && !str_contains((string)$m['so_dien_thoai'], $tu_khoa_kd)) {
+                    $sdt_ca = (string)$m['so_dien_thoai'];
+                    if (!str_contains($ten_kd, $tu_khoa_kd) && !str_contains($sdt_ca, $sdt_loc) && !str_contains($sdt_ca, $tu_khoa_kd)) {
                         return false;
                     }
                 }
@@ -2445,7 +2380,7 @@ class NghiepVuLeTan
             : BoKiemTraDuLieu::lay_thoi_diem_hien_tai()->format('Y-m-d');
 
         $stmt = $ket_noi->prepare(
-            "SELECT h.*, b.ho_ten_be, b.ngay_sinh, b.gioi_tinh, b.tien_su_di_ung, b.benh_nen,
+            "SELECT h.*, b.ho_ten_be, b.ngay_sinh, b.gioi_tinh, b.ghi_chu_ho_so,
                     l.ghi_chu_khach
              FROM luot_tiep_nhan_hang_doi h
              INNER JOIN ho_so_benh_nhi b ON b.ma_benh_nhi = h.ma_benh_nhi
@@ -2465,6 +2400,10 @@ class NghiepVuLeTan
         foreach ($ds as $chi_so => &$ca) {
             $ca['stt_dong'] = $chi_so + 1;
             $ca['tuoi_hien_thi'] = BoKiemTraDuLieu::tinh_tuoi_hien_thi((string)$ca['ngay_sinh']);
+            $ca['co_ghi_chu_ho_so'] = !empty($ca['ghi_chu_ho_so']);
+            $ca['chi_so_mo_rong'] = !empty($ca['chi_so_mo_rong_json'])
+                ? (json_decode((string)$ca['chi_so_mo_rong_json'], true) ?: [])
+                : [];
         }
         unset($ca);
 

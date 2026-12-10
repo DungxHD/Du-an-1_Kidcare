@@ -619,9 +619,8 @@ class NghiepVuKhachHang
                 'ngay_sinh'             => $be['ngay_sinh'],
                 'tuoi_hien_thi'         => BoKiemTraDuLieu::tinh_tuoi_hien_thi((string)$be['ngay_sinh']),
                 'gioi_tinh'             => $be['gioi_tinh'],
-                'tien_su_di_ung'        => $be['tien_su_di_ung'],
-                'benh_nen'              => $be['benh_nen'],
-                'ghi_chu_co_dinh'       => $be['ghi_chu_co_dinh'],
+                'ghi_chu_ho_so'         => $be['ghi_chu_ho_so'],
+                'co_ghi_chu_ho_so'      => !empty($be['ghi_chu_ho_so']),
                 // Chỉ đọc bên TV1 — cập nhật tự động từ Form LT-09 (Quy ước 5)
                 'can_nang_gan_nhat_kg'  => $be['can_nang_gan_nhat_kg'],
                 'chieu_cao_gan_nhat_cm' => $be['chieu_cao_gan_nhat_cm'],
@@ -733,17 +732,15 @@ class NghiepVuKhachHang
 
         $moi_quan_he = trim((string)($du_lieu['moi_quan_he'] ?? '')) ?: null;
         $dia_chi = trim((string)($du_lieu['dia_chi'] ?? '')) ?: null;
-        $di_ung = trim((string)($du_lieu['tien_su_di_ung'] ?? '')) ?: null;
-        $benh_nen = trim((string)($du_lieu['benh_nen'] ?? '')) ?: null;
-        $ghi_chu = trim((string)($du_lieu['ghi_chu_co_dinh'] ?? '')) ?: null;
+        $ghi_chu_ho_so = trim((string)($du_lieu['ghi_chu_ho_so'] ?? '')) ?: null;
 
         if ($ma_benh_nhi === null) {
             $stmt_chen = $ket_noi->prepare(
                 'INSERT INTO ho_so_benh_nhi
                  (ma_tai_khoan_phu_huynh, ho_ten_nguoi_giam_ho, so_dien_thoai, so_dien_thoai_phu,
                   moi_quan_he, email, dia_chi, so_cccd, ho_ten_be, ho_ten_be_khong_dau,
-                  ngay_sinh, gioi_tinh, tien_su_di_ung, benh_nen, ghi_chu_co_dinh, ngay_tao)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                  ngay_sinh, gioi_tinh, ghi_chu_ho_so, ngay_tao)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
             $stmt_chen->execute([
                 $ma_tai_khoan,
@@ -758,9 +755,7 @@ class NghiepVuKhachHang
                 $ten_be_khong_dau,
                 $kt_ns['gia_tri'],
                 $gioi_tinh,
-                $di_ung,
-                $benh_nen,
-                $ghi_chu,
+                $ghi_chu_ho_so,
                 BoKiemTraDuLieu::lay_thoi_diem_hien_tai()->format('Y-m-d H:i:s'),
             ]);
             $id_moi = (int)$ket_noi->lastInsertId();
@@ -784,7 +779,7 @@ class NghiepVuKhachHang
             'UPDATE ho_so_benh_nhi
              SET so_dien_thoai_phu = ?, moi_quan_he = ?, email = ?, dia_chi = ?, so_cccd = ?,
                  ho_ten_be = ?, ho_ten_be_khong_dau = ?, ngay_sinh = ?, gioi_tinh = ?,
-                 tien_su_di_ung = ?, benh_nen = ?, ghi_chu_co_dinh = ?
+                 ghi_chu_ho_so = ?
              WHERE ma_benh_nhi = ? AND ma_tai_khoan_phu_huynh = ?'
         );
         $stmt_sua->execute([
@@ -797,9 +792,7 @@ class NghiepVuKhachHang
             $ten_be_khong_dau,
             $kt_ns['gia_tri'],
             $gioi_tinh,
-            $di_ung,
-            $benh_nen,
-            $ghi_chu,
+            $ghi_chu_ho_so,
             $ma_benh_nhi,
             $ma_tai_khoan,
         ]);

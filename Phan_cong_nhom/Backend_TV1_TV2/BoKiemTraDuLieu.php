@@ -130,7 +130,7 @@ class BoKiemTraDuLieu
     /**
      * Mục đích:
      *   Chuẩn hóa chuỗi tiếng Việt về chữ thường, không dấu, gọn khoảng trắng
-     *   để phục vụ tìm kiếm Live Search và so khớp Tra cứu chéo Tên + Ngày sinh.
+     *   để phục vụ tìm kiếm Live Search (Form LT-01, LT-05) và chống tạo trùng hồ sơ (Form LT-08).
      * Logic:
      *   1. Bỏ khoảng trắng thừa đầu/cuối và gom nhiều khoảng trắng thành 1 dấu cách.
      *   2. Thay thế toàn bộ nguyên âm có dấu và chữ đ/Đ sang chữ Latin không dấu.
@@ -203,7 +203,7 @@ class BoKiemTraDuLieu
     /**
      * Mục đích:
      *   Che 3 chữ số ở giữa của SĐT (VD: 090xxx4567) để bảo mật thông tin phụ huynh
-     *   khi hiển thị kết quả Tra cứu chéo (Tên bé + Ngày sinh) tại quầy (Luồng LT-4).
+     *   khi hiển thị kết quả Thanh tra cứu hồ sơ (Form LT-05) ở Luồng LT-4 bước xác minh SĐT khác.
      * Logic:
      *   Giữ 3 ký tự đầu và 4 ký tự cuối, thay phần giữa bằng 'xxx'.
      * Biến đầu vào:
@@ -503,14 +503,63 @@ class BoKiemTraDuLieu
 
     /**
      * Mục đích:
-     *   Kiểm tra toàn bộ chỉ số sinh hiệu nhập MỚI cho từng lần khám tại Form LT-09.
+     *   Đọc danh sách chỉ số đo mở rộng cấu hình động do Admin thiết lập (Quy ước 5 & Form LT-09).
      * Logic:
-     *   - Bắt buộc (*): Cân nặng (0.5 - 120 kg), Thân nhiệt (34.0 - 43.0 độ C), Triệu chứng hôm nay.
-     *   - Tùy chọn: Chiều cao (30 - 200 cm), Mạch (40 - 220 lần/phút), Nhịp thở (10 - 90), SpO2 (50 - 100%).
+     *   - Tương tự lay_cau_hinh_3_ca_kham(), bộ Backend TV1+TV2 chỉ ĐỌC cấu hình từ bảng
+     *     cau_hinh_chi_so_do (chức năng thêm/sửa/bật-tắt thuộc phân hệ Admin riêng).
+     *   - Nếu Admin chưa cấu hình thêm chỉ số nào -> trả mảng rỗng [] và Form LT-09 dùng đúng
+     *     4 trường mặc định cơ bản (Cân nặng *, Chiều cao, Thân nhiệt *, Triệu chứng *).
      * Biến đầu vào:
-     *   - $du_lieu_do : Mảng dữ liệu đo tại quầy từ Form LT-09.
+     *   - $ket_noi          : Đối tượng kết nối PDO.
+     *   - $chi_lay_dang_bat : true chỉ lấy các mục đang bật (dang_bat = 1), false lấy tất cả.
      */
-    public static function kiem_tra_chi_so_sinh_hieu(array $du_lieu_do): array
+    public static function lay_cau_hinh_chi_so_do(PDO $ket_noi, bool $chi_lay_dang_bat = true): array
+    {
+        $sql = 'SELECT ma_chi_so, ten_hien_thi, don_vi, kieu_du_lieu,
+                       gia_tri_toi_thieu, gia_tri_toi_da, bat_buoc, dang_bat, thu_tu_hien_thi
+                FROM cau_hinh_chi_so_do';
+        if ($chi_lay_dang_bat) {
+            $sql .= ' WHERE dang_bat = 1';
+        }
+        $sql .= ' ORDER BY thu_tu_hien_thi ASC, ma_chi_so ASC';
+
+        $cau_lenh = $ket_noi->query($sql);
+        $cac_dong = $cau_lenh ? $cau_lenh->fetchAll(PDO::FETCH_ASSOC) : [];
+
+        $ket_qua = [];
+        foreach ($cac_dong as $dong) {
+            $ket_qua[] = [
+                'ma_chi_so'         => (string)$dong['ma_chi_so'],
+                'ten_hien_thi'      => (string)$dong['ten_hien_thi'],
+                'don_vi'            => $dong['don_vi'] !== null ? (string)$dong['don_vi'] : '',
+                'kieu_du_lieu'      => strtoupper((string)$dong['kieu_du_lieu']),
+                'gia_tri_toi_thieu' => $dong['gia_tri_toi_thieu'] !== null ? (float)$dong['gia_tri_toi_thieu'] : null,
+                'gia_tri_toi_da'    => $dong['gia_tri_toi_da'] !== null ? (float)$dong['gia_tri_toi_da'] : null,
+                'bat_buoc'          => ((int)$dong['bat_buoc'] === 1),
+                'dang_bat'          => ((int)$dong['dang_bat'] === 1),
+                'thu_tu_hien_thi'   => (int)$dong['thu_tu_hien_thi'],
+            ];
+        }
+
+        return $ket_qua;
+    }
+
+    /**
+     * Mục đích:
+     *   Kiểm tra toàn bộ chỉ số đo nhập MỚI cho từng lần khám tại Form LT-09 (Quy ước 5).
+     * Logic:
+     *   - Mặc định cơ bản (khi Admin chưa cấu hình thêm):
+     *     + Bắt buộc (*): Cân nặng (0.5 - 120 kg), Thân nhiệt (34.0 - 43.0 độ C), Triệu chứng hôm nay.
+     *     + Tùy chọn: Chiều cao (30 - 200 cm).
+     *   - Động hóa mở rộng: Nếu Admin có bật thêm chỉ số trong bảng cau_hinh_chi_so_do
+     *     (VD: huyết áp kiểu CHUOI "110/70", nhịp tim kiểu SO_NGUYEN, SpO2...), tự động kiểm tra
+     *     theo kiểu dữ liệu (SO_THUC / SO_NGUYEN / CHUOI), cờ bắt buộc & khoảng min-max,
+     *     đồng thời đóng gói ảnh chụp {ma_chi_so, ten_hien_thi, gia_tri, don_vi} để lưu JSON.
+     * Biến đầu vào:
+     *   - $du_lieu_do       : Mảng dữ liệu đo tại quầy từ Form LT-09.
+     *   - $cau_hinh_mo_rong : Danh sách mục đo đang bật lấy từ lay_cau_hinh_chi_so_do().
+     */
+    public static function kiem_tra_chi_so_sinh_hieu(array $du_lieu_do, array $cau_hinh_mo_rong = []): array
     {
         $loi = [];
         $du_lieu_sach = [];
@@ -561,24 +610,67 @@ class BoKiemTraDuLieu
             $du_lieu_sach['trieu_chung_hom_nay'] = $trieu_chung;
         }
 
-        // 5. Các chỉ số sinh hiệu mở rộng [Đề xuất]: Mạch, Nhịp thở, SpO2
-        $cau_hinh_mo_rong = [
-            'mach'     => ['min' => 40, 'max' => 220, 'nhan' => 'Mạch (lần/phút)'],
-            'nhip_tho' => ['min' => 10, 'max' => 90,  'nhan' => 'Nhịp thở (lần/phút)'],
-            'spo2'     => ['min' => 50, 'max' => 100, 'nhan' => 'SpO2 (%)'],
-        ];
-        foreach ($cau_hinh_mo_rong as $truong => $gioi_han) {
-            $gia_tri_tho = $du_lieu_do[$truong] ?? '';
-            if ($gia_tri_tho === '' || $gia_tri_tho === null) {
-                $du_lieu_sach[$truong] = null;
+        // 5. Các mục chỉ số đo mở rộng cấu hình động bởi Admin (VD: huyết áp, nhịp tim...)
+        $du_lieu_mo_rong_gui_len = is_array($du_lieu_do['chi_so_mo_rong'] ?? null)
+            ? $du_lieu_do['chi_so_mo_rong']
+            : [];
+        $chi_so_mo_rong_sach = [];
+
+        foreach ($cau_hinh_mo_rong as $muc) {
+            $ma = (string)($muc['ma_chi_so'] ?? '');
+            if ($ma === '' || empty($muc['dang_bat'])) {
                 continue;
             }
-            if (!is_numeric($gia_tri_tho) || (int)$gia_tri_tho < $gioi_han['min'] || (int)$gia_tri_tho > $gioi_han['max']) {
-                $loi[$truong] = "{$gioi_han['nhan']} phải nằm trong khoảng {$gioi_han['min']} - {$gioi_han['max']}.";
-            } else {
-                $du_lieu_sach[$truong] = (int)$gia_tri_tho;
+
+            $ten_hien_thi = (string)($muc['ten_hien_thi'] ?? $ma);
+            $don_vi = (string)($muc['don_vi'] ?? '');
+            $kieu = strtoupper((string)($muc['kieu_du_lieu'] ?? 'SO_THUC'));
+            $bat_buoc = !empty($muc['bat_buoc']);
+            $min = isset($muc['gia_tri_toi_thieu']) && $muc['gia_tri_toi_thieu'] !== null ? (float)$muc['gia_tri_toi_thieu'] : null;
+            $max = isset($muc['gia_tri_toi_da']) && $muc['gia_tri_toi_da'] !== null ? (float)$muc['gia_tri_toi_da'] : null;
+
+            // Cho phép UI gửi trong mảng chi_so_mo_rong[$ma] hoặc trực tiếp ở khóa cấp 1 $du_lieu_do[$ma]
+            $gia_tri_tho = array_key_exists($ma, $du_lieu_mo_rong_gui_len)
+                ? $du_lieu_mo_rong_gui_len[$ma]
+                : ($du_lieu_do[$ma] ?? null);
+
+            $chuoi_gia_tri = is_scalar($gia_tri_tho) ? trim((string)$gia_tri_tho) : '';
+            if ($chuoi_gia_tri === '') {
+                if ($bat_buoc) {
+                    $loi[$ma] = "Vui lòng nhập chỉ số {$ten_hien_thi}" . ($don_vi !== '' ? " ({$don_vi})" : '') . '.';
+                }
+                continue;
             }
+
+            if ($kieu === 'CHUOI') {
+                if (mb_strlen($chuoi_gia_tri, 'UTF-8') > 100) {
+                    $loi[$ma] = "{$ten_hien_thi} tối đa 100 ký tự.";
+                    continue;
+                }
+                $gia_tri_chuan = $chuoi_gia_tri;
+            } else {
+                if (!is_numeric($chuoi_gia_tri)) {
+                    $loi[$ma] = "{$ten_hien_thi} phải là giá trị số hợp lệ.";
+                    continue;
+                }
+                $so = ($kieu === 'SO_NGUYEN') ? (int)$chuoi_gia_tri : round((float)$chuoi_gia_tri, 2);
+                if (($min !== null && $so < $min) || ($max !== null && $so > $max)) {
+                    $khoang = ($min !== null ? $min : '...') . ' - ' . ($max !== null ? $max : '...');
+                    $loi[$ma] = "{$ten_hien_thi}" . ($don_vi !== '' ? " ({$don_vi})" : '') . " phải nằm trong khoảng {$khoang}.";
+                    continue;
+                }
+                $gia_tri_chuan = $so;
+            }
+
+            $chi_so_mo_rong_sach[] = [
+                'ma_chi_so'    => $ma,
+                'ten_hien_thi' => $ten_hien_thi,
+                'gia_tri'      => $gia_tri_chuan,
+                'don_vi'       => $don_vi,
+            ];
         }
+
+        $du_lieu_sach['chi_so_mo_rong'] = $chi_so_mo_rong_sach;
 
         return [
             'hop_le'  => empty($loi),
@@ -1119,11 +1211,12 @@ class BoKiemTraDuLieu
      *   (tương thích đồng thời cả MySQL 8.0 và SQLite PDO để kiểm thử độc lập hoặc triển khai mới).
      * Logic:
      *   - Phát hiện driver hiện hành ('mysql' hoặc 'sqlite') qua PDO::ATTR_DRIVER_NAME.
-     *   - Tạo đầy đủ 8 bảng cốt lõi phục vụ 17 Form (KH-01..07 & LT-01..10):
-     *     1. tai_khoan_nguoi_dung   2. cau_hinh_ca_kham   3. chuyen_khoa
-     *     4. bac_si                 5. ho_so_benh_nhi     6. lich_hen (cho phép ma_benh_nhi NULL!)
-     *     7. luot_tiep_nhan_hang_doi (lưu chỉ số đo MỚI từng lần khám + cờ hien_thi_ben_bac_si)
-     *     8. thong_bao_dong_bo
+     *   - Tạo đầy đủ 9 bảng cốt lõi phục vụ 17 Form (KH-01..07 & LT-01..10):
+     *     1. tai_khoan_nguoi_dung   2. cau_hinh_ca_kham   3. cau_hinh_chi_so_do (Admin cấu hình động)
+     *     4. chuyen_khoa            5. bac_si             6. ho_so_benh_nhi (1 cột ghi_chu_ho_so gộp)
+     *     7. lich_hen (cho phép ma_benh_nhi NULL!)
+     *     8. luot_tiep_nhan_hang_doi (chỉ số đo MỚI từng lần khám + chi_so_mo_rong_json + hien_thi_ben_bac_si)
+     *     9. thong_bao_dong_bo
      *   - Tự chèn sẵn 3 ca mặc định (Sáng 08:00-11:00, Chiều 14:00-17:00, Tối 18:00-20:00) nếu bảng rỗng.
      * Biến đầu vào:
      *   - $ket_noi : Kết nối PDO.
@@ -1163,14 +1256,27 @@ class BoKiemTraDuLieu
                 dang_ap_dung TINYINT NOT NULL DEFAULT 1
             ){$duoi_bang}",
 
-            // 3. Danh mục chuyên khoa nhi
+            // 3. Cấu hình động các mục chỉ số đo mở rộng do Admin quản trị (Quy ước 5 & Form LT-09)
+            "CREATE TABLE IF NOT EXISTS cau_hinh_chi_so_do (
+                ma_chi_so VARCHAR(40) PRIMARY KEY,
+                ten_hien_thi VARCHAR(100) NOT NULL,
+                don_vi VARCHAR(30) NULL,
+                kieu_du_lieu VARCHAR(20) NOT NULL DEFAULT 'SO_THUC',
+                gia_tri_toi_thieu DECIMAL(10,2) NULL,
+                gia_tri_toi_da DECIMAL(10,2) NULL,
+                bat_buoc TINYINT NOT NULL DEFAULT 0,
+                dang_bat TINYINT NOT NULL DEFAULT 1,
+                thu_tu_hien_thi INT NOT NULL DEFAULT 1
+            ){$duoi_bang}",
+
+            // 4. Danh mục chuyên khoa nhi
             "CREATE TABLE IF NOT EXISTS chuyen_khoa (
                 ma_chuyen_khoa {$khoa_tu_tang},
                 ten_chuyen_khoa VARCHAR(120) NOT NULL,
                 trang_thai TINYINT NOT NULL DEFAULT 1
             ){$duoi_bang}",
 
-            // 4. Danh sách bác sĩ & trạng thái trực / nghỉ đột xuất
+            // 5. Danh sách bác sĩ & trạng thái trực / nghỉ đột xuất
             "CREATE TABLE IF NOT EXISTS bac_si (
                 ma_bac_si {$khoa_tu_tang},
                 ho_ten VARCHAR(120) NOT NULL,
@@ -1182,7 +1288,7 @@ class BoKiemTraDuLieu
                 ly_do_nghi VARCHAR(255) NULL
             ){$duoi_bang}",
 
-            // 5. Hồ sơ bệnh nhi CỐ ĐỊNH (Form KH-04 đồng bộ 1-1 Form LT-08)
+            // 6. Hồ sơ bệnh nhi CỐ ĐỊNH (Form KH-04 đồng bộ 1-1 Form LT-08; gộp chung 1 cột ghi_chu_ho_so)
             "CREATE TABLE IF NOT EXISTS ho_so_benh_nhi (
                 ma_benh_nhi {$khoa_tu_tang},
                 ma_tai_khoan_phu_huynh BIGINT NULL,
@@ -1197,11 +1303,8 @@ class BoKiemTraDuLieu
                 ho_ten_be_khong_dau VARCHAR(100) NOT NULL,
                 ngay_sinh DATE NOT NULL,
                 gioi_tinh VARCHAR(10) NOT NULL,
-                nhom_mau VARCHAR(10) NULL,
-                tien_su_di_ung TEXT NULL,
-                benh_nen TEXT NULL,
                 so_dinh_danh_ca_nhan VARCHAR(30) NULL,
-                ghi_chu_co_dinh TEXT NULL,
+                ghi_chu_ho_so TEXT NULL,
                 can_nang_gan_nhat_kg DECIMAL(5,2) NULL,
                 chieu_cao_gan_nhat_cm DECIMAL(5,1) NULL,
                 so_lan_kham INT NOT NULL DEFAULT 0,
@@ -1209,7 +1312,7 @@ class BoKiemTraDuLieu
                 ngay_tao DATETIME NOT NULL
             ){$duoi_bang}",
 
-            // 6. Lịch hẹn khám (ma_benh_nhi cho phép NULL để không tạo hồ sơ giả; không dùng mã lịch hẹn)
+            // 7. Lịch hẹn khám (ma_benh_nhi cho phép NULL để không tạo hồ sơ giả; không dùng mã lịch hẹn)
             "CREATE TABLE IF NOT EXISTS lich_hen (
                 ma_lich_hen {$khoa_tu_tang},
                 ma_nhom_lich VARCHAR(40) NULL,
@@ -1240,7 +1343,7 @@ class BoKiemTraDuLieu
                 thoi_diem_cap_nhat DATETIME NOT NULL
             ){$duoi_bang}",
 
-            // 7. Danh sách khám hôm nay - Tiếp nhận & Hàng đợi (Form LT-09 & LT-10; lưu sinh hiệu đo MỚI mỗi lượt)
+            // 8. Danh sách khám hôm nay - Tiếp nhận & Hàng đợi (Form LT-09 & LT-10; lưu chỉ số đo MỚI + mở rộng động JSON)
             "CREATE TABLE IF NOT EXISTS luot_tiep_nhan_hang_doi (
                 ma_luot {$khoa_tu_tang},
                 ma_nhom_kham VARCHAR(40) NULL,
@@ -1255,9 +1358,7 @@ class BoKiemTraDuLieu
                 chieu_cao_cm DECIMAL(5,1) NULL,
                 than_nhiet_do_c DECIMAL(4,1) NOT NULL,
                 trieu_chung_hom_nay TEXT NOT NULL,
-                mach INT NULL,
-                nhip_tho INT NULL,
-                spo2 INT NULL,
+                chi_so_mo_rong_json TEXT NULL,
                 nguoi_dua_di_ten VARCHAR(100) NULL,
                 nguoi_dua_di_sdt VARCHAR(15) NULL,
                 ghi_chu_gui_bac_si TEXT NULL,
@@ -1267,7 +1368,7 @@ class BoKiemTraDuLieu
                 ma_nhan_vien_tiep_nhan BIGINT NOT NULL
             ){$duoi_bang}",
 
-            // 8. Thông báo đồng bộ 2 chiều real-time TV1 <-> TV2
+            // 9. Thông báo đồng bộ 2 chiều real-time TV1 <-> TV2
             "CREATE TABLE IF NOT EXISTS thong_bao_dong_bo (
                 ma_thong_bao {$khoa_tu_tang},
                 vai_tro_nhan VARCHAR(20) NOT NULL,
