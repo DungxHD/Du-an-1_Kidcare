@@ -96,18 +96,17 @@ Form 1: Bảng Danh sách Ca khám & Trạng thái trực (Màn hình chính Bá
   - Trạng thái trực BS (*)        | Sẵn sàng / Đang khám / Báo nghỉ ca
   - Nút thao tác: [Bắt đầu khám] (khóa nếu TV2 đã hủy lượt), [Giải phóng buồng]
 
-Form 2: Hồ sơ Bệnh nhi, Sinh hiệu & Tiêm chủng (Bước 1 khám bệnh)
+Form 2: Hồ sơ Bệnh nhi, Sinh hiệu
   - Hồ sơ, Dị ứng, Bệnh nền,      | [Tự động], [Khóa] đối chiếu an toàn trước khám
     Lịch sử khám & DV BS trước
-  - Cân nặng (kg), Chiều cao (cm),| (*) Số dương hợp lệ (cân nặng dùng tính liều)
+  - Cân nặng (kg), Chiều cao (cm),mã định danh(nếu có)| (*) Số dương hợp lệ (cân nặng dùng tính liều)
     Thân nhiệt (độ C)
-  - Nhịp thở, SpO2 (Tùy chọn)     | Chỉ số sinh tồn bổ sung nếu cần đo thêm
   - Ghi chú Bước 1 (Tùy chọn)     | Ghi chú diễn biến khi tiếp nhận vào phòng
-  - Nút thao tác: [Lưu sinh hiệu / Mũi tiêm], [Sang Bước 2]
+  - Nút thao tác: [Lưu], [Sang Bước 2]
 
 Form 3: Khám lâm sàng & Chỉ định Dịch vụ / CLS (Bước 2 khám bệnh)
   - Triệu chứng lâm sàng (*)      | Nhập tay hoặc duyệt nháp từ AI Scribe
-  - Chẩn đoán / Mã bệnh (*)       | Chuỗi chẩn đoán hoặc mã ICD-10, không rỗng
+  - Chẩn đoán                     | Chuỗi chẩn đoán hoặc mã ICD-10, không rỗng
   - Ghi chú khám (Tùy chọn)       | Ghi chú chuyên môn
   - Dịch vụ / Chỉ định CLS        | (Tùy chọn) Chọn từ danh mục; tự gắn & kiểm
                                     tra tồn kho vật tư tiêu hao đi kèm
@@ -118,13 +117,13 @@ Form 4: Trả Kết quả Phòng CLS (PK202)
   - Thông tin bé & Mục CLS        | [Tự động], [Khóa] theo phiếu chỉ định
   - Kết quả CLS (*)               | Chỉ số / kết luận cận lâm sàng, không rỗng
   - Ghi chú / Tệp đính kèm        | (Tùy chọn) Mô tả hình ảnh, xét nghiệm bổ sung
-  - Nút thao tác: [Trả kết quả về Bác sĩ chính]
+  - Nút thao tác: [Trả kết quả]
 
 Form 5: Chuyển tiếp Bác sĩ / Chuyên khoa khác (Nhánh C - Bước 2)
-  - Bác sĩ hiện tại & Mã nhóm khám| [Tự động], [Khóa]
-  - Bác sĩ / Chuyên khoa nhận (*) | Chọn BS đang Sẵn sàng (chặn BS đang nghỉ)
+  - Bác sĩ hiện tại               | [Tự động], [Khóa]
+  - Bác sĩ nhận (*) | Chọn BS đang Sẵn sàng (chặn BS đang nghỉ)
   - Lý do & Tóm tắt đã khám (*)   | Không rỗng để bác sĩ mới tiếp nhận ngay
-  - Nút thao tác: [Xác nhận chuyển tiếp]
+  - Nút thao tác: [Xác nhận]
 
 Form 6: Kê đơn thuốc, Hẹn tái khám & Kết thúc ca (Bước 3 khám bệnh)
   - Cân nặng bé & Cảnh báo dị ứng | [Tự động], [Khóa] dùng cho Smart Dosing / CDSS
@@ -134,7 +133,7 @@ Form 6: Kê đơn thuốc, Hẹn tái khám & Kết thúc ca (Bước 3 khám b�
                                     Số ngày uống - cảnh báo CDSS dị ứng/trùng chất)
   - Hẹn tái khám (Tùy chọn)       | Ngày tái khám (>= hôm nay), Khung giờ trống,
                                     Lời dặn dò bác sĩ gửi phụ huynh
-  - Nút thao tác: [Lưu nháp], [Kết thúc ca & Chốt bệnh án] (khóa nếu còn CLS chờ)
+  - Nút thao tác: [Lưu], [Kết thúc ca & Chốt bệnh án] (khóa nếu còn CLS chờ)
 
 
 ================================================================================
