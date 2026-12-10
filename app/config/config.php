@@ -20,18 +20,102 @@ define('VIEW_PATH', APP_PATH . '/views');
 define('LAYOUT_PATH', VIEW_PATH . '/layouts');
 define('PUBLIC_PATH', ROOT_PATH . '/public');
 
-// Demo identity mặc định cho cổng Phụ huynh (Khách hàng)
-define('CUSTOMER_DEMO_PHONE', '0987654001');
-
 // Khởi tạo tầng kết nối cơ sở dữ liệu PDO (MySQL chính / SQLite dự phòng)
 if (file_exists(__DIR__ . '/Database.php')) {
     require_once __DIR__ . '/Database.php';
 }
 
+// Nạp bộ chuẩn hóa, validate, bảo mật mật khẩu, 3 ca động & chỉ số đo động chuẩn TV1+TV2
+$boKiemTraPath = ROOT_PATH . '/Phan_cong_nhom/Backend_TV1_TV2/BoKiemTraDuLieu.php';
+if (file_exists($boKiemTraPath)) {
+    require_once $boKiemTraPath;
+}
+
+/**
+ * Lấy SĐT phụ huynh đang đăng nhập thực tế (KHÔNG tự mạo danh tài khoản mẫu khi chưa đăng nhập)
+ */
 function getActiveCustomerPhone(): string
 {
-    $phone = trim((string) ($_SESSION['user']['phone'] ?? ''));
-    return $phone !== '' ? $phone : CUSTOMER_DEMO_PHONE;
+    if (($_SESSION['role'] ?? null) !== 'customer') {
+        return '';
+    }
+    return trim((string) ($_SESSION['user']['phone'] ?? ''));
+}
+
+/**
+ * Lấy ID tài khoản phụ huynh đang đăng nhập thực tế
+ */
+function getActiveCustomerId(): int
+{
+    if (($_SESSION['role'] ?? null) !== 'customer') {
+        return 0;
+    }
+    return (int) ($_SESSION['user']['id'] ?? ($_SESSION['auth_staff_id'] ?? 0));
+}
+
+/**
+ * Sinh / đọc CSRF token bảo vệ mọi yêu cầu POST & AJAX
+ */
+function csrf_token(): string
+{
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        return '';
+    }
+    if (empty($_SESSION['kc_csrf_token']) || !is_string($_SESSION['kc_csrf_token'])) {
+        $_SESSION['kc_csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['kc_csrf_token'];
+}
+
+function csrf_field(): string
+{
+    return '<input type="hidden" name="_csrf" value="' . htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') . '">';
+}
+
+function verify_csrf_token(): bool
+{
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        return true;
+    }
+    $expected = (string)($_SESSION['kc_csrf_token'] ?? '');
+    if ($expected === '') {
+        return false;
+    }
+    $provided = (string)($_POST['_csrf'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ''));
+    if ($provided === '') {
+        return false;
+    }
+    return hash_equals($expected, $provided);
+}
+
+/**
+ * Chặn yêu cầu POST thiếu hoặc sai CSRF token (hỗ trợ cả AJAX JSON và form truyền thống)
+ */
+function require_csrf_for_post(bool $expectJson = true): void
+{
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+        return;
+    }
+    if (verify_csrf_token()) {
+        return;
+    }
+    $msg = 'Phiên làm việc đã hết hạn hoặc thiếu mã bảo mật CSRF. Vui lòng tải lại trang và thử lại.';
+    if ($expectJson) {
+        apiResponse(false, 'LOI_CSRF', $msg, ['error' => $msg], [], null, 403);
+    }
+    header('Location: index.php?page=auth&err=csrf&msg=' . urlencode($msg));
+    exit;
+}
+
+/**
+ * Mã hóa JSON an toàn tuyệt đối để đặt trong thuộc tính HTML (onclick='...' hoặc data-*='...') — chống XSS
+ */
+function json_attr($data): string
+{
+    return (string)json_encode(
+        $data,
+        JSON_UNESCAPED_UNICODE | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP
+    );
 }
 
 // Nạp cấu hình API cục bộ & Helper Trợ lý AI (nếu có)
@@ -94,10 +178,62 @@ spl_autoload_register(function ($class) {
  * Trả về JSON cho các action API (gọi bằng fetch từ JS) rồi kết thúc request
  */
 function jsonResponse($data, $statusCode = 200) {
-    http_response_code($statusCode);
-    header('Content-Type: application/json; charset=utf-8');
-    echo json_encode($data, JSON_UNESCAPED_UNICODE);
+    if (is_array($data)) {
+        // Tự đồng bộ 2 chiều giữa contract Frontend (success/message/error) và contract Backend chuẩn (thanh_cong/ma_ket_qua/thong_bao)
+        if (array_key_exists('success', $data) && !array_key_exists('thanh_cong', $data)) {
+            $data['thanh_cong'] = (bool)$data['success'];
+        } elseif (array_key_exists('thanh_cong', $data) && !array_key_exists('success', $data)) {
+            $data['success'] = (bool)$data['thanh_cong'];
+        }
+        if (!array_key_exists('thong_bao', $data)) {
+            $data['thong_bao'] = (string)($data['message'] ?? ($data['error'] ?? ''));
+        }
+        if (!array_key_exists('message', $data) && $data['thong_bao'] !== '') {
+            $data['message'] = $data['thong_bao'];
+        }
+        if (empty($data['success']) && !array_key_exists('error', $data) && $data['thong_bao'] !== '') {
+            $data['error'] = $data['thong_bao'];
+        }
+        if (!array_key_exists('ma_ket_qua', $data)) {
+            $data['ma_ket_qua'] = !empty($data['success']) ? 'THANH_CONG' : 'LOI_XU_LY';
+        }
+        if (!array_key_exists('loi_theo_truong', $data)) {
+            $data['loi_theo_truong'] = [];
+        }
+    }
+    if (!headers_sent()) {
+        http_response_code($statusCode);
+        header('Content-Type: application/json; charset=utf-8');
+    }
+    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
+}
+
+/**
+ * Helper phản hồi API hợp nhất chuẩn cả 2 tầng (Frontend JS & Backend TV1+TV2)
+ */
+function apiResponse(
+    bool $ok,
+    string $maKetQua,
+    string $thongBao,
+    array $duLieuBoSung = [],
+    array $loiTheoTruong = [],
+    ?array $phanTrang = null,
+    int $statusCode = 200
+): void {
+    $payload = array_merge([
+        'success'         => $ok,
+        'thanh_cong'      => $ok,
+        'ma_ket_qua'      => $maKetQua,
+        'message'         => $thongBao,
+        'thong_bao'       => $thongBao,
+        'loi_theo_truong' => $loiTheoTruong,
+        'phan_trang'      => $phanTrang,
+    ], $duLieuBoSung);
+    if (!$ok && !isset($payload['error'])) {
+        $payload['error'] = $thongBao;
+    }
+    jsonResponse($payload, $statusCode);
 }
 
 /**
