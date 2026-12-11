@@ -1399,14 +1399,24 @@ class AppointmentModel
             ? ('Đến sớm ' . abs($diffMin) . ' phút (linh động nhận vào khám ngay)')
             : ($diffMin > 10 ? ('Đến trễ ' . $diffMin . ' phút') : 'Đến đúng giờ');
 
+        // Nếu chưa đo sinh hiệu (vitals_completed) và chưa có cờ prepare_only:
+        // tuyệt đối không ghi nhận DA_CHECK_IN / arrived_at hay đẩy vào [Chờ khám].
+        if (!empty($options['prepare_only']) || empty($options['vitals_completed'])) {
+            $appt['arrival_diff_minutes'] = $diffMin;
+            $appt['arrival_label'] = $arrivalLabel;
+            $appt['needs_vitals'] = empty($appt['vitals_completed']);
+            return $appt;
+        }
+
         Database::execute("UPDATE phieu_hen_kham SET trang_thai_lich_hen='DA_CHECK_IN', thoi_diem_cap_nhat=? WHERE ma_phieu_hen_id=?", [date('Y-m-d H:i:s'), $appt['db_id']]);
         WorkflowStore::patchMeta('wf_appt_' . (int)$appt['db_id'], [
             'arrived_at' => date('Y-m-d H:i:s'),
+            'vitals_completed' => true,
             'no_show' => false,
             'early_checkin_note' => trim((string)($options['early_note'] ?? $arrivalLabel)),
         ]);
 
-        // Đồng bộ ngay trạng thái [Chờ khám] sang Cổng Phụ huynh (khóa Đổi/Hủy phía Khách hàng)
+        // Đồng bộ trạng thái [Chờ khám] sang Cổng Phụ huynh (chỉ khi đã đo sinh hiệu xong)
         if (!empty($appt['phone'])) {
             NotificationModel::create([
                 'title' => 'Quầy Lễ tân đã tiếp nhận bạn vào Chờ khám',

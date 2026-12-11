@@ -187,11 +187,12 @@ async function kcRecQueueAction(action, payload) {
 
 async function kcMarkArrivedAndContinue(ap) {
     try {
-        const res = await kcPost('index.php?page=staff&action=mark_arrived', { id: ap.db_id });
-        showToast('Đã ghi nhận khách đến quầy', res.message, 'info');
+        const res = await kcPost('index.php?page=staff&action=mark_arrived', { id: ap.db_id, prepare_only: 1 });
         if (res.needs_lt08) {
+            showToast('Tiếp nhận bệnh nhi', 'Vui lòng điền đủ thông tin hồ sơ bé trước khi chuyển vào Chờ khám.', 'info');
             kcOpenLt08Modal('edit', res.patient, res.appointment);
         } else {
+            showToast('Tiếp nhận bệnh nhi', 'Vui lòng nhập đầy đủ chỉ số khám để chuyển vào Chờ khám.', 'info');
             kcOpenLt09Modal(res.patient, res.appointment);
         }
     } catch (err) { showToast('Lỗi', err.message, 'error'); }

@@ -57,7 +57,7 @@ $hotline = $settings['phone'] ?? '1900 8668';
                     </button>
                     <button type="button" onclick="kcSwitchAuthTab('register')" id="tab-btn-register"
                         class="flex-1 py-4 text-center transition <?= $activeTab === 'register' ? 'bg-white text-secondary border-b-2 border-secondary' : 'text-slate-500 hover:text-secondary' ?>">
-                        Đăng ký PH
+                        Đăng ký
                     </button>
                     <button type="button" onclick="kcSwitchAuthTab('forgot')" id="tab-btn-forgot"
                         class="flex-1 py-4 text-center transition <?= $activeTab === 'forgot' ? 'bg-white text-secondary border-b-2 border-secondary' : 'text-slate-500 hover:text-secondary' ?>">
@@ -70,11 +70,11 @@ $hotline = $settings['phone'] ?? '1900 8668';
                     <?= csrf_field() ?>
                     <div>
                         <h1 class="font-display font-extrabold text-xl text-secondary">Chào mừng trở lại KidCare</h1>
-                        <p class="text-xs text-slate-500 mt-1">Đăng nhập bằng SĐT (hỗ trợ cả <code class="px-1 py-0.5 rounded bg-slate-100">09...</code> và <code class="px-1 py-0.5 rounded bg-slate-100">+84...</code>), Tên đăng nhập hoặc Email.</p>
+                        <p class="text-xs text-slate-500 mt-1">Đăng nhập bằng Số điện thoại (hỗ trợ cả <code class="px-1 py-0.5 rounded bg-slate-100">09...</code> và <code class="px-1 py-0.5 rounded bg-slate-100">+84...</code>) hoặc Email.</p>
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Số điện thoại / Tên đăng nhập / Email *</label>
-                        <input type="text" id="kc-login-username" name="username" required autocomplete="username" value="<?= htmlspecialchars($errUser) ?>" placeholder="VD: 0987654001, admin, maihuong, lannguyen"
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Số điện thoại / Email *</label>
+                        <input type="text" id="kc-login-username" name="username" required autocomplete="username" value="<?= htmlspecialchars($errUser) ?>" placeholder="VD: 0987654001 hoặc admin@kidcare.vn"
                             class="w-full px-4 py-3 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
                     </div>
                     <div>
@@ -88,17 +88,13 @@ $hotline = $settings['phone'] ?? '1900 8668';
                     <button type="submit" class="w-full py-3.5 rounded-2xl bg-secondary hover:bg-secondary-dark text-white font-bold text-sm shadow-lg shadow-secondary/20 transition flex items-center justify-center gap-2">
                         <i data-lucide="log-in" class="w-4 h-4"></i> Đăng nhập ngay
                     </button>
-                    <p class="text-center text-xs text-slate-500">
-                        Chưa có tài khoản Phụ huynh?
-                        <button type="button" onclick="kcSwitchAuthTab('register')" class="font-bold text-secondary hover:underline">Đăng ký ngay</button>
-                    </p>
                 </form>
 
                 <!-- Tab Register (Form KH-01) -->
                 <form id="auth-form-register" action="index.php?page=auth&action=register" method="POST" class="p-6 sm:p-7 space-y-4 <?= $activeTab === 'register' ? '' : 'hidden' ?>">
                     <?= csrf_field() ?>
                     <div>
-                        <h2 class="font-display font-extrabold text-xl text-secondary">Tạo Tài Khoản Phụ Huynh Mới</h2>
+                        <h2 class="font-display font-extrabold text-xl text-secondary">Tạo tài khoản mới</h2>
                         <p class="text-xs text-slate-500 mt-1">SĐT 10 số di động VN (tự chuẩn hóa +84 về 0). Mật khẩu 6–64 ký tự, mã hóa 1 chiều Bcrypt.</p>
                     </div>
                     <div class="grid sm:grid-cols-2 gap-3">
@@ -180,7 +176,7 @@ $hotline = $settings['phone'] ?? '1900 8668';
                 <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-dominant-border">
                     <div>
                         <h2 class="font-display font-bold text-lg text-secondary">Danh sách Tài khoản Mẫu (Hỗ trợ kiểm thử)</h2>
-                        <p class="text-xs text-slate-500 mt-0.5">Nhấn vào một thẻ để tự điền <strong>Username / SĐT</strong> vào khung Đăng nhập (mật khẩu mặc định tài khoản mẫu: <code class="px-1.5 py-0.5 rounded bg-slate-100 font-bold">123456</code>), sau đó nhập mật khẩu và bấm <strong>Đăng nhập ngay</strong>.</p>
+                        <p class="text-xs text-slate-500 mt-0.5">Nhấn vào một thẻ để tự điền <strong>Số điện thoại / Email</strong> vào khung Đăng nhập (mật khẩu mặc định tài khoản mẫu: <code class="px-1.5 py-0.5 rounded bg-slate-100 font-bold">123456</code>), sau đó nhập mật khẩu và bấm <strong>Đăng nhập ngay</strong>.</p>
                     </div>
                 </div>
 
@@ -199,7 +195,7 @@ $hotline = $settings['phone'] ?? '1900 8668';
                         <div class="grid sm:grid-cols-2 gap-3">
                             <?php foreach ($groupedAccounts[$rKey] as $st):
                                 $isOff = ($st['status'] ?? 'active') !== 'active';
-                                $uIdent = (string)($st['username'] ?: $st['phone']);
+                                $uIdent = (string)($st['phone'] ?: ($st['email'] ?? ''));
                             ?>
                                 <button type="button" onclick='kcFillLoginIdent(<?= json_attr($uIdent) ?>)'
                                    class="text-left p-3.5 rounded-2xl border transition flex items-center justify-between gap-3 <?= $isOff ? 'bg-slate-50 border-slate-200 opacity-60' : 'bg-dominant-bg/40 border-dominant-border hover:border-secondary hover:bg-white shadow-sm' ?>">
@@ -207,7 +203,7 @@ $hotline = $settings['phone'] ?? '1900 8668';
                                         <span class="w-9 h-9 rounded-xl bg-secondary text-white text-xs font-bold flex items-center justify-center shrink-0"><?= htmlspecialchars($st['avatar']) ?></span>
                                         <div class="min-w-0">
                                             <div class="font-bold text-xs text-slate-900 truncate"><?= htmlspecialchars($st['full_name']) ?></div>
-                                            <div class="text-[11px] text-slate-500 truncate">@<?= htmlspecialchars($st['username']) ?> · <?= htmlspecialchars($st['default_room'] ?: $st['role_label']) ?></div>
+                                            <div class="text-[11px] text-slate-500 truncate"><?= htmlspecialchars($uIdent) ?> · <?= htmlspecialchars($st['default_room'] ?: $st['role_label']) ?></div>
                                         </div>
                                     </div>
                                     <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 <?= $isOff ? 'bg-red-50 text-red-700 border-red-200' : $meta['badge'] ?>">

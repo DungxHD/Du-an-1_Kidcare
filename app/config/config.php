@@ -81,9 +81,23 @@ function verify_csrf_token(?string $token = null): bool
     if ($expected === '') {
         return false;
     }
-    $provided = $token !== null
-        ? $token
-        : (string)($_POST['_csrf'] ?? ($_POST['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '')));
+    if ($token !== null) {
+        $provided = $token;
+    } else {
+        $candidates = [
+            $_POST['_csrf'] ?? '',
+            $_POST['csrf_token'] ?? '',
+            $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '',
+        ];
+        $provided = '';
+        foreach ($candidates as $cand) {
+            $cand = trim((string)$cand);
+            if ($cand !== '') {
+                $provided = $cand;
+                break;
+            }
+        }
+    }
     if ($provided === '') {
         return false;
     }

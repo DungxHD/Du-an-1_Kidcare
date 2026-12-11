@@ -38,7 +38,13 @@ tailwind.config = {
 };
 </script>
 <script src="https://unpkg.com/lucide@latest"></script>
-<link rel="stylesheet" href="public/css/style.css">
-<script src="public/js/kidcare-ui.js" defer></script>
-<script src="public/js/booking-flow.js" defer></script>
-<script src="public/js/app.js" defer></script>
+<?php
+$_kcAssetVer = static function (string $relPath): int {
+    $full = PUBLIC_PATH . '/' . ltrim($relPath, '/');
+    return is_file($full) ? (int)filemtime($full) : time();
+};
+?>
+<link rel="stylesheet" href="public/css/style.css?v=<?= $_kcAssetVer('css/style.css') ?>">
+<script src="public/js/kidcare-ui.js?v=<?= $_kcAssetVer('js/kidcare-ui.js') ?>" defer></script>
+<script src="public/js/booking-flow.js?v=<?= $_kcAssetVer('js/booking-flow.js') ?>" defer></script>
+<script src="public/js/app.js?v=<?= $_kcAssetVer('js/app.js') ?>" defer></script>

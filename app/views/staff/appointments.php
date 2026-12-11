@@ -223,16 +223,8 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
                             </td>
                             <td class="px-4 py-3.5 text-right whitespace-nowrap">
                                 <div class="flex flex-wrap justify-end gap-1.5">
-                                    <?php if (!$isCancelled):
-                                        $isIncompleteChild = !empty($a['is_placeholder_child'])
-                                            || trim((string)($a['dob'] ?? '')) === ''
-                                            || trim((string)($a['patient'] ?? '')) === 'Chưa có thông tin bé';
-                                        $editBtnLabel = $isIncompleteChild ? 'Bổ sung thông tin' : 'Sửa';
-                                        $editBtnClass = $isIncompleteChild
-                                            ? 'px-3 py-1.5 rounded-xl border border-amber-500 bg-amber-50 text-amber-800 hover:bg-amber-600 hover:text-white text-xs font-bold cursor-pointer'
-                                            : 'px-3 py-1.5 rounded-xl border border-secondary text-secondary hover:bg-secondary hover:text-white text-xs font-bold cursor-pointer';
-                                    ?>
-                                        <button type="button" onclick="kcOpenEditAppt(<?= json_attr($a) ?>)" class="<?= $editBtnClass ?>"><?= $editBtnLabel ?></button>
+                                    <?php if (!$isCancelled): ?>
+                                        <button type="button" onclick="kcOpenEditAppt(<?= json_attr($a) ?>)" class="px-3 py-1.5 rounded-xl border border-secondary text-secondary hover:bg-secondary hover:text-white text-xs font-bold cursor-pointer">Sửa</button>
                                         <button type="button" onclick="kcOpenCancelApptModal([<?= json_attr($a) ?>])" class="px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold cursor-pointer">Hủy</button>
                                     <?php else: ?>
                                         <button type="button" onclick="kcOpenRestoreAppt(<?= json_attr($a) ?>)" class="px-3.5 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-sm cursor-pointer">Hoàn tác / Đặt lại</button>
@@ -277,7 +269,7 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
             <input type="hidden" name="type" value="Tại quầy">
             <div class="grid sm:grid-cols-2 gap-3">
                 <div><label class="font-bold block mb-1">Họ tên Phụ huynh *</label><input type="text" name="parent_name" id="na-parent" required placeholder="Anh/Chị..." class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">SĐT liên hệ * (10 số)</label><input type="tel" name="phone" id="na-phone" required pattern="0[0-9]{9}" placeholder="09xxxxxxxx" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">SĐT liên hệ * (10 số)</label><input type="tel" name="phone" id="na-phone" required placeholder="09xxxxxxxx" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             </div>
 
             <div class="grid sm:grid-cols-2 gap-3">
@@ -286,8 +278,6 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
                 <div><label class="font-bold block mb-1">Giới tính bé</label><select name="gender" id="na-gender" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select></div>
                 <div><label class="font-bold block mb-1">Mã số định danh <span class="text-slate-400 font-normal">(tùy chọn)</span></label><input type="text" name="national_id" id="na-nid" placeholder="Nếu có" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             </div>
-            <div><label class="font-bold block mb-1">Cân nặng tạm khai (chỉ lưu ghi chú)</label><input type="number" step="0.1" name="temp_weight_note" id="na-temp-weight" placeholder="VD: 14.5 kg" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-            <p class="text-[11px] text-secondary bg-slate-50 border border-dominant-border rounded-xl px-3 py-2">Đặt lịch chỉ ghi nhận phiếu hẹn, <b>không tự động tạo tài khoản hay hồ sơ bé</b>. Hồ sơ chính thức sẽ được bổ sung hoặc tạo mới tại mục <b>Tạo Hồ Sơ</b> khi tiếp nhận.</p>
 
             <div id="na-doctors-wrap">
                 <div class="flex items-center justify-between gap-2 mb-1">
@@ -316,9 +306,9 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
             </div>
             <div id="na-shift-note" class="hidden p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs"></div>
 
-            <div class="grid sm:grid-cols-2 gap-3">
-                <div><label class="font-bold block mb-1">Triệu chứng / Lý do</label><input type="text" name="reason" id="na-reason" placeholder="VD: Ho, sốt, tái khám..." class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Ghi chú thêm</label><input type="text" name="notes" id="na-notes" placeholder="Ghi chú đặc biệt..." class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+            <div>
+                <label class="font-bold block mb-1">Ghi chú</label>
+                <input type="text" name="notes" id="na-notes" placeholder="VD: Ho, sốt, tái khám hoặc ghi chú đặc biệt..." class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm">
             </div>
 
             <div class="flex flex-wrap gap-2 pt-2">
@@ -351,7 +341,7 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
                 <div><label class="font-bold block mb-1">Giới tính bé</label><select name="gender" id="ea-gender" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select></div>
                 <div><label class="font-bold block mb-1">Mã số định danh <span class="text-slate-400 font-normal">(tùy chọn)</span></label><input type="text" name="national_id" id="ea-nid" placeholder="Nếu có" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             </div>
-            <div id="ea-placeholder-hint" class="hidden p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800 font-medium">Lịch hẹn đang thiếu thông tin bé — nhập Tên bé, Ngày sinh &amp; Giới tính để bổ sung hồ sơ hoàn chỉnh ngay.</div>
+            <div id="ea-placeholder-hint" class="hidden"></div>
             <div id="ea-doctor-wrap">
                 <label class="font-bold block mb-1">Bác sĩ phụ trách <span class="text-slate-400 font-normal">(Bỏ trống = Khám thường)</span></label>
                 <select name="doctor" id="ea-doctor" onchange="kcSyncEditApptSlots()" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
@@ -733,9 +723,7 @@ function kcResetNewApptCustomer(clearPhoneName = true) {
     document.getElementById('na-dob').value = '';
     if (document.getElementById('na-gender')) document.getElementById('na-gender').value = 'Nam';
     if (document.getElementById('na-nid')) document.getElementById('na-nid').value = '';
-    document.getElementById('na-temp-weight').value = '';
-    document.getElementById('na-reason').value = '';
-    document.getElementById('na-notes').value = '';
+    if (document.getElementById('na-notes')) document.getElementById('na-notes').value = '';
     document.getElementById('na-cust-results').innerHTML = '';
     document.querySelectorAll('.na-doc-cb').forEach(cb => { cb.checked = false; });
     if (clearPhoneName) {
@@ -818,8 +806,7 @@ async function kcPostNewAppt(form, addAnother = false, confirmReplace = false) {
             document.getElementById('na-patient-id').value = '';
             document.getElementById('na-patient').value = '';
             document.getElementById('na-dob').value = '';
-            document.getElementById('na-reason').value = '';
-            document.getElementById('na-notes').value = '';
+            if (document.getElementById('na-notes')) document.getElementById('na-notes').value = '';
             kcSyncStaffSlots('na');
         } else {
             setTimeout(() => location.reload(), 650);
@@ -857,8 +844,7 @@ async function kcSyncEditApptSlots(preferred = '') {
 }
 
 function kcOpenEditAppt(a) {
-    const isIncomplete = Boolean(a.is_placeholder_child) || !a.dob || a.patient === 'Chưa có thông tin bé';
-    document.getElementById('ea-modal-title').textContent = isIncomplete ? 'Bổ Sung Thông Tin Bệnh Nhi & Lịch Hẹn' : 'Chỉnh Sửa Lịch Hẹn';
+    document.getElementById('ea-modal-title').textContent = 'Chỉnh Sửa Lịch Hẹn';
     document.getElementById('ea-id').value = a.db_id;
     document.getElementById('ea-locked-meta').innerHTML = `
         <div><strong>Kênh đặt [Khóa]:</strong> ${escapeHtml(a.channel_label || a.type || '')}</div>
@@ -868,7 +854,6 @@ function kcOpenEditAppt(a) {
     document.getElementById('ea-parent').value = a.parent_name || '';
     document.getElementById('ea-phone').value = a.phone || '';
     document.getElementById('ea-patient').value = (a.patient && a.patient !== 'Chưa có thông tin bé') ? a.patient : '';
-    document.getElementById('ea-placeholder-hint')?.classList.toggle('hidden', !isIncomplete);
     document.getElementById('ea-dob').value = a.dob || '';
     if (document.getElementById('ea-gender')) {
         document.getElementById('ea-gender').value = a.gender === 'Nữ' ? 'Nữ' : 'Nam';
