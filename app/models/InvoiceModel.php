@@ -32,21 +32,17 @@ class InvoiceModel
             $mapped['text'] = 'Đã thanh toán ' . ($payLabel === 'Tiền mặt' ? 'tiền mặt' : 'VietQR');
         }
 
-        // Tải danh sách dịch vụ + vật tư (ưu tiên meta JSON, fallback sang bảng SQL)
-        $services = $meta['services'] ?? [];
+        // Tải danh sách dịch vụ (bỏ vật tư tiêu hao — không tính tiền và không hiển thị trên hóa đơn)
+        $services = array_values(array_filter(
+            (array)($meta['services'] ?? []),
+            static fn($s) => stripos((string)($s['result'] ?? ''), 'Vật tư') === false
+        ));
         if (empty($services)) {
             foreach (Database::fetchAll("SELECT c.*, d.ten_dich_vu_ky_thuat FROM chi_dinh_dich_vu c JOIN danh_muc_dich_vu d ON d.ma_dich_vu_id=c.ma_dich_vu_id WHERE c.ma_benh_an_id=?", [$emrId]) as $sr) {
                 $services[] = [
                     'name' => $sr['ten_dich_vu_ky_thuat'],
                     'price' => (float)$sr['thanh_tien_dich_vu'],
                     'result' => $sr['ket_qua_xet_nghiem_test'] ?: 'Đã thực hiện',
-                ];
-            }
-            foreach (Database::fetchAll("SELECT c.*, v.ten_vat_tu FROM chi_tiet_vat_tu_emr c JOIN vat_tu_y_te v ON v.ma_vat_tu_id=c.ma_vat_tu_id WHERE c.ma_benh_an_id=?", [$emrId]) as $vr) {
-                $services[] = [
-                    'name' => $vr['ten_vat_tu'] . ((int)$vr['so_luong'] > 1 ? ' (x' . $vr['so_luong'] . ')' : ''),
-                    'price' => (float)$vr['thanh_tien'],
-                    'result' => 'Vật tư tiêu hao',
                 ];
             }
         }
@@ -112,14 +108,16 @@ class InvoiceModel
             'exam_fee' => (float)$r['tien_kham_bac_si'],
             'services' => $services,
             'service_only_fee' => (float)$r['tien_dich_vu_ky_thuat'],
-            'supply_fee' => (float)$r['tien_vat_tu_tieu_hao'],
-            'service_fee' => (float)$r['tien_dich_vu_ky_thuat'] + (float)$r['tien_vat_tu_tieu_hao'],
+            'supply_fee' => 0.0,
+            'service_fee' => (float)$r['tien_dich_vu_ky_thuat'],
             'medications' => $medications,
             'visit_group' => trim((string)($r['ma_nhom_kham'] ?? '')),
             'per_doctor' => (array)($meta['per_doctor'] ?? []),
             'med_choice' => $meta['med_choice'] ?? (!empty($medications) ? self::deriveMedChoice($medications) : 'none'),
             'med_fee' => (float)$r['tien_thuoc_phong_kham'],
-            'total' => (float)$r['tong_tien_phai_thanh_toan'],
+            'total' => $mapped['status'] === 'pending'
+                ? ((float)$r['tien_kham_bac_si'] + (float)$r['tien_dich_vu_ky_thuat'] + (float)$r['tien_thuoc_phong_kham'])
+                : (float)$r['tong_tien_phai_thanh_toan'],
             'refund_amount' => $refundAmt,
             'refund_status' => $refundStatus,
             'refund_status_text' => $meta['refund_status_text'] ?? '',
@@ -219,16 +217,18 @@ class InvoiceModel
 
         $settings = ClinicService::getSettings();
         $examFee = isset($data['exam_fee']) ? (float)$data['exam_fee'] : (float)($settings['exam_fee'] ?? 200000);
-        $services = (array)($data['services'] ?? []);
+        $services = array_values(array_filter(
+            (array)($data['services'] ?? []),
+            static fn($s) => stripos((string)($s['result'] ?? ''), 'Vật tư') === false
+        ));
         $serviceFee = 0.0;
         $supplyFee = 0.0;
         foreach ($services as $s) {
-            if (stripos((string)($s['result'] ?? ''), 'Vật tư') !== false) $supplyFee += (float)($s['price'] ?? 0);
-            else $serviceFee += (float)($s['price'] ?? 0);
+            $serviceFee += (float)($s['price'] ?? 0);
         }
         $meds = self::normalizeMedications($data['medications'] ?? []);
         $medFee = !empty($meds) ? self::sumSelected($meds) : (float)($data['med_fee'] ?? 0);
-        $total = $examFee + $serviceFee + $supplyFee + $medFee;
+        $total = $examFee + $serviceFee + $medFee;
         $code = 'INV-' . date('Ymd') . '-' . sprintf('%03d', ((int)Database::fetchValue("SELECT COUNT(*) FROM hoa_don_vien_phi")) + 1);
         while (Database::fetchValue("SELECT COUNT(*) FROM hoa_don_vien_phi WHERE ma_dinh_danh_hoa_don=?", [$code]) > 0) {
             $code = 'INV-' . date('Ymd') . '-' . rand(100, 999);
@@ -325,16 +325,18 @@ class InvoiceModel
             return ['error' => 'Hóa đơn không ở trạng thái chờ thanh toán để đồng bộ từ bác sĩ.'];
         }
         $examFee = isset($data['exam_fee']) ? (float)$data['exam_fee'] : $inv['exam_fee'];
-        $services = (array)($data['services'] ?? []);
+        $services = array_values(array_filter(
+            (array)($data['services'] ?? []),
+            static fn($s) => stripos((string)($s['result'] ?? ''), 'Vật tư') === false
+        ));
         $serviceFee = 0.0;
         $supplyFee = 0.0;
         foreach ($services as $s) {
-            if (stripos((string)($s['result'] ?? ''), 'Vật tư') !== false) $supplyFee += (float)($s['price'] ?? 0);
-            else $serviceFee += (float)($s['price'] ?? 0);
+            $serviceFee += (float)($s['price'] ?? 0);
         }
         $meds = self::normalizeMedications($data['medications'] ?? []);
         $medFee = !empty($meds) ? self::sumSelected($meds) : (float)($data['med_fee'] ?? 0);
-        $total = $examFee + $serviceFee + $supplyFee + $medFee;
+        $total = $examFee + $serviceFee + $medFee;
 
         $meta = [
             'services' => $services,
@@ -410,7 +412,7 @@ class InvoiceModel
         $services[] = ['name' => $service['name'], 'price' => (float)$service['price'], 'result' => $service['result'] ?? 'Đã thực hiện'];
         $meta['services'] = $services;
         $srvFee = $inv['service_only_fee'] + (float)$service['price'];
-        $total = $inv['exam_fee'] + $srvFee + $inv['supply_fee'] + $inv['med_fee'];
+        $total = $inv['exam_fee'] + $srvFee + $inv['med_fee'];
         Database::execute(
             "UPDATE hoa_don_vien_phi SET tien_dich_vu_ky_thuat=?, tong_tien_phai_thanh_toan=?, chi_tiet_json=? WHERE ma_hoa_don_id=?",
             [$srvFee, $total, json_encode($meta, JSON_UNESCAPED_UNICODE), $inv['db_id']]

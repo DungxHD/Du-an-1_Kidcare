@@ -109,15 +109,17 @@
                         $medId = (int)$m['id'];
                     ?>
                         <div class="space-y-2.5 text-xs">
-                            <div class="flex flex-wrap items-center gap-1.5">
-                                <span class="text-[11px] font-semibold text-slate-500 mr-1">Chọn biến thể lô:</span>
-                                <?php foreach ($m['lots'] as $lIdx => $l): ?>
-                                    <button type="button"
-                                            onclick="kcSelectLotVariant(<?= $medId ?>, <?= $lIdx ?>, this)"
-                                            class="med-var-btn-<?= $medId ?> px-3 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer <?= $lIdx === 0 ? 'bg-secondary text-white border-secondary shadow-sm' : 'bg-white text-slate-600 border-dominant-border hover:border-secondary hover:text-secondary' ?>">
-                                        <?= htmlspecialchars($l['lot_no']) ?>
-                                    </button>
-                                <?php endforeach; ?>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <label for="med-var-select-<?= $medId ?>" class="text-[11px] font-semibold text-slate-500">Chọn biến thể lô:</label>
+                                <select id="med-var-select-<?= $medId ?>"
+                                        onchange="kcSelectLotVariant(<?= $medId ?>, Number(this.value))"
+                                        class="px-3 py-1.5 rounded-xl border border-dominant-border bg-white text-xs font-bold text-slate-800 focus:outline-none focus:border-secondary cursor-pointer">
+                                    <?php foreach ($m['lots'] as $lIdx => $l): ?>
+                                        <option value="<?= $lIdx ?>" <?= $lIdx === 0 ? 'selected' : '' ?>>
+                                            <?= htmlspecialchars($l['lot_no']) ?> · HSD: <?= htmlspecialchars($l['expiry']) ?> · Tồn: <?= (int)$l['qty'] ?> <?= htmlspecialchars($m['default_unit']) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
                             </div>
 
                             <?php foreach ($m['lots'] as $lIdx => $l): ?>
@@ -388,16 +390,10 @@ function kcOpenDisposeLot(medId, lotId, lotNo, qty) {
     openModal('modal-dispose-lot');
 }
 
-function kcSelectLotVariant(medId, idx, btn) {
+function kcSelectLotVariant(medId, idx) {
     document.querySelectorAll('.med-var-panel-' + medId).forEach((p, i) => {
         p.classList.toggle('hidden', i !== idx);
     });
-    document.querySelectorAll('.med-var-btn-' + medId).forEach(b => {
-        b.className = 'med-var-btn-' + medId + ' px-3 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer bg-white text-slate-600 border-dominant-border hover:border-secondary hover:text-secondary';
-    });
-    if (btn) {
-        btn.className = 'med-var-btn-' + medId + ' px-3 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer bg-secondary text-white border-secondary shadow-sm';
-    }
 }
 
 document.addEventListener('DOMContentLoaded', () => {

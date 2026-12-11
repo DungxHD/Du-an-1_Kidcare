@@ -60,7 +60,7 @@
                             <div class="font-bold text-slate-900 mt-1"><?= formatMoney($inv['exam_fee']) ?></div>
                         </div>
                         <div class="p-3 rounded-2xl bg-dominant-bg border border-dominant-border">
-                            <div class="text-slate-500">2. Dịch vụ CLS &amp; Vật tư (<?= count($inv['services']) ?>)</div>
+                            <div class="text-slate-500">2. Dịch vụ cận lâm sàng (<?= count($inv['services']) ?>)</div>
                             <div class="font-bold text-slate-900 mt-1"><?= formatMoney($inv['service_fee']) ?></div>
                         </div>
                         <div class="p-3 rounded-2xl bg-dominant-bg border border-dominant-border">

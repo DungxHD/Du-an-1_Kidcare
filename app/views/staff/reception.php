@@ -737,12 +737,6 @@ async function kcOpenPaymentPopup(q) {
                                     <td class="py-2 px-3 text-right font-bold tabular-nums">${formatMoney(inv.exam_fee || 0)}</td>
                                 </tr>
                                 ${srvRows}
-                                ${(inv.supply_fee || 0) > 0 ? `
-                                <tr class="border-b border-dominant-border">
-                                    <td class="py-2 px-3">•</td>
-                                    <td class="py-2 px-3 font-semibold text-slate-800">Vật tư tiêu hao</td>
-                                    <td class="py-2 px-3 text-right font-bold tabular-nums">${formatMoney(inv.supply_fee)}</td>
-                                </tr>` : ''}
                             </tbody>
                         </table>
                     </section>
@@ -904,7 +898,7 @@ function kcPrintDoc(type) {
     <div>Bệnh nhi: <strong>${escapeHtml(inv.patient)}</strong> · Bác sĩ: ${escapeHtml(inv.doctor || q.doctor)}</div>
     <table><thead><tr><th>Khoản thu</th><th>Thành tiền</th></tr></thead><tbody>
     <tr><td>Phí khám chuyên khoa</td><td>${formatMoney(inv.exam_fee || 0)}</td></tr>
-    <tr><td>Cận lâm sàng &amp; Vật tư</td><td>${formatMoney(inv.service_fee || 0)}</td></tr>
+    <tr><td>Dịch vụ cận lâm sàng</td><td>${formatMoney(inv.service_fee || 0)}</td></tr>
     <tr><td>Đơn thuốc</td><td>${formatMoney(medFee)}</td></tr>
     <tr><th>TỔNG CỘNG</th><th>${formatMoney((inv.exam_fee || 0) + (inv.service_fee || 0) + medFee)}</th></tr>
     </tbody></table>

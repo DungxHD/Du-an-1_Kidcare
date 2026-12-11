@@ -62,7 +62,7 @@
                                 <div class="text-[11px] text-slate-400"><?= htmlspecialchars($inv['doctor']) ?></div>
                             </td>
                             <td class="px-3.5 py-3.5 text-xs text-slate-600">
-                                <div>Khám: <strong><?= formatMoney($inv['exam_fee']) ?></strong> · VT: <strong><?= formatMoney($inv['supply_fee'] ?? 0) ?></strong></div>
+                                <div>Khám: <strong><?= formatMoney($inv['exam_fee']) ?></strong></div>
                                 <div>CLS: <strong><?= formatMoney($inv['service_fee']) ?></strong> · Thuốc: <strong><?= formatMoney($inv['med_fee']) ?></strong></div>
                             </td>
                             <td class="px-3.5 py-3.5 font-display font-extrabold text-slate-900 whitespace-nowrap">
@@ -195,7 +195,7 @@ document.getElementById('form-new-invoice')?.addEventListener('submit', async (e
     } catch (err) { showToast('Lỗi', err.message, 'error'); }
 });
 function kcInspectInvoice(inv) {
-    const srvs = (inv.services || []).map(s => `<div class="flex justify-between py-1 border-b border-dominant-border"><span>${escapeHtml(s.name)} <span class="text-slate-400">(${escapeHtml(s.result || '')})</span></span><strong>${formatMoney(s.price)}</strong></div>`).join('') || '<div class="text-slate-400">Không có dịch vụ CLS/Vật tư</div>';
+    const srvs = (inv.services || []).map(s => `<div class="flex justify-between py-1 border-b border-dominant-border"><span>${escapeHtml(s.name)} <span class="text-slate-400">(${escapeHtml(s.result || '')})</span></span><strong>${formatMoney(s.price)}</strong></div>`).join('') || '<div class="text-slate-400">Không có dịch vụ CLS</div>';
     const meds = (inv.medications || []).map(m => `<div class="flex justify-between py-1 border-b border-dominant-border ${m.selected === false ? 'opacity-50 line-through' : ''}"><span>${escapeHtml(m.name)} (x${m.qty || 1} ${escapeHtml(m.unit || '')})${m.selected === false ? ' [Mua ngoài]' : ''}</span><strong>${formatMoney(m.price)}</strong></div>`).join('') || '<div class="text-slate-400">Không kèm thuốc</div>';
     openModal('Chi tiết Hóa đơn ' + inv.id, `<div class="space-y-4 text-xs">
         <div class="p-4 rounded-2xl bg-dominant-bg flex justify-between items-center">
@@ -203,7 +203,7 @@ function kcInspectInvoice(inv) {
             <div class="font-display font-extrabold text-xl text-accent">${formatMoney(inv.total)}</div>
         </div>
         <div><div class="font-bold text-secondary mb-1">1. Tiền khám</div><div class="flex justify-between"><span>Khám lâm sàng</span><strong>${formatMoney(inv.exam_fee)}</strong></div></div>
-        <div><div class="font-bold text-secondary mb-1">2. Dịch vụ CLS &amp; Vật tư (VT: ${formatMoney(inv.supply_fee || 0)})</div>${srvs}</div>
+        <div><div class="font-bold text-secondary mb-1">2. Dịch vụ cận lâm sàng</div>${srvs}</div>
         <div><div class="font-bold text-secondary mb-1">3. Đơn thuốc Bác sĩ</div>${meds}</div>
     </div>`);
 }

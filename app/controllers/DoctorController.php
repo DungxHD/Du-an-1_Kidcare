@@ -963,19 +963,7 @@ class DoctorController
                 ];
             }
         }
-        $supArr = (array)$supplies;
-        $isSupList = !empty($supArr) && array_is_list($supArr);
-        foreach ($supArr as $sk => $sv) {
-            $supId = ($isSupList && is_numeric($sv)) ? (int)$sv : (int)$sk;
-            $qty = ($isSupList && is_numeric($sv)) ? 1 : (is_array($sv) ? max(1, (int)($sv['qty'] ?? 1)) : max(1, (int)$sv));
-            if ($supId > 0 && isset($supCatalog[$supId])) {
-                $srvEntries[] = [
-                    'name' => $supCatalog[$supId]['name'] . ($qty > 1 ? " (x{$qty})" : ''),
-                    'price' => (float)$supCatalog[$supId]['price'] * $qty,
-                    'result' => 'Vật tư tiêu hao',
-                ];
-            }
-        }
+        // Vật tư tiêu hao đi kèm không tính tiền và không đưa vào hóa đơn (chỉ hiển thị dịch vụ & đơn thuốc)
 
         // Ghi lại phần chi phí bác sĩ này chốt, để nhóm khám nhiều bác sĩ gộp hóa đơn sau.
         $ownEmr = ClinicService::findActiveEmrRow($patientId, $docProfile['name'], $ownEmrId);

@@ -53,8 +53,8 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
             </div>
         </div>
 
-        <!-- Tầng 2: Lưới 5 Bộ lọc phân nhóm cân đối -->
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 pt-2.5 border-t border-dominant-border/70">
+        <!-- Tầng 2: Lưới 3 Bộ lọc phân nhóm cân đối -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2.5 border-t border-dominant-border/70">
             <div>
                 <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Bác sĩ</label>
                 <select id="appt-doc-filter" onchange="kcFilterAppts()" class="w-full px-2.5 py-2 rounded-xl border border-dominant-border text-xs font-semibold bg-white">
@@ -74,29 +74,12 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
                 </select>
             </div>
             <div>
-                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Lịch sử khám</label>
-                <select id="appt-history-filter" onchange="kcFilterAppts()" class="w-full px-2.5 py-2 rounded-xl border border-dominant-border text-xs font-semibold bg-white">
-                    <option value="">Tất cả</option>
-                    <option value="no_history">Chưa có LS khám</option>
-                    <option value="has_history">Đã có LS khám</option>
-                </select>
-            </div>
-            <div>
                 <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Loại lịch</label>
                 <select id="appt-type-filter" onchange="kcFilterAppts()" class="w-full px-2.5 py-2 rounded-xl border border-dominant-border text-xs font-semibold bg-white">
                     <option value="">Tất cả loại</option>
                     <option value="Đích danh BS">Đích danh BS</option>
                     <option value="Khám thường">Khám thường</option>
                     <option value="Tái khám">Tái khám</option>
-                </select>
-            </div>
-            <div>
-                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Chuyên khoa</label>
-                <select id="appt-spec-filter" onchange="kcFilterAppts(true)" class="w-full px-2.5 py-2 rounded-xl border border-dominant-border text-xs font-semibold bg-white">
-                    <option value="">Tất cả chuyên khoa</option>
-                    <?php foreach ($specialties as $sp): ?>
-                        <option value="<?= htmlspecialchars($sp['name']) ?>"><?= htmlspecialchars($sp['name']) ?></option>
-                    <?php endforeach; ?>
                 </select>
             </div>
         </div>
@@ -107,7 +90,6 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
                 <span class="text-slate-500 font-semibold mr-1">Thời gian:</span>
                 <button type="button" data-qdate="all" onclick="kcSetQuickDateMode('all')" class="kc-qdate-btn px-3 py-1.5 rounded-xl font-bold border border-dominant-border text-slate-600 hover:bg-secondary-light cursor-pointer">Tất cả</button>
                 <button type="button" data-qdate="today" onclick="kcSetQuickDateMode('today')" class="kc-qdate-btn px-3 py-1.5 rounded-xl font-bold bg-secondary text-white shadow-sm cursor-pointer">Hôm nay</button>
-                <button type="button" data-qdate="yesterday" onclick="kcSetQuickDateMode('yesterday')" class="kc-qdate-btn px-3 py-1.5 rounded-xl font-bold border border-dominant-border text-slate-600 hover:bg-secondary-light cursor-pointer">Hôm qua</button>
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <input type="date" id="appt-dt-from" onchange="kcSetQuickDateMode('custom'); kcFilterAppts()" class="px-2.5 py-1.5 rounded-xl border border-dominant-border text-xs">
@@ -535,13 +517,10 @@ function kcFilterAppts(resetPage = true) {
     if (resetPage) _apptPage = 1;
     const q = kcNormText((document.getElementById('appt-search').value || '').trim());
     const doc = document.getElementById('appt-doc-filter').value;
-    const spec = document.getElementById('appt-spec-filter')?.value || '';
     const shift = document.getElementById('appt-shift-filter').value;
-    const hist = document.getElementById('appt-history-filter').value;
     const tp = document.getElementById('appt-type-filter').value;
     const dtFrom = document.getElementById('appt-dt-from').value;
     const dtTo = document.getElementById('appt-dt-to').value;
-    const yesterdayIso = _addDaysIso(_todayIso, -1);
 
     const rows = document.querySelectorAll('.appt-row');
     let actCount = 0;
@@ -553,7 +532,6 @@ function kcFilterAppts(resetPage = true) {
         const dIso = r.dataset.dateIso || '';
         let dateOk = true;
         if (_quickDateMode === 'today') dateOk = (dIso === _todayIso);
-        else if (_quickDateMode === 'yesterday') dateOk = (dIso === yesterdayIso);
         else if (_quickDateMode === 'custom') {
             if (dtFrom && dIso < dtFrom) dateOk = false;
             if (dtTo && dIso > dtTo) dateOk = false;
@@ -562,9 +540,7 @@ function kcFilterAppts(resetPage = true) {
         const matchFilters = dateOk
             && (!q || kcNormText(r.dataset.search || '').includes(q))
             && (!doc || r.dataset.doc === doc)
-            && (!spec || (r.dataset.spec || '') === spec)
             && (!shift || r.dataset.shift === shift)
-            && (!hist || r.dataset.history === hist)
             && (!tp || r.dataset.type === tp);
 
         if (matchFilters) {
