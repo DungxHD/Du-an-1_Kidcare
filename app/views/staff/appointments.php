@@ -216,10 +216,10 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
                                             ? 'px-3 py-1.5 rounded-xl border border-amber-500 bg-amber-50 text-amber-800 hover:bg-amber-600 hover:text-white text-xs font-bold cursor-pointer'
                                             : 'px-3 py-1.5 rounded-xl border border-secondary text-secondary hover:bg-secondary hover:text-white text-xs font-bold cursor-pointer';
                                     ?>
-                                        <button type="button" onclick="kcOpenEditAppt(<?= json_attr($a) ?>)" class="<?= $editBtnClass ?>"><?= $editBtnLabel ?></button>
-                                        <button type="button" onclick="kcOpenCancelApptModal([<?= json_attr($a) ?>])" class="px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold cursor-pointer">Hủy</button>
+                                        <button type="button" onclick='kcOpenEditAppt(<?= json_attr($a) ?>)' class="<?= $editBtnClass ?>"><?= $editBtnLabel ?></button>
+                                        <button type="button" onclick='kcOpenCancelApptModal([<?= json_attr($a) ?>])' class="px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold cursor-pointer">Hủy</button>
                                     <?php else: ?>
-                                        <button type="button" onclick="kcOpenRestoreAppt(<?= json_attr($a) ?>)" class="px-3.5 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-sm cursor-pointer">Hoàn tác / Đặt lại</button>
+                                        <button type="button" onclick='kcOpenRestoreAppt(<?= json_attr($a) ?>)' class="px-3.5 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-sm cursor-pointer">Hoàn tác / Đặt lại</button>
                                     <?php endif; ?>
                                 </div>
                             </td>

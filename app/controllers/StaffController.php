@@ -807,7 +807,7 @@ class StaffController
         if (!$chkPhone['hop_le']) {
             jsonResponse(['success' => false, 'message' => $chkPhone['loi']], 422);
         }
-        $phone = $chkPhone['sdt_chuan'];
+        $phone = $chkPhone['gia_tri'];
 
         $chkChild = BoKiemTraDuLieu::kiem_tra_ho_ten((string)($_POST['child_name'] ?? ''), 'Họ tên bé');
         if (!$chkChild['hop_le']) {
@@ -820,7 +820,7 @@ class StaffController
         if (!$chkDob['hop_le']) {
             jsonResponse(['success' => false, 'message' => $chkDob['loi']], 422);
         }
-        $dobIso = $chkDob['ngay_sinh'];
+        $dobIso = $chkDob['gia_tri'];
 
         $gender = str_contains(mb_strtolower((string)($_POST['gender'] ?? ''), 'UTF-8'), 'nữ') || strtoupper((string)($_POST['gender'] ?? '')) === 'NU' ? 'Nữ' : 'Nam';
         $nationalId = trim((string)($_POST['national_id'] ?? ''));
@@ -835,7 +835,7 @@ class StaffController
             if (!$chkSec['hop_le']) {
                 jsonResponse(['success' => false, 'message' => 'SĐT phụ: ' . $chkSec['loi']], 422);
             }
-            $secondaryPhone = $chkSec['sdt_chuan'];
+            $secondaryPhone = $chkSec['gia_tri'];
         }
 
         $chkEmail = BoKiemTraDuLieu::kiem_tra_email_tuy_chon((string)($_POST['email'] ?? ''));
@@ -859,14 +859,14 @@ class StaffController
             $username = 'ph_' . $phone;
             $passHash = BoKiemTraDuLieu::ma_hoa_mat_khau('123456');
             $parentUserId = Database::insert(
-                "INSERT INTO nguoi_dung (ma_vai_tro_id, ten_dang_nhap, mat_khau_bam, ho_va_ten, so_dien_thoai, so_dien_thoai_phu, moi_quan_he, so_cccd, thu_dien_tu, dia_chi, trang_thai_hoat_dong)
+                "INSERT INTO nguoi_dung (ma_vai_tro_id, ten_dang_nhap, mat_khau_ma_hoa, ho_va_ten, so_dien_thoai, so_dien_thoai_phu, moi_quan_he, so_cccd, email_lien_he, dia_chi, trang_thai_hoat_dong)
                  VALUES (5, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
                 [$username, $passHash, $parentName, $phone, $secondaryPhone ?: null, $relation ?: 'Cha/Mẹ', $parentCccd ?: null, $email ?: null, $address ?: null]
             );
             $accountCreated = true;
         } elseif ($parentUserId > 0) {
             Database::execute(
-                "UPDATE nguoi_dung SET ho_va_ten=COALESCE(NULLIF(?, ''), ho_va_ten), so_dien_thoai_phu=COALESCE(NULLIF(?, ''), so_dien_thoai_phu), moi_quan_he=COALESCE(NULLIF(?, ''), moi_quan_he), so_cccd=COALESCE(NULLIF(?, ''), so_cccd), thu_dien_tu=COALESCE(NULLIF(?, ''), thu_dien_tu), dia_chi=COALESCE(NULLIF(?, ''), dia_chi) WHERE ma_nguoi_dung_id=?",
+                "UPDATE nguoi_dung SET ho_va_ten=COALESCE(NULLIF(?, ''), ho_va_ten), so_dien_thoai_phu=COALESCE(NULLIF(?, ''), so_dien_thoai_phu), moi_quan_he=COALESCE(NULLIF(?, ''), moi_quan_he), so_cccd=COALESCE(NULLIF(?, ''), so_cccd), email_lien_he=COALESCE(NULLIF(?, ''), email_lien_he), dia_chi=COALESCE(NULLIF(?, ''), dia_chi) WHERE ma_nguoi_dung_id=?",
                 [$parentName, $secondaryPhone, $relation, $parentCccd, $email, $address, $parentUserId]
             );
             WorkflowStore::patchMeta('wf_user_' . $parentUserId, array_filter([
@@ -1337,7 +1337,7 @@ class StaffController
         if (!$chkPhone['hop_le']) {
             jsonResponse(['success' => false, 'message' => $chkPhone['loi']], 422);
         }
-        $phone = $chkPhone['sdt_chuan'];
+        $phone = $chkPhone['gia_tri'];
 
         $parentNameRaw = trim((string)($_POST['parent_name'] ?? ''));
         if ($parentNameRaw !== '') {

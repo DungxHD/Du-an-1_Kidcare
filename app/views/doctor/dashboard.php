@@ -95,15 +95,6 @@
                            class="w-full pl-8 pr-3 py-1.5 rounded-xl border border-dominant-border text-xs font-medium bg-white focus:outline-none focus:border-secondary">
                 </div>
 
-                <select name="doctor" onchange="this.form.submit()" class="px-2.5 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold bg-white">
-                    <option value="">Tất cả Bác sĩ</option>
-                    <?php foreach ($doctors as $d): ?>
-                        <option value="<?= htmlspecialchars($d['name']) ?>" <?= $doctorFilter === $d['name'] ? 'selected' : '' ?>>
-                            <?= htmlspecialchars($d['name']) ?> (<?= htmlspecialchars($d['current_room']) ?>)
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-
                 <select name="room" onchange="this.form.submit()" class="px-2.5 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold bg-white">
                     <option value="">Tất cả Buồng</option>
                     <?php foreach (($rooms ?? []) as $rm): ?>
@@ -116,7 +107,7 @@
                 <button type="submit" class="px-3 py-1.5 rounded-xl bg-secondary hover:bg-secondary-dark text-white text-xs font-bold transition cursor-pointer">
                     Lọc
                 </button>
-                <?php if (!empty($searchQuery) || !empty($doctorFilter) || !empty($roomFilter)): ?>
+                <?php if (!empty($searchQuery) || !empty($roomFilter)): ?>
                     <a href="index.php?page=doctor&action=dashboard&tab=<?= urlencode($currentTab) ?>"
                        class="px-2.5 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold text-slate-600 hover:bg-dominant-bg transition">
                         Xóa lọc
@@ -135,7 +126,6 @@
                         <th class="px-3.5 py-2.5 text-left whitespace-nowrap">STT / Giờ</th>
                         <th class="px-3.5 py-2.5 text-left">Bệnh nhi &amp; Phụ huynh</th>
                         <th class="px-3.5 py-2.5 text-left">Sinh hiệu &amp; Triệu chứng</th>
-                        <th class="px-3.5 py-2.5 text-left whitespace-nowrap">Bác sĩ / Buồng</th>
                         <th class="px-3.5 py-2.5 text-left whitespace-nowrap">Trạng thái</th>
                         <th class="px-3.5 py-2.5 text-right whitespace-nowrap">Thao tác</th>
                     </tr>
@@ -143,15 +133,16 @@
                 <tbody class="divide-y divide-dominant-border">
                     <?php if (empty($displayAppointments)): ?>
                         <tr>
-                            <td colspan="6" class="px-4 py-10 text-center text-sm text-slate-500">
+                            <td colspan="5" class="px-4 py-10 text-center text-sm text-slate-500">
                                 Không có ca khám nào trong danh mục này.
                             </td>
                         </tr>
                     <?php else: foreach ($displayAppointments as $app):
                         $st = $app['status'] ?? 'waiting';
+                        $isBusyElsewhere = !empty($app['busy_elsewhere']);
                         $isCancelled = ($st === 'cancelled_turn') || (array_key_exists('can_start', $app) && !$app['can_start']);
                         $hasAllergy = !in_array(mb_strtolower(trim((string)($app['allergy'] ?? '')), 'UTF-8'), ['không ghi nhận', 'khong ghi nhan', 'chưa ghi nhận', ''], true);
-                        $badgeCls = match ($st) {
+                        $badgeCls = $isBusyElsewhere ? 'bg-slate-100 text-slate-500 border-slate-300' : match ($st) {
                             'waiting_results' => 'bg-amber-100 text-amber-800 border-amber-200',
                             'ready_results' => 'bg-emerald-100 text-emerald-700 border-emerald-200',
                             'in_progress' => 'bg-orange-100 text-accent border-orange-200',
@@ -227,14 +218,6 @@
                                 <?php endif; ?>
                             </td>
 
-                            <!-- Bác sĩ / Buồng -->
-                            <td class="px-3.5 py-2.5 align-top whitespace-nowrap">
-                                <div class="font-semibold text-secondary"><?= htmlspecialchars($app['doctor']) ?></div>
-                                <span class="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-dominant-bg border border-dominant-border text-[10px] font-bold text-slate-600">
-                                    <?= htmlspecialchars($app['room']) ?>
-                                </span>
-                            </td>
-
                             <!-- Trạng thái -->
                             <td class="px-3.5 py-2.5 align-top whitespace-nowrap">
                                 <span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-bold border <?= $badgeCls ?>">
@@ -250,6 +233,12 @@
                                                 title="Tiếp nhận (TV2) đã hủy lượt khám này — thao tác bắt đầu khám bị khóa"
                                                 class="px-2.5 py-1.5 rounded-xl bg-slate-200 text-slate-500 text-[11px] font-bold cursor-not-allowed inline-flex items-center gap-1">
                                             <i data-lucide="lock" class="w-3 h-3"></i> Đã khóa
+                                        </button>
+                                    <?php elseif ($isBusyElsewhere): ?>
+                                        <button type="button" disabled
+                                                title="Bệnh nhi đang được khám ở bác sĩ/phòng khác trong cùng nhóm, vui lòng chờ."
+                                                class="px-2.5 py-1.5 rounded-xl bg-slate-200 text-slate-500 text-[11px] font-bold cursor-not-allowed inline-flex items-center gap-1">
+                                            <i data-lucide="clock" class="w-3 h-3"></i> Đang khám nơi khác
                                         </button>
                                     <?php else:
                                         $startLabel = match ($st) {

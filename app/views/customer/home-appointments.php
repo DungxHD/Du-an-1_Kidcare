@@ -85,11 +85,11 @@
                         <?php if ($key === 'upcoming'): ?>
                             <?php if ($canMod): ?>
                                 <div class="flex flex-wrap gap-2 pt-1">
-                                    <button type="button" onclick="kcOpenCustNote(<?= (int)$a['db_id'] ?>, <?= json_attr($a['customer_note'] ?? '') ?>)"
+                                    <button type="button" onclick='kcOpenCustNote(<?= (int)$a['db_id'] ?>, <?= json_attr($a['customer_note'] ?? '') ?>)'
                                         class="px-3.5 py-2 rounded-xl border border-teal-200 bg-teal-50/50 text-accent-teal hover:bg-accent-teal hover:text-white text-xs font-bold transition">Thêm ghi chú</button>
-                                    <button type="button" onclick="kcOpenReschedule(<?= json_attr($a) ?>)"
+                                    <button type="button" onclick='kcOpenReschedule(<?= json_attr($a) ?>)'
                                         class="flex-1 py-2 rounded-xl border border-secondary text-secondary hover:bg-secondary hover:text-white text-xs font-bold transition cursor-pointer">Đổi ngày / giờ</button>
-                                    <button type="button" onclick="kcOpenCancelModal(<?= json_attr($a) ?>)"
+                                    <button type="button" onclick='kcOpenCancelModal(<?= json_attr($a) ?>)'
                                         class="px-4 py-2 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold transition cursor-pointer">Hủy lịch</button>
                                 </div>
                             <?php elseif ($lockMsg !== ''): ?>

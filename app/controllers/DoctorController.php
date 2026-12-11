@@ -186,10 +186,24 @@ class DoctorController
         if (!in_array($tab, ['waiting', 'completed', 'cancelled', 'all'], true)) {
             $tab = 'waiting';
         }
-        $doctorFilter = trim($_GET['doctor'] ?? '');
+        // Mặc định danh sách ca khám chỉ hiện ca của chính bác sĩ đang đăng nhập (tránh 1 bé đặt
+        // nhiều bác sĩ bị hiện lặp lại ở từng bác sĩ); chỉ xem bác sĩ khác khi chủ động chọn lọc.
+        $doctorFilter = isset($_GET['doctor'])
+            ? trim($_GET['doctor'])
+            : trim((string)($currentDoctor['name'] ?? ''));
         $roomFilter = trim($_GET['room'] ?? '');
         $searchQuery = trim($_GET['search'] ?? '');
         $needleKd = $searchQuery !== '' ? BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau($searchQuery) : '';
+
+        // Bệnh nhi đặt khám nhiều bác sĩ (Nhóm BS) đang được 1 bác sĩ khác khám trực tiếp ->
+        // các bác sĩ còn lại trong nhóm chỉ cần thấy trạng thái "Đang khám phòng khác", không
+        // phải "Chờ vào khám" gây hiểu nhầm có thể bắt đầu khám song song cùng lúc.
+        $busyDoctorIdsByPatient = [];
+        foreach ($appointments as $a) {
+            if (($a['status'] ?? '') === 'in_progress') {
+                $busyDoctorIdsByPatient[$a['patient_id']][] = (int)($a['doctor_id'] ?? 0);
+            }
+        }
 
         $filtered = [];
         $waitingCount = 0;
@@ -212,8 +226,15 @@ class DoctorController
                     continue;
                 }
             }
-            $totalCount++;
+
             $st = $app['status'] ?? 'waiting';
+            $otherBusyDocs = array_diff($busyDoctorIdsByPatient[$app['patient_id']] ?? [], [(int)($app['doctor_id'] ?? 0)]);
+            if ($st !== 'in_progress' && $st !== 'completed' && !empty($otherBusyDocs)) {
+                $app['busy_elsewhere'] = true;
+                $app['status_text'] = 'Đang khám phòng khác';
+            }
+
+            $totalCount++;
             if ($st === 'completed') {
                 $completedCount++;
             } else {
@@ -303,13 +324,20 @@ class DoctorController
         $emrParam = $emrId > 0 ? '&emr_id=' . $emrId : '';
 
         $res = ClinicService::saveDoctorPatientProfile($patientId, $_POST + ['emr_id' => $emrId]);
+        $isAutosave = !empty($_POST['_autosave']);
         if (empty($res['ok'])) {
+            if ($isAutosave) {
+                jsonResponse(['success' => false, 'error' => (string)($res['error'] ?? 'Không thể lưu sinh hiệu.')]);
+            }
             $errCode = ($res['code'] ?? '') === 'EMR_DA_KHOA' ? 'emr_locked' : 'invalid_vitals';
             $_SESSION['doctor_step1_error'] = (string)($res['error'] ?? 'Không thể lưu sinh hiệu.');
             header("Location: index.php?page=doctor&action=patientInfo&patient_id={$patientId}{$emrParam}&err={$errCode}");
             exit;
         }
         unset($_SESSION['doctor_step1_error']);
+        if ($isAutosave) {
+            jsonResponse(['success' => true]);
+        }
         $nextStep = ($_POST['next_step'] ?? '') === 'examinationRecord' ? 'examinationRecord' : 'patientInfo';
         header("Location: index.php?page=doctor&action={$nextStep}&patient_id={$patientId}{$emrParam}&msg=profile_saved");
         exit;
@@ -417,7 +445,9 @@ class DoctorController
             $patient = ClinicService::getPatientById($patientId, $emrId);
         }
         $visitGroup = trim((string)($patient['visit_group'] ?? ''));
-        $priorDoctors = $visitGroup !== '' ? ClinicService::getGroupPriorDoctorServices($visitGroup, $emrId) : [];
+        if ($visitGroup !== '') {
+            $patient = ClinicService::fillSharedVitalsFromGroup($patient, $visitGroup, $emrId);
+        }
         $step1Err = $_SESSION['doctor_step1_error'] ?? null;
         unset($_SESSION['doctor_step1_error']);
 
@@ -426,8 +456,6 @@ class DoctorController
             'patient' => $patient,
             'patientFull' => PatientModel::find($patientId),
             'pastVisits' => ClinicService::getPatientPastVisits($patientId),
-            'groupPriorDoctors' => $priorDoctors,
-            'priorDoctorServices' => $priorDoctors,
             'dynamicVitals' => BoKiemTraDuLieu::lay_cau_hinh_chi_so_do(Database::pdo(), true),
             'isLocked' => ClinicService::isEmrLocked($emrId),
             'savedRecord' => ClinicService::getExaminationRecord($patientId),

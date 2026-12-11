@@ -85,7 +85,7 @@
                                             <div class="font-bold text-slate-900 truncate"><?= htmlspecialchars($rx['child_name']) ?> · <?= htmlspecialchars($rx['doctor']) ?></div>
                                             <div class="text-[11px] text-orange-800">Hẹn: <?= htmlspecialchars($rx['date']) ?></div>
                                         </div>
-                                        <button type="button" onclick="kcApplyCustReexam(<?= json_attr($rx) ?>)" class="px-2.5 py-1 rounded-lg bg-accent text-white text-[11px] font-bold shrink-0 cursor-pointer">Chọn</button>
+                                        <button type="button" onclick='kcApplyCustReexam(<?= json_attr($rx) ?>)' class="px-2.5 py-1 rounded-lg bg-accent text-white text-[11px] font-bold shrink-0 cursor-pointer">Chọn</button>
                                     </div>
                                 <?php endforeach; ?>
                             </div>

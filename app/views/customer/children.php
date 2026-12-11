@@ -37,7 +37,7 @@
                             </div>
                         </div>
                         <div class="flex gap-1.5">
-                            <button type="button" onclick="kcEditChild(<?= json_attr($c) ?>)" class="px-3 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold text-secondary hover:bg-secondary-light">Sửa</button>
+                            <button type="button" onclick='kcEditChild(<?= json_attr($c) ?>)' class="px-3 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold text-secondary hover:bg-secondary-light">Sửa</button>
                             <button type="button" onclick="kcDeleteChild(<?= (int)$c['id'] ?>)" class="px-3 py-1.5 rounded-xl border border-red-200 text-xs font-semibold text-red-600 hover:bg-red-50">Xóa</button>
                         </div>
                     </div>

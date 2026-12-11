@@ -105,7 +105,7 @@ class HomeController
         if ($message === '') {
             jsonResponse(['success' => false, 'message' => 'Vui lòng nhập Nội dung liên hệ.'], 422);
         }
-        jsonResponse(['success' => true, 'message' => 'Cảm ơn ' . $chkName['gia_tri'] . '! Bộ phận CSKH KidCare đã tiếp nhận thông tin và sẽ liên hệ lại qua số ' . $chkPhone['sdt_chuan'] . ' trong vòng 15 phút.']);
+        jsonResponse(['success' => true, 'message' => 'Cảm ơn ' . $chkName['gia_tri'] . '! Bộ phận CSKH KidCare đã tiếp nhận thông tin và sẽ liên hệ lại qua số ' . $chkPhone['gia_tri'] . ' trong vòng 15 phút.']);
     }
 
     public function slots_schedule()
@@ -150,7 +150,7 @@ class HomeController
         if (!$chkPhone['hop_le']) {
             jsonResponse(['success' => false, 'ma_ket_qua' => 'DU_LIEU_KHONG_HOP_LE', 'message' => $chkPhone['loi'], 'loi_theo_truong' => ['phone' => $chkPhone['loi']]], 422);
         }
-        $phone = $chkPhone['sdt_chuan'];
+        $phone = $chkPhone['gia_tri'];
 
         if ($date === '' || $time === '') {
             jsonResponse(['success' => false, 'ma_ket_qua' => 'DU_LIEU_KHONG_HOP_LE', 'message' => 'Vui lòng chọn Ngày khám và Khung giờ dự kiến trong ca đang mở.'], 422);

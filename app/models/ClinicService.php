@@ -1960,6 +1960,7 @@ class ClinicService
                 'ghi_chu_ho_so' => $ghiChuHoSo,
                 'co_ghi_chu_ho_so' => $ghiChuHoSo !== '',
                 'doctor' => $r['doctor_name'],
+                'doctor_id' => (int)($r['ma_bac_si_id'] ?? 0),
                 'room' => $r['ma_dinh_danh_buong'],
                 'room_name' => $r['ten_buong_kham'],
                 'reason' => $clinicalSymptoms,
@@ -2298,6 +2299,61 @@ class ClinicService
         );
     }
 
+    /** Khóa lưu cờ "bác sĩ đã tự nhập & lưu sinh hiệu Bước 1 cho bệnh án này" (WorkflowStore meta). */
+    private static function emrStep1SavedKey(int $emrId): string
+    {
+        return 'wf_emr_step1_saved_' . $emrId;
+    }
+
+    /** Đánh dấu bệnh án đã được chính bác sĩ phụ trách nhập & lưu sinh hiệu Bước 1 (gọi sau khi saveDoctorPatientProfile thành công). */
+    public static function markEmrStep1Saved(int $emrId): void
+    {
+        if ($emrId <= 0) {
+            return;
+        }
+        WorkflowStore::setMeta(self::emrStep1SavedKey($emrId), ['saved' => true, 'at' => date('Y-m-d H:i:s')]);
+    }
+
+    /**
+     * Khám nhiều bác sĩ (1 bé — nhiều bệnh án riêng theo từng bác sĩ): nếu bác sĩ hiện tại
+     * chưa tự lưu sinh hiệu/triệu chứng cho bệnh án của mình, tự động mượn dữ liệu đã đo
+     * từ bệnh án khác trong cùng nhóm (đã được bác sĩ trước đó lưu), tránh đo & nhập lại.
+     */
+    public static function fillSharedVitalsFromGroup(array $patient, string $groupCode, int $currentEmrId): array
+    {
+        $groupCode = trim($groupCode);
+        if ($groupCode === '' || $currentEmrId <= 0) {
+            return $patient;
+        }
+        $ownSaved = WorkflowStore::getMeta(self::emrStep1SavedKey($currentEmrId));
+        if (!empty($ownSaved['saved'])) {
+            return $patient;
+        }
+        foreach (self::getVisitGroupEmrs($groupCode) as $sib) {
+            $sibId = (int)($sib['ma_benh_an_id'] ?? 0);
+            if ($sibId === $currentEmrId || $sibId <= 0) {
+                continue;
+            }
+            $sibSaved = WorkflowStore::getMeta(self::emrStep1SavedKey($sibId));
+            if (empty($sibSaved['saved'])) {
+                continue;
+            }
+            $sibSymptoms = trim((string)($sib['trieu_chung_lam_sang'] ?? ''));
+            $patient['weight'] = (string)(float)$sib['can_nang_thuc_te_kg'];
+            $patient['height'] = (string)(float)($sib['chieu_cao_cm'] ?? 85);
+            $patient['temp'] = (string)(float)$sib['than_nhiet_do_c'];
+            $patient['spo2'] = (string)(int)($sib['spo2'] ?? 98);
+            $patient['nhip_tho'] = (string)(int)($sib['nhip_tho'] ?? 28);
+            if ($sibSymptoms !== '') {
+                $patient['clinical_symptoms'] = $sibSymptoms;
+                $patient['reason'] = $sibSymptoms;
+            }
+            $patient['vitals_borrowed_from'] = (string)($sib['doctor_name'] ?? '');
+            break;
+        }
+        return $patient;
+    }
+
     /** Tiến độ khám của từng bác sĩ trong nhóm, dùng cho nút "Xem trạng thái" bên Lễ tân. */
     public static function getVisitGroupProgress(string $groupCode): array
     {
@@ -2577,6 +2633,7 @@ class ClinicService
                 "UPDATE hang_doi_kham_benh SET chi_so_mo_rong_json=? WHERE ma_benh_an_id=?",
                 [$chiSoMoRongJson, (int)$emr['ma_benh_an_id']]
             );
+            self::markEmrStep1Saved((int)$emr['ma_benh_an_id']);
         }
         WorkflowStore::bumpSyncTick('doctor_vitals_saved');
         return ['ok' => true];

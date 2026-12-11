@@ -43,9 +43,7 @@ $adminGroups = [
 $doctorGroups = [
     ['label' => 'Phiên Khám Bệnh Nhi (Bác sĩ)', 'items' => [
         ['url' => 'index.php?page=doctor&action=dashboard', 'portal' => 'doctor', 'key' => 'dashboard', 'perm' => 'doc_queue', 'icon' => 'clipboard-list', 'text' => 'Danh sách Ca khám', 'badge' => $pendingQueueCount],
-        ['url' => 'index.php?page=doctor&action=patientInfo&patient_id=' . $pidCur, 'portal' => 'doctor', 'key' => 'patientinfo', 'perm' => 'doc_patient_info', 'icon' => 'user-round', 'text' => 'Bước 1: Hồ sơ Bệnh nhi'],
-        ['url' => 'index.php?page=doctor&action=examinationRecord&patient_id=' . $pidCur, 'portal' => 'doctor', 'key' => 'examinationrecord', 'perm' => 'doc_exam', 'icon' => 'activity', 'text' => 'Bước 2: Khám & Chỉ định CLS'],
-        ['url' => 'index.php?page=doctor&action=prescription&patient_id=' . $pidCur, 'portal' => 'doctor', 'key' => 'prescription', 'perm' => 'doc_prescribe', 'icon' => 'file-pen-line', 'text' => 'Bước 3: Kê đơn Smart Dosing'],
+        ['url' => 'index.php?page=doctor&action=patientInfo&patient_id=' . $pidCur, 'portal' => 'doctor', 'key' => 'exam', 'perm' => 'doc_patient_info', 'icon' => 'stethoscope', 'text' => 'Khám'],
         ['url' => 'index.php?page=doctor&action=clsQueue', 'portal' => 'doctor', 'key' => 'clsqueue', 'perm' => 'doc_exam', 'icon' => 'microscope', 'text' => 'Phòng CLS & Thủ thuật', 'badge' => count(ClinicService::getExternalClsQueue())],
     ]],
 ];
@@ -78,6 +76,9 @@ $isMenuActive = function (array $item) use ($currentAct, $currentPage, $roleFilt
     }
     if ($portal === 'staff' && $currentAct === 'new_visit' && $k === 'reception') {
         return true;
+    }
+    if ($portal === 'doctor' && $k === 'exam') {
+        return in_array(strtolower($currentAct), ['patientinfo', 'examinationrecord', 'prescription'], true);
     }
     return strtolower($currentAct) === strtolower($k);
 };

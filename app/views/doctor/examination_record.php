@@ -23,29 +23,6 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
             <span class="text-slate-300">→</span>
             <a href="index.php?page=doctor&action=prescription&patient_id=<?= $pid . $emrIdParam ?>" class="px-4 py-2 rounded-xl bg-dominant-bg text-slate-600 font-semibold hover:bg-secondary-light">3. Kê đơn &amp; Kết thúc</a>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-            <a href="index.php?page=doctor&action=patientInfo&patient_id=<?= $pid . $emrIdParam ?>" class="px-3.5 py-2 rounded-xl border border-dominant-border bg-white text-slate-600 hover:text-secondary text-xs font-bold">← Quay lại Bước 1</a>
-            <a href="index.php?page=doctor&action=dashboard" class="px-3.5 py-2 rounded-xl border border-dominant-border bg-white text-slate-600 hover:text-secondary text-xs font-bold">Danh sách ca</a>
-            <a href="index.php?page=doctor&action=clsQueue" class="px-3.5 py-2 rounded-xl border border-teal-200 bg-teal-50/70 text-accent-teal text-xs font-bold hover:bg-teal-100 flex items-center gap-1.5">
-                <i data-lucide="microscope" class="w-4 h-4"></i> Phòng CLS (<?= count(ClinicService::getExternalClsQueue()) ?>)
-            </a>
-            <button type="button" id="btnAiScribeToggle" class="px-4 py-2 rounded-xl btn-outline-teal text-xs font-bold flex items-center gap-1.5 cursor-pointer">
-                <i data-lucide="mic" class="w-4 h-4"></i> AI Scribe
-            </button>
-            <a href="index.php?page=doctor&action=releaseRoom" class="px-3.5 py-2 rounded-xl border border-dominant-border text-xs font-bold text-slate-600 hover:bg-slate-100">Giải phóng buồng</a>
-        </div>
-    </div>
-
-    <!-- Smart 2-Stream Guidance Banner -->
-    <div class="bg-sky-50 border border-sky-200 rounded-3xl p-4 text-xs text-sky-900 grid sm:grid-cols-2 gap-3">
-        <div class="flex items-start gap-2">
-            <span class="px-2 py-0.5 rounded-lg bg-secondary text-white font-bold shrink-0">Tại chỗ (<?= htmlspecialchars($docDefaultRoom) ?>)</span>
-            <span>Dịch vụ làm ngay tại buồng khám chỉ cần tích chọn → hệ thống tự ghi nhận hoàn tất &amp; cộng chi phí khi sang Bước 3.</span>
-        </div>
-        <div class="flex items-start gap-2">
-            <span class="px-2 py-0.5 rounded-lg bg-accent text-white font-bold shrink-0">Chuyển phòng (PK202)</span>
-            <span>Bấm <strong>Chuyển phòng CLS</strong> để đẩy phiếu sang phòng chức năng. Chưa thể chốt ca nếu còn mục CLS đang chờ kết quả.</span>
-        </div>
     </div>
 
     <?php if (!empty($msg)): ?>
@@ -63,30 +40,6 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
         </div>
     <?php endif; ?>
 
-    <!-- AI Scribe Collapsible Panel -->
-    <div id="aiScribePanel" class="d-none bg-white rounded-3xl p-6 border border-teal-200 shadow-sm space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2 text-xs font-bold text-accent-teal">
-                <span id="aiLiveDot" class="w-2.5 h-2.5 rounded-full bg-slate-300"></span>
-                <span id="aiLiveStatusText">Sẵn sàng ghi âm / nhập nội dung khám</span>
-                <span id="aiHeaderSummary" class="text-slate-500 font-normal"></span>
-            </div>
-            <div class="flex gap-2">
-                <button type="button" id="btnAiApplyStep2" class="px-3.5 py-1.5 rounded-xl bg-accent-teal text-white text-xs font-bold cursor-pointer">Áp dụng vào Bước 2</button>
-                <button type="button" id="btnAiClearTranscript" class="px-3 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold cursor-pointer">Xóa nháp AI</button>
-            </div>
-        </div>
-        <div id="aiScribeError" class="d-none p-3 rounded-xl bg-red-50 text-red-700 text-xs"></div>
-        <div id="aiTranscriptBox" class="w-full min-h-[72px] max-h-36 overflow-y-auto px-4 py-3 rounded-xl border border-dominant-border bg-dominant-bg/40 text-xs text-slate-700 leading-relaxed"></div>
-        <input type="text" id="aiQuickNoteInput" placeholder="Hoặc gõ nhanh ghi chú khám lâm sàng để AI gợi ý (VD: Bé sốt, viêm mũi họng cấp, test nhanh cúm, kê Hapacol 150)..." class="w-full px-4 py-2.5 rounded-xl border border-dominant-border text-xs focus:outline-none focus:border-accent-teal">
-        <div class="grid sm:grid-cols-3 gap-3 text-xs">
-            <div class="p-3 rounded-2xl bg-dominant-bg"><strong>Chẩn đoán gợi ý:</strong><div id="aiPrevDiag" class="mt-1 space-y-1"></div></div>
-            <div class="p-3 rounded-2xl bg-dominant-bg"><strong>Dịch vụ gợi ý:</strong><div id="aiPrevServices" class="mt-1 space-y-1"></div></div>
-            <div class="p-3 rounded-2xl bg-dominant-bg"><strong>Thuốc gợi ý:</strong><div id="aiPrevMeds" class="mt-1 space-y-1"></div></div>
-        </div>
-        <button type="button" id="btnAiApplyAndNext" class="d-none px-4 py-2 rounded-xl bg-secondary text-white text-xs font-bold">Áp dụng &amp; Sang Bước 3</button>
-    </div>
-
     <!-- Form 3 Top Split: Left = Clinical Notes + Services | Right = Bundled Supplies + Action Buttons -->
     <form id="formExamStep2" method="POST" action="index.php?page=doctor&action=saveExamStep" class="space-y-6">
         <input type="hidden" name="patient_id" value="<?= $pid ?>">
@@ -95,7 +48,7 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
         <input type="hidden" name="has_supplies_flag" value="1">
 
         <div class="grid lg:grid-cols-12 gap-6 items-start">
-            <!-- Left Column (lg:col-span-7): Clinical Symptoms, Diagnosis, Note, Service Picker -->
+            <!-- Left Column (lg:col-span-7): Clinical Symptoms, Diagnosis, Note, Supplies -->
             <div class="lg:col-span-7 bg-white rounded-3xl p-5 sm:p-6 border border-dominant-border shadow-sm space-y-5">
                 <!-- Triệu chứng lâm sàng (*) -->
                 <div>
@@ -109,9 +62,14 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
 
                 <!-- Chẩn đoán (*) -->
                 <div>
-                    <label class="block text-xs font-bold uppercase tracking-wider text-secondary mb-1.5">
-                        2. Chẩn đoán (Chuỗi chẩn đoán / ICD-10) <span class="text-red-500">*</span>
-                    </label>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-secondary">
+                            2. Chẩn đoán (Chuỗi chẩn đoán / ICD-10) <span class="text-red-500">*</span>
+                        </label>
+                        <button type="button" id="btnAiScribeToggle" class="px-3 py-1.5 rounded-xl btn-outline-teal text-[11px] font-bold flex items-center gap-1.5 cursor-pointer shrink-0">
+                            <i data-lucide="mic" class="w-3.5 h-3.5"></i> AI Scribe
+                        </button>
+                    </div>
                     <input type="text" name="diagnosis" id="exam-diagnosis-input" value="<?= htmlspecialchars($step2Diagnosis) ?>" required
                            placeholder="VD: J00 - Viêm mũi họng cấp / Theo dõi Cúm A..."
                            class="w-full px-4 py-2.5 rounded-xl border border-dominant-border text-sm font-semibold focus:outline-none focus:border-secondary">
@@ -120,6 +78,30 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                             <button type="button" onclick="document.getElementById('exam-diagnosis-input').value='<?= $chip ?>'" class="px-2.5 py-1 rounded-full bg-secondary-light text-secondary text-[11px] font-semibold hover:bg-secondary hover:text-white transition cursor-pointer">+ <?= $chip ?></button>
                         <?php endforeach; ?>
                     </div>
+
+                    <!-- AI Scribe Collapsible Panel -->
+                    <div id="aiScribePanel" class="d-none mt-3 bg-dominant-bg/40 rounded-2xl p-4 border border-teal-200 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 text-xs font-bold text-accent-teal">
+                                <span id="aiLiveDot" class="w-2.5 h-2.5 rounded-full bg-slate-300"></span>
+                                <span id="aiLiveStatusText">Sẵn sàng ghi âm / nhập nội dung khám</span>
+                                <span id="aiHeaderSummary" class="text-slate-500 font-normal"></span>
+                            </div>
+                            <div class="flex gap-2">
+                                <button type="button" id="btnAiApplyStep2" class="px-3.5 py-1.5 rounded-xl bg-accent-teal text-white text-xs font-bold cursor-pointer">Lưu</button>
+                                <button type="button" id="btnAiClearTranscript" class="px-3 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold cursor-pointer">Xóa nháp AI</button>
+                            </div>
+                        </div>
+                        <div id="aiScribeError" class="d-none p-3 rounded-xl bg-red-50 text-red-700 text-xs"></div>
+                        <div id="aiTranscriptBox" class="w-full min-h-[72px] max-h-36 overflow-y-auto px-4 py-3 rounded-xl border border-dominant-border bg-white text-xs text-slate-700 leading-relaxed"></div>
+                        <input type="text" id="aiQuickNoteInput" placeholder="Hoặc gõ nhanh ghi chú khám lâm sàng để AI gợi ý (VD: Bé sốt, viêm mũi họng cấp, test nhanh cúm, kê Hapacol 150)..." class="w-full px-4 py-2.5 rounded-xl border border-dominant-border text-xs focus:outline-none focus:border-accent-teal">
+                        <div class="grid sm:grid-cols-3 gap-3 text-xs">
+                            <div class="p-3 rounded-2xl bg-white"><strong>Chẩn đoán gợi ý:</strong><div id="aiPrevDiag" class="mt-1 space-y-1"></div></div>
+                            <div class="p-3 rounded-2xl bg-white"><strong>Dịch vụ gợi ý:</strong><div id="aiPrevServices" class="mt-1 space-y-1"></div></div>
+                            <div class="p-3 rounded-2xl bg-white"><strong>Thuốc gợi ý:</strong><div id="aiPrevMeds" class="mt-1 space-y-1"></div></div>
+                        </div>
+                        <button type="button" id="btnAiApplyAndNext" class="d-none px-4 py-2 rounded-xl bg-secondary text-white text-xs font-bold">Áp dụng &amp; Sang Bước 3</button>
+                    </div>
                 </div>
 
                 <!-- Ghi chú khám (Tùy chọn) -->
@@ -127,98 +109,98 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                     <label class="block text-xs font-bold text-slate-700 mb-1">
                         Ghi chú khám <span class="text-slate-400 font-normal">(Tùy chọn — ghi chú chuyên môn)</span>
                     </label>
-                    <input type="text" name="doctor_note" value="<?= htmlspecialchars($step2DoctorNote) ?>"
+                    <input type="text" name="doctor_note" id="exam-doctor-note-input" value="<?= htmlspecialchars($step2DoctorNote) ?>"
                            placeholder="Nhận định diễn biến hoặc dặn dò chuyển phòng..."
                            class="w-full px-4 py-2 rounded-xl border border-dominant-border text-xs focus:outline-none focus:border-secondary">
                 </div>
 
-                <!-- Chỉ định Dịch vụ Kỹ thuật & Cận lâm sàng -->
+                <!-- Vật tư Y tế Tiêu hao -->
                 <div class="pt-4 border-t border-dominant-border space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <label class="text-xs font-bold uppercase tracking-wider text-secondary">
-                            Dịch vụ / Chỉ định CLS <span class="text-slate-400 font-normal normal-case">(Tùy chọn — tìm không dấu)</span>
+                            Vật tư Y tế Tiêu hao (Gắn kèm Dịch vụ)
                         </label>
-                        <input type="search" oninput="kcFilterCatalog(this.value, '.srv-item-row')" placeholder="Tìm không dấu VD: cum a, huyet do..." class="px-3 py-1.5 rounded-xl border border-dominant-border text-xs w-52 focus:outline-none focus:border-secondary">
+                        <span class="text-[10px] font-semibold text-slate-500">Tự khóa mục bắt buộc</span>
                     </div>
-                    <div class="space-y-2 max-h-72 overflow-y-auto pr-1">
-                        <?php foreach ($services as $s):
-                            $sid = (int)$s['id'];
-                            $checked = in_array($sid, $selectedServices, true);
-                            $curRoom = $serviceRooms[$sid] ?? $s['room'] ?? 'Tại chỗ';
-                            $bundled = $s['bundled_supplies'] ?? [];
+                    <div class="grid sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
+                        <?php foreach ($supplies as $sp):
+                            $spId = (int)$sp['id'];
+                            $spSel = isset($draftSupplies[$spId]);
+                            $spQty = is_array($draftSupplies[$spId] ?? null) ? (int)$draftSupplies[$spId]['qty'] : (int)($draftSupplies[$spId] ?? 1);
+                            $spStock = (int)($sp['stock'] ?? 0);
                         ?>
-                            <div class="srv-item-row p-3 rounded-2xl border border-dominant-border bg-dominant-bg/40 flex flex-wrap items-center justify-between gap-2 text-xs"
-                                 data-name="<?= htmlspecialchars(mb_strtolower($s['name'] . ' ' . ($s['category'] ?? ''), 'UTF-8')) ?>">
-                                <label class="flex items-start gap-2.5 cursor-pointer flex-1 min-w-[200px]">
-                                    <input type="checkbox" name="services[]" value="<?= $sid ?>"
-                                           <?= $checked ? 'checked' : '' ?>
-                                           data-price="<?= (float)$s['price'] ?>"
-                                           data-bundled='<?= htmlspecialchars(json_encode($bundled, JSON_UNESCAPED_UNICODE), ENT_QUOTES) ?>'
-                                           onchange="kcOnServiceToggle(this)"
-                                           class="srv-check mt-0.5 w-4 h-4 accent-secondary rounded">
-                                    <div>
-                                        <div class="font-bold text-slate-800"><?= htmlspecialchars($s['name']) ?></div>
-                                        <div class="text-[11px] text-slate-500"><?= htmlspecialchars($s['category']) ?> · <strong class="text-accent"><?= formatMoney($s['price']) ?></strong></div>
-                                        <?php if (!empty($bundled)): ?>
-                                            <div class="flex flex-wrap gap-1 mt-1">
-                                                <?php foreach ($bundled as $b): ?>
-                                                    <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold <?= !empty($b['mandatory']) ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-sky-50 text-secondary border border-sky-200' ?>">
-                                                        <?= !empty($b['mandatory']) ? 'Bắt buộc kèm' : 'Gợi ý kèm' ?>: <?= htmlspecialchars($b['name']) ?>
-                                                    </span>
-                                                <?php endforeach; ?>
-                                            </div>
-                                        <?php endif; ?>
+                            <div id="sup-row-<?= $spId ?>" class="sup-row p-3 rounded-2xl border border-dominant-border bg-dominant-bg/40 flex items-center justify-between gap-2 text-xs transition">
+                                <label class="flex items-start gap-2 cursor-pointer min-w-0 flex-1">
+                                    <input type="checkbox" name="supplies[<?= $spId ?>][selected]" value="1"
+                                           id="sup-chk-<?= $spId ?>"
+                                           data-sup-id="<?= $spId ?>"
+                                           data-price="<?= (float)$sp['price'] ?>"
+                                           <?= $spSel ? 'checked' : '' ?>
+                                           onchange="kcRecalcStep2Totals()"
+                                           class="sup-chk mt-0.5 w-4 h-4 accent-secondary rounded">
+                                    <input type="hidden" id="sup-force-<?= $spId ?>" name="" value="1">
+                                    <div class="min-w-0">
+                                        <div class="font-bold text-slate-800 truncate" title="<?= htmlspecialchars($sp['name']) ?>"><?= htmlspecialchars($sp['name']) ?></div>
+                                        <div class="text-[11px] <?= $spStock <= 0 ? 'text-rose-600 font-bold' : 'text-slate-500' ?>">
+                                            <?= formatMoney($sp['price']) ?> · Kho: <strong><?= $spStock ?></strong><?= $spStock <= 0 ? ' (Hết tồn!)' : '' ?>
+                                        </div>
+                                        <span id="sup-badge-<?= $spId ?>" class="hidden inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold"></span>
                                     </div>
                                 </label>
-                                <select name="service_rooms[<?= $sid ?>]" class="px-2.5 py-1.5 rounded-xl border border-dominant-border bg-white text-[11px] font-semibold">
-                                    <option value="Tại chỗ (<?= htmlspecialchars($docDefaultRoom) ?>)" <?= str_contains($curRoom, 'Tại chỗ') ? 'selected' : '' ?>>Tại chỗ (<?= htmlspecialchars($docDefaultRoom) ?>)</option>
-                                    <?php foreach ($rooms as $rm): ?>
-                                        <option value="<?= htmlspecialchars($rm['name']) ?>" <?= ($curRoom === $rm['name'] || $curRoom === $rm['code']) ? 'selected' : '' ?>><?= htmlspecialchars($rm['code']) ?> — <?= htmlspecialchars($rm['name']) ?></option>
-                                    <?php endforeach; ?>
-                                </select>
+                                <input type="number" id="sup-qty-<?= $spId ?>" name="supplies[<?= $spId ?>][qty]" min="1" value="<?= max(1, $spQty) ?>"
+                                       onchange="kcRecalcStep2Totals()" oninput="kcRecalcStep2Totals()"
+                                       class="w-14 px-2 py-1 rounded-lg border border-dominant-border text-center bg-white font-bold shrink-0">
                             </div>
                         <?php endforeach; ?>
                     </div>
                 </div>
             </div>
 
-            <!-- Right Column (lg:col-span-5): 3. Vật tư Y tế Tiêu hao + Totals + Step 2 Actions -->
+            <!-- Right Column (lg:col-span-5): Dịch vụ/Chỉ định CLS + Totals + Step 2 Actions -->
             <div class="lg:col-span-5 bg-white rounded-3xl p-5 sm:p-6 border border-dominant-border shadow-sm space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-dominant-border">
                     <label class="text-xs font-bold uppercase tracking-wider text-secondary">
-                        3. Vật tư Y tế Tiêu hao (Gắn kèm Dịch vụ)
+                        Dịch vụ / Chỉ định CLS <span class="text-slate-400 font-normal normal-case">(Tùy chọn — tìm không dấu)</span>
                     </label>
-                    <span class="text-[10px] font-semibold text-slate-500">Tự khóa mục bắt buộc</span>
+                    <input type="search" oninput="kcFilterCatalog(this.value, '.srv-item-row')" placeholder="Tìm không dấu VD: cum a, huyet do..." class="px-3 py-1.5 rounded-xl border border-dominant-border text-xs w-40 focus:outline-none focus:border-secondary">
                 </div>
 
-                <div class="grid sm:grid-cols-2 lg:grid-cols-1 gap-2.5 max-h-[390px] overflow-y-auto pr-1">
-                    <?php foreach ($supplies as $sp):
-                        $spId = (int)$sp['id'];
-                        $spSel = isset($draftSupplies[$spId]);
-                        $spQty = is_array($draftSupplies[$spId] ?? null) ? (int)$draftSupplies[$spId]['qty'] : (int)($draftSupplies[$spId] ?? 1);
-                        $spStock = (int)($sp['stock'] ?? 0);
+                <div class="space-y-2 max-h-[390px] overflow-y-auto pr-1">
+                    <?php foreach ($services as $s):
+                        $sid = (int)$s['id'];
+                        $checked = in_array($sid, $selectedServices, true);
+                        $curRoom = $serviceRooms[$sid] ?? $s['room'] ?? 'Tại chỗ';
+                        $bundled = $s['bundled_supplies'] ?? [];
                     ?>
-                        <div id="sup-row-<?= $spId ?>" class="sup-row p-3 rounded-2xl border border-dominant-border bg-dominant-bg/40 flex items-center justify-between gap-2 text-xs transition">
-                            <label class="flex items-start gap-2 cursor-pointer min-w-0 flex-1">
-                                <input type="checkbox" name="supplies[<?= $spId ?>][selected]" value="1"
-                                       id="sup-chk-<?= $spId ?>"
-                                       data-sup-id="<?= $spId ?>"
-                                       data-price="<?= (float)$sp['price'] ?>"
-                                       <?= $spSel ? 'checked' : '' ?>
-                                       onchange="kcRecalcStep2Totals()"
-                                       class="sup-chk mt-0.5 w-4 h-4 accent-secondary rounded">
-                                <input type="hidden" id="sup-force-<?= $spId ?>" name="" value="1">
-                                <div class="min-w-0">
-                                    <div class="font-bold text-slate-800 truncate" title="<?= htmlspecialchars($sp['name']) ?>"><?= htmlspecialchars($sp['name']) ?></div>
-                                    <div class="text-[11px] <?= $spStock <= 0 ? 'text-rose-600 font-bold' : 'text-slate-500' ?>">
-                                        <?= formatMoney($sp['price']) ?> · Kho: <strong><?= $spStock ?></strong><?= $spStock <= 0 ? ' (Hết tồn!)' : '' ?>
-                                    </div>
-                                    <span id="sup-badge-<?= $spId ?>" class="hidden inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold"></span>
+                        <div class="srv-item-row p-3 rounded-2xl border border-dominant-border bg-dominant-bg/40 flex flex-wrap items-center justify-between gap-2 text-xs"
+                             data-name="<?= htmlspecialchars(mb_strtolower($s['name'] . ' ' . ($s['category'] ?? ''), 'UTF-8')) ?>">
+                            <label class="flex items-start gap-2.5 cursor-pointer flex-1 min-w-[200px]">
+                                <input type="checkbox" name="services[]" value="<?= $sid ?>"
+                                       <?= $checked ? 'checked' : '' ?>
+                                       data-price="<?= (float)$s['price'] ?>"
+                                       data-bundled='<?= htmlspecialchars(json_encode($bundled, JSON_UNESCAPED_UNICODE), ENT_QUOTES) ?>'
+                                       onchange="kcOnServiceToggle(this)"
+                                       class="srv-check mt-0.5 w-4 h-4 accent-secondary rounded">
+                                <div>
+                                    <div class="font-bold text-slate-800"><?= htmlspecialchars($s['name']) ?></div>
+                                    <div class="text-[11px] text-slate-500"><?= htmlspecialchars($s['category']) ?> · <strong class="text-accent"><?= formatMoney($s['price']) ?></strong></div>
+                                    <?php if (!empty($bundled)): ?>
+                                        <div class="flex flex-wrap gap-1 mt-1">
+                                            <?php foreach ($bundled as $b): ?>
+                                                <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold <?= !empty($b['mandatory']) ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-sky-50 text-secondary border border-sky-200' ?>">
+                                                    <?= !empty($b['mandatory']) ? 'Bắt buộc kèm' : 'Gợi ý kèm' ?>: <?= htmlspecialchars($b['name']) ?>
+                                                </span>
+                                            <?php endforeach; ?>
+                                        </div>
+                                    <?php endif; ?>
                                 </div>
                             </label>
-                            <input type="number" id="sup-qty-<?= $spId ?>" name="supplies[<?= $spId ?>][qty]" min="1" value="<?= max(1, $spQty) ?>"
-                                   onchange="kcRecalcStep2Totals()" oninput="kcRecalcStep2Totals()"
-                                   class="w-14 px-2 py-1 rounded-lg border border-dominant-border text-center bg-white font-bold shrink-0">
+                            <select name="service_rooms[<?= $sid ?>]" class="px-2.5 py-1.5 rounded-xl border border-dominant-border bg-white text-[11px] font-semibold">
+                                <option value="Tại chỗ (<?= htmlspecialchars($docDefaultRoom) ?>)" <?= str_contains($curRoom, 'Tại chỗ') ? 'selected' : '' ?>>Tại chỗ (<?= htmlspecialchars($docDefaultRoom) ?>)</option>
+                                <?php foreach ($rooms as $rm): ?>
+                                    <option value="<?= htmlspecialchars($rm['name']) ?>" <?= ($curRoom === $rm['name'] || $curRoom === $rm['code']) ? 'selected' : '' ?>><?= htmlspecialchars($rm['code']) ?> — <?= htmlspecialchars($rm['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
                         </div>
                     <?php endforeach; ?>
                 </div>
@@ -235,20 +217,28 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                 </div>
 
                 <!-- Step 2 Action Buttons -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                    <button type="submit" formaction="index.php?page=doctor&action=orderServices" formnovalidate
-                            class="py-2.5 px-3 rounded-2xl border border-secondary text-secondary hover:bg-secondary-light font-bold text-xs transition cursor-pointer flex items-center justify-center gap-1.5">
-                        <i data-lucide="send" class="w-3.5 h-3.5"></i> Chuyển phòng CLS
-                    </button>
-                    <button type="button" onclick="kcOpenReferModal()"
-                            class="py-2.5 px-3 rounded-2xl border border-indigo-200 bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100 font-bold text-xs transition cursor-pointer flex items-center justify-center gap-1.5">
-                        <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Chuyển tiếp BS
-                    </button>
-                    <button type="submit"
-                            class="sm:col-span-2 py-3.5 px-4 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-xs sm:text-sm shadow-lg shadow-orange-500/20 transition cursor-pointer flex items-center justify-center gap-2">
-                        Sang Bước 3 <i data-lucide="arrow-right" class="w-4 h-4"></i>
-                    </button>
-                </div>
+                <?php if (empty($isLocked)): ?>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                        <button type="submit" formaction="index.php?page=doctor&action=orderServices" formnovalidate
+                                class="py-2.5 px-3 rounded-2xl border border-secondary text-secondary hover:bg-secondary-light font-bold text-xs transition cursor-pointer flex items-center justify-center gap-1.5">
+                            <i data-lucide="send" class="w-3.5 h-3.5"></i> Chuyển phòng CLS
+                        </button>
+                        <button type="button" onclick="kcOpenReferModal()"
+                                class="py-2.5 px-3 rounded-2xl border border-indigo-200 bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100 font-bold text-xs transition cursor-pointer flex items-center justify-center gap-1.5">
+                            <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Chuyển tiếp BS
+                        </button>
+                        <button type="submit"
+                                class="sm:col-span-2 py-3.5 px-4 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-xs sm:text-sm shadow-lg shadow-orange-500/20 transition cursor-pointer flex items-center justify-center gap-2">
+                            Kê đơn <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                <?php else: ?>
+                    <div class="pt-1">
+                        <span class="px-4 py-2 rounded-xl bg-slate-100 text-slate-500 text-xs font-bold flex items-center justify-center gap-1.5">
+                            <i data-lucide="lock" class="w-3.5 h-3.5"></i> Ca khám đã hoàn tất — chỉ xem lại
+                        </span>
+                    </div>
+                <?php endif; ?>
             </div>
         </div>
     </form>
@@ -590,7 +580,14 @@ document.addEventListener('DOMContentLoaded', function () {
                         if (cb) { cb.checked = true; kcOnServiceToggle(cb); }
                     });
                 }
-                showToast('AI Scribe', 'Đã áp dụng gợi ý chẩn đoán, dịch vụ & vật tư kèm vào Bước 2.', 'success');
+                const transcript = (st.transcript || '').trim();
+                if (transcript) {
+                    const noteInp = document.getElementById('exam-doctor-note-input');
+                    if (noteInp) {
+                        noteInp.value = noteInp.value.trim() ? (noteInp.value.trim() + ' | ' + transcript) : transcript;
+                    }
+                }
+                showToast('AI Scribe', 'Đã áp dụng gợi ý chẩn đoán, dịch vụ, vật tư kèm & lời dặn của bác sĩ vào Bước 2.', 'success');
             }
         });
         const quickNote = document.getElementById('aiQuickNoteInput');

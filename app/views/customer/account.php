@@ -115,7 +115,7 @@ $bookableDoctors = $doctors ?? [];
                                                     <div class="text-[11px] text-orange-800 font-semibold">Hẹn tái khám: <?= htmlspecialchars($rx['date']) ?></div>
                                                     <div class="text-[11px] text-slate-500 truncate"><?= htmlspecialchars($rx['diagnosis']) ?></div>
                                                 </div>
-                                                <button type="button" onclick="kcApplyProfReexam(<?= json_attr($rx) ?>)" class="px-2.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-[11px] font-bold shrink-0 cursor-pointer">Chọn</button>
+                                                <button type="button" onclick='kcApplyProfReexam(<?= json_attr($rx) ?>)' class="px-2.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-[11px] font-bold shrink-0 cursor-pointer">Chọn</button>
                                             </div>
                                         <?php endforeach; ?>
                                     </div>
@@ -266,9 +266,9 @@ $bookableDoctors = $doctors ?? [];
                                     <div class="flex flex-wrap items-center gap-2">
                                         <span class="px-3 py-1 rounded-full border text-xs font-bold <?= htmlspecialchars($wfCls) ?>"><?= htmlspecialchars($wfLbl) ?></span>
                                         <?php if ($canMod): ?>
-                                            <button type="button" onclick="profOpenNote(<?= (int)$a['db_id'] ?>, <?= json_attr($a['customer_note'] ?? '') ?>)" class="px-3 py-1.5 rounded-xl border border-teal-200 bg-teal-50 text-accent-teal hover:bg-accent-teal hover:text-white text-xs font-bold cursor-pointer">Ghi chú</button>
-                                            <button type="button" onclick="profOpenResched(<?= json_attr($a) ?>)" class="px-3 py-1.5 rounded-xl border border-secondary text-secondary hover:bg-secondary hover:text-white text-xs font-bold cursor-pointer">Đổi lịch</button>
-                                            <button type="button" onclick="profOpenCancelModal(<?= json_attr($a) ?>)" class="px-3 py-1.5 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold cursor-pointer">Hủy</button>
+                                            <button type="button" onclick='profOpenNote(<?= (int)$a['db_id'] ?>, <?= json_attr($a['customer_note'] ?? '') ?>)' class="px-3 py-1.5 rounded-xl border border-teal-200 bg-teal-50 text-accent-teal hover:bg-accent-teal hover:text-white text-xs font-bold cursor-pointer">Ghi chú</button>
+                                            <button type="button" onclick='profOpenResched(<?= json_attr($a) ?>)' class="px-3 py-1.5 rounded-xl border border-secondary text-secondary hover:bg-secondary hover:text-white text-xs font-bold cursor-pointer">Đổi lịch</button>
+                                            <button type="button" onclick='profOpenCancelModal(<?= json_attr($a) ?>)' class="px-3 py-1.5 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold cursor-pointer">Hủy</button>
                                         <?php elseif (!empty($a['modify_lock_reason'])): ?>
                                             <span class="text-[11px] text-slate-500">🔒 <?= htmlspecialchars((string)$a['modify_lock_reason']) ?></span>
                                         <?php endif; ?>
@@ -308,7 +308,7 @@ $bookableDoctors = $doctors ?? [];
                                             </div>
                                         </div>
                                         <div class="flex items-center gap-1.5 shrink-0">
-                                            <button type="button" onclick="profOpenEditChild(<?= json_attr($c) ?>)" class="px-3 py-1.5 rounded-xl border border-dominant-border bg-white text-xs font-bold text-secondary hover:bg-secondary-light cursor-pointer">Sửa</button>
+                                            <button type="button" onclick='profOpenEditChild(<?= json_attr($c) ?>)' class="px-3 py-1.5 rounded-xl border border-dominant-border bg-white text-xs font-bold text-secondary hover:bg-secondary-light cursor-pointer">Sửa</button>
                                             <button type="button" onclick="profDeleteChild(<?= (int)$c['id'] ?>)" class="px-3 py-1.5 rounded-xl border border-rose-200 bg-white text-xs font-bold text-rose-600 hover:bg-rose-50 cursor-pointer">Xóa</button>
                                         </div>
                                     </div>
