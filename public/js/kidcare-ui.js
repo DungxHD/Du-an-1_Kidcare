@@ -125,6 +125,37 @@
         return meta ? (meta.getAttribute('content') || '') : '';
     }
 
+    function setCsrfToken(token) {
+        if (!token) return;
+        let meta = document.querySelector('meta[name="csrf-token"]');
+        if (!meta && document.head) {
+            meta = document.createElement('meta');
+            meta.setAttribute('name', 'csrf-token');
+            document.head.appendChild(meta);
+        }
+        if (meta) meta.setAttribute('content', token);
+        document.querySelectorAll('input[name="_csrf"], input[name="csrf_token"]').forEach((inp) => {
+            inp.value = token;
+        });
+    }
+
+    async function refreshCsrfToken() {
+        try {
+            const resp = await fetch('index.php?page=auth&action=csrf_token', {
+                method: 'GET',
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            if (!resp.ok) return '';
+            const json = await resp.json();
+            const tok = (json && json.csrf_token) ? String(json.csrf_token) : '';
+            if (tok) setCsrfToken(tok);
+            return tok;
+        } catch (_e) {
+            return '';
+        }
+    }
+
     function ensureFormCsrf(form) {
         if (!form) return;
         const methodAttr = String(form.getAttribute('method') || form.method || '').toUpperCase();
@@ -171,13 +202,13 @@
         global.__kcCsrfFetchPatched = true;
     }
 
-    async function kcPost(url, data) {
+    async function kcPost(url, data, _retried) {
         const csrfToken = getCsrfToken();
         let body;
         if (data instanceof FormData) {
             body = data;
-            if (csrfToken && !body.has('_csrf')) {
-                body.append('_csrf', csrfToken);
+            if (csrfToken) {
+                body.set('_csrf', csrfToken);
             }
         } else {
             body = new URLSearchParams();
@@ -188,8 +219,8 @@
                     }
                 });
             }
-            if (csrfToken && !body.has('_csrf')) {
-                body.append('_csrf', csrfToken);
+            if (csrfToken) {
+                body.set('_csrf', csrfToken);
             }
         }
         const headers = { 'X-Requested-With': 'XMLHttpRequest' };
@@ -197,6 +228,7 @@
 
         const resp = await fetch(url, {
             method: 'POST',
+            credentials: 'same-origin',
             body,
             headers,
         });
@@ -206,6 +238,13 @@
             json = JSON.parse(text);
         } catch (e) {
             throw new Error('Phản hồi máy chủ không hợp lệ: ' + text.slice(0, 120));
+        }
+        // Tự động đồng bộ lại CSRF token 1 lần nếu token cũ bị lệch do mở nhiều tab hoặc BFCache
+        if (!_retried && resp.status === 403 && json && json.ma_ket_qua === 'LOI_CSRF') {
+            const freshToken = await refreshCsrfToken();
+            if (freshToken) {
+                return kcPost(url, data, true);
+            }
         }
         // Quy ước 7: Không ném lỗi khi backend trả về popup xác nhận trùng lịch bé
         if (json && (json.conflict === true || json.ma_ket_qua === 'TRUNG_LICH_BE')) {
@@ -325,6 +364,18 @@
         });
     });
 
+    global.addEventListener('pageshow', (e) => {
+        if (e && e.persisted) {
+            refreshCsrfToken();
+        }
+    });
+
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+            refreshCsrfToken();
+        }
+    });
+
     global.showToast = showToast;
     global.openModal = openModal;
     global.closeModal = closeModal;
@@ -332,6 +383,7 @@
     global.kcPost = kcPost;
     global.KcSyncWatcher = KcSyncWatcher;
     global.getCsrfToken = getCsrfToken;
+    global.refreshCsrfToken = refreshCsrfToken;
     global.refreshLucideIcons = refreshIcons;
     global.escapeHtml = escapeHtml;
 })(window);

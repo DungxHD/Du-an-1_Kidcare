@@ -22,7 +22,7 @@ class AuthController
             $pass = (string)($_POST['password'] ?? '');
 
             if ($ident === '' || trim($pass) === '') {
-                $this->redirectAuth('login', 'empty_credentials', 'Vui lòng nhập đầy đủ tài khoản (SĐT/Username/Email) và mật khẩu.', $ident);
+                $this->redirectAuth('login', 'empty_credentials', 'Vui lòng nhập đầy đủ Số điện thoại / Email và mật khẩu.', $ident);
             }
 
             // Chuẩn hóa khóa định danh chống dò mật khẩu
@@ -120,6 +120,14 @@ class AuthController
         );
     }
 
+    public function csrf_token(): void
+    {
+        jsonResponse([
+            'success' => true,
+            'csrf_token' => csrf_token(),
+        ]);
+    }
+
     public function logout(): void
     {
         $_SESSION = [];
@@ -150,8 +158,10 @@ class AuthController
             'role' => (string)($u['role'] ?? 'customer'),
         ];
         unset($_SESSION['active_staff_id'], $_SESSION['impersonator_staff_id'], $_SESSION['impersonator_origin_role'], $_SESSION['impersonate_staff_id']);
-        // Sinh CSRF token mới cho phiên sau đăng nhập
-        $_SESSION['kc_csrf_token'] = bin2hex(random_bytes(32));
+        // Giữ ổn định CSRF token nếu đã có trong phiên để tránh làm lỗi các tab đang mở
+        if (empty($_SESSION['kc_csrf_token']) || !is_string($_SESSION['kc_csrf_token'])) {
+            $_SESSION['kc_csrf_token'] = bin2hex(random_bytes(32));
+        }
     }
 
     private function redirectAuth(string $tab, string $err, string $msg = '', string $u = ''): void

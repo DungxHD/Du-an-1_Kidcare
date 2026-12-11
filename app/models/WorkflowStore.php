@@ -1427,8 +1427,9 @@ class WorkflowStore
             ];
         }
 
-        // 4. Khách đã đến quầy -> chuyển ngay sang trạng thái [Chờ khám] (không giữ trạng thái Đã đến nữa)
-        if ($dbStatus === 'DA_CHECK_IN' || !empty($apptMeta['arrived_at'])) {
+        // 4. Chỉ chuyển sang [Chờ khám] khi đã hoàn tất đo sinh hiệu (vitals_completed) hoặc đã có bản ghi hàng đợi ở bước 2.
+        // Nếu đã bấm tiếp nhận / check-in nhưng CHƯA đo sinh hiệu -> giữ nguyên trạng thái [Chưa đến] (hoặc [Đã đặt lịch]).
+        if (($dbStatus === 'DA_CHECK_IN' || !empty($apptMeta['arrived_at'])) && !empty($apptMeta['vitals_completed'])) {
             return [
                 'key' => 'cho_kham',
                 'label' => 'Chờ khám',

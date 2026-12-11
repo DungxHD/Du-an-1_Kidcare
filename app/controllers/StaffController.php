@@ -369,6 +369,9 @@ class StaffController
                 $seenApptIds[$apId] = true;
             }
             $wfKey = (string)($ap['workflow_status'] ?? 'chua_den');
+            if ($wfKey === 'cho_kham' && empty($ap['vitals_completed'])) {
+                $wfKey = 'chua_den';
+            }
             if ($wfKey === 'da_huy') {
                 continue; // Lịch đã hủy trước giờ khám nằm ở Tab "Lịch đã hủy" (Trang 3), không lẫn vào Danh sách khám
             }
@@ -787,7 +790,8 @@ class StaffController
         if ($id === '') {
             jsonResponse(['success' => false, 'message' => 'Thiếu mã lịch hẹn.'], 422);
         }
-        $res = AppointmentModel::markArrived($id, ['staff_actor' => $this->staffActorName()]);
+        $prepareOnly = !empty($_POST['prepare_only']);
+        $res = AppointmentModel::markArrived($id, ['staff_actor' => $this->staffActorName(), 'prepare_only' => $prepareOnly]);
         if (!empty($res['error'])) {
             jsonResponse(['success' => false, 'message' => $res['error']], 422);
         }
@@ -796,7 +800,9 @@ class StaffController
         $needsLt09 = empty($res['vitals_completed']);
         jsonResponse([
             'success' => true,
-            'message' => 'Đã ghi nhận khách đến quầy (Chờ khám).',
+            'message' => ($needsLt08 || $needsLt09)
+                ? 'Vui lòng điền đủ thông tin và đo chỉ số sinh hiệu để hoàn tất tiếp nhận vào Chờ khám.'
+                : 'Đã ghi nhận khách đến quầy (Chờ khám).',
             'appointment' => $res,
             'patient' => $pat,
             'needs_lt08' => $needsLt08,
@@ -1089,10 +1095,11 @@ class StaffController
         if (!$appt) {
             jsonResponse(['success' => false, 'message' => 'Không tìm thấy lịch hẹn vắng mặt.'], 404);
         }
-        Database::execute("UPDATE phieu_hen_kham SET ngay_hen_kham=?, trang_thai_lich_hen='DA_CHECK_IN', ly_do_huy=NULL WHERE ma_phieu_hen_id=?", [date('Y-m-d'), $appt['db_id']]);
+        Database::execute("UPDATE phieu_hen_kham SET ngay_hen_kham=?, trang_thai_lich_hen='DA_XAC_NHAN', ly_do_huy=NULL WHERE ma_phieu_hen_id=?", [date('Y-m-d'), $appt['db_id']]);
         WorkflowStore::patchMeta('wf_appt_' . (int)$appt['db_id'], [
             'no_show' => false,
-            'arrived_at' => date('Y-m-d H:i:s'),
+            'arrived_at' => '',
+            'vitals_completed' => false,
         ]);
         WorkflowStore::bumpSyncTick('no_show_recheck');
         $updated = AppointmentModel::find($appt['db_id']);
@@ -1401,8 +1408,8 @@ class StaffController
         $resolvedDocs = WorkflowStore::resolveDoctorListFromInput($doctors);
         $dateIsoCheck = ClinicService::toIsoDate($date) ?: date('Y-m-d');
         foreach ($resolvedDocs as $rd) {
-            if (DoctorModel::isDoctorOffOnDate((int)$rd['id'], $dateIsoCheck)) {
-                jsonResponse(['success' => false, 'message' => 'Bác sĩ ' . $rd['name'] . ' hiện đang tạm nghỉ vào ngày này. Vui lòng chọn bác sĩ khác.'], 422);
+            if (DoctorModel::isDoctorOffOnDate($rd, $dateIsoCheck, $time)) {
+                jsonResponse(['success' => false, 'message' => 'Bác sĩ ' . $rd['name'] . ' hiện đang tạm nghỉ vào ngày/ca này. Vui lòng chọn bác sĩ khác.'], 422);
             }
         }
 
@@ -1610,13 +1617,17 @@ class StaffController
             jsonResponse(['success' => false, 'message' => $result['error']], 422);
         }
         $pat = PatientModel::find($result['patient_id'] ?? 0);
+        $needsLt08 = empty($pat) || !WorkflowStore::isChildProfileComplete($pat);
+        $needsLt09 = empty($result['vitals_completed']);
         jsonResponse([
             'success' => true,
-            'message' => 'Đã ghi nhận khách đến quầy (Chờ khám).',
+            'message' => ($needsLt08 || $needsLt09)
+                ? 'Vui lòng hoàn tất hồ sơ và đo sinh hiệu để chuyển vào Chờ khám.'
+                : 'Đã ghi nhận khách đến quầy (Chờ khám).',
             'data' => $result,
             'patient' => $pat,
-            'needs_lt08' => empty($pat) || !WorkflowStore::isChildProfileComplete($pat),
-            'needs_lt09' => empty($result['vitals_completed']),
+            'needs_lt08' => $needsLt08,
+            'needs_lt09' => $needsLt09,
         ]);
     }
 

@@ -104,8 +104,15 @@ class DoctorModel
     /**
      * Kiểm tra bác sĩ có đang nghỉ vào đúng ngày (hoặc khung giờ) chỉ định không
      */
-    public static function isDoctorOffOnDate(array $doc, string $dateIso, ?string $timeStart = null): bool
+    public static function isDoctorOffOnDate(array|int $doc, string $dateIso, ?string $timeStart = null): bool
     {
+        if (is_int($doc)) {
+            $found = self::findById($doc);
+            if (!$found) {
+                return false;
+            }
+            $doc = $found;
+        }
         $nghiTu = trim((string)($doc['nghi_tu'] ?? ''));
         $nghiDen = trim((string)($doc['nghi_den'] ?? ''));
         $hasLeaveWindow = ($nghiTu !== '' && $nghiDen !== '');

@@ -38,6 +38,9 @@ if (!isset($unifiedCases) || !isset($sectionCounts)) {
         if ($apId > 0 && isset($linkedApptIds[$apId])) continue;
         if ($apId > 0) $seenApptIds[$apId] = true;
         $wfKey = (string)($ap['workflow_status'] ?? 'chua_den');
+        if ($wfKey === 'cho_kham' && empty($ap['vitals_completed'])) {
+            $wfKey = 'chua_den';
+        }
         $shiftKey = (string)($ap['shift_key'] ?? WorkflowStore::detectShiftKey((string)($ap['time'] ?? '08:00')));
         $secs = ['all'];
         if (in_array($wfKey, ['chua_den', 'da_dat_lich'], true)) $secs[] = 'not_arrived';
@@ -302,7 +305,7 @@ $medCatalog = array_map(fn($m) => [
                                     <td class="px-4 py-3.5 text-right">
                                         <div class="flex flex-wrap justify-end gap-1.5">
                                             <?php if ($wfKey === 'chua_den' || $wfKey === 'da_dat_lich'): ?>
-                                                <button type="button" onclick="kcMarkArrivedAndContinue(<?= json_attr($ap) ?>)" class="px-3 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-sm cursor-pointer">Khách đã đến</button>
+                                                <button type="button" onclick="kcMarkArrivedAndContinue(<?= json_attr($ap) ?>)" class="px-3 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-sm cursor-pointer">Tiếp nhận</button>
                                                 <button type="button" onclick="kcMarkNoShow(<?= (int)$ap['db_id'] ?>)" class="px-3 py-1.5 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-100 text-xs font-semibold cursor-pointer">Vắng mặt</button>
                                             <?php elseif ($wfKey === 'cho_kham' && ($missLt08 || $missLt09)): ?>
                                                 <button type="button" onclick="kcContinueIncompleteAppt(<?= json_attr($ap) ?>)" class="px-3 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-sm cursor-pointer">
@@ -447,7 +450,7 @@ const _recTabStatusOptions = {
         { value: 'khach_vang_mat', label: 'Khách vắng mặt' },
     ],
 };
-let _recSection = 'all';
+let _recSection = 'waiting';
 let _recPage = 1;
 const _recPageSize = 15;
 
@@ -470,8 +473,13 @@ function kcSyncRecWfFilter(sec) {
     sel.classList.remove('hidden');
 }
 
-function kcSetUnifiedSection(sec) {
-    _recSection = _recModes.includes(sec) ? sec : 'all';
+function kcSetUnifiedSection(sec, syncUrl = true) {
+    _recSection = _recModes.includes(sec) ? sec : 'waiting';
+    if (syncUrl && window.history && typeof window.history.replaceState === 'function') {
+        const u = new URL(window.location.href);
+        u.searchParams.set('sec', _recSection);
+        window.history.replaceState({}, '', u.toString());
+    }
     _recModes.forEach(m => {
         const b = document.getElementById('rec-mode-btn-' + m);
         if (!b) return;
@@ -927,7 +935,11 @@ document.addEventListener('DOMContentLoaded', () => {
         window.location.href = 'index.php?page=staff&action=new_visit' + (ph ? '&phone=' + encodeURIComponent(ph) : '');
         return;
     }
-    kcSetUnifiedSection(params.get('tab') === 'noshow' ? 'cancelled' : 'all');
+    const secParam = params.get('sec');
+    const initialSec = params.get('tab') === 'noshow'
+        ? 'cancelled'
+        : (_recModes.includes(secParam) ? secParam : 'waiting');
+    kcSetUnifiedSection(initialSec, false);
 });
 
 // Đồng bộ 2 chiều real-time an toàn (hiện thanh thông báo nổi, không làm mất dữ liệu đang nhập)
