@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
     <?php include VIEW_PATH . '/partials/kidcare_head.php'; ?>
-    <title>Hóa đơn &amp; Thanh toán VietQR — KidCare</title>
+    <title>Hóa đơn khám bệnh — KidCare</title>
 </head>
 <body class="bg-dominant-bg text-slate-900 min-h-screen flex flex-col">
     <?php include VIEW_PATH . '/partials/customer_navbar.php'; ?>
@@ -15,8 +15,8 @@
         </div>
         <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
-                <h1 class="font-display font-extrabold text-2xl text-secondary">Hóa Đơn &amp; Thanh Toán Viện Phí</h1>
-                <p class="text-xs sm:text-sm text-slate-500 mt-1">Bóc tách minh bạch Tiền khám + Cận lâm sàng &amp; Vật tư + Tiền thuốc · Hỗ trợ VietQR 0đ phí.</p>
+                <h1 class="font-display font-extrabold text-2xl text-secondary">Lịch Sử Hóa Đơn</h1>
+                <p class="text-xs sm:text-sm text-slate-500 mt-1">Bóc tách minh bạch Tiền khám + Dịch vụ đã dùng + Đơn thuốc &amp; Giá thuốc chi tiết.</p>
             </div>
             <div class="flex gap-3 text-xs">
                 <div class="px-4 py-2.5 rounded-2xl bg-white border border-dominant-border shadow-sm">
@@ -72,14 +72,26 @@
                     <?php if ($isPend): ?>
                         <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
                             <span class="text-xs text-slate-500">Sau khi thanh toán VietQR, đơn thuốc sẽ được kích hoạt ngay sang Quầy Dược.</span>
-                            <button type="button" onclick='kcOpenVietQRPay(<?= json_encode($inv, JSON_UNESCAPED_UNICODE) ?>)'
-                                class="px-5 py-2.5 rounded-2xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-md transition flex items-center gap-2">
-                                <i data-lucide="qr-code" class="w-4 h-4"></i> Thanh toán VietQR Ngay
-                            </button>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" onclick="kcOpenPaymentsDetailModal(<?= json_attr($inv) ?>)" class="px-4 py-2 rounded-2xl border border-dominant-border text-xs font-bold text-secondary hover:bg-secondary-light cursor-pointer">Xem chi tiết</button>
+                                <button type="button" onclick="kcOpenVietQRPay(<?= json_attr($inv) ?>)"
+                                    class="px-5 py-2.5 rounded-2xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-md transition flex items-center gap-2 cursor-pointer">
+                                    <i data-lucide="qr-code" class="w-4 h-4"></i> Thanh toán VietQR Ngay
+                                </button>
+                            </div>
                         </div>
-                    <?php elseif ($inv['refund_amount'] > 0): ?>
-                        <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
-                            Đã hoàn trả: <strong><?= formatMoney($inv['refund_amount']) ?></strong> — <?= htmlspecialchars($inv['refund_status_text']) ?>
+                    <?php else: ?>
+                        <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+                            <?php if ($inv['refund_amount'] > 0): ?>
+                                <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                                    Đã hoàn trả: <strong><?= formatMoney($inv['refund_amount']) ?></strong> — <?= htmlspecialchars($inv['refund_status_text']) ?>
+                                </div>
+                            <?php else: ?>
+                                <span class="text-xs text-slate-500">Nhấn để xem đầy đủ dịch vụ đã dùng &amp; đơn thuốc chi tiết.</span>
+                            <?php endif; ?>
+                            <button type="button" onclick="kcOpenPaymentsDetailModal(<?= json_attr($inv) ?>)" class="px-4 py-2 rounded-xl border border-dominant-border bg-dominant-bg hover:bg-secondary-light text-secondary text-xs font-bold transition cursor-pointer">
+                                Xem chi tiết hóa đơn →
+                            </button>
                         </div>
                     <?php endif; ?>
                 </div>
@@ -112,7 +124,67 @@
     <?php include VIEW_PATH . '/partials/customer_footer.php'; ?>
     <?php include VIEW_PATH . '/partials/ai_widget.php'; ?>
 
+    <!-- Invoice Detail Modal -->
+    <div id="modal-payment-inv-detail" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 space-y-4 shadow-2xl border border-dominant-border max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-dominant-border pb-3">
+                <div>
+                    <h3 class="font-display font-bold text-lg text-secondary">Chi Tiết Hóa Đơn <span id="pid-inv-code"></span></h3>
+                    <div class="text-xs text-slate-500 mt-0.5" id="pid-inv-meta"></div>
+                </div>
+                <button type="button" data-modal-close="modal-payment-inv-detail" class="p-1.5 rounded-xl hover:bg-slate-100 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div id="pid-inv-body" class="space-y-4 text-xs"></div>
+        </div>
+    </div>
+
     <script>
+    function kcOpenPaymentsDetailModal(inv) {
+        if (!inv) return;
+        document.getElementById('pid-inv-code').textContent = inv.id || '';
+        document.getElementById('pid-inv-meta').textContent = `${inv.patient || ''} · Bác sĩ: ${inv.doctor || '—'} · Ngày: ${inv.paid_at || inv.date || ''}`;
+        const services = Array.isArray(inv.services) ? inv.services : [];
+        const meds = Array.isArray(inv.medications) ? inv.medications : [];
+        const srvRows = services.map((s, idx) => `
+            <tr class="border-b border-dominant-border">
+                <td class="py-2 px-3">${idx + 2}</td>
+                <td class="py-2 px-3 font-medium text-slate-800">${escapeHtml(s.name || 'Dịch vụ')}${s.result ? `<span class="block text-[11px] text-slate-500">${escapeHtml(s.result)}</span>` : ''}</td>
+                <td class="py-2 px-3 text-right font-bold tabular-nums">${formatMoney(s.price || 0)}</td>
+            </tr>`).join('');
+        const medRows = meds.length ? meds.map((m, idx) => {
+            const qty = Math.max(1, parseInt(m.qty, 10) || 1);
+            const linePrice = Number(m.price) || 0;
+            const unitPrice = (Number(m.unit_price) > 0) ? Number(m.unit_price) : Math.round(linePrice / qty);
+            return `<tr class="border-b border-dominant-border">
+                <td class="py-2 px-3">${idx + 1}</td>
+                <td class="py-2 px-3 font-medium text-slate-800">${escapeHtml(m.name || '')}${m.selected === false ? ' <span class="text-[10px] text-amber-700 font-semibold">(Không mua tại quầy)</span>' : ''}</td>
+                <td class="py-2 px-3 text-center tabular-nums">${qty} ${escapeHtml(m.unit || '')}</td>
+                <td class="py-2 px-3 text-right tabular-nums">${formatMoney(unitPrice)}</td>
+                <td class="py-2 px-3 text-right font-bold tabular-nums">${formatMoney(linePrice)}</td>
+            </tr>`;
+        }).join('') : '<tr><td colspan="5" class="py-3 px-3 text-center text-slate-400">Không có đơn thuốc trong hóa đơn này.</td></tr>';
+
+        document.getElementById('pid-inv-body').innerHTML = `
+            <div class="border border-dominant-border rounded-2xl overflow-hidden">
+                <div class="px-4 py-2.5 bg-secondary text-white font-bold">1. Phí khám &amp; Dịch vụ đã sử dụng</div>
+                <table class="w-full"><thead class="bg-dominant-bg text-slate-500"><tr><th class="py-2 px-3 text-left w-8">#</th><th class="py-2 px-3 text-left">Hạng mục</th><th class="py-2 px-3 text-right">Thành tiền</th></tr></thead>
+                <tbody>
+                    <tr class="border-b border-dominant-border"><td class="py-2 px-3">1</td><td class="py-2 px-3 font-semibold text-secondary">Phí khám lâm sàng</td><td class="py-2 px-3 text-right font-bold tabular-nums">${formatMoney(inv.exam_fee || 0)}</td></tr>
+                    ${srvRows}
+                </tbody></table>
+            </div>
+            <div class="border border-dominant-border rounded-2xl overflow-hidden">
+                <div class="px-4 py-2.5 bg-accent text-white font-bold">2. Đơn thuốc &amp; Giá thuốc</div>
+                <table class="w-full"><thead class="bg-dominant-bg text-slate-500"><tr><th class="py-2 px-3 text-left w-8">#</th><th class="py-2 px-3 text-left">Tên thuốc</th><th class="py-2 px-3 text-center">SL</th><th class="py-2 px-3 text-right">Đơn giá</th><th class="py-2 px-3 text-right">Thành tiền</th></tr></thead>
+                <tbody>${medRows}</tbody></table>
+            </div>
+            <div class="p-4 rounded-2xl bg-dominant-bg border border-dominant-border flex items-center justify-between">
+                <span class="font-bold text-slate-700">Tổng thanh toán (${escapeHtml(inv.payment_method || '')})</span>
+                <strong class="font-display text-lg text-secondary tabular-nums">${formatMoney(inv.total || 0)}</strong>
+            </div>`;
+        openModal('modal-payment-inv-detail');
+    }
+
     let activePayId = '';
     function kcOpenVietQRPay(inv) {
         activePayId = inv.id;

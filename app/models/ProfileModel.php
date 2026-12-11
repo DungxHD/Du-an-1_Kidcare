@@ -8,6 +8,7 @@ class ProfileModel
 {
     public static function customer(): array
     {
+        WorkflowStore::ensureUserDobColumn();
         $userId = getActiveCustomerId();
         $phone = getActiveCustomerPhone();
         if ($userId <= 0 && $phone === '') {
@@ -59,6 +60,8 @@ class ProfileModel
         $address = trim((string)($row['dia_chi'] ?? '')) ?: (string)($uMeta['address'] ?? '');
         $lockReason = trim((string)($row['ly_do_khoa'] ?? '')) ?: (string)($uMeta['lock_reason'] ?? '');
 
+        $dob = trim((string)($row['ngay_sinh'] ?? '')) ?: trim((string)($uMeta['dob'] ?? ''));
+
         return [
             'id' => $id,
             'name' => $row['ho_va_ten'],
@@ -69,7 +72,7 @@ class ProfileModel
             'secondary_phone' => $secondaryPhone,
             'cccd' => $cccd,
             'gender' => ($row['gioi_tinh'] ?? 'NU') === 'NAM' ? 'Nam' : 'Nữ',
-            'dob' => '',
+            'dob' => $dob,
             'is_locked' => empty($row['trang_thai_hoat_dong']),
             'lock_reason' => $lockReason,
             'avatar' => ClinicService::makeInitials((string)$row['ho_va_ten']),
@@ -115,11 +118,22 @@ class ProfileModel
         $genderRaw = trim((string)($data['gender'] ?? $cur['gender']));
         $dbGender = (stripos($genderRaw, 'Nam') !== false) ? 'NAM' : 'NU';
 
+        $dobRaw = trim((string)(array_key_exists('dob', $data) ? $data['dob'] : ($cur['dob'] ?? '')));
+        $dobIso = null;
+        if ($dobRaw !== '') {
+            $dobIso = ClinicService::toIsoDate($dobRaw);
+            if (!$dobIso || $dobIso > date('Y-m-d')) {
+                return ['error' => 'Ngày sinh phụ huynh không hợp lệ (không được vượt quá ngày hôm nay).', 'code' => 'LOI_DU_LIEU'];
+            }
+        }
+
+        WorkflowStore::ensureUserDobColumn();
         Database::execute(
-            "UPDATE nguoi_dung SET ho_va_ten=?, email_lien_he=?, dia_chi=?, gioi_tinh=?, moi_quan_he=?, so_dien_thoai_phu=?, so_cccd=? WHERE ma_nguoi_dung_id=?",
-            [$name, $email, $address, $dbGender, $relation, $secondaryPhone, $cccd, $cur['id']]
+            "UPDATE nguoi_dung SET ho_va_ten=?, email_lien_he=?, dia_chi=?, gioi_tinh=?, ngay_sinh=?, moi_quan_he=?, so_dien_thoai_phu=?, so_cccd=? WHERE ma_nguoi_dung_id=?",
+            [$name, $email, $address, $dbGender, $dobIso, $relation, $secondaryPhone, $cccd, $cur['id']]
         );
         WorkflowStore::patchMeta('wf_user_' . (int)$cur['id'], [
+            'dob' => (string)($dobIso ?? ''),
             'relation' => $relation,
             'secondary_phone' => (string)($secondaryPhone ?? ''),
             'address' => (string)($address ?? ''),

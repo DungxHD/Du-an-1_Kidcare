@@ -39,11 +39,10 @@
                     <span>Lịch đã hủy: <strong class="text-rose-600"><?= (int)($todayApptStats['da_huy'] ?? 0) ?></strong></span>
                 </div>
             </div>
-            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 text-center text-xs">
+            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 text-center text-xs">
                 <?php
                 $sbMeta = [
                     ['chua_den', 'Chưa đến', 'bg-sky-50 text-sky-700 border-sky-200'],
-                    ['da_den_thieu_thong_tin', 'Thiếu TT', 'bg-orange-50 text-orange-700 border-orange-200'],
                     ['cho_kham', 'Chờ khám', 'bg-emerald-50 text-emerald-700 border-emerald-200'],
                     ['dang_kham', 'Đang khám', 'bg-indigo-50 text-indigo-700 border-indigo-200'],
                     ['cho_thanh_toan', 'Chờ TT', 'bg-amber-50 text-amber-800 border-amber-200'],

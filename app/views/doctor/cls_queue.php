@@ -67,6 +67,7 @@
                     </div>
 
                     <form method="POST" action="index.php?page=doctor&action=completeClsOrder" class="space-y-3 text-xs">
+                        <?= csrf_field() ?>
                         <input type="hidden" name="patient_id" value="<?= (int)$ord['patient_id'] ?>">
                         <input type="hidden" name="service_id" value="<?= (int)$ord['service_id'] ?>">
                         <div>

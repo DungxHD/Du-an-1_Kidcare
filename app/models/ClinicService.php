@@ -265,8 +265,8 @@ class ClinicService
                 'color' => 'blue',
                 'items' => [
                     'stf_dashboard' => ['label' => '1. Trang Tổng quan', 'desc' => 'Thống kê nhanh lịch hẹn, ca khám theo trạng thái & doanh thu hôm nay'],
-                    'stf_reception' => ['label' => '2. Danh sách khám', 'desc' => 'Tiếp nhận, đo sinh hiệu động & điều phối hàng đợi hôm nay'],
-                    'stf_appointments' => ['label' => '3. Quản lý Lịch hẹn', 'desc' => 'Lọc spam, đặt lịch hộ, sửa/đổi/hủy, hoàn tác & xử lý BS nghỉ'],
+                    'stf_reception' => ['label' => '2. Quản lý Lịch khám — Tab Danh sách khám', 'desc' => 'Tiếp nhận, đo sinh hiệu động & điều phối hàng đợi hôm nay'],
+                    'stf_appointments' => ['label' => '3. Quản lý Lịch khám — Tab Lịch hẹn', 'desc' => 'Lọc spam, đặt lịch hộ, sửa/đổi/hủy, hoàn tác & xử lý BS nghỉ'],
                     'stf_cashier' => ['label' => '4. Quản lý Hóa đơn', 'desc' => 'Kiểm tra dịch vụ/thuốc, thu tiền VietQR/tiền mặt, gửi duyệt hủy/hoàn'],
                     'stf_dispense' => ['label' => '5. Quản lý Thuốc', 'desc' => 'Quản lý danh mục thuốc, lô FEFO & cấp phát sau thanh toán'],
                     'stf_services_supplies' => ['label' => '6. Quản lý Dịch vụ & Vật tư', 'desc' => 'Danh mục dịch vụ khám/CLS, bảng giá & vật tư y tế tiêu hao'],
@@ -587,14 +587,27 @@ class ClinicService
         $uname = 'ph_' . $phone;
         $permsJson = json_encode(self::getDefaultPermissionsForRole('customer'), JSON_UNESCAPED_UNICODE);
 
+        $parentDobRaw = trim((string)($post['dob'] ?? ''));
+        $parentDobIso = null;
+        if ($parentDobRaw !== '') {
+            $parentDobIso = self::toIsoDate($parentDobRaw);
+            if (!$parentDobIso || $parentDobIso > date('Y-m-d')) {
+                return ['ok' => false, 'err' => 'invalid_dob', 'message' => 'Ngày sinh phụ huynh không hợp lệ.'];
+            }
+        }
+        $parentGenderRaw = trim((string)($post['gender'] ?? 'Nữ'));
+        $parentGenderDb = (stripos($parentGenderRaw, 'Nam') !== false) ? 'NAM' : 'NU';
+
+        WorkflowStore::ensureUserDobColumn();
         $startedTx = Database::beginTransaction();
         try {
             $newId = Database::insert(
-                "INSERT INTO nguoi_dung (ten_dang_nhap, so_dien_thoai, so_dien_thoai_phu, moi_quan_he, so_cccd, mat_khau_ma_hoa, ho_va_ten, email_lien_he, dia_chi, gioi_tinh, ma_vai_tro_id, chuc_danh_hien_thi, quyen_han_json, trang_thai_hoat_dong)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'KHAC', 5, 'Phụ huynh', ?, 1)",
-                [$uname, $phone, $secondaryPhone, $relation, $cccd, BoKiemTraDuLieu::ma_hoa_mat_khau($password), $name, $email, $address, $permsJson]
+                "INSERT INTO nguoi_dung (ten_dang_nhap, so_dien_thoai, so_dien_thoai_phu, moi_quan_he, so_cccd, mat_khau_ma_hoa, ho_va_ten, email_lien_he, dia_chi, gioi_tinh, ngay_sinh, ma_vai_tro_id, chuc_danh_hien_thi, quyen_han_json, trang_thai_hoat_dong)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 5, 'Phụ huynh', ?, 1)",
+                [$uname, $phone, $secondaryPhone, $relation, $cccd, BoKiemTraDuLieu::ma_hoa_mat_khau($password), $name, $email, $address, $parentGenderDb, $parentDobIso, $permsJson]
             );
             WorkflowStore::setMeta('wf_user_' . (int)$newId, [
+                'dob' => (string)($parentDobIso ?? ''),
                 'relation' => $relation,
                 'secondary_phone' => (string)($secondaryPhone ?? ''),
                 'cccd' => (string)($cccd ?? ''),
@@ -1960,7 +1973,6 @@ class ClinicService
                 'ghi_chu_ho_so' => $ghiChuHoSo,
                 'co_ghi_chu_ho_so' => $ghiChuHoSo !== '',
                 'doctor' => $r['doctor_name'],
-                'doctor_id' => (int)($r['ma_bac_si_id'] ?? 0),
                 'room' => $r['ma_dinh_danh_buong'],
                 'room_name' => $r['ten_buong_kham'],
                 'reason' => $clinicalSymptoms,
@@ -3586,6 +3598,7 @@ class ClinicService
                 'secondary_phone' => $uMeta['secondary_phone'] ?? '',
                 'cccd' => $uMeta['cccd'] ?? '',
                 'lock_reason' => $uMeta['lock_reason'] ?? '',
+                'dob' => trim((string)($p['ngay_sinh'] ?? '')) ?: ($uMeta['dob'] ?? ''),
                 'gender' => ($p['gioi_tinh'] ?? 'NAM') === 'NU' ? 'Nữ' : 'Nam',
                 'status' => !empty($p['trang_thai_hoat_dong']) ? 'active' : 'locked',
                 'created_at' => self::formatVnDateTime($p['ngay_tao_tai_khoan']),
@@ -3605,12 +3618,23 @@ class ClinicService
         if ($exists) {
             return;
         }
+        WorkflowStore::ensureUserDobColumn();
+        $dobIso = self::toIsoDate((string)($post['dob'] ?? '')) ?: null;
+        $gRaw = mb_strtolower(trim((string)($post['gender'] ?? 'Nữ')), 'UTF-8');
+        $gDb = ($gRaw === 'nam' || $gRaw === 'male') ? 'NAM' : 'NU';
         $perms = json_encode(self::getDefaultPermissionsForRole('customer'), JSON_UNESCAPED_UNICODE);
-        Database::insert(
-            "INSERT INTO nguoi_dung (ten_dang_nhap, so_dien_thoai, mat_khau_ma_hoa, ho_va_ten, email_lien_he, dia_chi, gioi_tinh, ma_vai_tro_id, chuc_danh_hien_thi, quyen_han_json, trang_thai_hoat_dong)
-             VALUES (?, ?, ?, ?, ?, ?, ?, 5, 'Phụ huynh', ?, 1)",
-            ['ph_' . preg_replace('/\D+/', '', $phone), $phone, password_hash('123456', PASSWORD_BCRYPT), $name, trim((string)($post['email'] ?? '')), trim((string)($post['address'] ?? '')), ($post['gender'] ?? 'Nữ') === 'Nữ' ? 'NU' : 'NAM', $perms]
+        $newId = Database::insert(
+            "INSERT INTO nguoi_dung (ten_dang_nhap, so_dien_thoai, mat_khau_ma_hoa, ho_va_ten, email_lien_he, dia_chi, gioi_tinh, ngay_sinh, ma_vai_tro_id, chuc_danh_hien_thi, quyen_han_json, trang_thai_hoat_dong)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 5, 'Phụ huynh', ?, 1)",
+            ['ph_' . preg_replace('/\D+/', '', $phone), $phone, password_hash('123456', PASSWORD_BCRYPT), $name, trim((string)($post['email'] ?? '')), trim((string)($post['address'] ?? '')), $gDb, $dobIso, $perms]
         );
+        if ($newId > 0) {
+            WorkflowStore::setMeta('wf_user_' . $newId, [
+                'dob' => $dobIso ?? '',
+                'gender' => $gDb === 'NAM' ? 'Nam' : 'Nữ',
+                'address' => trim((string)($post['address'] ?? '')),
+            ]);
+        }
     }
 
     public static function updateCustomer(array $post): void
@@ -3619,12 +3643,36 @@ class ClinicService
         if ($id <= 0) {
             return;
         }
+        WorkflowStore::ensureUserDobColumn();
         $name = trim((string)($post['full_name'] ?? ''));
         $phone = trim((string)($post['phone'] ?? ''));
+        $meta = WorkflowStore::getMeta('wf_user_' . $id, []);
+        $dobInput = array_key_exists('dob', $post) ? trim((string)$post['dob']) : null;
+        $dobIso = $dobInput !== null ? (self::toIsoDate($dobInput) ?: null) : null;
+        $gDb = null;
+        if (isset($post['gender']) && trim((string)$post['gender']) !== '') {
+            $gRaw = mb_strtolower(trim((string)$post['gender']), 'UTF-8');
+            $gDb = ($gRaw === 'nam' || $gRaw === 'male') ? 'NAM' : 'NU';
+        }
+        $sets = ['ho_va_ten=?', 'so_dien_thoai=?', 'email_lien_he=?', 'dia_chi=?'];
+        $params = [$name, $phone, trim((string)($post['email'] ?? '')), trim((string)($post['address'] ?? ''))];
+        if ($dobInput !== null) {
+            $sets[] = 'ngay_sinh=?';
+            $params[] = $dobIso;
+            $meta['dob'] = $dobIso ?? '';
+        }
+        if ($gDb !== null) {
+            $sets[] = 'gioi_tinh=?';
+            $params[] = $gDb;
+            $meta['gender'] = $gDb === 'NAM' ? 'Nam' : 'Nữ';
+        }
+        $params[] = $id;
         Database::execute(
-            "UPDATE nguoi_dung SET ho_va_ten=?, so_dien_thoai=?, email_lien_he=?, dia_chi=? WHERE ma_nguoi_dung_id=?",
-            [$name, $phone, trim((string)($post['email'] ?? '')), trim((string)($post['address'] ?? '')), $id]
+            "UPDATE nguoi_dung SET " . implode(', ', $sets) . " WHERE ma_nguoi_dung_id=?",
+            $params
         );
+        $meta['address'] = trim((string)($post['address'] ?? ''));
+        WorkflowStore::setMeta('wf_user_' . $id, $meta);
         Database::execute(
             "UPDATE ho_so_benh_nhi SET ho_ten_nguoi_giam_ho=?, so_dien_thoai_tra_cuu=? WHERE ma_phu_huynh_nguoi_dung_id=?",
             [$name, $phone, $id]
@@ -3654,6 +3702,7 @@ class ClinicService
             'name' => trim((string)($post['name'] ?? '')),
             'dob' => trim((string)($post['dob'] ?? '')),
             'gender' => trim((string)($post['gender'] ?? 'Nam')),
+            'national_id' => trim((string)($post['national_id'] ?? '')),
             'weight' => trim((string)($post['weight'] ?? '12.0')),
             'height' => trim((string)($post['height'] ?? '85.0')),
             'allergy' => trim((string)($post['allergy'] ?? '')),
@@ -3756,6 +3805,77 @@ class ClinicService
             ];
         }
         return $records;
+    }
+
+    /**
+     * Hợp nhất danh sách Lịch tái khám do Bác sĩ / Nhân viên hẹn (EMR + Phiếu hẹn TAI_KHAM), chỉ đọc cho Khách hàng.
+     */
+    public static function getCustomerFollowUpSchedules(string $phone, ?array $records = null, ?array $allAppts = null): array
+    {
+        $records = $records ?? self::getCustomerMedicalRecords($phone);
+        $allAppts = $allAppts ?? AppointmentModel::byPhone($phone);
+        $reexams = [];
+        $seenKeys = [];
+
+        foreach ($allAppts as $a) {
+            $wf = (string)($a['workflow_status'] ?? '');
+            if (in_array($wf, ['da_thanh_toan', 'da_huy', 'da_huy_luot', 'khach_vang_mat'], true)) {
+                continue;
+            }
+            $isFollowUp = (($a['hinh_thuc_kham'] ?? '') === 'TAI_KHAM')
+                || str_contains(mb_strtolower((string)($a['appointment_type'] ?? ''), 'UTF-8'), 'tái khám');
+            if (!$isFollowUp) {
+                continue;
+            }
+            $cName = trim((string)($a['patient'] ?? ''));
+            $dLabel = trim((string)($a['date'] ?? ''));
+            $seenKeys[mb_strtolower($cName . '|' . $dLabel, 'UTF-8')] = true;
+            $reexams[] = [
+                'id' => 'appt_' . (int)($a['db_id'] ?? 0),
+                'patient_id' => (int)($a['patient_id'] ?? 0),
+                'child_name' => $cName,
+                'doctor' => (string)($a['doctor'] ?? 'Bác sĩ sẽ sắp xếp'),
+                'doctor_id' => (int)($a['doctor_id'] ?? 0),
+                'room' => (string)($a['room'] ?? ''),
+                'date' => $dLabel,
+                'time_range' => (string)($a['time_range'] ?? ''),
+                'shift_label' => (string)($a['shift_label'] ?? ''),
+                'diagnosis' => trim((string)($a['reason'] ?? '')) ?: 'Tái khám theo lịch hẹn của phòng khám',
+                'advice' => (string)($a['customer_note'] ?? ''),
+                'status_label' => (string)($a['workflow_status_label'] ?? 'Đã đặt lịch'),
+                'source_label' => 'Lịch tái khám do Nhân viên / Bác sĩ đặt',
+            ];
+        }
+
+        foreach ($records as $rec) {
+            $revDate = trim((string)($rec['re_visit'] ?? ''));
+            if ($revDate === '' || $revDate === 'Không hẹn tái khám') {
+                continue;
+            }
+            $cName = trim((string)($rec['child_name'] ?? ''));
+            $dedupeKey = mb_strtolower($cName . '|' . $revDate, 'UTF-8');
+            if (!empty($seenKeys[$dedupeKey])) {
+                continue;
+            }
+            $seenKeys[$dedupeKey] = true;
+            $reexams[] = [
+                'id' => 'emr_' . (string)($rec['id'] ?? ''),
+                'patient_id' => (int)($rec['patient_id'] ?? 0),
+                'child_name' => $cName,
+                'doctor' => (string)($rec['doctor'] ?? ''),
+                'doctor_id' => (int)($rec['doctor_id'] ?? 0),
+                'room' => (string)($rec['room'] ?? ''),
+                'date' => $revDate,
+                'time_range' => '',
+                'shift_label' => '',
+                'diagnosis' => (string)($rec['diagnosis'] ?? ''),
+                'advice' => (string)($rec['advice'] ?? ''),
+                'status_label' => 'Bác sĩ chỉ định tái khám',
+                'source_label' => 'Chỉ định sau khám từ Bác sĩ',
+            ];
+        }
+
+        return $reexams;
     }
 
     /* =========================================================================

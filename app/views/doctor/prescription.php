@@ -113,6 +113,7 @@ $draftFollowUpSlot = (string)($draft['follow_up_slot'] ?? '');
 
         <!-- Right: Form 6 Compact Prescription Form, Follow-up & Finish -->
         <form id="formPrescriptionStep3" method="POST" action="index.php?page=doctor&action=finishExamination" class="lg:col-span-7 bg-white rounded-3xl p-5 sm:p-6 border border-dominant-border shadow-sm space-y-4">
+            <?= csrf_field() ?>
             <input type="hidden" name="patient_id" value="<?= $pid ?>">
             <input type="hidden" name="emr_id" value="<?= (int)($patient['emr_id'] ?? 0) ?>">
             <input type="hidden" name="next_step" value="prescription">

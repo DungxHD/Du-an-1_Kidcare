@@ -48,13 +48,11 @@ $doctorGroups = [
     ]],
 ];
 $staffGroups = [
-    ['label' => 'Vận hành Nhân viên (6 Trang chuẩn)', 'items' => [
+    ['label' => 'Vận hành Nhân viên (4 Trang chuẩn)', 'items' => [
         ['url' => 'index.php?page=staff&action=dashboard', 'portal' => 'staff', 'key' => 'dashboard', 'perm' => 'stf_dashboard', 'icon' => 'layout-dashboard', 'text' => 'Trang Tổng quan'],
-        ['url' => 'index.php?page=staff&action=reception', 'portal' => 'staff', 'key' => 'reception', 'perm' => 'stf_reception', 'icon' => 'list-ordered', 'text' => 'Danh sách khám', 'badge' => $pendingQueueCount],
-        ['url' => 'index.php?page=staff&action=appointments', 'portal' => 'staff', 'key' => 'appointments', 'perm' => 'stf_appointments', 'icon' => 'calendar-days', 'text' => 'Quản lý Lịch hẹn'],
+        ['url' => 'index.php?page=staff&action=reception', 'portal' => 'staff', 'key' => 'reception', 'perm' => ['stf_reception', 'stf_appointments'], 'icon' => 'calendar-check-2', 'text' => 'Quản lý Lịch khám', 'badge' => $pendingQueueCount],
         ['url' => 'index.php?page=staff&action=billing', 'portal' => 'staff', 'key' => 'billing', 'perm' => 'stf_cashier', 'icon' => 'receipt', 'text' => 'Quản lý Hóa đơn', 'badge' => $pendingBillingCount],
         ['url' => 'index.php?page=staff&action=pharmacy', 'portal' => 'staff', 'key' => 'pharmacy', 'perm' => 'stf_dispense', 'icon' => 'pill', 'text' => 'Quản lý Thuốc', 'badge' => $medAlertsCount],
-        ['url' => 'index.php?page=staff&action=services_supplies', 'portal' => 'staff', 'key' => 'services_supplies', 'perm' => 'stf_services_supplies', 'icon' => 'flask-conical', 'text' => 'Quản lý Dịch vụ & Vật tư'],
     ]],
 ];
 $menuGroups = match ($role ?? 'staff') {
@@ -74,7 +72,7 @@ $isMenuActive = function (array $item) use ($currentAct, $currentPage, $roleFilt
         if ($roleFilterCur === 'doctor') return $k === 'staff_doctor';
         return $k === 'staff_list';
     }
-    if ($portal === 'staff' && $currentAct === 'new_visit' && $k === 'reception') {
+    if ($portal === 'staff' && in_array($currentAct, ['reception', 'appointments', 'new_visit'], true) && $k === 'reception') {
         return true;
     }
     if ($portal === 'doctor' && $k === 'exam') {
@@ -118,7 +116,20 @@ $innerViewPath = !empty($contentView)
         <!-- Menu Groups -->
         <nav class="flex-1 overflow-y-auto px-3.5 py-4 space-y-5">
             <?php foreach ($menuGroups as $grp):
-                $visibleItems = array_values(array_filter($grp['items'], fn($it) => empty($it['perm']) || ClinicService::hasPermission($it['perm'])));
+                $visibleItems = array_values(array_filter($grp['items'], function ($it) {
+                    if (empty($it['perm'])) {
+                        return true;
+                    }
+                    if (is_array($it['perm'])) {
+                        foreach ($it['perm'] as $pKey) {
+                            if (ClinicService::hasPermission((string)$pKey)) {
+                                return true;
+                            }
+                        }
+                        return false;
+                    }
+                    return ClinicService::hasPermission((string)$it['perm']);
+                }));
                 if (empty($visibleItems)) continue;
             ?>
                 <div>

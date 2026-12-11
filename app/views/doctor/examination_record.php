@@ -42,6 +42,7 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
 
     <!-- Form 3 Top Split: Left = Clinical Notes + Services | Right = Bundled Supplies + Action Buttons -->
     <form id="formExamStep2" method="POST" action="index.php?page=doctor&action=saveExamStep" class="space-y-6">
+        <?= csrf_field() ?>
         <input type="hidden" name="patient_id" value="<?= $pid ?>">
         <input type="hidden" name="next_step" value="prescription">
         <input type="hidden" name="has_services_flag" value="1">
@@ -262,6 +263,7 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
             <p class="text-xs text-slate-400">Chưa có dịch vụ CLS nào được chỉ định hoặc lưu từ Bước 2.</p>
         <?php else: ?>
             <form method="POST" action="index.php?page=doctor&action=saveClsResult" class="space-y-4 text-xs">
+                <?= csrf_field() ?>
                 <input type="hidden" name="patient_id" value="<?= $pid ?>">
                 <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-3">
                     <?php

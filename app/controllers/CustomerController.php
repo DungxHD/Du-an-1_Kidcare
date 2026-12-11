@@ -354,24 +354,9 @@ class CustomerController
         $phone = $this->phone();
         $parent = ProfileModel::customer();
         $records = ClinicService::getCustomerMedicalRecords($phone);
-        $reexams = [];
-        foreach ($records as $rec) {
-            if (!empty($rec['re_visit']) && $rec['re_visit'] !== 'Không hẹn tái khám') {
-                $reexams[] = [
-                    'id' => $rec['id'],
-                    'patient_id' => $rec['patient_id'] ?? 0,
-                    'child_name' => $rec['child_name'],
-                    'doctor' => $rec['doctor'],
-                    'doctor_id' => $rec['doctor_id'] ?? 0,
-                    'room' => $rec['room'],
-                    'date' => $rec['re_visit'],
-                    'diagnosis' => $rec['diagnosis'],
-                    'advice' => $rec['advice'],
-                ];
-            }
-        }
         $allAppts = AppointmentModel::byPhone($phone);
         $upcomingAppts = array_values(array_filter($allAppts, fn($a) => !in_array($a['workflow_status'] ?? '', ['da_thanh_toan', 'da_huy', 'da_huy_luot', 'khach_vang_mat'], true)));
+        $reexams = ClinicService::getCustomerFollowUpSchedules($phone, $records, $allAppts);
         $data = [
             'pageTitle' => 'Đặt lịch khám trực tuyến',
             'parent' => $parent,
@@ -656,6 +641,9 @@ class CustomerController
             'patient_id' => $child ? (int)$child['id'] : 0,
             'allow_placeholder' => $allowPlaceholder,
             'patient' => $child ? $child['name'] : 'Chưa có thông tin bé',
+            'dob' => $child ? ($child['dob_iso'] ?? '') : '',
+            'gender' => $child ? ($child['gender'] ?? 'Nam') : 'Nam',
+            'national_id' => $child ? ($child['national_id'] ?? '') : '',
             'parent_name' => $parent['name'] ?? '',
             'parent_user_id' => $parentId,
             'phone' => $phone,
@@ -848,27 +836,14 @@ class CustomerController
         $allAppts = AppointmentModel::byPhone($phone);
         $upcomingAppts = array_values(array_filter($allAppts, fn($a) => !in_array($a['workflow_status'] ?? '', ['da_thanh_toan', 'da_huy', 'da_huy_luot', 'khach_vang_mat'], true)));
         $records = ClinicService::getCustomerMedicalRecords($phone);
-        $reexams = [];
         $pastDoctorsByChild = [];
         foreach ($records as $rec) {
             $cName = (string)($rec['child_name'] ?? '');
             if ($cName !== '' && !empty($rec['doctor'])) {
                 $pastDoctorsByChild[$cName] = (string)$rec['doctor'];
             }
-            if (!empty($rec['re_visit']) && $rec['re_visit'] !== 'Không hẹn tái khám') {
-                $reexams[] = [
-                    'id' => $rec['id'],
-                    'patient_id' => $rec['patient_id'] ?? 0,
-                    'child_name' => $rec['child_name'],
-                    'doctor' => $rec['doctor'],
-                    'doctor_id' => $rec['doctor_id'] ?? 0,
-                    'room' => $rec['room'],
-                    'date' => $rec['re_visit'],
-                    'diagnosis' => $rec['diagnosis'],
-                    'advice' => $rec['advice'],
-                ];
-            }
         }
+        $reexams = ClinicService::getCustomerFollowUpSchedules($phone, $records, $allAppts);
         $invoices = InvoiceModel::byPhone($phone);
         $paidInvoices = array_values(array_filter($invoices, fn($i) => ($i['status'] ?? '') === 'paid'));
         $pendingInvoices = array_values(array_filter($invoices, fn($i) => ($i['status'] ?? '') === 'pending'));
@@ -908,6 +883,7 @@ class CustomerController
             'email' => $_POST['email'] ?? '',
             'address' => $_POST['address'] ?? '',
             'gender' => $_POST['gender'] ?? '',
+            'dob' => $_POST['dob'] ?? '',
             'relation' => $_POST['relation'] ?? '',
             'secondary_phone' => $_POST['secondary_phone'] ?? '',
             'cccd' => $_POST['cccd'] ?? '',

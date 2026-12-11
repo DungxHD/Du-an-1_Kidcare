@@ -62,8 +62,15 @@
                     <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm space-y-3">
                         <div class="flex items-start justify-between gap-2">
                             <div>
-                                <div class="font-display font-bold text-base text-slate-900"><?= htmlspecialchars($a['patient']) ?></div>
-                                <div class="text-xs text-slate-500 mt-0.5"><?= htmlspecialchars($a['appointment_type']) ?> · <?= htmlspecialchars($a['channel_label'] ?? $a['type']) ?><?= !empty($a['room']) && $a['room'] !== 'Chờ điều phối' ? ' · ' . htmlspecialchars($a['room']) : '' ?></div>
+                                <div class="font-display font-bold text-base text-slate-900">
+                                    <?= htmlspecialchars($a['patient']) ?>
+                                    <?php if (!empty($a['dob_vn']) || !empty($a['gender'])): ?>
+                                        <span class="text-xs font-normal text-slate-500">
+                                            (<?= htmlspecialchars($a['gender'] ?? 'Nam') ?><?= !empty($a['dob_vn']) ? ' · Sinh ' . htmlspecialchars($a['dob_vn']) : '' ?>)
+                                        </span>
+                                    <?php endif; ?>
+                                </div>
+                                <div class="text-xs text-slate-500 mt-0.5"><?= htmlspecialchars($a['appointment_type']) ?> · <?= htmlspecialchars($a['channel_label'] ?? $a['type']) ?><?= !empty($a['room']) && $a['room'] !== 'Chờ điều phối' ? ' · ' . htmlspecialchars($a['room']) : '' ?><?= !empty($a['national_id']) ? ' · Mã ĐD: ' . htmlspecialchars($a['national_id']) : '' ?></div>
                             </div>
                             <span class="px-3 py-1 rounded-full text-xs font-bold border <?= htmlspecialchars($wfCls) ?>">
                                 <?= htmlspecialchars($wfLabel) ?>
@@ -85,11 +92,11 @@
                         <?php if ($key === 'upcoming'): ?>
                             <?php if ($canMod): ?>
                                 <div class="flex flex-wrap gap-2 pt-1">
-                                    <button type="button" onclick='kcOpenCustNote(<?= (int)$a['db_id'] ?>, <?= json_attr($a['customer_note'] ?? '') ?>)'
+                                    <button type="button" onclick="kcOpenCustNote(<?= (int)$a['db_id'] ?>, <?= json_attr($a['customer_note'] ?? '') ?>)"
                                         class="px-3.5 py-2 rounded-xl border border-teal-200 bg-teal-50/50 text-accent-teal hover:bg-accent-teal hover:text-white text-xs font-bold transition">Thêm ghi chú</button>
-                                    <button type="button" onclick='kcOpenReschedule(<?= json_attr($a) ?>)'
+                                    <button type="button" onclick="kcOpenReschedule(<?= json_attr($a) ?>)"
                                         class="flex-1 py-2 rounded-xl border border-secondary text-secondary hover:bg-secondary hover:text-white text-xs font-bold transition cursor-pointer">Đổi ngày / giờ</button>
-                                    <button type="button" onclick='kcOpenCancelModal(<?= json_attr($a) ?>)'
+                                    <button type="button" onclick="kcOpenCancelModal(<?= json_attr($a) ?>)"
                                         class="px-4 py-2 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold transition cursor-pointer">Hủy lịch</button>
                                 </div>
                             <?php elseif ($lockMsg !== ''): ?>
@@ -244,8 +251,11 @@
         e.preventDefault();
         const tEl = document.getElementById('resched-time');
         if (window.KcBookingFlow && KcBookingFlow.isLockedOptionValue(tEl?.value)) {
-            const msg = tEl.selectedOptions[0]?.getAttribute('data-locked-reason') || 'Bạn không thể đặt lịch khi ca đã bắt đầu. Vui lòng chọn các ca còn lại hoặc chọn ngày mới.';
-            showToast('Không thể đổi vào ca đã bắt đầu', msg, 'warning');
+            const lockCode = tEl.selectedOptions[0]?.getAttribute('data-lock-code') || '';
+            const isEnded = lockCode === 'CA_DA_KET_THUC';
+            const msg = tEl.selectedOptions[0]?.getAttribute('data-locked-reason')
+                || (isEnded ? 'Ca khám này đã kết thúc. Vui lòng chọn các ca còn lại hoặc chọn ngày mới.' : 'Bạn không thể đặt lịch khi ca đang diễn ra. Vui lòng chọn các ca còn lại hoặc chọn ngày mới.');
+            showToast(isEnded ? 'Ca khám đã kết thúc' : 'Không thể đổi vào ca đang diễn ra', msg, 'warning');
             return;
         }
         try {

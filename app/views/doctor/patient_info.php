@@ -214,6 +214,7 @@ $pastVisits = $pastVisits ?? [];
 
         <!-- Form 2: Cập nhật Sinh hiệu thực tế & Ghi chú Bước 1 -->
             <form id="step1Form" method="POST" action="index.php?page=doctor&action=savePatientProfile" class="bg-white rounded-3xl p-5 sm:p-6 border border-dominant-border shadow-sm space-y-4 text-xs">
+                <?= csrf_field() ?>
                 <input type="hidden" name="patient_id" value="<?= $pid ?>">
                 <?php if (!empty($patient['emr_id'])): ?>
                     <input type="hidden" name="emr_id" value="<?= (int)$patient['emr_id'] ?>">

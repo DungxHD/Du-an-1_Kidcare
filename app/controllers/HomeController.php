@@ -17,22 +17,7 @@ class HomeController
         $pastVisits = $parent ? ClinicService::getCustomerMedicalRecords($phone) : [];
         $allCustomerAppts = $parent ? AppointmentModel::byPhone($phone) : [];
         $upcomingAppts = array_values(array_filter($allCustomerAppts, fn($a) => !in_array($a['workflow_status'] ?? '', ['da_thanh_toan', 'da_huy', 'da_huy_luot', 'khach_vang_mat'], true)));
-        $reexams = [];
-        foreach ($pastVisits as $rec) {
-            if (!empty($rec['re_visit']) && $rec['re_visit'] !== 'Không hẹn tái khám') {
-                $reexams[] = [
-                    'id' => $rec['id'],
-                    'patient_id' => $rec['patient_id'] ?? 0,
-                    'child_name' => $rec['child_name'],
-                    'doctor' => $rec['doctor'],
-                    'doctor_id' => $rec['doctor_id'] ?? 0,
-                    'room' => $rec['room'],
-                    'date' => $rec['re_visit'],
-                    'diagnosis' => $rec['diagnosis'],
-                    'advice' => $rec['advice'],
-                ];
-            }
-        }
+        $reexams = $parent ? ClinicService::getCustomerFollowUpSchedules($phone, $pastVisits, $allCustomerAppts) : [];
         $shiftsConfig = WorkflowStore::getShiftConfig($settings);
         $specialties = ClinicService::getSpecialties();
 
@@ -133,6 +118,10 @@ class HomeController
 
         $parentNameRaw = trim((string)($_POST['parent_name'] ?? ''));
         $phoneRaw = trim((string)($_POST['phone'] ?? ''));
+        $childNameRaw = trim((string)($_POST['patient'] ?? ($_POST['child_name'] ?? '')));
+        $dobRaw = trim((string)($_POST['dob'] ?? ''));
+        $genderRaw = trim((string)($_POST['gender'] ?? ''));
+        $nationalId = preg_replace('/[^0-9A-Za-z\-]/', '', trim((string)($_POST['national_id'] ?? '')));
         $date = trim((string)($_POST['date'] ?? ''));
         $time = trim((string)($_POST['time'] ?? ''));
         $notes = trim((string)($_POST['notes'] ?? ''));
@@ -151,6 +140,23 @@ class HomeController
             jsonResponse(['success' => false, 'ma_ket_qua' => 'DU_LIEU_KHONG_HOP_LE', 'message' => $chkPhone['loi'], 'loi_theo_truong' => ['phone' => $chkPhone['loi']]], 422);
         }
         $phone = $chkPhone['gia_tri'];
+
+        $chkChild = BoKiemTraDuLieu::kiem_tra_ho_ten($childNameRaw, 'Họ tên bé', true);
+        if (!$chkChild['hop_le']) {
+            jsonResponse(['success' => false, 'ma_ket_qua' => 'DU_LIEU_KHONG_HOP_LE', 'message' => $chkChild['loi'], 'loi_theo_truong' => ['patient' => $chkChild['loi']]], 422);
+        }
+        $childName = $chkChild['gia_tri'];
+
+        $chkDob = BoKiemTraDuLieu::kiem_tra_ngay_sinh_be($dobRaw);
+        if (!$chkDob['hop_le']) {
+            jsonResponse(['success' => false, 'ma_ket_qua' => 'DU_LIEU_KHONG_HOP_LE', 'message' => $chkDob['loi'], 'loi_theo_truong' => ['dob' => $chkDob['loi']]], 422);
+        }
+        $childDobIso = $chkDob['gia_tri'];
+
+        if ($genderRaw === '') {
+            jsonResponse(['success' => false, 'ma_ket_qua' => 'DU_LIEU_KHONG_HOP_LE', 'message' => 'Vui lòng chọn Giới tính của bé.', 'loi_theo_truong' => ['gender' => 'Vui lòng chọn Giới tính của bé.']], 422);
+        }
+        $childGender = (str_contains(mb_strtolower($genderRaw, 'UTF-8'), 'nữ') || strcasecmp($genderRaw, 'NU') === 0 || strcasecmp($genderRaw, 'female') === 0) ? 'Nữ' : 'Nam';
 
         if ($date === '' || $time === '') {
             jsonResponse(['success' => false, 'ma_ket_qua' => 'DU_LIEU_KHONG_HOP_LE', 'message' => 'Vui lòng chọn Ngày khám và Khung giờ dự kiến trong ca đang mở.'], 422);
@@ -188,6 +194,10 @@ class HomeController
             'patient_id' => 0,
             'allow_placeholder' => true,
             'is_guest' => true,
+            'patient' => $childName,
+            'dob' => $childDobIso,
+            'gender' => $childGender,
+            'national_id' => $nationalId,
             'parent_name' => $parentName,
             'phone' => $phone,
             'doctors' => $doctorIds,
@@ -209,13 +219,17 @@ class HomeController
         $legs = $appt['group_appointments'] ?? [$appt];
         $doctorSummary = !empty($doctorIds)
             ? implode(' → ', array_map(fn($l) => $l['doctor'] . ' (' . $l['time_range'] . ')', $legs))
-            : ('Nhân viên tự sắp xếp bác sĩ (' . $appt['time_range'] . ')' . ($specialty !== '' ? ' · Chuyên khoa ' . $specialty : ''));
+            : ('Nhân viên tự sắp xếp bác sĩ (' . $appt['time_range'] . ')');
 
         jsonResponse([
             'success' => true,
             'ma_ket_qua' => 'THANH_CONG',
-            'message' => 'Đặt lịch thành công! Đến phòng khám bạn chỉ cần đọc Tên phụ huynh & Số điện thoại tại quầy Lễ tân để hoàn tất tiếp nhận.',
+            'message' => 'Đặt lịch thành công! Đến phòng khám bạn chỉ cần đọc Tên bé (hoặc Tên phụ huynh) & Số điện thoại tại quầy Lễ tân để hoàn tất tiếp nhận.',
             'confirmation' => [
+                'child_name' => $childName,
+                'child_dob' => ClinicService::toVnDate($childDobIso),
+                'child_gender' => $childGender,
+                'national_id' => $nationalId,
                 'parent_name' => $parentName,
                 'phone' => $phone,
                 'date' => $appt['date'],

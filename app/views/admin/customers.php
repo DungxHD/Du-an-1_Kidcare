@@ -16,7 +16,11 @@
                             <span class="px-2.5 py-0.5 rounded-full bg-secondary-light text-secondary text-xs font-bold"><?= htmlspecialchars($cu['code']) ?></span>
                             <h3 class="font-display font-bold text-base text-slate-900"><?= htmlspecialchars($cu['full_name']) ?></h3>
                         </div>
-                        <div class="text-xs text-slate-500 mt-1">SĐT: <strong><?= htmlspecialchars($cu['phone']) ?></strong> · <?= htmlspecialchars($cu['email']) ?></div>
+                        <div class="text-xs text-slate-500 mt-1">
+                            SĐT: <strong><?= htmlspecialchars($cu['phone']) ?></strong>
+                            · <?= htmlspecialchars($cu['gender'] ?? 'Nữ') ?><?= !empty($cu['dob']) ? ' · Sinh ' . htmlspecialchars(ClinicService::toVnDate((string)$cu['dob'])) : '' ?>
+                            <?= !empty($cu['email']) ? ' · ' . htmlspecialchars($cu['email']) : '' ?>
+                        </div>
                         <div class="text-xs text-slate-400"><?= htmlspecialchars($cu['address']) ?></div>
                     </div>
                     <span class="px-2.5 py-0.5 rounded-full text-xs font-bold <?= $isAct ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700' ?>"><?= $isAct ? 'Hoạt động' : 'Tạm khóa' ?></span>
@@ -31,7 +35,7 @@
                     <?php foreach ($cu['children'] as $ch): ?>
                         <div class="p-2.5 rounded-xl bg-dominant-bg border border-dominant-border flex justify-between items-center gap-2">
                             <div>
-                                <strong class="text-slate-900"><?= htmlspecialchars($ch['name']) ?></strong> (<?= htmlspecialchars($ch['age']) ?> · <?= htmlspecialchars($ch['weight']) ?> kg)
+                                <strong class="text-slate-900"><?= htmlspecialchars($ch['name']) ?></strong> (<?= htmlspecialchars($ch['gender'] ?? 'Nam') ?> · <?= htmlspecialchars($ch['dob'] ?: $ch['age']) ?> · <?= htmlspecialchars($ch['weight']) ?> kg)
                                 <div class="text-[11px] text-slate-500">Dị ứng: <?= htmlspecialchars($ch['allergy']) ?></div>
                             </div>
                             <form method="POST" action="index.php?page=admin&action=customers" onsubmit="return confirm('Xóa hồ sơ bé này?')">
@@ -62,6 +66,10 @@
             <input type="hidden" name="customer_action" value="add_customer">
             <div><label class="font-bold block mb-1">Họ tên Phụ huynh *</label><input type="text" name="full_name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <div><label class="font-bold block mb-1">Số điện thoại *</label><input type="tel" name="phone" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+            <div class="grid grid-cols-2 gap-3">
+                <div><label class="font-bold block mb-1">Ngày sinh</label><input type="date" name="dob" max="<?= date('Y-m-d') ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Giới tính</label><select name="gender" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"><option value="Nữ">Nữ</option><option value="Nam">Nam</option></select></div>
+            </div>
             <div><label class="font-bold block mb-1">Email</label><input type="email" name="email" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <div><label class="font-bold block mb-1">Địa chỉ</label><input type="text" name="address" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <button type="submit" class="w-full py-3 rounded-2xl bg-accent text-white font-bold text-sm">Tạo Khách Hàng</button>
@@ -77,6 +85,10 @@
             <input type="hidden" name="customer_action" value="update_customer"><input type="hidden" name="id" id="ec-id">
             <div><label class="font-bold block mb-1">Họ tên</label><input type="text" name="full_name" id="ec-name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <div><label class="font-bold block mb-1">SĐT</label><input type="tel" name="phone" id="ec-phone" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+            <div class="grid grid-cols-2 gap-3">
+                <div><label class="font-bold block mb-1">Ngày sinh</label><input type="date" name="dob" id="ec-dob" max="<?= date('Y-m-d') ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Giới tính</label><select name="gender" id="ec-gender" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"><option value="Nữ">Nữ</option><option value="Nam">Nam</option></select></div>
+            </div>
             <div><label class="font-bold block mb-1">Email</label><input type="email" name="email" id="ec-email" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <div><label class="font-bold block mb-1">Địa chỉ</label><input type="text" name="address" id="ec-addr" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <button type="submit" class="w-full py-3 rounded-2xl bg-secondary text-white font-bold text-sm">Lưu Cập Nhật</button>
@@ -92,8 +104,12 @@
             <input type="hidden" name="customer_action" value="add_child"><input type="hidden" name="customer_id" id="ac-cust-id">
             <div><label class="font-bold block mb-1">Họ tên Bé *</label><input type="text" name="name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <div class="grid grid-cols-2 gap-3">
-                <div><label class="font-bold block mb-1">Ngày sinh *</label><input type="date" name="dob" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Ngày sinh *</label><input type="date" name="dob" max="<?= date('Y-m-d') ?>" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Giới tính *</label><select name="gender" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select></div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
                 <div><label class="font-bold block mb-1">Cân nặng (kg)</label><input type="number" step="0.1" name="weight" value="12" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Mã số định danh</label><input type="text" name="national_id" placeholder="Tùy chọn..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             </div>
             <div><label class="font-bold block mb-1">Tiền sử dị ứng</label><input type="text" name="allergy" placeholder="Không ghi nhận" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <button type="submit" class="w-full py-3 rounded-2xl bg-accent text-white font-bold text-sm">Lưu Hồ Sơ Bé</button>
@@ -110,6 +126,8 @@ function kcEditCust(c) {
     document.getElementById('ec-id').value = c.id;
     document.getElementById('ec-name').value = c.full_name;
     document.getElementById('ec-phone').value = c.phone;
+    document.getElementById('ec-dob').value = c.dob || '';
+    document.getElementById('ec-gender').value = c.gender === 'Nam' ? 'Nam' : 'Nữ';
     document.getElementById('ec-email').value = c.email || '';
     document.getElementById('ec-addr').value = c.address || '';
     openModal('modal-edit-cust');

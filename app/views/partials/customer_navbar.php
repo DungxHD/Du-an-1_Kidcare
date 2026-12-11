@@ -18,7 +18,7 @@ $profileNav = [
     ['index.php?page=customer&action=account&tab=booking', 'booking', 'Đặt lịch khám', 'calendar-plus'],
     ['index.php?page=customer&action=account&tab=appointments', 'appointments', 'Lịch hẹn của tôi', 'calendar-check'],
     ['index.php?page=customer&action=account&tab=children', 'children', 'Hồ sơ Bé', 'baby'],
-    ['index.php?page=customer&action=account&tab=invoices', 'invoices', 'Viện phí & Chi tiêu', 'credit-card'],
+    ['index.php?page=customer&action=account&tab=invoices', 'invoices', 'Hóa đơn', 'receipt'],
     ['index.php?page=customer&action=account&tab=feedback', 'feedback', 'Đánh giá', 'star'],
     ['index.php?page=customer&action=account&tab=info', 'info', 'Hồ sơ cá nhân', 'id-card'],
 ];

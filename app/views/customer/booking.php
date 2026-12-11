@@ -12,23 +12,44 @@
             <div>
                 <h1 class="font-display font-extrabold text-2xl text-secondary">Đặt Lịch Khám Cho Bé</h1>
             </div>
-            <a href="index.php?page=customer&action=account&tab=appointments" class="px-4 py-2 rounded-xl border border-dominant-border bg-white text-xs font-bold text-secondary hover:bg-secondary-light transition flex items-center gap-1.5">
-                <i data-lucide="calendar-check" class="w-4 h-4"></i> Lịch hẹn đã đặt (<?= count($upcomingAppts ?? []) ?>)
-            </a>
         </div>
 
         <?php $bookableCustDoctors = $doctors ?? []; ?>
         <form id="kc-cust-booking-form" class="bg-white rounded-3xl p-6 sm:p-8 border border-dominant-border shadow-sm space-y-6">
             <input type="hidden" name="appointment_type" id="cust-book-type" value="Khám thường">
-            <?php if (!empty($reexams) || !empty($pastVisits)): ?>
-                <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-dominant-border">
-                    <div class="text-xs text-slate-600">Chọn đặt lịch mới hoặc đặt lịch tái khám theo hẹn của bác sĩ / lượt khám cũ.</div>
-                    <div class="inline-flex p-1 rounded-2xl bg-dominant-bg border border-dominant-border gap-1">
-                        <button type="button" id="cust-mode-btn-new" onclick="kcSetCustBookingMode('new')" class="px-4 py-2 rounded-xl text-xs font-bold bg-secondary text-white shadow-sm cursor-pointer">Đặt lịch mới</button>
-                        <button type="button" id="cust-mode-btn-reexam" onclick="kcSetCustBookingMode('reexam')" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:text-secondary cursor-pointer">Đặt lịch tái khám (<?= count($reexams ?: $pastVisits) ?>)</button>
-                    </div>
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-dominant-border">
+                <div class="text-xs text-slate-600">Chọn đặt lịch mới hoặc xem lịch tái khám do Bác sĩ / Nhân viên hẹn.</div>
+                <div class="inline-flex p-1 rounded-2xl bg-dominant-bg border border-dominant-border gap-1">
+                    <button type="button" id="cust-mode-btn-new" onclick="kcSetCustBookingMode('new')" class="px-4 py-2 rounded-xl text-xs font-bold bg-secondary text-white shadow-sm cursor-pointer">Đặt lịch mới</button>
+                    <button type="button" id="cust-mode-btn-reexam" onclick="kcSetCustBookingMode('reexam')" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:text-secondary cursor-pointer">Lịch tái khám (<?= count($reexams ?? []) ?>)</button>
                 </div>
-            <?php endif; ?>
+            </div>
+
+            <!-- Khung xem Lịch tái khám chỉ đọc (ẩn form đặt lịch khi bấm Lịch tái khám) -->
+            <div id="cust-reexam-view" class="hidden p-4 rounded-2xl bg-orange-50/70 border border-orange-200 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="text-sm font-bold text-orange-900">Lịch Tái Khám Do Bác Sĩ / Nhân Viên Hẹn</div>
+                    <button type="button" onclick="kcSetCustBookingMode('new')" class="px-3 py-1.5 rounded-xl bg-white border border-orange-200 text-xs font-bold text-secondary hover:bg-secondary-light cursor-pointer">← Quay lại Đặt lịch mới</button>
+                </div>
+                <?php if (empty($reexams)): ?>
+                    <div class="p-5 rounded-xl bg-white border border-orange-200 text-center text-xs text-slate-500">Hiện chưa có lịch tái khám nào do Bác sĩ hoặc Nhân viên hẹn.</div>
+                <?php else: ?>
+                    <div class="grid sm:grid-cols-2 gap-3">
+                        <?php foreach ($reexams as $rx): ?>
+                            <div class="p-4 rounded-2xl bg-white border border-orange-200 space-y-1.5 text-xs shadow-sm">
+                                <div class="font-bold text-sm text-slate-900"><?= htmlspecialchars($rx['child_name'] ?? '') ?></div>
+                                <div class="text-secondary font-semibold">Thời gian khám: <?= htmlspecialchars(($rx['date'] ?? '') . (!empty($rx['time_range']) ? (' · ' . $rx['time_range']) : '')) ?></div>
+                                <div class="text-slate-700">Bác sĩ sẽ khám: <strong><?= htmlspecialchars($rx['doctor'] ?? '') ?></strong><?= !empty($rx['room']) ? ' · ' . htmlspecialchars($rx['room']) : '' ?></div>
+                                <?php if (!empty($rx['diagnosis'])): ?>
+                                    <div class="text-slate-500">Nội dung: <?= htmlspecialchars($rx['diagnosis']) ?></div>
+                                <?php endif; ?>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+
+            <div id="cust-book-form-fields" class="space-y-6">
             <!-- Step 1: Select Child (hoặc đặt trước chưa có hồ sơ bé) -->
             <div>
                 <div class="flex items-center justify-between mb-3">
@@ -53,12 +74,12 @@
                     <div id="cust-book-children-grid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
                         <?php foreach ($children as $idx => $c): ?>
                             <label class="cursor-pointer">
-                                <input type="radio" name="child_id" value="<?= (int)$c['id'] ?>" class="peer sr-only" <?= $idx === 0 ? 'checked' : '' ?> onchange="kcPrefillBookingPastDoctor()">
+                                <input type="radio" name="child_id" value="<?= (int)$c['id'] ?>" class="peer sr-only" <?= $idx === 0 ? 'checked' : '' ?>>
                                 <div class="p-4 rounded-2xl border border-dominant-border bg-dominant-bg/40 peer-checked:border-accent peer-checked:bg-accent-light/40 peer-checked:ring-2 peer-checked:ring-accent/20 transition flex items-center gap-3">
                                     <span class="w-10 h-10 rounded-xl bg-secondary text-white text-xs font-bold flex items-center justify-center shrink-0"><?= htmlspecialchars($c['avatar']) ?></span>
                                     <div class="min-w-0">
                                         <div class="font-bold text-sm text-slate-900 truncate"><?= htmlspecialchars($c['name']) ?></div>
-                                        <div class="text-xs text-slate-500"><?= htmlspecialchars($c['age']) ?><?= !empty($c['weight']) ? ' · Gần nhất ' . htmlspecialchars($c['weight']) . ' kg' : '' ?></div>
+                                        <div class="text-xs text-slate-500"><?= htmlspecialchars($c['gender'] ?? 'Nam') ?> · <?= htmlspecialchars($c['dob'] ?: $c['age']) ?><?= !empty($c['weight']) ? ' · ' . htmlspecialchars($c['weight']) . ' kg' : '' ?></div>
                                     </div>
                                 </div>
                             </label>
@@ -74,56 +95,15 @@
                     Bác Sĩ Phụ Trách
                 </label>
 
-                <?php if (!empty($reexams) || !empty($pastVisits)): ?>
-                    <div id="cust-reexam-wrap" class="hidden p-4 rounded-2xl bg-orange-50/70 border border-orange-200 space-y-3">
-                        <?php if (!empty($reexams)): ?>
-                            <div class="text-xs font-bold text-orange-900">Lịch Tái Khám Được Bác Sĩ / Nhân Viên Hẹn Trước</div>
-                            <div class="grid sm:grid-cols-2 gap-2.5">
-                                <?php foreach ($reexams as $rx): ?>
-                                    <div class="p-3 rounded-xl bg-white border border-orange-200 flex items-center justify-between gap-2 text-xs">
-                                        <div class="min-w-0">
-                                            <div class="font-bold text-slate-900 truncate"><?= htmlspecialchars($rx['child_name']) ?> · <?= htmlspecialchars($rx['doctor']) ?></div>
-                                            <div class="text-[11px] text-orange-800">Hẹn: <?= htmlspecialchars($rx['date']) ?></div>
-                                        </div>
-                                        <button type="button" onclick='kcApplyCustReexam(<?= json_attr($rx) ?>)' class="px-2.5 py-1 rounded-lg bg-accent text-white text-[11px] font-bold shrink-0 cursor-pointer">Chọn</button>
-                                    </div>
-                                <?php endforeach; ?>
-                            </div>
-                        <?php endif; ?>
-                        <?php if (!empty($pastVisits)): ?>
-                            <div>
-                                <label class="block text-xs font-bold text-orange-900 mb-1">Hoặc chọn lượt khám cũ cần tái khám (tự gợi ý Bác sĩ cũ)</label>
-                                <select name="ma_luot_kham_truoc" id="cust-past-visit-select" onchange="kcOnPickCustPastVisit(this)" class="w-full px-3.5 py-2.5 rounded-xl border border-orange-200 bg-white text-xs">
-                                    <option value="">— Chọn lượt khám trước (tùy chọn) —</option>
-                                    <?php foreach ($pastVisits as $pv): ?>
-                                        <option value="<?= (int)($pv['id'] ?? 0) ?>" data-doc-id="<?= (int)($pv['doctor_id'] ?? 0) ?>" data-child-id="<?= (int)($pv['patient_id'] ?? 0) ?>"><?= htmlspecialchars(($pv['date'] ?? '') . ' · ' . ($pv['child_name'] ?? '') . ' · ' . ($pv['doctor'] ?? '') . ' — ' . ($pv['diagnosis'] ?? '')) ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-                        <?php endif; ?>
-                    </div>
-                <?php endif; ?>
-
-                <div class="grid sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">Chuyên khoa mong muốn (Tùy chọn)</label>
-                        <select name="specialty" id="cust-book-spec" onchange="kcLoadBookingSlots()" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border bg-white text-sm">
-                            <option value="">Tất cả chuyên khoa Nhi</option>
-                            <?php foreach ($specialties ?? [] as $sp): $spName = is_array($sp) ? (string)($sp['name'] ?? '') : (string)$sp; ?>
-                                <option value="<?= htmlspecialchars($spName) ?>"><?= htmlspecialchars($spName) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">Chọn bác sĩ (Bỏ trống = Khám thường)</label>
-                        <button type="button" onclick="kcToggleCustDoctorsPanel()" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border hover:border-secondary bg-white text-left flex items-center justify-between gap-2 transition cursor-pointer">
-                            <span id="cust-doctor-btn-label" class="text-sm font-semibold text-slate-800 truncate">Chọn bác sĩ</span>
-                            <span class="flex items-center gap-1.5 shrink-0">
-                                <span id="cust-book-doctor-count" class="hidden px-2 py-0.5 rounded-full bg-secondary-light text-secondary text-[11px] font-bold"></span>
-                                <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
-                            </span>
-                        </button>
-                    </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Chọn bác sĩ (Bỏ trống = Khám thường)</label>
+                    <button type="button" onclick="kcToggleCustDoctorsPanel()" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border hover:border-secondary bg-white text-left flex items-center justify-between gap-2 transition cursor-pointer">
+                        <span id="cust-doctor-btn-label" class="text-sm font-semibold text-slate-800 truncate">Chọn bác sĩ</span>
+                        <span class="flex items-center gap-1.5 shrink-0">
+                            <span id="cust-book-doctor-count" class="hidden px-2 py-0.5 rounded-full bg-secondary-light text-secondary text-[11px] font-bold"></span>
+                            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
+                        </span>
+                    </button>
                 </div>
 
                 <div id="cust-doctors-wrap" class="hidden p-4 rounded-2xl border border-dominant-border bg-dominant-bg/40 space-y-2.5">
@@ -169,6 +149,7 @@
             <button type="submit" class="w-full py-3.5 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm shadow-lg shadow-orange-500/20 transition flex items-center justify-center gap-2 cursor-pointer">
                 <i data-lucide="calendar-check-2" class="w-5 h-5"></i> Đặt Lịch Ngay
             </button>
+            </div>
         </form>
     </main>
 
@@ -185,6 +166,7 @@
                     <div><label class="font-bold block mb-1">Ngày sinh *</label><input type="date" name="dob" required max="<?= date('Y-m-d') ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
                     <div><label class="font-bold block mb-1">Giới tính *</label><select name="gender" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select></div>
                 </div>
+                <div><label class="font-bold block mb-1">Mã số định danh <span class="font-normal text-slate-400">(Tùy chọn)</span></label><input type="text" name="national_id" placeholder="Mã định danh / Giấy khai sinh (nếu có)" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
                 <div><label class="font-bold block mb-1">Ghi chú hồ sơ bé (Dị ứng / Bệnh nền / Đặc thù — tùy chọn)</label><textarea name="ghi_chu_ho_so" rows="2" placeholder="VD: Dị ứng Penicillin, bệnh nền..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></textarea></div>
                 <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-[11px] text-sky-800">
                     Cân nặng &amp; Chiều cao sẽ được đo và cập nhật thực tế tại mỗi lượt khám.
@@ -210,14 +192,11 @@
         const lbl = document.getElementById('cust-doctor-btn-label');
         const badge = document.getElementById('cust-book-doctor-count');
         if (typeInp) {
-            typeInp.value = (_custBookingMode === 'reexam') ? 'Tái khám' : (picked.length > 0 ? 'Đích danh BS' : 'Khám thường');
+            typeInp.value = picked.length > 0 ? 'Đích danh BS' : 'Khám thường';
         }
         if (lbl) lbl.textContent = picked.length > 0 ? picked.map(cb => cb.dataset.docName || 'Bác sĩ').join(', ') : 'Chọn bác sĩ';
         if (badge) {
-            if (_custBookingMode === 'reexam') {
-                badge.textContent = picked.length > 0 ? `Tái khám · ${picked.length} BS` : 'Tái khám';
-                badge.className = 'px-2 py-0.5 rounded-full bg-orange-100 text-orange-800 text-[11px] font-bold shrink-0';
-            } else if (picked.length > 0) {
+            if (picked.length > 0) {
                 badge.textContent = `${picked.length} BS`;
                 badge.className = 'px-2 py-0.5 rounded-full bg-secondary-light text-secondary text-[11px] font-bold shrink-0';
             } else {
@@ -242,52 +221,10 @@
         const btnRe = document.getElementById('cust-mode-btn-reexam');
         if (btnNew) btnNew.className = 'px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ' + (_custBookingMode === 'new' ? 'bg-secondary text-white shadow-sm' : 'text-slate-600 hover:text-secondary');
         if (btnRe) btnRe.className = 'px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ' + (_custBookingMode === 'reexam' ? 'bg-accent text-white shadow-sm' : 'text-slate-600 hover:text-secondary');
-        document.getElementById('cust-reexam-wrap')?.classList.toggle('hidden', _custBookingMode !== 'reexam');
-        if (_custBookingMode === 'reexam') kcPrefillBookingPastDoctor();
-        kcOnDoctorPickChange();
-    }
-    function kcApplyCustReexam(rx) {
-        if (!rx) return;
-        if (rx.patient_id) {
-            const childRadio = document.querySelector(`input[type="radio"][name="child_id"][value="${rx.patient_id}"]`);
-            if (childRadio) childRadio.checked = true;
-        }
-        let matched = false;
-        document.querySelectorAll('.cust-book-doctor-pick').forEach(cb => {
-            const hit = (rx.doctor_id && cb.value === String(rx.doctor_id)) || (rx.doctor && cb.dataset.docName === rx.doctor);
-            cb.checked = hit;
-            if (hit) matched = true;
-        });
-        if (matched) kcToggleCustDoctorsPanel(true);
-        kcOnDoctorPickChange();
-    }
-    function kcOnPickCustPastVisit(sel) {
-        const opt = sel.selectedOptions && sel.selectedOptions[0];
-        if (!opt) return;
-        const docId = opt.getAttribute('data-doc-id') || '';
-        const cId = opt.getAttribute('data-child-id');
-        if (cId) {
-            const childRadio = document.querySelector(`input[type="radio"][name="child_id"][value="${cId}"]`);
-            if (childRadio) childRadio.checked = true;
-        }
-        if (docId && docId !== '0') {
-            document.querySelectorAll('.cust-book-doctor-pick').forEach(cb => {
-                cb.checked = (cb.value === docId);
-            });
-            kcToggleCustDoctorsPanel(true);
-        }
-        kcOnDoctorPickChange();
-    }
-    function kcPrefillBookingPastDoctor() {
-        if (_custBookingMode !== 'reexam') return;
-        const checkedChild = document.querySelector('input[type="radio"][name="child_id"]:checked')?.value || '';
-        const pvSel = document.getElementById('cust-past-visit-select');
-        if (!pvSel) return;
-        const hit = Array.from(pvSel.options).find(o => o.getAttribute('data-child-id') === checkedChild);
-        if (hit && hit.value) {
-            pvSel.value = hit.value;
-            kcOnPickCustPastVisit(pvSel);
-        }
+        document.getElementById('cust-book-form-fields')?.classList.toggle('hidden', _custBookingMode === 'reexam');
+        document.getElementById('cust-reexam-view')?.classList.toggle('hidden', _custBookingMode !== 'reexam');
+        kcRefreshCustBookingSummary();
+        if (_custBookingMode === 'new') kcOnDoctorPickChange();
     }
 
     document.getElementById('cust-book-add-child-form')?.addEventListener('submit', async (e) => {
@@ -305,7 +242,7 @@
                     grid.classList.remove('hidden');
                     const lbl = document.createElement('label');
                     lbl.className = 'cursor-pointer';
-                    lbl.innerHTML = `<input type="radio" name="child_id" value="${child.id}" class="peer sr-only" checked onchange="kcPrefillBookingPastDoctor()">
+                    lbl.innerHTML = `<input type="radio" name="child_id" value="${child.id}" class="peer sr-only" checked>
                         <div class="p-4 rounded-2xl border border-dominant-border bg-dominant-bg/40 peer-checked:border-accent peer-checked:bg-accent-light/40 peer-checked:ring-2 peer-checked:ring-accent/20 transition flex items-center gap-3">
                             <span class="w-10 h-10 rounded-xl bg-secondary text-white text-xs font-bold flex items-center justify-center shrink-0">${escapeHtml(child.avatar || 'BE')}</span>
                             <div class="min-w-0">
@@ -333,13 +270,11 @@
         const grid = document.getElementById('cust-slots-grid');
         if (!grid || !window.KcBookingFlow) return;
         grid.innerHTML = '<div class="text-xs text-slate-400 py-3">Đang tải lịch khám &amp; khung giờ trống...</div>';
-        const spec = document.getElementById('cust-book-spec')?.value || '';
         try {
             const sch = await KcBookingFlow.fetchSchedule({
                 endpoint: 'index.php?page=customer&action=slots_schedule',
                 date,
                 doctors: ids,
-                specialty: spec,
             });
             _custLastSchedule = sch;
             const slotEl = document.getElementById('cust-book-slot');
@@ -398,6 +333,9 @@
             const first = legs[0];
             KcBookingFlow.showConfirmationModal({
                 child_name: first.patient,
+                child_dob: first.dob_vn || '',
+                child_gender: first.gender || '',
+                national_id: first.national_id || '',
                 date: first.date,
                 shift_label: first.shift_label,
                 time_range: first.time_range,

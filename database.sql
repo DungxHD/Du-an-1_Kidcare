@@ -34,6 +34,7 @@ CREATE TABLE `nguoi_dung` (
     `email_lien_he` VARCHAR(100) NULL,
     `dia_chi` VARCHAR(255) NULL,
     `gioi_tinh` ENUM('NAM', 'NU', 'KHAC') DEFAULT 'KHAC',
+    `ngay_sinh` DATE NULL,
     `ma_vai_tro_id` INT NOT NULL,
     `chuc_danh_hien_thi` VARCHAR(100) NULL,
     `phong_mac_dinh` VARCHAR(50) NULL,

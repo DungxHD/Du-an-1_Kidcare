@@ -9,7 +9,6 @@
     const WORKFLOW_BADGE_MAP = {
         da_dat_lich: 'bg-teal-50 text-teal-700 border-teal-200',
         chua_den: 'bg-sky-50 text-sky-700 border-sky-200',
-        da_den_thieu_thong_tin: 'bg-orange-50 text-orange-700 border-orange-200',
         cho_kham: 'bg-emerald-50 text-emerald-700 border-emerald-200',
         dang_kham: 'bg-indigo-50 text-indigo-700 border-indigo-200',
         cho_thanh_toan: 'bg-amber-50 text-amber-700 border-amber-200',
@@ -69,11 +68,16 @@
                 return;
             }
             const lockedMsg = opt.getAttribute('data-locked-reason') || '';
+            const lockCode = opt.getAttribute('data-lock-code') || '';
             if (isLockedOptionValue(opt.value) || lockedMsg) {
-                const msg = lockedMsg || selectEl.dataset.kcWalkinNotice || 'Bạn không thể đặt lịch khi ca đã bắt đầu. Nếu vẫn muốn đặt lịch, vui lòng chọn các ca còn lại hoặc chọn sang ngày mới, hoặc có thể đến trực tiếp tại phòng khám để khám.';
+                const isEnded = lockCode === 'CA_DA_KET_THUC';
+                const fallbackMsg = isEnded
+                    ? 'Ca khám này đã kết thúc. Vui lòng chọn các ca còn lại trong ngày hoặc chọn sang ngày mới.'
+                    : 'Bạn không thể đặt lịch khi ca đang diễn ra. Vui lòng chọn các ca còn lại hoặc chọn sang ngày mới, hoặc có thể đến trực tiếp tại phòng khám để khám.';
+                const msg = lockedMsg || selectEl.dataset.kcWalkinNotice || fallbackMsg;
                 showLockNoticeBanner(targetNote, msg);
                 if (showToastAlert && typeof window.showToast === 'function') {
-                    window.showToast('Không thể đặt lịch ca đã bắt đầu', msg, 'warning');
+                    window.showToast(isEnded ? 'Ca khám đã kết thúc' : 'Không thể đặt lịch ca đang diễn ra', msg, 'warning');
                 }
             } else if (targetNote) {
                 targetNote.classList.add('hidden');
@@ -99,12 +103,15 @@
         selectEl.innerHTML = '';
         schedule.shifts.forEach(sh => {
             const grp = document.createElement('optgroup');
-            grp.label = `${sh.label} (${sh.range})${sh.locked ? ' — Ca đang bắt đầu' : ''}`;
+            const isEnded = sh.lock_code === 'CA_DA_KET_THUC';
+            const statusLabel = isEnded ? 'Ca đã kết thúc' : 'Ca đang diễn ra';
+            grp.label = `${sh.label} (${sh.range})${sh.locked ? ' — ' + statusLabel : ''}`;
             if (sh.locked) {
                 const lockOpt = document.createElement('option');
                 lockOpt.value = `__LOCKED__${sh.key}`;
+                lockOpt.setAttribute('data-lock-code', sh.lock_code || '');
                 lockOpt.setAttribute('data-locked-reason', sh.lock_reason || '');
-                lockOpt.textContent = `⚠ ${sh.label} (${sh.range}) — Ca đã bắt đầu (Nhấn xem lưu ý)`;
+                lockOpt.textContent = `⚠ ${sh.label} (${sh.range}) — ${statusLabel} (Nhấn xem lưu ý)`;
                 lockOpt.className = 'text-rose-700 font-semibold';
                 grp.appendChild(lockOpt);
             } else {
@@ -147,11 +154,13 @@
         html += '<div class="space-y-3">';
         shifts.forEach(sh => {
             const locked = !!sh.locked;
-            html += `<div class="p-3.5 rounded-2xl border transition ${locked ? 'bg-rose-50/40 border-rose-200' : 'bg-white border-dominant-border'}" ${locked ? `data-locked-shift-card="${esc(sh.key)}" data-locked-reason="${esc(sh.lock_reason || '')}"` : ''}>
+            const isEnded = sh.lock_code === 'CA_DA_KET_THUC';
+            const lockedBadgeText = isEnded ? 'Ca đã kết thúc' : 'Ca đang diễn ra';
+            html += `<div class="p-3.5 rounded-2xl border transition ${locked ? 'bg-rose-50/40 border-rose-200' : 'bg-white border-dominant-border'}" ${locked ? `data-locked-shift-card="${esc(sh.key)}" data-lock-code="${esc(sh.lock_code || '')}" data-locked-reason="${esc(sh.lock_reason || '')}"` : ''}>
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                     <div class="text-xs font-extrabold text-slate-800">${esc(sh.label)} <span class="font-semibold text-slate-500">(${esc(sh.range)})</span></div>
                     ${locked
-                        ? `<button type="button" data-locked-shift-btn="${esc(sh.key)}" data-locked-reason="${esc(sh.lock_reason || '')}" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 cursor-pointer">Ca đã bắt đầu — Nhấn xem lưu ý</button>`
+                        ? `<button type="button" data-locked-shift-btn="${esc(sh.key)}" data-lock-code="${esc(sh.lock_code || '')}" data-locked-reason="${esc(sh.lock_reason || '')}" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 cursor-pointer">${lockedBadgeText} — Nhấn xem lưu ý</button>`
                         : `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border bg-emerald-50 text-emerald-700 border-emerald-200">Đang mở đặt</span>`
                     }
                 </div>`;
@@ -159,7 +168,7 @@
             (sh.slots || []).forEach(sl => {
                 const isSel = !sl.disabled && sl.time_start === selectedTime;
                 if (locked) {
-                    html += `<button type="button" data-locked-shift-btn="${esc(sh.key)}" data-locked-reason="${esc(sh.lock_reason || '')}" title="${esc(sl.label)}"
+                    html += `<button type="button" data-locked-shift-btn="${esc(sh.key)}" data-lock-code="${esc(sh.lock_code || '')}" data-locked-reason="${esc(sh.lock_reason || '')}" title="${esc(sl.label)}"
                         class="px-2.5 py-2 rounded-xl border bg-white/80 hover:bg-rose-50 text-rose-500 border-rose-200/80 text-xs font-semibold transition text-center cursor-not-allowed">
                         ${esc(sl.label)}
                     </button>`;
@@ -202,10 +211,14 @@
 
         containerEl.innerHTML = html;
 
-        // Xử lý click vào ca đã bắt đầu / khóa -> CHỈ LÚC NÀY mới hiện thông báo
+        // Xử lý click vào ca đang diễn ra / đã kết thúc -> CHỈ LÚC NÀY mới hiện thông báo
         containerEl.querySelectorAll('[data-locked-shift-btn]').forEach(btn => {
             btn.addEventListener('click', () => {
-                const reason = btn.getAttribute('data-locked-reason') || '';
+                const lockCode = btn.getAttribute('data-lock-code') || '';
+                const isEnded = lockCode === 'CA_DA_KET_THUC';
+                const reason = btn.getAttribute('data-locked-reason')
+                    || schedule.walkin_notice
+                    || (isEnded ? 'Ca khám này đã kết thúc. Vui lòng chọn các ca còn lại trong ngày hoặc chọn sang ngày mới.' : 'Bạn không thể đặt lịch khi ca đang diễn ra. Vui lòng chọn các ca còn lại hoặc chọn sang ngày mới.');
                 const shiftKey = btn.getAttribute('data-locked-shift-btn') || '';
                 const alertBox = containerEl.querySelector('#kc-shift-grid-alert');
                 const alertTxt = containerEl.querySelector('#kc-shift-grid-alert-text');
@@ -214,7 +227,7 @@
                     alertBox.classList.remove('hidden');
                 }
                 if (typeof window.showToast === 'function') {
-                    window.showToast('Không thể đặt lịch ca đã bắt đầu', reason, 'warning');
+                    window.showToast(isEnded ? 'Ca khám đã kết thúc' : 'Không thể đặt lịch ca đang diễn ra', reason, 'warning');
                 }
                 if (typeof onLockedClick === 'function') {
                     onLockedClick(shiftKey, reason);
@@ -322,8 +335,13 @@
         const body = document.getElementById('kc-confirm-summary-body');
         const closeBtn = document.getElementById('kc-confirm-close-btn');
 
+        const childMetaParts = [];
+        if (summary.child_gender) childMetaParts.push(summary.child_gender);
+        if (summary.child_dob) childMetaParts.push('Sinh ' + summary.child_dob);
+        const childMetaStr = childMetaParts.length ? ` (${childMetaParts.join(' · ')})` : '';
         body.innerHTML = `
-            ${summary.child_name ? `<div class="flex justify-between gap-2"><span class="text-slate-500">Bệnh nhi:</span><strong class="text-slate-900">${esc(summary.child_name)}</strong></div>` : ''}
+            ${summary.child_name ? `<div class="flex justify-between gap-2"><span class="text-slate-500">Bệnh nhi:</span><strong class="text-slate-900 text-right">${esc(summary.child_name)}${esc(childMetaStr)}</strong></div>` : ''}
+            ${summary.national_id ? `<div class="flex justify-between gap-2"><span class="text-slate-500">Mã định danh bé:</span><strong class="text-slate-800">${esc(summary.national_id)}</strong></div>` : ''}
             ${summary.parent_name ? `<div class="flex justify-between gap-2"><span class="text-slate-500">Phụ huynh:</span><strong class="text-slate-900">${esc(summary.parent_name)} (${esc(summary.phone || '')})</strong></div>` : ''}
             <div class="flex justify-between gap-2"><span class="text-slate-500">Thời gian khám:</span><strong class="text-secondary">${esc(summary.date)} · ${esc(summary.time_range)} (${esc(summary.shift_label || '')})</strong></div>
             <div class="flex justify-between gap-2"><span class="text-slate-500">Hình thức:</span><strong class="text-slate-900">${esc(summary.appointment_type || '')}</strong></div>

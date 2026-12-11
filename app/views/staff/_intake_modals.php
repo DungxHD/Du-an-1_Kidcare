@@ -54,7 +54,7 @@ $dynamicVitals = $dynamicVitals ?? BoKiemTraDuLieu::lay_cau_hinh_chi_so_do(Datab
 
             <div class="flex flex-wrap gap-2">
                 <button type="submit" id="lt08-submit-only" class="px-5 py-3 rounded-2xl border border-secondary text-secondary hover:bg-secondary-light font-bold text-xs cursor-pointer">Chỉ lưu hồ sơ cố định</button>
-                <button type="button" onclick="kcSubmitLt08ThenLt09()" class="flex-1 py-3 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm cursor-pointer">Lưu Hồ Sơ &amp; Đo Chỉ Số Chờ Khám</button>
+                <button type="button" id="lt08-submit-step2" onclick="kcSubmitLt08ThenLt09()" class="flex-1 py-3 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm cursor-pointer">Lưu Hồ Sơ &amp; Đo Chỉ Số Chờ Khám</button>
             </div>
         </form>
     </div>
@@ -244,14 +244,28 @@ function kcPreviewAgeText(dobIso, targetId) {
     }
 }
 
-function kcOpenLt08Modal(mode, pat, ap) {
+function kcOpenLt08Modal(mode, pat, ap, opts = {}) {
     document.getElementById('lt08-mode').value = mode || 'new';
     document.getElementById('lt08-patient-id').value = pat ? (pat.id || '') : '';
     document.getElementById('lt08-appt-id').value = ap ? (ap.db_id || '') : '';
     document.getElementById('lt08-relink-id').value = '';
-    document.getElementById('lt08-title').textContent = mode === 'new'
+    document.getElementById('lt08-title').textContent = opts.title || (mode === 'new'
         ? 'Tạo Hồ Sơ Bệnh Nhi Mới'
-        : (mode === 'add_child' ? 'Thêm Bé Cho Gia Đình' : 'Hoàn Thiện / Sửa Hồ Sơ Cố Định');
+        : (mode === 'add_child' ? 'Thêm Bé Cho Gia Đình' : 'Hoàn Thiện / Sửa Hồ Sơ Cố Định'));
+
+    const step2Btn = document.getElementById('lt08-submit-step2');
+    const onlyBtn = document.getElementById('lt08-submit-only');
+    if (step2Btn && onlyBtn) {
+        if (opts.hideStep2) {
+            step2Btn.classList.add('hidden');
+            onlyBtn.textContent = 'Lưu thông tin bé';
+            onlyBtn.className = 'w-full py-3 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm cursor-pointer';
+        } else {
+            step2Btn.classList.remove('hidden');
+            onlyBtn.textContent = 'Chỉ lưu hồ sơ cố định';
+            onlyBtn.className = 'px-5 py-3 rounded-2xl border border-secondary text-secondary hover:bg-secondary-light font-bold text-xs cursor-pointer';
+        }
+    }
 
     const lockGuardian = (mode === 'add_child');
     ['lt08-parent-name', 'lt08-phone'].forEach(id => {
@@ -273,12 +287,16 @@ function kcOpenLt08Modal(mode, pat, ap) {
     if (document.getElementById('lt08-create-acc')) document.getElementById('lt08-create-acc').checked = false;
 
     const isPlaceholder = !pat || pat.is_placeholder || (pat.name || '').includes('Chưa có thông tin bé');
-    document.getElementById('lt08-child-name').value = (mode === 'add_child' || isPlaceholder) ? '' : (pat.name || '');
-    const dobVal = (mode === 'add_child' || isPlaceholder) ? '' : (pat.dob_iso || '');
+    const fallbackName = (ap && ap.patient && !String(ap.patient).includes('Chưa có thông tin bé')) ? ap.patient : '';
+    const fallbackDob = (ap && ap.dob) ? ap.dob : '';
+    const fallbackGender = (ap && ap.gender) ? ap.gender : 'Nam';
+    const fallbackNid = (ap && ap.national_id) ? ap.national_id : '';
+    document.getElementById('lt08-child-name').value = (mode === 'add_child') ? '' : (isPlaceholder ? fallbackName : (pat.name || ''));
+    const dobVal = (mode === 'add_child') ? '' : (isPlaceholder ? fallbackDob : (pat.dob_iso || ''));
     document.getElementById('lt08-dob').value = dobVal;
     kcPreviewAgeText(dobVal, 'lt08-age-preview');
-    document.getElementById('lt08-gender').value = (pat && pat.gender === 'Nữ') ? 'Nữ' : 'Nam';
-    document.getElementById('lt08-nid').value = (mode === 'add_child' || isPlaceholder) ? '' : ((pat && pat.national_id) || '');
+    document.getElementById('lt08-gender').value = ((pat && !isPlaceholder ? pat.gender : fallbackGender) === 'Nữ') ? 'Nữ' : 'Nam';
+    document.getElementById('lt08-nid').value = (mode === 'add_child') ? '' : (isPlaceholder ? fallbackNid : ((pat && pat.national_id) || ''));
     document.getElementById('lt08-fixed-notes').value = (mode === 'add_child' || isPlaceholder) ? '' : (pat.ghi_chu_ho_so || pat.fixed_notes || '');
 
     window._lt08CachedAppt = ap || null;
@@ -430,38 +448,80 @@ document.getElementById('ip-form')?.addEventListener('submit', (e) => {
 
 let kcPatientSearchTimer = null;
 let kcPatientSearchSeq = 0;
+window._kcSearchPatMap = window._kcSearchPatMap || {};
+window._kcSearchApptMap = window._kcSearchApptMap || {};
 
-async function kcRunPatientSearch() {
+function kcOpenLt08FromSearch(mode, patId) {
+    const p = window._kcSearchPatMap[String(patId)] || null;
+    if (p) kcOpenLt08Modal(mode, p, null);
+}
+function kcOpenLt09FromSearch(patId) {
+    const p = window._kcSearchPatMap[String(patId)] || null;
+    if (p) kcOpenLt09Modal(p, null);
+}
+function kcMarkArrivedFromSearch(apptDbId) {
+    const a = window._kcSearchApptMap[String(apptDbId)] || null;
+    if (a) kcMarkArrivedAndContinue(a);
+}
+function kcOpenLt07FromSearch(apptDbId, patId) {
+    const p = window._kcSearchPatMap[String(patId)] || null;
+    const a = (p && p.other_day_appointment) || window._kcSearchApptMap[String(apptDbId)] || null;
+    if (p && a) kcOpenLt07WrongDay(a, p);
+}
+
+async function kcRunPatientSearch(allowEmpty = false) {
     const q = (document.getElementById('rec-search-input')?.value || '').trim();
     const box = document.getElementById('rec-search-results');
     if (!box) return;
-    if (!q) {
+    if (!q && !allowEmpty) {
         box.innerHTML = '';
         return;
     }
     const seq = ++kcPatientSearchSeq;
     try {
-        const resp = await fetch('index.php?page=staff&action=search_patient&q=' + encodeURIComponent(q));
-        const res = await resp.json();
+        const url = 'index.php?page=staff&action=search_patient&q=' + encodeURIComponent(q) + (q === '' ? '&mode=recent' : '');
+        const resp = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+        const rawText = await resp.text();
+        let res = null;
+        try {
+            res = JSON.parse(rawText);
+        } catch (parseErr) {
+            box.innerHTML = '<div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">Lỗi phản hồi máy chủ khi tra cứu.</div>';
+            return;
+        }
         if (seq !== kcPatientSearchSeq) return;
+        if (!resp.ok || !res || res.success === false) {
+            box.innerHTML = `<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">${escapeHtml((res && res.message) || 'Không thể tra cứu hồ sơ.')}</div>`;
+            return;
+        }
 
         const pats = res.patients || [];
         const appts = res.appointments || [];
+        window._kcSearchPatMap = {};
+        window._kcSearchApptMap = {};
         let html = '';
 
         appts.forEach(a => {
             if (!a.is_placeholder_child) return;
+            window._kcSearchApptMap[String(a.db_id)] = a;
             html += `<div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div>
                     <div class="font-bold text-amber-900">Lịch đặt nhanh chưa có hồ sơ bé — PH: ${escapeHtml(a.parent_name)} (${escapeHtml(a.phone)})</div>
                     <div class="text-amber-800 mt-0.5">${escapeHtml(a.date)} · ${escapeHtml(a.time_range)} · ${escapeHtml(a.doctor)} · ${escapeHtml(a.workflow_status_label)}</div>
                 </div>
-                <button type="button" onclick='kcMarkArrivedAndContinue(${JSON.stringify(a).replace(/'/g, '&#39;')})' class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer">Khách đến &amp; Nhập hồ sơ bé</button>
+                <button type="button" onclick="kcMarkArrivedFromSearch(${Number(a.db_id)})" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer">Khách đến &amp; Nhập hồ sơ bé</button>
             </div>`;
         });
 
         pats.forEach(p => {
-            const pJson = JSON.stringify(p).replace(/'/g, '&#39;');
+            const pid = Number(p.id);
+            window._kcSearchPatMap[String(pid)] = p;
+            if (p.pending_appointment && p.pending_appointment.db_id) {
+                window._kcSearchApptMap[String(p.pending_appointment.db_id)] = p.pending_appointment;
+            }
+            if (p.other_day_appointment && p.other_day_appointment.db_id) {
+                window._kcSearchApptMap[String(p.other_day_appointment.db_id)] = p.other_day_appointment;
+            }
             const phoneShow = p.sdt_che_giua || p.masked_phone || p.phone || '';
             const ghiChuShow = p.ghi_chu_ho_so || p.fixed_notes || '';
             const visitCnt = parseInt(p.visit_count || (p.past_visits ? p.past_visits.length : 0), 10) || 0;
@@ -469,11 +529,11 @@ async function kcRunPatientSearch() {
                 ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">Đã từng khám${visitCnt > 0 ? ' (' + visitCnt + ' lần)' : ''}</span>`
                 : '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold">Hồ sơ đã có</span>';
             const wrongDayBtn = p.other_day_appointment
-                ? `<button type="button" onclick='kcOpenLt07WrongDay(${JSON.stringify(p.other_day_appointment).replace(/'/g, '&#39;')}, ${pJson})' class="px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 font-bold cursor-pointer">Có lịch ngày khác (${escapeHtml(p.other_day_appointment.date)})</button>`
+                ? `<button type="button" onclick="kcOpenLt07FromSearch(${Number(p.other_day_appointment.db_id)}, ${pid})" class="px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 font-bold cursor-pointer">Có lịch ngày khác (${escapeHtml(p.other_day_appointment.date)})</button>`
                 : '';
             const todayBtn = p.pending_appointment
-                ? `<button type="button" onclick='kcMarkArrivedAndContinue(${JSON.stringify(p.pending_appointment).replace(/'/g, '&#39;')})' class="px-3.5 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white font-bold cursor-pointer">+ Tiếp nhận theo lịch hôm nay</button>`
-                : `<button type="button" onclick='kcOpenLt09Modal(${pJson}, null)' class="px-3.5 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white font-bold cursor-pointer">+ Thêm vào hàng chờ khám</button>`;
+                ? `<button type="button" onclick="kcMarkArrivedFromSearch(${Number(p.pending_appointment.db_id)})" class="px-3.5 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white font-bold cursor-pointer">+ Tiếp nhận theo lịch hôm nay</button>`
+                : `<button type="button" onclick="kcOpenLt09FromSearch(${pid})" class="px-3.5 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white font-bold cursor-pointer">+ Thêm vào hàng chờ khám</button>`;
             html += `
             <div class="p-4 rounded-2xl bg-dominant-bg border border-dominant-border flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div>
@@ -487,8 +547,8 @@ async function kcRunPatientSearch() {
                     ${p.pending_appointment ? `<div class="text-emerald-700 font-bold mt-1">Có lịch hôm nay: ${escapeHtml(p.pending_appointment.time_range)} · ${escapeHtml(p.pending_appointment.doctor)} (${escapeHtml(p.pending_appointment.workflow_status_label)})</div>` : ''}
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    <button type="button" onclick='kcOpenLt08Modal("edit", ${pJson}, null)' class="px-3 py-1.5 rounded-xl border border-secondary text-secondary hover:bg-secondary-light font-bold cursor-pointer">Sửa hồ sơ</button>
-                    <button type="button" onclick='kcOpenLt08Modal("add_child", ${pJson}, null)' class="px-3 py-1.5 rounded-xl border border-dominant-border bg-white text-slate-700 hover:bg-slate-50 font-semibold cursor-pointer">+ Thêm bé</button>
+                    <button type="button" onclick="kcOpenLt08FromSearch('edit', ${pid})" class="px-3 py-1.5 rounded-xl border border-secondary text-secondary hover:bg-secondary-light font-bold cursor-pointer">Sửa hồ sơ</button>
+                    <button type="button" onclick="kcOpenLt08FromSearch('add_child', ${pid})" class="px-3 py-1.5 rounded-xl border border-dominant-border bg-white text-slate-700 hover:bg-slate-50 font-semibold cursor-pointer">+ Thêm bé</button>
                     ${wrongDayBtn}
                     ${todayBtn}
                 </div>
@@ -496,13 +556,18 @@ async function kcRunPatientSearch() {
         });
 
         if (!html) {
+            const safeQ = escapeHtml(q);
             html = `<div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-900">
-                <span>Không tìm thấy hồ sơ bé hoặc lịch hẹn khớp "${escapeHtml(q)}".</span>
-                <button type="button" onclick='kcFillInlineProfileFromQuery(${JSON.stringify(q)}, "")' class="px-3.5 py-2 rounded-xl bg-secondary text-white font-bold cursor-pointer">+ Điền thông tin tạo hồ sơ bên dưới</button>
+                <span>Không tìm thấy hồ sơ bé hoặc lịch hẹn khớp "${safeQ}".</span>
+                <button type="button" id="kc-search-fill-empty-btn" class="px-3.5 py-2 rounded-xl bg-secondary text-white font-bold cursor-pointer">+ Điền thông tin tạo hồ sơ bên dưới</button>
             </div>`;
         }
         box.innerHTML = html;
-    } catch (err) { console.error(err); }
+        document.getElementById('kc-search-fill-empty-btn')?.addEventListener('click', () => kcFillInlineProfileFromQuery(q, ''));
+    } catch (err) {
+        console.error(err);
+        box.innerHTML = '<div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">Không thể kết nối tìm kiếm hồ sơ.</div>';
+    }
 }
 
 function kcOpenLt07WrongDay(appt, pat) {
@@ -545,11 +610,11 @@ function kcOpenLt07WrongDay(appt, pat) {
 
 document.getElementById('rec-search-input')?.addEventListener('input', () => {
     clearTimeout(kcPatientSearchTimer);
-    kcPatientSearchTimer = setTimeout(kcRunPatientSearch, 180);
+    kcPatientSearchTimer = setTimeout(() => kcRunPatientSearch(false), 180);
 });
 document.getElementById('rec-search-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
     clearTimeout(kcPatientSearchTimer);
-    kcRunPatientSearch();
+    kcRunPatientSearch(true);
 });
 </script>

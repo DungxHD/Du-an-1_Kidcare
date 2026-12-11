@@ -87,6 +87,10 @@ class StaffController
             return;
         }
         if ($permKey !== null) {
+            if ($action === 'reception' && ClinicService::shouldEnforceRbac() && !ClinicService::hasPermission('stf_reception') && ClinicService::hasPermission('stf_appointments')) {
+                header('Location: index.php?page=staff&action=appointments');
+                exit;
+            }
             $this->requirePerm($permKey, $isJson);
         }
     }
@@ -138,15 +142,14 @@ class StaffController
         $todayAppts = array_values(array_filter($allAppts, fn($a) => ($a['date_iso'] ?? '') === $todayIso));
         $pendingCheckinAppts = array_values(array_filter(
             $todayAppts,
-            fn($a) => in_array($a['workflow_status'] ?? '', ['chua_den', 'da_den_thieu_thong_tin'], true)
+            fn($a) => ($a['workflow_status'] ?? '') === 'chua_den'
         ));
         usort($pendingCheckinAppts, fn($a, $b) => strcmp((string)($a['time'] ?? ''), (string)($b['time'] ?? '')));
 
-        // Thống kê chi tiết Trang 1 khớp 100% quy ước 8 trạng thái Danh sách khám + Lịch hẹn hôm nay
+        // Thống kê chi tiết Trang 1 khớp 7 trạng thái thực (đã bỏ trạng thái Đã đến trung gian)
         $unifiedPack = $this->buildUnifiedReceptionCases($queue, $todayAppts, array_values(array_filter($todayAppts, fn($a) => ($a['workflow_status'] ?? '') === 'khach_vang_mat')));
         $statusBreakdown = [
             'chua_den' => 0,
-            'da_den_thieu_thong_tin' => 0,
             'cho_kham' => 0,
             'dang_kham' => 0,
             'cho_thanh_toan' => 0,
@@ -163,7 +166,7 @@ class StaffController
         }
         $todayApptStats = [
             'tong_lich_hen_hom_nay' => count($todayAppts),
-            'dang_hieu_luc' => count(array_filter($todayAppts, fn($a) => in_array($a['workflow_status'] ?? '', ['da_dat_lich', 'chua_den', 'da_den_thieu_thong_tin'], true))),
+            'dang_hieu_luc' => count(array_filter($todayAppts, fn($a) => in_array($a['workflow_status'] ?? '', ['da_dat_lich', 'chua_den', 'cho_kham', 'dang_kham'], true))),
             'da_huy' => count(array_filter($todayAppts, fn($a) => ($a['workflow_status'] ?? '') === 'da_huy')),
             'chua_co_lich_su' => count(array_filter($todayAppts, fn($a) => empty($a['has_visit_history']) && ($a['workflow_status'] ?? '') !== 'da_huy')),
         ];
@@ -258,13 +261,19 @@ class StaffController
         $allAppts = AppointmentModel::all();
         $todayIso = date('Y-m-d');
         $todayAppointments = array_values(array_filter($allAppts, fn($a) => ($a['date_iso'] ?? '') === $todayIso));
-        $todayPending = array_values(array_filter($todayAppointments, fn($a) => in_array($a['workflow_status'] ?? '', ['chua_den', 'da_den_thieu_thong_tin'], true)));
+        $todayPending = array_values(array_filter($todayAppointments, fn($a) => ($a['workflow_status'] ?? '') === 'chua_den'));
         $noShowList = array_values(array_filter($allAppts, fn($a) => ($a['workflow_status'] ?? '') === 'khach_vang_mat'));
         $unifiedPack = $this->buildUnifiedReceptionCases($queueAll, $todayAppointments, $noShowList);
         $settings = ClinicService::getSettings();
         $dynamicVitals = BoKiemTraDuLieu::lay_cau_hinh_chi_so_do(Database::pdo());
+        $activeApptsTabCount = count(array_filter($allAppts, fn($a) => in_array($a['workflow_status'] ?? 'da_dat_lich', ['da_dat_lich', 'chua_den'], true)));
         renderDashboard('staff', 'reception', [
             'pageTitle' => $this->getPageTitle('reception'),
+            'consultationActiveTab' => 'reception',
+            'consultationTabCounts' => [
+                'reception' => count($unifiedPack['items']),
+                'appointments' => $activeApptsTabCount,
+            ],
             'doctors' => DoctorModel::all(),
             'rooms' => RoomModel::all(),
             'specialties' => ClinicService::getSpecialties(),
@@ -365,20 +374,15 @@ class StaffController
             }
             $timeShort = substr((string)($ap['time'] ?? '08:00'), 0, 5);
             $shiftKey = (string)($ap['shift_key'] ?? WorkflowStore::detectShiftKey($timeShort));
-            $sections = [];
-            if ($wfKey === 'khach_vang_mat') {
-                $sections[] = 'no_show';
-            } else {
-                $sections[] = 'all';
-                if (in_array($wfKey, ['chua_den', 'da_dat_lich', 'da_den_thieu_thong_tin'], true)) {
-                    $sections[] = 'not_arrived';
-                } elseif (in_array($wfKey, ['cho_kham', 'dang_kham'], true)) {
-                    $sections[] = 'waiting';
-                } elseif (in_array($wfKey, ['cho_thanh_toan', 'da_thanh_toan'], true)) {
-                    $sections[] = 'paid';
-                } elseif ($wfKey === 'da_huy_luot') {
-                    $sections[] = 'cancelled';
-                }
+            $sections = ['all'];
+            if (in_array($wfKey, ['chua_den', 'da_dat_lich'], true)) {
+                $sections[] = 'not_arrived';
+            } elseif (in_array($wfKey, ['cho_kham', 'dang_kham'], true)) {
+                $sections[] = 'waiting';
+            } elseif (in_array($wfKey, ['cho_thanh_toan', 'da_thanh_toan'], true)) {
+                $sections[] = 'paid';
+            } elseif (in_array($wfKey, ['da_huy_luot', 'khach_vang_mat'], true)) {
+                $sections[] = 'cancelled';
             }
             $rawSearch = trim(
                 ($ap['patient'] ?? '') . ' ' . ($ap['parent_name'] ?? '') . ' ' . ($ap['phone'] ?? '')
@@ -417,7 +421,7 @@ class StaffController
                 'doctor' => (string)($ns['doctor'] ?? ''),
                 'room' => (string)($ns['room'] ?? ''),
                 'sort_time' => $timeShort,
-                'sections' => ['no_show'],
+                'sections' => ['all', 'cancelled'],
                 'search_text' => mb_strtolower($rawSearch, 'UTF-8') . ' ' . BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau($rawSearch),
                 'raw' => $ns,
             ];
@@ -431,7 +435,6 @@ class StaffController
             'not_arrived' => 0,
             'paid' => 0,
             'cancelled' => 0,
-            'no_show' => 0,
         ];
         foreach ($items as $it) {
             foreach ($it['sections'] as $sec) {
@@ -531,8 +534,19 @@ class StaffController
         WorkflowStore::sweepNoShowAppointments();
         $settings = ClinicService::getSettings();
         $allAppts = AppointmentModel::all();
+        $queueAll = $this->enrichQueueWithInvoices(QueueModel::all());
+        $todayIso = date('Y-m-d');
+        $todayAppointments = array_values(array_filter($allAppts, fn($a) => ($a['date_iso'] ?? '') === $todayIso));
+        $noShowList = array_values(array_filter($allAppts, fn($a) => ($a['workflow_status'] ?? '') === 'khach_vang_mat'));
+        $unifiedPack = $this->buildUnifiedReceptionCases($queueAll, $todayAppointments, $noShowList);
+        $activeApptsTabCount = count(array_filter($allAppts, fn($a) => in_array($a['workflow_status'] ?? 'da_dat_lich', ['da_dat_lich', 'chua_den'], true)));
         renderDashboard('staff', 'appointments', [
             'pageTitle' => $this->getPageTitle('appointments'),
+            'consultationActiveTab' => 'appointments',
+            'consultationTabCounts' => [
+                'reception' => count($unifiedPack['items']),
+                'appointments' => $activeApptsTabCount,
+            ],
             'appointments' => $allAppts,
             'doctors' => DoctorModel::all(),
             'rooms' => RoomModel::all(),
@@ -634,9 +648,9 @@ class StaffController
     private function getPageTitle(string $action): string
     {
         return match ($action) {
-            'reception' => 'Danh sách khám',
+            'reception' => 'Quản lý Lịch khám',
             'new_visit' => 'Thêm ca khám mới & Tạo hồ sơ',
-            'appointments' => 'Quản lý Lịch hẹn',
+            'appointments' => 'Quản lý Lịch khám',
             'billing' => 'Quản lý Hóa đơn & Thu ngân',
             'pharmacy' => 'Quản lý Thuốc & Kho Dược',
             'services_supplies' => 'Quản lý Dịch vụ & Vật tư',
@@ -651,10 +665,11 @@ class StaffController
     public function search_patient()
     {
         $query = trim((string)($_GET['q'] ?? $_POST['q'] ?? $_GET['phone'] ?? $_POST['phone'] ?? $_GET['name'] ?? $_POST['name'] ?? ''));
-        if ($query === '') {
-            jsonResponse(['success' => false, 'message' => 'Vui lòng nhập Tên bé hoặc Số điện thoại cần tra cứu.'], 422);
+        $mode = trim((string)($_GET['mode'] ?? $_POST['mode'] ?? 'live'));
+        if ($query === '' && $mode !== 'recent') {
+            jsonResponse(['success' => false, 'message' => 'Vui lòng nhập Tên bé, Tên phụ huynh hoặc Số điện thoại cần tra cứu.'], 422);
         }
-        $isLive = !isset($_GET['trang']) && !isset($_POST['trang']) && (($_GET['mode'] ?? $_POST['mode'] ?? 'live') !== 'full');
+        $isLive = !isset($_GET['trang']) && !isset($_POST['trang']) && ($mode !== 'full');
         $trang = max(1, (int)($_GET['trang'] ?? $_POST['trang'] ?? 1));
         $soDong = max(1, min(50, (int)($_GET['so_dong_moi_trang'] ?? $_POST['so_dong_moi_trang'] ?? 15)));
 
@@ -669,6 +684,12 @@ class StaffController
 
         foreach ($allAppts as $a) {
             if (($a['status'] ?? '') === 'cancelled' || ($a['workflow_status'] ?? '') === 'da_huy') {
+                continue;
+            }
+            if ($query === '') {
+                if (!empty($a['is_placeholder_child'])) {
+                    $matchedAppts[] = $a;
+                }
                 continue;
             }
             $aPhone = preg_replace('/\D+/', '', (string)($a['phone'] ?? ''));
@@ -717,7 +738,7 @@ class StaffController
             'thong_bao' => (empty($patients) && empty($matchedAppts)) ? 'Không tìm thấy hồ sơ bệnh nhi hoặc lịch hẹn phù hợp.' : 'Tra cứu thành công.',
             'patients' => $patients,
             'appointments' => array_slice($matchedAppts, 0, $isLive ? 15 : 50),
-            'phan_trang' => $searchRes['phan_trang'],
+            'phan_trang' => $searchRes['pagination'] ?? null,
         ]);
     }
 
@@ -775,7 +796,7 @@ class StaffController
         $needsLt09 = empty($res['vitals_completed']);
         jsonResponse([
             'success' => true,
-            'message' => 'Đã ghi nhận khách đến quầy ([Đã đến - Thiếu thông tin]).',
+            'message' => 'Đã ghi nhận khách đến quầy (Chờ khám).',
             'appointment' => $res,
             'patient' => $pat,
             'needs_lt08' => $needsLt08,
@@ -1096,7 +1117,7 @@ class StaffController
         if (!empty($res['error'])) {
             jsonResponse(['success' => false, 'message' => $res['error']], 422);
         }
-        jsonResponse(['success' => true, 'message' => 'Đã chuyển vào tab Khách vắng mặt.', 'data' => $res]);
+        jsonResponse(['success' => true, 'message' => 'Đã chuyển vào tab Đã hủy (Khách vắng mặt).', 'data' => $res]);
     }
 
     public function sync_tick()
@@ -1118,7 +1139,7 @@ class StaffController
             $todayIso = date('Y-m-d');
             $payload['appointments'] = $allAppts;
             $payload['queueList'] = $this->enrichQueueWithInvoices(QueueModel::all());
-            $payload['todayPendingAppointments'] = array_values(array_filter($allAppts, fn($a) => ($a['date_iso'] ?? '') === $todayIso && in_array($a['workflow_status'] ?? '', ['chua_den', 'da_den_thieu_thong_tin'], true)));
+            $payload['todayPendingAppointments'] = array_values(array_filter($allAppts, fn($a) => ($a['date_iso'] ?? '') === $todayIso && ($a['workflow_status'] ?? '') === 'chua_den'));
             $payload['noShowAppointments'] = array_values(array_filter($allAppts, fn($a) => ($a['workflow_status'] ?? '') === 'khach_vang_mat'));
         }
         jsonResponse($payload);
@@ -1352,12 +1373,10 @@ class StaffController
 
         $patientId = !empty($_POST['patient_id']) ? (int)$_POST['patient_id'] : 0;
         $childName = trim((string)($_POST['patient'] ?? ''));
-        $apptType = trim((string)($_POST['appointment_type'] ?? 'Đích danh BS'));
-        $hinhThucDb = AppointmentModel::mapHinhThucKham($apptType);
         $specialty = trim((string)($_POST['specialty'] ?? ''));
         $date = trim((string)($_POST['date'] ?? ''));
         $time = trim((string)($_POST['time'] ?? ''));
-        $channel = trim((string)($_POST['type'] ?? 'Tại quầy'));
+        $channel = trim((string)($_POST['type'] ?? '')) ?: 'Tại quầy';
         $maLuotKhamTruoc = (int)($_POST['ma_luot_kham_truoc'] ?? 0);
 
         $doctors = (array)($_POST['doctors'] ?? []);
@@ -1376,12 +1395,8 @@ class StaffController
             jsonResponse(['success' => false, 'message' => 'Vui lòng nhập Ngày khám và Khung giờ dự kiến.'], 422);
         }
 
-        if ($hinhThucDb === 'TAI_KHAM' && !WorkflowStore::hasVisitHistory($phone, 0)) {
-            jsonResponse(['success' => false, 'message' => 'Chỉ khách đã có lịch sử khám mới được chọn loại Tái khám.'], 422);
-        }
-        if ($hinhThucDb === 'DICH_DANH_BAC_SI' && empty($doctors)) {
-            jsonResponse(['success' => false, 'message' => 'Vui lòng chọn ít nhất 1 Bác sĩ cho loại lịch Đích danh BS.'], 422);
-        }
+        // Bỏ chọn Loại lịch hẹn & Ghi đè: tự suy luận theo số bác sĩ được chọn (bỏ trống = Khám thường)
+        $hinhThucDb = !empty($doctors) ? 'DICH_DANH_BAC_SI' : 'KHAM_THUONG';
 
         $resolvedDocs = WorkflowStore::resolveDoctorListFromInput($doctors);
         $dateIsoCheck = ClinicService::toIsoDate($date) ?: date('Y-m-d');
@@ -1436,11 +1451,8 @@ class StaffController
         if ($tempWeightNote !== '') {
             $notes = trim($notes . ($notes !== '' ? ' · ' : '') . 'Cân nặng khai báo đặt lịch: ' . $tempWeightNote . ' kg');
         }
-        $forceOverride = !empty($_POST['force_override']);
-        $overrideReason = trim((string)($_POST['override_reason'] ?? ''));
-        if ($forceOverride && $overrideReason === '') {
-            jsonResponse(['success' => false, 'message' => 'Vui lòng nhập Lý do ghi đè trùng giờ.'], 422);
-        }
+        $forceOverride = false;
+        $overrideReason = '';
 
         $result = AppointmentModel::createBookingGroup([
             'patient_id' => $patientId,
@@ -1450,6 +1462,7 @@ class StaffController
             'phone' => $phone,
             'dob' => trim((string)($_POST['dob'] ?? '')),
             'gender' => trim((string)($_POST['gender'] ?? 'Nam')),
+            'national_id' => trim((string)($_POST['national_id'] ?? '')),
             'ghi_chu_ho_so' => trim((string)($_POST['ghi_chu_ho_so'] ?? '')),
             'parent_relation' => trim((string)($_POST['relation'] ?? 'Cha/Mẹ')),
             'secondary_phone' => trim((string)($_POST['secondary_phone'] ?? '')),
@@ -1543,13 +1556,16 @@ class StaffController
         if ($doctor !== '' && !str_contains(mb_strtolower($doctor), 'tự sắp xếp') && !str_contains(mb_strtolower($doctor), 'chưa gán') && ClinicService::isDoctorOff($doctor)) {
             jsonResponse(['success' => false, 'message' => 'Bác sĩ ' . $doctor . ' hiện đang tạm nghỉ.'], 422);
         }
-        $result = AppointmentModel::update($id, [
+        $apptTypeRaw = trim((string)($_POST['appointment_type'] ?? ''));
+        $isBlankDoc = ($doctor === '' || strtolower($doctor) === 'any' || str_contains(mb_strtolower($doctor, 'UTF-8'), 'tự sắp xếp') || str_contains(mb_strtolower($doctor, 'UTF-8'), 'chưa gán'));
+        $resolvedApptType = $apptTypeRaw !== '' ? $apptTypeRaw : ($isBlankDoc ? 'Khám thường' : 'Đích danh BS');
+        $updPayload = [
             'patient' => trim($_POST['patient'] ?? ''),
             'parent_name' => trim($_POST['parent_name'] ?? ''),
             'phone' => trim($_POST['phone'] ?? ''),
             'dob' => trim($_POST['dob'] ?? ''),
             'gender' => trim($_POST['gender'] ?? ''),
-            'appointment_type' => trim($_POST['appointment_type'] ?? ''),
+            'appointment_type' => $resolvedApptType,
             'specialty' => trim($_POST['specialty'] ?? ''),
             'doctor' => $doctor,
             'date' => trim($_POST['date'] ?? ''),
@@ -1557,7 +1573,11 @@ class StaffController
             'reason' => trim($_POST['reason'] ?? ''),
             'notes' => trim($_POST['notes'] ?? ''),
             'staff_actor' => $this->staffActorName(),
-        ]);
+        ];
+        if (array_key_exists('national_id', $_POST)) {
+            $updPayload['national_id'] = trim((string)$_POST['national_id']);
+        }
+        $result = AppointmentModel::update($id, $updPayload);
         if (isset($result['error'])) {
             jsonResponse(['success' => false, 'code' => $result['code'] ?? null, 'message' => $result['error']], ($result['code'] ?? '') === 'SLOT_CONFLICT' ? 409 : 422);
         }
@@ -1592,7 +1612,7 @@ class StaffController
         $pat = PatientModel::find($result['patient_id'] ?? 0);
         jsonResponse([
             'success' => true,
-            'message' => 'Đã ghi nhận khách đến quầy ([Đã đến - Thiếu thông tin]).',
+            'message' => 'Đã ghi nhận khách đến quầy (Chờ khám).',
             'data' => $result,
             'patient' => $pat,
             'needs_lt08' => empty($pat) || !WorkflowStore::isChildProfileComplete($pat),
@@ -1710,6 +1730,27 @@ class StaffController
 
     public function invoice_for_patient()
     {
+        $invoiceId = trim((string)($_POST['invoice_id'] ?? ''));
+        $emrId = (int)($_POST['emr_id'] ?? 0);
+        if ($invoiceId !== '') {
+            $byId = InvoiceModel::find($invoiceId);
+            if ($byId && ($byId['status'] ?? '') !== 'cancelled') {
+                jsonResponse(['success' => true, 'data' => $byId]);
+            }
+        }
+        if ($emrId > 0) {
+            $rowByEmr = Database::fetchOne(
+                "SELECT ma_hoa_don_id FROM hoa_don_vien_phi WHERE ma_benh_an_id = ? AND trang_thai_thanh_toan != 'DA_HUY' ORDER BY ma_hoa_don_id DESC LIMIT 1",
+                [$emrId]
+            );
+            if ($rowByEmr) {
+                $invByEmr = InvoiceModel::find((int)$rowByEmr['ma_hoa_don_id']);
+                if ($invByEmr) {
+                    jsonResponse(['success' => true, 'data' => $invByEmr]);
+                }
+            }
+        }
+
         $patient = trim($_POST['patient'] ?? '');
         $phone = trim($_POST['phone'] ?? '');
         $doctor = trim($_POST['doctor'] ?? '');

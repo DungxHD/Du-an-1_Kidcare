@@ -644,13 +644,9 @@ class QueueModel
 
         $pid = (int)$row['patient_id'];
         $primaryDoc = $targetDocs[0];
+        $primaryDocId = (int)$primaryDoc['id'];
         $primaryRoomId = ClinicService::getRoomIdByLabel($primaryDoc['current_room']);
         $groupCode = $row['number'];
-
-        Database::execute(
-            "UPDATE hang_doi_kham_benh SET ma_bac_si_id=?, ma_buong_kham_id=?, ma_nhom_kham=? WHERE ma_hang_doi_id=?",
-            [(int)$primaryDoc['id'], $primaryRoomId, $groupCode, $row['id']]
-        );
 
         $existingEmrs = Database::fetchAll(
             "SELECT * FROM benh_an_dien_tu_emr WHERE (ma_nhom_kham=? OR ma_benh_an_id=?) AND trang_thai_ca='CHO_KHAM' AND DATE(thoi_diem_kham)=? ORDER BY ma_benh_an_id ASC",
@@ -662,31 +658,64 @@ class QueueModel
             $targetById[(int)$td['id']] = $td;
         }
         $keptDocIds = [];
+        $primaryEmrId = 0;
+        $firstActiveEmrId = 0;
         foreach ($existingEmrs as $ex) {
+            $exId = (int)$ex['ma_benh_an_id'];
             $exDocId = (int)$ex['ma_bac_si_id'];
-            if (isset($targetById[$exDocId])) {
-                Database::execute("UPDATE benh_an_dien_tu_emr SET ma_nhom_kham=? WHERE ma_benh_an_id=?", [$groupCode, $ex['ma_benh_an_id']]);
+            if (isset($targetById[$exDocId]) && empty($keptDocIds[$exDocId])) {
+                $rId = ClinicService::getRoomIdByLabel($targetById[$exDocId]['current_room']);
+                Database::execute("UPDATE benh_an_dien_tu_emr SET ma_nhom_kham=?, ma_buong_kham_id=? WHERE ma_benh_an_id=?", [$groupCode, $rId, $exId]);
                 $keptDocIds[$exDocId] = true;
+                if ($exDocId === $primaryDocId) {
+                    $primaryEmrId = $exId;
+                }
+                if ($firstActiveEmrId === 0) {
+                    $firstActiveEmrId = $exId;
+                }
             } else {
-                Database::execute("UPDATE benh_an_dien_tu_emr SET trang_thai_ca='DA_HUY', hien_thi_ben_bac_si=0, la_du_thao_nhap=0 WHERE ma_benh_an_id=?", [$ex['ma_benh_an_id']]);
+                Database::execute("UPDATE benh_an_dien_tu_emr SET trang_thai_ca='DA_HUY', hien_thi_ben_bac_si=0, la_du_thao_nhap=0 WHERE ma_benh_an_id=?", [$exId]);
             }
         }
 
+        $seq = 0;
         foreach ($targetById as $did => $td) {
             if (!empty($keptDocIds[$did])) {
                 continue;
             }
+            $seq++;
             $rId = ClinicService::getRoomIdByLabel($td['current_room']);
-            $code = 'EMR-' . date('Ymd') . '-' . random_int(100, 999) . '-' . $pid;
-            Database::insert(
+            $code = 'EMR-' . date('YmdHis') . '-' . $did . '-' . $pid . '-' . $seq . random_int(10, 99);
+            $newEmrId = Database::insert(
                 "INSERT INTO benh_an_dien_tu_emr (ma_dinh_danh_dot_kham, ma_benh_nhi_id, ma_bac_si_id, ma_buong_kham_id, ma_nhom_kham, can_nang_thuc_te_kg, chieu_cao_cm, than_nhiet_do_c, ket_luan_chan_doan, trang_thai_ca, hien_thi_ben_bac_si, la_du_thao_nhap, thoi_diem_kham)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Đang chờ thăm khám', 'CHO_KHAM', 1, 1, ?)",
                 [$code, $pid, $did, $rId, $groupCode, (float)($row['visit_weight'] ?: 0), $row['visit_height'] !== '' ? (float)$row['visit_height'] : null, (float)($row['visit_temp'] ?: 37.0), date('Y-m-d H:i:s')]
+            );
+            if ($did === $primaryDocId) {
+                $primaryEmrId = (int)$newEmrId;
+            }
+            if ($firstActiveEmrId === 0) {
+                $firstActiveEmrId = (int)$newEmrId;
+            }
+        }
+        $finalEmrId = $primaryEmrId ?: ($firstActiveEmrId ?: ($row['emr_id'] ? (int)$row['emr_id'] : null));
+
+        Database::execute(
+            "UPDATE hang_doi_kham_benh SET ma_bac_si_id=?, ma_buong_kham_id=?, ma_nhom_kham=?, ma_benh_an_id=? WHERE ma_hang_doi_id=?",
+            [$primaryDocId, $primaryRoomId, $groupCode, $finalEmrId, $row['id']]
+        );
+        if (!empty($row['appointment_id'])) {
+            Database::execute(
+                "UPDATE phieu_hen_kham SET ma_bac_si_id=?, ma_buong_kham_id=?, thoi_diem_cap_nhat=? WHERE ma_phieu_hen_id=?",
+                [$primaryDocId, $primaryRoomId, date('Y-m-d H:i:s'), (int)$row['appointment_id']]
             );
         }
 
         $docListNames = array_map(fn($d) => $d['name'], $targetDocs);
         WorkflowStore::patchMeta('wf_q_' . $row['number'], ['doctors_list' => $docListNames, 'reassign_reason' => trim($reason)]);
+        if (!empty($row['appointment_id'])) {
+            WorkflowStore::patchMeta('wf_appt_' . (int)$row['appointment_id'], ['doctors_list' => $docListNames]);
+        }
 
         if (!empty($row['phone'])) {
             NotificationModel::create([
@@ -719,28 +748,59 @@ class QueueModel
             return ['error' => "Bác sĩ {$docProf['name']} hiện đang tạm nghỉ, không thể chuyển ca sang.", 'code' => 'BAC_SI_DANG_NGHI'];
         }
         $roomId = ClinicService::getRoomIdByLabel($docProf['current_room']);
+        $targetDocId = (int)$docProf['id'];
+        $groupCode = $row['number'];
 
-        Database::execute(
-            "UPDATE hang_doi_kham_benh SET ma_bac_si_id=?, ma_buong_kham_id=? WHERE ma_hang_doi_id=?",
-            [(int)$docProf['id'], $roomId, $row['id']]
+        // CHỈ đổi bác sĩ cho đúng bệnh án đang CHO_KHAM của hôm nay — hủy các EMR thừa nếu trước đó chọn >=2 BS
+        $openEmrs = Database::fetchAll(
+            "SELECT ma_benh_an_id, ma_bac_si_id FROM benh_an_dien_tu_emr WHERE (ma_nhom_kham=? OR ma_benh_an_id=?) AND trang_thai_ca='CHO_KHAM' AND DATE(thoi_diem_kham)=? ORDER BY ma_benh_an_id ASC",
+            [$groupCode, (int)($row['emr_id'] ?? 0), $today]
         );
-        // CHỈ đổi bác sĩ cho đúng bệnh án đang CHO_KHAM của hôm nay — TUYỆT ĐỐI không đụng DANG_KHAM / DA_HUY / ngày cũ!
-        if (!empty($row['emr_id'])) {
+        $keepEmrId = 0;
+        foreach ($openEmrs as $ex) {
+            if ((int)$ex['ma_bac_si_id'] === $targetDocId) {
+                $keepEmrId = (int)$ex['ma_benh_an_id'];
+                break;
+            }
+        }
+        if ($keepEmrId === 0 && !empty($openEmrs)) {
+            $keepEmrId = (int)$openEmrs[0]['ma_benh_an_id'];
+        }
+
+        if ($keepEmrId > 0) {
             Database::execute(
-                "UPDATE benh_an_dien_tu_emr SET ma_bac_si_id=?, ma_buong_kham_id=? WHERE ma_benh_an_id=? AND trang_thai_ca='CHO_KHAM'",
-                [(int)$docProf['id'], $roomId, (int)$row['emr_id']]
+                "UPDATE benh_an_dien_tu_emr SET ma_bac_si_id=?, ma_buong_kham_id=?, ma_nhom_kham=NULL WHERE ma_benh_an_id=? AND trang_thai_ca='CHO_KHAM'",
+                [$targetDocId, $roomId, $keepEmrId]
             );
+            foreach ($openEmrs as $ex) {
+                $exId = (int)$ex['ma_benh_an_id'];
+                if ($exId !== $keepEmrId) {
+                    Database::execute(
+                        "UPDATE benh_an_dien_tu_emr SET trang_thai_ca='DA_HUY', hien_thi_ben_bac_si=0, la_du_thao_nhap=0 WHERE ma_benh_an_id=?",
+                        [$exId]
+                    );
+                }
+            }
         } else {
-            Database::execute(
-                "UPDATE benh_an_dien_tu_emr SET ma_bac_si_id=?, ma_buong_kham_id=? WHERE ma_benh_nhi_id=? AND trang_thai_ca='CHO_KHAM' AND DATE(thoi_diem_kham)=?",
-                [(int)$docProf['id'], $roomId, (int)$row['patient_id'], $today]
+            $pid = (int)$row['patient_id'];
+            $code = 'EMR-' . date('YmdHis') . '-' . $targetDocId . '-' . $pid . '-' . random_int(10, 99);
+            $keepEmrId = (int)Database::insert(
+                "INSERT INTO benh_an_dien_tu_emr (ma_dinh_danh_dot_kham, ma_benh_nhi_id, ma_bac_si_id, ma_buong_kham_id, can_nang_thuc_te_kg, chieu_cao_cm, than_nhiet_do_c, ket_luan_chan_doan, trang_thai_ca, hien_thi_ben_bac_si, la_du_thao_nhap, thoi_diem_kham)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, 'Đang chờ thăm khám', 'CHO_KHAM', 1, 1, ?)",
+                [$code, $pid, $targetDocId, $roomId, (float)($row['visit_weight'] ?: 0), $row['visit_height'] !== '' ? (float)$row['visit_height'] : null, (float)($row['visit_temp'] ?: 37.0), date('Y-m-d H:i:s')]
             );
         }
+
+        Database::execute(
+            "UPDATE hang_doi_kham_benh SET ma_bac_si_id=?, ma_buong_kham_id=?, ma_nhom_kham=NULL, ma_benh_an_id=? WHERE ma_hang_doi_id=?",
+            [$targetDocId, $roomId, $keepEmrId ?: ($row['emr_id'] ?: null), $row['id']]
+        );
         if (!empty($row['appointment_id'])) {
             Database::execute(
                 "UPDATE phieu_hen_kham SET ma_bac_si_id=?, ma_buong_kham_id=?, thoi_diem_cap_nhat=? WHERE ma_phieu_hen_id=?",
-                [(int)$docProf['id'], $roomId, date('Y-m-d H:i:s'), (int)$row['appointment_id']]
+                [$targetDocId, $roomId, date('Y-m-d H:i:s'), (int)$row['appointment_id']]
             );
+            WorkflowStore::patchMeta('wf_appt_' . (int)$row['appointment_id'], ['doctors_list' => [$docProf['name']]]);
         }
 
         WorkflowStore::patchMeta('wf_q_' . $row['number'], ['doctors_list' => [$docProf['name']], 'reassign_reason' => trim($reason)]);

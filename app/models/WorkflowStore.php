@@ -6,6 +6,27 @@
 class WorkflowStore
 {
     private static array $cache = [];
+    private static bool $userDobChecked = false;
+
+    public static function ensureUserDobColumn(): void
+    {
+        if (self::$userDobChecked) {
+            return;
+        }
+        self::$userDobChecked = true;
+        try {
+            $hasCol = (int)Database::fetchValue(
+                "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'nguoi_dung' AND COLUMN_NAME = 'ngay_sinh'",
+                [],
+                0
+            );
+            if ($hasCol === 0) {
+                Database::execute("ALTER TABLE nguoi_dung ADD COLUMN ngay_sinh DATE NULL AFTER gioi_tinh");
+            }
+        } catch (Throwable $e) {
+            error_log('[KidCare WorkflowStore] ensureUserDobColumn: ' . $e->getMessage());
+        }
+    }
 
     public static function ensureTimezone(): void
     {
@@ -557,6 +578,7 @@ class WorkflowStore
         $shiftsOut = [];
         $openShiftCount = 0;
         $lockedPeriods = [];
+        $lockedShiftInfos = [];
 
         foreach ($cfg['shifts'] as $shiftKey => $shift) {
             $lockInfo = self::isShiftLockedForDate($dateIso, $shiftKey, $settings);
@@ -565,6 +587,11 @@ class WorkflowStore
                 $openShiftCount++;
             } elseif (!empty($lockInfo['period_phrase'])) {
                 $lockedPeriods[] = $lockInfo['period_phrase'];
+                $lockedShiftInfos[] = [
+                    'code' => (string)($lockInfo['code'] ?? ''),
+                    'period' => (string)$lockInfo['period_phrase'],
+                    'reason' => (string)($lockInfo['reason'] ?? ''),
+                ];
             }
 
             $rawSlots = [];
@@ -718,6 +745,7 @@ class WorkflowStore
                 'start_str' => $shift['start_str'],
                 'end_str' => $shift['end_str'],
                 'locked' => $shiftLocked,
+                'lock_code' => (string)($lockInfo['code'] ?? ''),
                 'lock_reason' => $lockInfo['reason'],
                 'slots' => $slotsOut,
             ];
@@ -727,10 +755,19 @@ class WorkflowStore
         $walkinNotice = '';
         if ($isToday) {
             if ($allLocked) {
-                $walkinNotice = 'Các ca khám hôm nay đều đã bắt đầu hoặc kết thúc. Nếu vẫn muốn đặt lịch, vui lòng chọn sang ngày mới hoặc đến trực tiếp tại phòng khám để khám.';
-            } elseif (!empty($lockedPeriods)) {
-                $firstPeriod = $lockedPeriods[0];
-                $walkinNotice = "Bạn không thể đặt lịch {$firstPeriod} khi ca đang bắt đầu. Nếu vẫn muốn đặt lịch, vui lòng chọn các ca còn lại hoặc chọn sang ngày mới, hoặc có thể đến trực tiếp tại phòng khám để khám.";
+                $hasInProgress = false;
+                foreach ($lockedShiftInfos as $lsi) {
+                    if ($lsi['code'] === 'CA_DANG_DIEN_RA') {
+                        $hasInProgress = true;
+                        break;
+                    }
+                }
+                $walkinNotice = $hasInProgress
+                    ? 'Các ca khám hôm nay đều đang diễn ra hoặc đã kết thúc. Vui lòng chọn sang ngày mới hoặc đến trực tiếp tại phòng khám để khám.'
+                    : 'Tất cả các ca khám hôm nay đều đã kết thúc. Vui lòng chọn sang ngày mới để đặt lịch.';
+            } elseif (!empty($lockedShiftInfos)) {
+                $firstInfo = $lockedShiftInfos[0];
+                $walkinNotice = $firstInfo['reason'] ?: "Bạn không thể đặt lịch {$firstInfo['period']} khi ca đang diễn ra hoặc đã kết thúc. Vui lòng chọn các ca còn lại hoặc chọn sang ngày mới.";
             }
         }
         return [
@@ -924,6 +961,7 @@ class WorkflowStore
             $newPid .= '-' . rand(10, 99);
         }
 
+        $natId = trim((string)($childData['national_id'] ?? ''));
         Database::execute(
             "UPDATE ho_so_benh_nhi
              SET ma_dinh_danh_y_te_pid = ?,
@@ -933,6 +971,7 @@ class WorkflowStore
                  ho_va_ten_cua_be = ?,
                  ngay_thang_nam_sinh = ?,
                  gioi_tinh_cua_be = ?,
+                 so_dinh_danh_ca_nhan = CASE WHEN ? != '' THEN ? ELSE so_dinh_danh_ca_nhan END,
                  nhom_mau = ?,
                  co_do_tien_su_di_ung = ?,
                  benh_nen = ?
@@ -947,6 +986,8 @@ class WorkflowStore
                 $realName,
                 $dobIso,
                 $genderDb,
+                $natId,
+                $natId,
                 trim((string)($childData['blood_type'] ?? '')),
                 trim((string)($childData['allergies'] ?? 'Không có')),
                 trim((string)($childData['conditions'] ?? ($childData['chronic_conditions'] ?? 'Không có'))),
@@ -1098,6 +1139,7 @@ class WorkflowStore
                 [$excludeApptId]
             ) ?? '');
         }
+        $todayIso = date('Y-m-d');
         $rows = Database::fetchAll(
             "SELECT ph.*, bn.ho_va_ten_cua_be, u.ho_va_ten AS ten_bac_si
              FROM phieu_hen_kham ph
@@ -1105,9 +1147,21 @@ class WorkflowStore
              LEFT JOIN ho_so_bac_si bs ON bs.ma_bac_si_id = ph.ma_bac_si_id
              LEFT JOIN nguoi_dung u ON u.ma_nguoi_dung_id = bs.ma_nguoi_dung_id
              WHERE ph.ma_benh_nhi_id = ?
-               AND ph.trang_thai_lich_hen IN ('CHO_XAC_NHAN', 'DA_XAC_NHAN', 'DA_CHECK_IN')
+               AND ph.ngay_hen_kham >= ?
+               AND (
+                    ph.trang_thai_lich_hen IN ('CHO_XAC_NHAN', 'DA_XAC_NHAN')
+                    OR (
+                        ph.trang_thai_lich_hen = 'DA_CHECK_IN'
+                        AND ph.ngay_hen_kham = ?
+                        AND NOT EXISTS (
+                            SELECT 1 FROM hang_doi_kham_benh hq
+                            WHERE hq.ma_phieu_hen_id = ph.ma_phieu_hen_id
+                              AND hq.trang_thai IN ('completed', 'cancelled')
+                        )
+                    )
+               )
              ORDER BY ph.ngay_hen_kham ASC, ph.khung_gio_hen ASC",
-            [$patientId]
+            [$patientId, $todayIso, $todayIso]
         );
 
         $grouped = [];
@@ -1373,18 +1427,8 @@ class WorkflowStore
             ];
         }
 
-        // 4. Đã đến quầy nhưng đang chờ bổ sung LT-08 / LT-09
+        // 4. Khách đã đến quầy -> chuyển ngay sang trạng thái [Chờ khám] (không giữ trạng thái Đã đến nữa)
         if ($dbStatus === 'DA_CHECK_IN' || !empty($apptMeta['arrived_at'])) {
-            $childReady = ($patId > 0) && empty($patMeta['is_placeholder']);
-            $vitalsReady = !empty($apptMeta['vitals_completed']);
-            if (!$childReady || !$vitalsReady || empty($queueRow)) {
-                return [
-                    'key' => 'da_den_thieu_thong_tin',
-                    'label' => 'Đã đến - Thiếu thông tin',
-                    'badge_class' => 'bg-orange-50 text-orange-700 border-orange-200',
-                    'stage' => 'arrived_incomplete',
-                ];
-            }
             return [
                 'key' => 'cho_kham',
                 'label' => 'Chờ khám',

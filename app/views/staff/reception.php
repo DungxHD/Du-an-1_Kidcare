@@ -43,7 +43,7 @@ if (!isset($unifiedCases) || !isset($sectionCounts)) {
         if (in_array($wfKey, ['chua_den', 'da_dat_lich'], true)) $secs[] = 'not_arrived';
         elseif ($wfKey === 'da_thanh_toan') $secs[] = 'paid';
         elseif (in_array($wfKey, ['da_huy', 'da_huy_luot', 'khach_vang_mat'], true)) $secs[] = 'cancelled';
-        elseif ($wfKey === 'cho_kham') $secs[] = 'waiting';
+        elseif (in_array($wfKey, ['cho_kham', 'dang_kham'], true)) $secs[] = 'waiting';
         $unifiedCases[] = [
             'uid' => 'a_' . $apId,
             'source' => 'appt',
@@ -63,7 +63,7 @@ if (!isset($unifiedCases) || !isset($sectionCounts)) {
             'source' => 'appt',
             'wf_key' => 'khach_vang_mat',
             'shift_key' => $shiftKey,
-            'sections' => ['cancelled'],
+            'sections' => ['all', 'cancelled'],
             'search_text' => mb_strtolower(trim(($ns['patient'] ?? '') . ' ' . ($ns['parent_name'] ?? '') . ' ' . ($ns['phone'] ?? '') . ' ' . ($ns['doctor'] ?? '') . ' ' . ($ns['cancel_reason'] ?? '')), 'UTF-8'),
             'raw' => $ns,
         ];
@@ -85,7 +85,11 @@ $medCatalog = array_map(fn($m) => [
     'group' => $m['group'],
 ], $medications ?? []);
 ?>
-<div class="space-y-6">
+<div class="space-y-5">
+    <?php
+        $consultationActiveTab = $consultationActiveTab ?? 'reception';
+        require __DIR__ . '/_consultation_tabs.php';
+    ?>
     <?php if (!empty($lockedDoctorAlerts)): ?>
         <div class="bg-amber-50 border border-amber-300 rounded-3xl p-5 flex flex-wrap items-center justify-between gap-4">
             <div class="text-xs text-amber-900 space-y-1">
@@ -94,14 +98,14 @@ $medCatalog = array_map(fn($m) => [
                     <div>• <strong><?= htmlspecialchars($al['doctor_name']) ?></strong> còn <?= (int)$al['appointment_count'] ?> lịch hẹn và <?= (int)$al['queue_count'] ?> lượt khám chưa điều phối.</div>
                 <?php endforeach; ?>
             </div>
-            <a href="index.php?page=staff&action=appointments" class="px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold">Điều phối tại Lịch hẹn →</a>
+            <a href="index.php?page=staff&action=appointments" class="px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold">Mở Tab Lịch hẹn điều phối →</a>
         </div>
     <?php endif; ?>
 
-    <!-- DANH SÁCH KHÁM (5 mục chọn + Tìm kiếm theo mục + Lọc ca khi Chưa đến + Nút Thêm ca khám mới + Phân trang) -->
+    <!-- DANH SÁCH KHÁM (5 mục chọn + Bộ lọc trạng thái khớp từng mục + Tìm kiếm + Phân trang) -->
     <div id="rec-panel-queue" class="rec-panel space-y-5">
         <div class="bg-white rounded-3xl p-5 sm:p-6 border border-dominant-border shadow-md space-y-4">
-            <!-- Hàng 1: 6 mục lọc danh sách ngày hôm đó (tách riêng Tab Khách vắng mặt) + Nút Thêm ca khám mới -->
+            <!-- Hàng 1: 5 mục lọc (Tất cả, Chờ / Đang khám, Chưa đến, Thanh toán, Đã hủy) + Nút Thêm ca khám mới -->
             <div class="flex flex-wrap items-center justify-between gap-3.5">
                 <div class="inline-flex flex-wrap rounded-2xl bg-dominant-bg p-1.5 border border-dominant-border gap-1.5">
                     <button type="button" id="rec-mode-btn-all" onclick="kcSetUnifiedSection('all')" class="px-3.5 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-secondary text-white shadow-sm transition cursor-pointer">
@@ -111,16 +115,13 @@ $medCatalog = array_map(fn($m) => [
                         Chờ / Đang khám (<?= (int)($sectionCounts['waiting'] ?? 0) ?>)
                     </button>
                     <button type="button" id="rec-mode-btn-not_arrived" onclick="kcSetUnifiedSection('not_arrived')" class="px-3.5 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:text-secondary transition cursor-pointer">
-                        Chưa đến / Thiếu TT (<?= (int)($sectionCounts['not_arrived'] ?? 0) ?>)
+                        Chưa đến (<?= (int)($sectionCounts['not_arrived'] ?? 0) ?>)
                     </button>
                     <button type="button" id="rec-mode-btn-paid" onclick="kcSetUnifiedSection('paid')" class="px-3.5 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:text-secondary transition cursor-pointer">
                         Thanh toán (<?= (int)($sectionCounts['paid'] ?? 0) ?>)
                     </button>
                     <button type="button" id="rec-mode-btn-cancelled" onclick="kcSetUnifiedSection('cancelled')" class="px-3.5 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:text-secondary transition cursor-pointer">
-                        Đã hủy lượt (<?= (int)($sectionCounts['cancelled'] ?? 0) ?>)
-                    </button>
-                    <button type="button" id="rec-mode-btn-no_show" onclick="kcSetUnifiedSection('no_show')" class="px-3.5 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:text-secondary transition cursor-pointer">
-                        Khách vắng mặt (<?= (int)($sectionCounts['no_show'] ?? 0) ?>)
+                        Đã hủy (<?= (int)($sectionCounts['cancelled'] ?? 0) ?>)
                     </button>
                 </div>
 
@@ -130,7 +131,7 @@ $medCatalog = array_map(fn($m) => [
                 </a>
             </div>
 
-            <!-- Hàng 2: Tìm kiếm không dấu + Lọc theo Bác sĩ / Phòng khám / 8 Trạng thái / Ca khám -->
+            <!-- Hàng 2: Tìm kiếm không dấu + Lọc theo Bác sĩ / Phòng khám / Trạng thái khớp theo tab / Ca khám -->
             <div class="flex flex-wrap items-center gap-2.5">
                 <input type="text" id="rec-q-search" value="<?= htmlspecialchars($_GET['phone'] ?? '') ?>" oninput="kcApplyUnifiedFilters(true)" placeholder="Tìm kiếm tên bé, phụ huynh, SĐT, bác sĩ, triệu chứng..." class="flex-1 min-w-[220px] px-4 py-2.5 rounded-2xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
 
@@ -148,16 +149,8 @@ $medCatalog = array_map(fn($m) => [
                     <?php endforeach; ?>
                 </select>
 
-                <select id="rec-wf-filter" onchange="kcApplyUnifiedFilters(true)" class="px-3 py-2.5 rounded-xl border border-dominant-border text-xs font-bold bg-white">
-                    <option value="">Tất cả trạng thái (8)</option>
-                    <option value="chua_den">Chưa đến</option>
-                    <option value="da_den_thieu_thong_tin">Đã đến - Thiếu TT</option>
-                    <option value="cho_kham">Chờ khám</option>
-                    <option value="dang_kham">Đang khám</option>
-                    <option value="cho_thanh_toan">Chờ thanh toán</option>
-                    <option value="da_thanh_toan">Đã thanh toán</option>
-                    <option value="da_huy_luot">Đã hủy lượt</option>
-                    <option value="khach_vang_mat">Vắng mặt</option>
+                <select id="rec-wf-filter" onchange="kcApplyUnifiedFilters(true)" class="hidden px-3 py-2.5 rounded-xl border border-dominant-border text-xs font-bold bg-white">
+                    <option value="">Tất cả</option>
                 </select>
 
                 <select id="rec-shift-filter" onchange="kcApplyUnifiedFilters(true)" class="px-3 py-2.5 rounded-xl border border-dominant-border text-xs font-bold bg-white">
@@ -203,7 +196,9 @@ $medCatalog = array_map(fn($m) => [
                                     default => 'bg-emerald-50 text-emerald-700 border-emerald-200',
                                 };
                         ?>
-                                <tr class="rec-unified-row hover:bg-dominant-bg/40 transition"
+                                <tr class="rec-unified-row hover:bg-dominant-bg/40 transition cursor-pointer"
+                                    title="Bấm để xem / sửa thông tin bé"
+                                    onclick="kcOnRecRowClick(event, <?= json_attr(['patient_id' => (int)($q['patient_id'] ?? 0), 'appointment_id' => (int)($q['appointment_id'] ?? 0), 'is_queue' => true, 'patient_name' => $q['patient_name'] ?? '', 'parent_name' => $q['parent_name'] ?? '', 'phone' => $q['phone'] ?? '', 'dob' => $q['dob'] ?? '', 'gender' => $q['gender'] ?? 'Nam']) ?>)"
                                     data-sections="<?= htmlspecialchars($secsAttr) ?>"
                                     data-wf="<?= htmlspecialchars($wfKey) ?>"
                                     data-shift="<?= htmlspecialchars($shiftKey) ?>"
@@ -242,16 +237,16 @@ $medCatalog = array_map(fn($m) => [
                                     <td class="px-4 py-3.5 text-right">
                                         <div class="flex flex-wrap justify-end gap-1.5">
                                             <?php if ($st === 'waiting'): ?>
-                                                <button type="button" onclick='kcOpenRecSwap(<?= json_attr($q) ?>)' class="px-2.5 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold hover:bg-secondary-light cursor-pointer">Đổi BS</button>
-                                                <button type="button" onclick='kcOpenCancelTurnModal(<?= json_attr($q) ?>)' class="px-2.5 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold cursor-pointer">Hủy lượt</button>
+                                                <button type="button" onclick="kcOpenRecSwap(<?= json_attr($q) ?>)" class="px-2.5 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold hover:bg-secondary-light cursor-pointer">Đổi BS</button>
+                                                <button type="button" onclick="kcOpenCancelTurnModal(<?= json_attr($q) ?>)" class="px-2.5 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold cursor-pointer">Hủy lượt</button>
                                             <?php elseif ($st === 'in-progress'): ?>
                                                 <span class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-400 text-[11px] font-semibold border border-slate-200" title="Bác sĩ đang khám trực tiếp — khóa Đổi BS &amp; Hủy lượt">🔒 Đang khám</span>
                                             <?php endif; ?>
 
                                             <?php if ($st !== 'cancelled' && ($wfKey === 'cho_thanh_toan' || $invSt === 'pending')): ?>
-                                                <button type="button" onclick='kcOpenPaymentPopup(<?= json_attr($q) ?>)' class="px-3.5 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-sm cursor-pointer">Thanh toán</button>
+                                                <button type="button" onclick="kcOpenPaymentPopup(<?= json_attr($q) ?>)" class="px-3.5 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-sm cursor-pointer">Thanh toán</button>
                                             <?php elseif ($st !== 'cancelled' && ($wfKey === 'da_thanh_toan' || $invSt === 'paid')): ?>
-                                                <button type="button" onclick='kcOpenPaymentPopup(<?= json_attr($q) ?>)' class="px-3.5 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold transition cursor-pointer">Xem hóa đơn</button>
+                                                <button type="button" onclick="kcOpenPaymentPopup(<?= json_attr($q) ?>)" class="px-3.5 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold transition cursor-pointer">Xem hóa đơn</button>
                                             <?php endif; ?>
                                         </div>
                                     </td>
@@ -263,7 +258,9 @@ $medCatalog = array_map(fn($m) => [
                                 $missLt08 = !empty($ap['is_placeholder_child']) || empty($ap['dob']);
                                 $missLt09 = empty($ap['vitals_completed']);
                             ?>
-                                <tr class="rec-unified-row hover:bg-dominant-bg/40 transition"
+                                <tr class="rec-unified-row hover:bg-dominant-bg/40 transition cursor-pointer"
+                                    title="Bấm để xem / sửa thông tin bé"
+                                    onclick="kcOnRecRowClick(event, <?= json_attr(['patient_id' => (int)($ap['patient_id'] ?? 0), 'appointment_id' => (int)($ap['db_id'] ?? 0), 'is_queue' => false, 'patient_name' => $ap['patient'] ?? '', 'parent_name' => $ap['parent_name'] ?? '', 'phone' => $ap['phone'] ?? '', 'dob' => $ap['dob'] ?? '', 'gender' => $ap['gender'] ?? 'Nam', 'national_id' => $ap['national_id'] ?? '', 'is_placeholder_child' => !empty($ap['is_placeholder_child'])]) ?>)"
                                     data-sections="<?= htmlspecialchars($secsAttr) ?>"
                                     data-wf="<?= htmlspecialchars($wfKey) ?>"
                                     data-shift="<?= htmlspecialchars($shiftKey) ?>"
@@ -272,7 +269,12 @@ $medCatalog = array_map(fn($m) => [
                                     data-search="<?= htmlspecialchars($searchText) ?>">
                                     <td class="rec-stt-cell px-4 py-3.5 font-display font-bold text-secondary"><?= $idx + 1 ?></td>
                                     <td class="px-4 py-3.5">
-                                        <div class="font-bold <?= !empty($ap['is_placeholder_child']) ? 'text-amber-700 italic' : 'text-slate-900' ?>"><?= htmlspecialchars($ap['patient']) ?></div>
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <span class="font-bold <?= ($ap['patient'] ?? '') === 'Chưa có thông tin bé' ? 'text-amber-700 italic' : 'text-slate-900' ?>"><?= htmlspecialchars($ap['patient']) ?></span>
+                                            <?php if (!empty($ap['gender']) || !empty($ap['dob_vn'])): ?>
+                                                <span class="text-[11px] text-slate-500">(<?= htmlspecialchars($ap['gender'] ?? 'Nam') ?><?= !empty($ap['dob_vn']) ? ' · Sinh ' . htmlspecialchars($ap['dob_vn']) : '' ?><?= !empty($ap['national_id']) ? ' · Mã ĐD: ' . htmlspecialchars($ap['national_id']) : '' ?>)</span>
+                                            <?php endif; ?>
+                                        </div>
                                         <div class="text-xs text-slate-500 mt-0.5">PH: <?= htmlspecialchars($ap['parent_name']) ?> · <?= htmlspecialchars($ap['phone']) ?> · <?= htmlspecialchars($ap['channel_label'] ?? $ap['type']) ?></div>
                                         <?php if (!empty($ap['reason'])): ?>
                                             <div class="text-[11px] text-slate-500 mt-0.5">Ghi chú: <?= htmlspecialchars($ap['reason']) ?></div>
@@ -291,19 +293,19 @@ $medCatalog = array_map(fn($m) => [
                                     </td>
                                     <td class="px-4 py-3.5">
                                         <span class="inline-block px-2.5 py-1 rounded-full text-xs font-bold border whitespace-nowrap <?= htmlspecialchars($apWfCls) ?>"><?= htmlspecialchars($apWfLbl) ?></span>
-                                        <?php if ($wfKey === 'da_den_thieu_thong_tin'): ?>
-                                            <div class="text-[10px] text-orange-700 mt-0.5 font-semibold">
-                                                <?= $missLt08 ? 'Thiếu hồ sơ bé · ' : '' ?><?= $missLt09 ? 'Thiếu sinh hiệu lần khám' : '' ?>
+                                        <?php if ($wfKey === 'cho_kham' && ($missLt08 || $missLt09)): ?>
+                                            <div class="text-[10px] text-amber-700 mt-0.5 font-semibold">
+                                                <?= $missLt08 ? 'Cần bổ sung hồ sơ bé · ' : '' ?><?= $missLt09 ? 'Chưa đo sinh hiệu' : '' ?>
                                             </div>
                                         <?php endif; ?>
                                     </td>
                                     <td class="px-4 py-3.5 text-right">
                                         <div class="flex flex-wrap justify-end gap-1.5">
                                             <?php if ($wfKey === 'chua_den' || $wfKey === 'da_dat_lich'): ?>
-                                                <button type="button" onclick='kcMarkArrivedAndContinue(<?= json_attr($ap) ?>)' class="px-3 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-sm cursor-pointer">Khách đã đến</button>
+                                                <button type="button" onclick="kcMarkArrivedAndContinue(<?= json_attr($ap) ?>)" class="px-3 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-sm cursor-pointer">Khách đã đến</button>
                                                 <button type="button" onclick="kcMarkNoShow(<?= (int)$ap['db_id'] ?>)" class="px-3 py-1.5 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-100 text-xs font-semibold cursor-pointer">Vắng mặt</button>
-                                            <?php elseif ($wfKey === 'da_den_thieu_thong_tin'): ?>
-                                                <button type="button" onclick='kcContinueIncompleteAppt(<?= json_attr($ap) ?>)' class="px-3 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold shadow-sm cursor-pointer">
+                                            <?php elseif ($wfKey === 'cho_kham' && ($missLt08 || $missLt09)): ?>
+                                                <button type="button" onclick="kcContinueIncompleteAppt(<?= json_attr($ap) ?>)" class="px-3 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-sm cursor-pointer">
                                                     <?= $missLt08 ? 'Bổ sung hồ sơ bé' : 'Đo chỉ số khám' ?>
                                                 </button>
                                             <?php elseif ($wfKey === 'khach_vang_mat'): ?>
@@ -339,25 +341,31 @@ $medCatalog = array_map(fn($m) => [
         <form id="rec-swap-form" class="space-y-3 text-xs">
             <input type="hidden" name="number" id="rec-swap-number-input">
             <input type="hidden" name="old_doctor" id="rec-swap-old-doc-input">
+            <input type="hidden" name="scope" value="single">
             <div class="p-3 rounded-2xl bg-dominant-bg border border-dominant-border text-slate-700">
                 <div><strong>Bệnh nhi:</strong> <span id="rec-swap-patient-ro"></span></div>
                 <div><strong>Bác sĩ hiện tại [Khóa]:</strong> <span id="rec-swap-doc-ro"></span></div>
             </div>
             <div>
-                <label class="font-bold block mb-1">Phạm vi chuyển *</label>
-                <select name="scope" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white font-semibold">
-                    <option value="single">Chỉ lượt khám này</option>
-                    <option value="all_for_doctor">Tất cả lượt đang chờ của Bác sĩ hiện tại</option>
-                </select>
+                <label class="font-bold block mb-1">Tìm kiếm bác sĩ</label>
+                <div class="flex items-center gap-2">
+                    <div class="relative flex-1">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        <input type="text" id="rec-swap-doc-search" oninput="kcFilterSwapDoctors()" placeholder="Nhập tên bác sĩ, chuyên khoa, buồng..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-dominant-border text-sm bg-white focus:outline-none focus:border-secondary">
+                    </div>
+                    <button type="button" onclick="kcFilterSwapDoctors()" class="px-3.5 py-2 rounded-xl bg-secondary hover:bg-secondary-dark text-white font-bold text-xs cursor-pointer shrink-0">Tìm kiếm</button>
+                </div>
             </div>
             <div>
                 <label class="font-bold block mb-1.5">Chọn 1 hoặc nhiều Bác sĩ mới đang trực *</label>
-                <div class="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                <div id="rec-swap-doc-list" class="space-y-1.5 max-h-48 overflow-y-auto pr-1">
                     <?php foreach ($doctors as $d):
                         $off = ($d['status'] ?? '') === 'off';
                         $wCnt = (int)($doctorWaitCounts[$d['name']] ?? 0);
+                        $docSearchRaw = trim(($d['name'] ?? '') . ' ' . ($d['current_room'] ?? '') . ' ' . ($d['specialty'] ?? ''));
+                        $docSearchNorm = BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau($docSearchRaw);
                     ?>
-                        <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-dominant-border <?= $off ? 'opacity-50 cursor-not-allowed bg-slate-50' : 'bg-white hover:border-secondary cursor-pointer' ?>">
+                        <label data-doc-search="<?= htmlspecialchars($docSearchNorm . ' ' . mb_strtolower($docSearchRaw, 'UTF-8')) ?>" class="rec-swap-doc-item flex items-center gap-2.5 p-2.5 rounded-xl border border-dominant-border <?= $off ? 'opacity-50 cursor-not-allowed bg-slate-50' : 'bg-white hover:border-secondary cursor-pointer' ?>">
                             <input type="checkbox" name="doctors[]" value="<?= htmlspecialchars($d['name']) ?>" <?= $off ? 'disabled' : '' ?> class="rec-swap-doc-cb w-4 h-4 accent-emerald-600">
                             <span class="min-w-0 flex-1">
                                 <span class="block font-bold text-slate-900 truncate"><?= htmlspecialchars($d['name']) ?></span>
@@ -365,6 +373,7 @@ $medCatalog = array_map(fn($m) => [
                             </span>
                         </label>
                     <?php endforeach; ?>
+                    <div id="rec-swap-doc-empty" class="hidden p-3 rounded-xl bg-dominant-bg text-center text-slate-500 text-xs">Không tìm thấy bác sĩ phù hợp.</div>
                 </div>
             </div>
             <div>
@@ -418,13 +427,47 @@ require __DIR__ . '/_intake_modals.php';
 <script>
 let _staffRecSyncTick = <?= (int)($syncTick ?? 1) ?>;
 
-const _recModes = ['all', 'waiting', 'not_arrived', 'paid', 'cancelled', 'no_show'];
+const _recModes = ['all', 'waiting', 'not_arrived', 'paid', 'cancelled'];
+const _recTabStatusOptions = {
+    all: null,
+    waiting: [
+        { value: '', label: 'Tất cả' },
+        { value: 'cho_kham', label: 'Chờ khám' },
+        { value: 'dang_kham', label: 'Đang khám' },
+    ],
+    not_arrived: null,
+    paid: [
+        { value: '', label: 'Tất cả' },
+        { value: 'cho_thanh_toan', label: 'Chờ thanh toán' },
+        { value: 'da_thanh_toan', label: 'Đã thanh toán' },
+    ],
+    cancelled: [
+        { value: '', label: 'Tất cả' },
+        { value: 'da_huy_luot', label: 'Đã hủy lượt' },
+        { value: 'khach_vang_mat', label: 'Khách vắng mặt' },
+    ],
+};
 let _recSection = 'all';
 let _recPage = 1;
 const _recPageSize = 15;
 
 function kcRecNorm(str) {
     return String(str || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+}
+
+function kcSyncRecWfFilter(sec) {
+    const sel = document.getElementById('rec-wf-filter');
+    if (!sel) return;
+    const opts = _recTabStatusOptions[sec] || null;
+    if (!opts) {
+        sel.value = '';
+        sel.innerHTML = '<option value="">Tất cả</option>';
+        sel.classList.add('hidden');
+        return;
+    }
+    sel.innerHTML = opts.map(o => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join('');
+    sel.value = '';
+    sel.classList.remove('hidden');
 }
 
 function kcSetUnifiedSection(sec) {
@@ -437,6 +480,7 @@ function kcSetUnifiedSection(sec) {
             : 'px-3.5 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:text-secondary transition cursor-pointer';
     });
 
+    kcSyncRecWfFilter(_recSection);
     kcApplyUnifiedFilters(true);
 }
 
@@ -529,12 +573,75 @@ document.getElementById('cancel-turn-form')?.addEventListener('submit', async (e
     await kcRecQueueAction('queue_cancel', { number: num, reason: note ? `${base} — ${note}` : base });
 });
 
+function kcFilterSwapDoctors() {
+    const qEl = document.getElementById('rec-swap-doc-search');
+    const q = kcRecNorm((qEl?.value || '').trim());
+    let visibleCount = 0;
+    document.querySelectorAll('.rec-swap-doc-item').forEach(el => {
+        const hay = kcRecNorm(el.dataset.docSearch || el.textContent || '');
+        const match = !q || hay.includes(q);
+        el.classList.toggle('hidden', !match);
+        if (match) visibleCount++;
+    });
+    document.getElementById('rec-swap-doc-empty')?.classList.toggle('hidden', visibleCount > 0);
+}
+
+async function kcOnRecRowClick(event, rowMeta) {
+    if (event && event.target && event.target.closest('button, a, input, select, textarea, label')) {
+        return;
+    }
+    const pid = Number(rowMeta?.patient_id || 0);
+    const apptId = Number(rowMeta?.appointment_id || 0);
+    const isQueue = Boolean(rowMeta?.is_queue);
+    let pat = null;
+    if (pid > 0) {
+        try {
+            const resp = await fetch('index.php?page=staff&action=patient_profile&id=' + encodeURIComponent(pid), {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            const json = await resp.json();
+            if (json && json.patient) {
+                pat = json.patient;
+            }
+        } catch (err) {}
+    }
+    if (!pat) {
+        pat = {
+            id: pid || '',
+            name: rowMeta?.patient_name || '',
+            guardian: rowMeta?.parent_name || '',
+            phone: rowMeta?.phone || '',
+            dob_iso: /^\d{4}-\d{2}-\d{2}$/.test(String(rowMeta?.dob || '')) ? rowMeta.dob : '',
+            gender: rowMeta?.gender || 'Nam',
+            national_id: rowMeta?.national_id || '',
+            is_placeholder: Boolean(rowMeta?.is_placeholder_child),
+        };
+    }
+    const apObj = apptId > 0 ? {
+        db_id: apptId,
+        patient: rowMeta?.patient_name || '',
+        parent_name: rowMeta?.parent_name || '',
+        phone: rowMeta?.phone || '',
+        dob: rowMeta?.dob || '',
+        gender: rowMeta?.gender || 'Nam',
+        national_id: rowMeta?.national_id || '',
+    } : null;
+    const hideStep2 = isQueue || (Boolean(pat.dob_iso) && !pat.is_placeholder);
+    kcOpenLt08Modal('edit', pat, apObj, {
+        title: 'Sửa Thông Tin Bệnh Nhi & Phụ Huynh',
+        hideStep2,
+    });
+}
+
 function kcOpenRecSwap(q) {
     document.getElementById('rec-swap-num').textContent = q.patient_name || '';
     document.getElementById('rec-swap-patient-ro').textContent = `${q.patient_name || ''} (${q.phone || ''})`;
     document.getElementById('rec-swap-doc-ro').textContent = (q.doctors_list || [q.doctor]).join(', ');
     document.getElementById('rec-swap-old-doc-input').value = q.doctor || '';
     document.getElementById('rec-swap-number-input').value = q.number;
+    const sEl = document.getElementById('rec-swap-doc-search');
+    if (sEl) sEl.value = '';
+    kcFilterSwapDoctors();
     const activeDocs = Array.isArray(q.doctors_list) && q.doctors_list.length ? q.doctors_list : [q.doctor];
     document.querySelectorAll('.rec-swap-doc-cb').forEach(cb => {
         cb.checked = !cb.disabled && activeDocs.includes(cb.value);
@@ -559,7 +666,13 @@ let kcPayState = null;
 
 async function kcOpenPaymentPopup(q) {
     try {
-        const res = await kcPost('index.php?page=staff&action=invoice_for_patient', { patient: q.patient_name, phone: q.phone, doctor: q.doctor });
+        const res = await kcPost('index.php?page=staff&action=invoice_for_patient', {
+            patient: q.patient_name,
+            phone: q.phone,
+            doctor: q.doctor,
+            invoice_id: q.invoice_id || '',
+            emr_id: q.emr_id || ''
+        });
         const inv = res.data;
         kcLastInvoiceData = { inv, q };
         const editable = inv.status === 'pending';
@@ -814,7 +927,7 @@ document.addEventListener('DOMContentLoaded', () => {
         window.location.href = 'index.php?page=staff&action=new_visit' + (ph ? '&phone=' + encodeURIComponent(ph) : '');
         return;
     }
-    kcSetUnifiedSection(params.get('tab') === 'noshow' ? 'no_show' : 'all');
+    kcSetUnifiedSection(params.get('tab') === 'noshow' ? 'cancelled' : 'all');
 });
 
 // Đồng bộ 2 chiều real-time an toàn (hiện thanh thông báo nổi, không làm mất dữ liệu đang nhập)

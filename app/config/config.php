@@ -110,14 +110,15 @@ function require_csrf_for_post(bool $expectJson = true): void
 }
 
 /**
- * Mã hóa JSON an toàn tuyệt đối để đặt trong thuộc tính HTML (onclick='...' hoặc data-*='...') — chống XSS
+ * Mã hóa JSON an toàn tuyệt đối để đặt trong thuộc tính HTML (onclick="..." hoặc onclick='...') — chống XSS & vỡ dấu ngoặc kép
  */
 function json_attr($data): string
 {
-    return (string)json_encode(
+    $json = (string)json_encode(
         $data,
-        JSON_UNESCAPED_UNICODE | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP
+        JSON_UNESCAPED_UNICODE | JSON_HEX_APOS | JSON_HEX_TAG | JSON_HEX_AMP
     );
+    return htmlspecialchars($json, ENT_QUOTES, 'UTF-8');
 }
 
 // Nạp cấu hình API cục bộ & Helper Trợ lý AI (nếu có)

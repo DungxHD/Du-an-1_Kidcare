@@ -110,6 +110,17 @@ $hotline = $settings['phone'] ?? '1900 8668';
                             <label class="block text-xs font-bold text-slate-700 mb-1">Số điện thoại *</label>
                             <input type="tel" name="phone" required placeholder="09xxxxxxxx hoặc +849..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
                         </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Ngày sinh Phụ huynh</label>
+                            <input type="date" name="dob" max="<?= date('Y-m-d') ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Giới tính</label>
+                            <select name="gender" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white focus:outline-none focus:border-secondary">
+                                <option value="Nữ">Nữ</option>
+                                <option value="Nam">Nam</option>
+                            </select>
+                        </div>
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">Email (Tùy chọn)</label>

@@ -214,10 +214,12 @@ class PatientModel
 
             $formatted = array_values(array_filter($formatted, static function (array $p) use ($qNoAccent, $sdtSearch): bool {
                 $tenBeKd = BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau((string)$p['name']);
+                $tenPhKd = BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau((string)($p['guardian'] ?? ''));
+                $maDinhDanh = BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau((string)($p['national_id'] ?? ''));
                 $sdtChinh = (string)$p['phone'];
                 $sdtPhu = (string)($p['secondary_phone'] ?? '');
 
-                return ($qNoAccent !== '' && str_contains($tenBeKd, $qNoAccent))
+                return ($qNoAccent !== '' && (str_contains($tenBeKd, $qNoAccent) || ($tenPhKd !== '' && str_contains($tenPhKd, $qNoAccent)) || ($maDinhDanh !== '' && str_contains($maDinhDanh, $qNoAccent))))
                     || ($sdtSearch !== '' && str_contains($sdtChinh, $sdtSearch))
                     || ($qNoAccent !== '' && str_contains($sdtChinh, $qNoAccent))
                     || ($sdtPhu !== '' && (($sdtSearch !== '' && str_contains($sdtPhu, $sdtSearch)) || ($qNoAccent !== '' && str_contains($sdtPhu, $qNoAccent))));

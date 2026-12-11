@@ -16,7 +16,7 @@ $afterIntakeRedirect = 'index.php?page=staff&action=reception';
         </div>
         <a href="index.php?page=staff&action=reception" class="px-4 py-2.5 rounded-2xl border border-dominant-border bg-dominant-bg hover:bg-secondary hover:text-white text-secondary font-bold text-xs sm:text-sm flex items-center gap-2 transition cursor-pointer">
             <i data-lucide="arrow-left" class="w-4 h-4"></i>
-            <span>Quay lại Danh sách khám</span>
+            <span>Quay lại Quản lý Lịch khám</span>
         </a>
     </div>
 

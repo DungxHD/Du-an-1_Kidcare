@@ -54,19 +54,42 @@ class InvoiceModel
         $medications = $meta['medications'] ?? [];
         if (empty($medications)) {
             $medRows = Database::fetchAll(
-                "SELECT c.*, t.ten_biet_duoc_thuong_mai, t.don_vi_tinh FROM chi_tiet_don_thuoc c JOIN don_thuoc_dien_tu d ON d.ma_don_thuoc_id=c.ma_don_thuoc_id JOIN danh_muc_thuoc t ON t.ma_thuoc_id=c.ma_thuoc_id WHERE d.ma_benh_an_id=?",
+                "SELECT c.*, t.ten_biet_duoc_thuong_mai, t.don_vi_tinh, t.gia_ban_le_niem_yet FROM chi_tiet_don_thuoc c JOIN don_thuoc_dien_tu d ON d.ma_don_thuoc_id=c.ma_don_thuoc_id JOIN danh_muc_thuoc t ON t.ma_thuoc_id=c.ma_thuoc_id WHERE d.ma_benh_an_id=?",
                 [$emrId]
             );
             foreach ($medRows as $mr) {
+                $qty = max(1, (int)$mr['so_luong_cap_phat']);
+                $rawLine = (float)$mr['thanh_tien_dong_thuoc'];
+                $catalogUnit = (float)($mr['don_gia_tai_thoi_diem_ke'] ?? ($mr['gia_ban_le_niem_yet'] ?? 0));
+                $linePrice = $rawLine > 0 ? $rawLine : ($catalogUnit * $qty);
+                $unitPrice = $rawLine > 0 ? round($rawLine / $qty) : $catalogUnit;
                 $medications[] = [
                     'med_id' => (int)$mr['ma_thuoc_id'],
                     'name' => $mr['ten_biet_duoc_thuong_mai'],
-                    'qty' => (int)$mr['so_luong_cap_phat'],
+                    'qty' => $qty,
                     'unit' => $mr['don_vi_tinh'],
-                    'price' => (float)$mr['thanh_tien_dong_thuoc'],
+                    'unit_price' => $unitPrice,
+                    'price' => $linePrice,
                     'selected' => !empty($mr['duoc_chon_mua']),
                 ];
             }
+        } else {
+            $medications = array_map(static function ($m) {
+                $qty = max(1, (int)($m['qty'] ?? 1));
+                $linePrice = (float)($m['price'] ?? 0);
+                $unitPrice = isset($m['unit_price']) && (float)$m['unit_price'] > 0
+                    ? (float)$m['unit_price']
+                    : ($linePrice > 0 ? round($linePrice / $qty) : 0.0);
+                return [
+                    'med_id' => (int)($m['med_id'] ?? 0),
+                    'name' => (string)($m['name'] ?? 'Thuốc'),
+                    'qty' => $qty,
+                    'unit' => (string)($m['unit'] ?? 'Gói'),
+                    'unit_price' => $unitPrice,
+                    'price' => $linePrice > 0 ? $linePrice : ($unitPrice * $qty),
+                    'selected' => array_key_exists('selected', $m) ? !empty($m['selected']) : true,
+                ];
+            }, $medications);
         }
 
         $refundAmt = (float)($r['tien_hoan_tra'] ?? 0);

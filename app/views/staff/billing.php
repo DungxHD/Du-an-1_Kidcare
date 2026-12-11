@@ -79,16 +79,16 @@
                             </td>
                             <td class="px-3.5 py-3.5 text-right">
                                 <div class="flex flex-wrap justify-end gap-1.5">
-                                <button type="button" onclick='kcInspectInvoice(<?= json_encode($inv, JSON_UNESCAPED_UNICODE) ?>)' class="px-2.5 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold hover:bg-secondary-light">Chi tiết</button>
+                                <button type="button" onclick="kcInspectInvoice(<?= json_attr($inv) ?>)" class="px-2.5 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold hover:bg-secondary-light">Chi tiết</button>
                                 <?php if ($st === 'pending'): ?>
                                     <?php if (!empty($inv['medications'])): ?>
-                                        <button type="button" onclick='kcOpenMedSelectModal(<?= json_encode($inv, JSON_UNESCAPED_UNICODE) ?>)' class="px-2.5 py-1.5 rounded-xl border border-teal-200 bg-teal-50/70 text-accent-teal text-xs font-bold">Chọn thuốc</button>
+                                        <button type="button" onclick="kcOpenMedSelectModal(<?= json_attr($inv) ?>)" class="px-2.5 py-1.5 rounded-xl border border-teal-200 bg-teal-50/70 text-accent-teal text-xs font-bold">Chọn thuốc</button>
                                     <?php endif; ?>
                                     <button type="button" onclick="kcPayInvoice('<?= htmlspecialchars($inv['id']) ?>','vietqr')" class="px-2.5 py-1.5 rounded-xl bg-secondary text-white text-xs font-bold">VietQR</button>
                                     <button type="button" onclick="kcPayInvoice('<?= htmlspecialchars($inv['id']) ?>','cash')" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">Tiền mặt</button>
                                     <button type="button" onclick="kcReqCancelInv('<?= htmlspecialchars($inv['id']) ?>')" class="px-2.5 py-1.5 rounded-xl border border-red-200 text-red-600 text-xs font-semibold">Yêu cầu Hủy</button>
                                 <?php elseif ($st === 'paid' && $inv['refund_status'] !== 'refund_pending'): ?>
-                                    <button type="button" onclick='kcOpenRefundModal(<?= json_encode($inv, JSON_UNESCAPED_UNICODE) ?>)' class="px-2.5 py-1.5 rounded-xl border border-purple-200 text-purple-700 text-xs font-bold">Hoàn tiền</button>
+                                    <button type="button" onclick="kcOpenRefundModal(<?= json_attr($inv) ?>)" class="px-2.5 py-1.5 rounded-xl border border-purple-200 text-purple-700 text-xs font-bold">Hoàn tiền</button>
                                 <?php endif; ?>
                                 </div>
                             </td>

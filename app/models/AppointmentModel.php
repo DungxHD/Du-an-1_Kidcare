@@ -11,7 +11,7 @@ class AppointmentModel
     const STATUS_TEXT = [
         'pending' => 'Đã đặt lịch',
         'waiting' => 'Đã đặt lịch',
-        'checked_in' => 'Đã đến - Thiếu thông tin',
+        'checked_in' => 'Chờ khám',
         'in_progress' => 'Đang khám',
         'completed' => 'Đã khám xong',
         'cancelled' => 'Đã hủy',
@@ -136,6 +136,25 @@ class AppointmentModel
             }
         }
 
+        $guestChildName = trim((string)($apptMeta['guest_child_name'] ?? ''));
+        $guestChildDobRaw = trim((string)($apptMeta['guest_child_dob'] ?? ''));
+        $guestChildDob = $guestChildDobRaw !== '' ? (ClinicService::toIsoDate($guestChildDobRaw) ?: $guestChildDobRaw) : '';
+        $guestChildGender = trim((string)($apptMeta['guest_child_gender'] ?? ''));
+        $guestChildNationalId = trim((string)($apptMeta['guest_child_national_id'] ?? ''));
+
+        $resolvedChildName = $isPlaceholderChild
+            ? ($guestChildName !== '' ? $guestChildName : 'Chưa có thông tin bé')
+            : (string)($r['ho_va_ten_cua_be'] ?? '');
+        $resolvedChildDob = $isPlaceholderChild
+            ? $guestChildDob
+            : (string)($r['ngay_thang_nam_sinh'] ?? '');
+        $resolvedChildGender = $isPlaceholderChild
+            ? ($guestChildGender !== '' ? (str_contains(mb_strtolower($guestChildGender, 'UTF-8'), 'nữ') ? 'Nữ' : 'Nam') : 'Nam')
+            : ((($r['gioi_tinh_cua_be'] ?? 'NAM') === 'NU') ? 'Nữ' : 'Nam');
+        $resolvedNationalId = $isPlaceholderChild
+            ? $guestChildNationalId
+            : (trim((string)($r['so_dinh_danh_ca_nhan'] ?? '')) ?: trim((string)($patMeta['national_id'] ?? $guestChildNationalId)));
+
         return [
             'db_id' => $dbId,
             'stt' => sprintf('%02d', (int)($r['so_thu_tu_tiep_don'] ?? $dbId)),
@@ -143,13 +162,14 @@ class AppointmentModel
             'patient_id' => $patId,
             'parent_user_id' => $parentUserId,
             'is_placeholder_child' => $isPlaceholderChild,
-            'patient' => $isPlaceholderChild ? 'Chưa có thông tin bé' : (string)($r['ho_va_ten_cua_be'] ?? ''),
+            'patient' => $resolvedChildName,
             'parent_name' => $parentNameResolved,
             'phone' => $phoneResolved,
-            'dob' => $isPlaceholderChild ? '' : ($r['ngay_thang_nam_sinh'] ?? ''),
-            'dob_vn' => $isPlaceholderChild ? '' : ClinicService::toVnDate((string)($r['ngay_thang_nam_sinh'] ?? '')),
-            'gender' => ($r['gioi_tinh_cua_be'] ?? 'NAM') === 'NU' ? 'Nữ' : 'Nam',
-            'age' => $isPlaceholderChild ? '—' : BoKiemTraDuLieu::tinh_tuoi_hien_thi((string)($r['ngay_thang_nam_sinh'] ?? '')),
+            'dob' => $resolvedChildDob,
+            'dob_vn' => $resolvedChildDob !== '' ? ClinicService::toVnDate($resolvedChildDob) : '',
+            'gender' => $resolvedChildGender,
+            'national_id' => $resolvedNationalId,
+            'age' => $resolvedChildDob !== '' ? BoKiemTraDuLieu::tinh_tuoi_hien_thi($resolvedChildDob) : '—',
             'weight' => ((float)($r['can_nang_kg'] ?? 0) > 0 && !$isPlaceholderChild) ? (string)(float)$r['can_nang_kg'] : '',
             'ghi_chu_ho_so' => $ghiChuHoSo,
             'co_ghi_chu_ho_so' => ($ghiChuHoSo !== ''),
@@ -212,7 +232,7 @@ class AppointmentModel
                     b.ho_va_ten_cua_be, b.ho_ten_nguoi_giam_ho AS bn_nguoi_giam_ho,
                     b.so_dien_thoai_tra_cuu, b.ngay_thang_nam_sinh, b.gioi_tinh_cua_be,
                     b.can_nang_kg, b.so_lan_kham, b.ma_phu_huynh_nguoi_dung_id,
-                    b.ghi_chu_ho_so, b.co_do_tien_su_di_ung,
+                    b.ghi_chu_ho_so, b.co_do_tien_su_di_ung, b.so_dinh_danh_ca_nhan,
                     u.ho_va_ten AS doctor_name, pk.ma_dinh_danh_buong AS room_code, pk.ten_buong_kham,
                     ck.ten_chuyen_khoa AS ten_chuyen_khoa_dat
              FROM phieu_hen_kham p
@@ -348,7 +368,7 @@ class AppointmentModel
                     b.ho_va_ten_cua_be, b.ho_ten_nguoi_giam_ho AS bn_nguoi_giam_ho,
                     b.so_dien_thoai_tra_cuu, b.ngay_thang_nam_sinh, b.gioi_tinh_cua_be,
                     b.can_nang_kg, b.so_lan_kham, b.ma_phu_huynh_nguoi_dung_id,
-                    b.ghi_chu_ho_so, b.co_do_tien_su_di_ung,
+                    b.ghi_chu_ho_so, b.co_do_tien_su_di_ung, b.so_dinh_danh_ca_nhan,
                     u.ho_va_ten AS doctor_name, pk.ma_dinh_danh_buong AS room_code, pk.ten_buong_kham,
                     ck.ten_chuyen_khoa AS ten_chuyen_khoa_dat
              FROM phieu_hen_kham p
@@ -614,6 +634,14 @@ class AppointmentModel
             $bookingGroup = 'GRP-' . date('YmdHis') . '-' . random_int(100, 999);
         }
 
+        $childDobInput = trim((string)($data['dob'] ?? ''));
+        $childDobIso = $childDobInput !== '' ? (ClinicService::toIsoDate($childDobInput) ?: '') : '';
+        $childGenderInput = trim((string)($data['gender'] ?? ''));
+        $childGenderNorm = $childGenderInput !== ''
+            ? (str_contains(mb_strtolower($childGenderInput, 'UTF-8'), 'nữ') || strcasecmp($childGenderInput, 'NU') === 0 ? 'Nữ' : 'Nam')
+            : '';
+        $childNationalIdInput = trim((string)($data['national_id'] ?? ''));
+
         $nowStr = date('Y-m-d H:i:s');
         $createdIds = [];
         $startedTx = Database::beginTransaction();
@@ -673,6 +701,9 @@ class AppointmentModel
                     'guest_parent_name' => $parentName !== '' ? $parentName : 'Phụ huynh',
                     'guest_phone' => $phone,
                     'guest_child_name' => $childNameInput,
+                    'guest_child_dob' => $childDobIso,
+                    'guest_child_gender' => $childGenderNorm,
+                    'guest_child_national_id' => $childNationalIdInput,
                     'parent_user_id' => $parentUserId,
                     'multi_doctor_group' => $bookingGroup,
                     'leg_index' => $legIndex,
@@ -775,6 +806,14 @@ class AppointmentModel
             }
             $targetIds = array_values(array_unique($targetIds));
         }
+
+        $childDobInput = trim((string)($data['dob'] ?? ''));
+        $childDobIso = $childDobInput !== '' ? (ClinicService::toIsoDate($childDobInput) ?: '') : '';
+        $childGenderInput = trim((string)($data['gender'] ?? ''));
+        $childGenderNorm = $childGenderInput !== ''
+            ? (str_contains(mb_strtolower($childGenderInput, 'UTF-8'), 'nữ') || strcasecmp($childGenderInput, 'NU') === 0 ? 'Nữ' : 'Nam')
+            : '';
+        $childNationalIdInput = trim((string)($data['national_id'] ?? ''));
 
         $nowStr = date('Y-m-d H:i:s');
         foreach ($targetIds as $dbId) {
@@ -913,6 +952,14 @@ class AppointmentModel
             $groupCode = '';
         }
 
+        $childDobInput = trim((string)($data['dob'] ?? ''));
+        $childDobIso = $childDobInput !== '' ? (ClinicService::toIsoDate($childDobInput) ?: '') : '';
+        $childGenderInput = trim((string)($data['gender'] ?? ''));
+        $childGenderNorm = $childGenderInput !== ''
+            ? (str_contains(mb_strtolower($childGenderInput, 'UTF-8'), 'nữ') || strcasecmp($childGenderInput, 'NU') === 0 ? 'Nữ' : 'Nam')
+            : '';
+        $childNationalIdInput = trim((string)($data['national_id'] ?? ''));
+
         $nowStr = date('Y-m-d H:i:s');
         $isCust = !empty($options['is_customer']);
         $newNote = array_key_exists('notes', $options) ? trim((string)$options['notes']) : null;
@@ -983,6 +1030,10 @@ class AppointmentModel
                     'is_placeholder_child' => $appt['is_placeholder_child'],
                     'guest_parent_name' => $appt['parent_name'],
                     'guest_phone' => $appt['phone'],
+                    'guest_child_name' => $appt['patient'] !== 'Chưa có thông tin bé' ? $appt['patient'] : '',
+                    'guest_child_dob' => $appt['dob'] ?? '',
+                    'guest_child_gender' => $appt['gender'] ?? '',
+                    'guest_child_national_id' => $appt['national_id'] ?? '',
                     'parent_user_id' => $appt['parent_user_id'],
                     'multi_doctor_group' => $groupCode,
                     'leg_index' => $idx,
@@ -1089,6 +1140,14 @@ class AppointmentModel
         }
         $todayIso = date('Y-m-d');
         $nowTime = date('H:i');
+        $childDobInput = trim((string)($data['dob'] ?? ''));
+        $childDobIso = $childDobInput !== '' ? (ClinicService::toIsoDate($childDobInput) ?: '') : '';
+        $childGenderInput = trim((string)($data['gender'] ?? ''));
+        $childGenderNorm = $childGenderInput !== ''
+            ? (str_contains(mb_strtolower($childGenderInput, 'UTF-8'), 'nữ') || strcasecmp($childGenderInput, 'NU') === 0 ? 'Nữ' : 'Nam')
+            : '';
+        $childNationalIdInput = trim((string)($data['national_id'] ?? ''));
+
         $nowStr = date('Y-m-d H:i:s');
         $noteReason = trim($reason) !== '' ? trim($reason) : 'Khách đi nhầm ngày — dời lịch về hôm nay tại quầy';
 
@@ -1151,14 +1210,25 @@ class AppointmentModel
             return ['error' => 'Bệnh nhi đã vào Hàng đợi [Chờ khám] hoặc đang khám, đã khóa đổi ngày/giờ hẹn.', 'code' => 'KHOA_DOI_LICH'];
         }
 
-        $hinhThuc = isset($data['appointment_type']) && trim((string)$data['appointment_type']) !== ''
-            ? self::mapHinhThucKham((string)$data['appointment_type'])
-            : ($appt['hinh_thuc_kham'] ?? 'DICH_DANH_BAC_SI');
+        $doctorRaw = trim((string)($data['doctor'] ?? ''));
+        $isBlankDoc = ($doctorRaw === '' || strtolower($doctorRaw) === 'any' || str_contains(mb_strtolower($doctorRaw, 'UTF-8'), 'tự sắp xếp') || str_contains(mb_strtolower($doctorRaw, 'UTF-8'), 'chưa gán'));
+
+        if (isset($data['appointment_type']) && trim((string)$data['appointment_type']) !== '') {
+            $hinhThuc = self::mapHinhThucKham((string)$data['appointment_type']);
+        } elseif ($isBlankDoc) {
+            $hinhThuc = 'KHAM_THUONG';
+        } else {
+            $hinhThuc = (($appt['hinh_thuc_kham'] ?? '') === 'TAI_KHAM') ? 'TAI_KHAM' : 'DICH_DANH_BAC_SI';
+        }
         $specialty = array_key_exists('specialty', $data) ? trim((string)$data['specialty']) : $appt['specialty'];
         $specialtyId = self::resolveSpecialtyId($specialty, (int)($data['specialty_id'] ?? $appt['specialty_id']));
 
-        $doctorRaw = trim((string)($data['doctor'] ?? ''));
-        $isUnassignedDoc = ($hinhThuc === 'KHAM_THUONG' && ($doctorRaw === '' || strtolower($doctorRaw) === 'any' || str_contains(mb_strtolower($doctorRaw), 'tự sắp xếp') || str_contains(mb_strtolower($doctorRaw), 'chưa gán')));
+        $isUnassignedDoc = $isBlankDoc;
+        if ($isUnassignedDoc) {
+            $hinhThuc = 'KHAM_THUONG';
+        } elseif ($hinhThuc === 'KHAM_THUONG') {
+            $hinhThuc = 'DICH_DANH_BAC_SI';
+        }
 
         $docId = $appt['doctor_id'] ?: null;
         $roomId = ($appt['room'] && $appt['room'] !== 'Chờ điều phối') ? ClinicService::getRoomIdByLabel($appt['room']) : null;
@@ -1229,29 +1299,46 @@ class AppointmentModel
             ]
         );
 
+        $patName = trim((string)($data['patient'] ?? ''));
+        $dob = trim((string)($data['dob'] ?? ''));
+        $gender = trim((string)($data['gender'] ?? ''));
+        $nationalId = trim((string)($data['national_id'] ?? ''));
+        $existingPatId = (int)($appt['patient_id'] ?? 0);
+
         $metaPatch = [
             'specialty' => $specialty,
             'guest_parent_name' => $parName !== '' ? $parName : $appt['parent_name'],
             'guest_phone' => $phone,
         ];
+        if ($patName !== '') {
+            $metaPatch['guest_child_name'] = $patName;
+        }
+        if ($dob !== '') {
+            $metaPatch['guest_child_dob'] = ClinicService::toIsoDate($dob) ?: $dob;
+        }
+        if ($gender !== '') {
+            $metaPatch['guest_child_gender'] = str_contains(mb_strtolower($gender, 'UTF-8'), 'nữ') ? 'Nữ' : 'Nam';
+        }
+        if (array_key_exists('national_id', $data)) {
+            $metaPatch['guest_child_national_id'] = $nationalId;
+        }
         if (!empty($data['is_customer'])) {
             $metaPatch['customer_updated_at'] = date('d/m/Y H:i');
         }
         WorkflowStore::patchMeta('wf_appt_' . (int)$appt['db_id'], $metaPatch);
 
-        $patName = trim((string)($data['patient'] ?? ''));
-        $dob = trim((string)($data['dob'] ?? ''));
-        $gender = trim((string)($data['gender'] ?? ''));
-        $existingPatId = (int)($appt['patient_id'] ?? 0);
-
         if ($patName !== '' && empty($appt['is_placeholder_child']) && $existingPatId > 0) {
-            $updPat = PatientModel::update($existingPatId, array_filter([
+            $patUpdPayload = array_filter([
                 'name' => $patName,
                 'guardian' => $parName,
                 'guardian_phone' => $phone,
                 'dob' => $dob,
                 'gender' => $gender,
-            ], fn($v) => $v !== ''), false);
+            ], fn($v) => $v !== '');
+            if (array_key_exists('national_id', $data)) {
+                $patUpdPayload['national_id'] = $nationalId;
+            }
+            $updPat = PatientModel::update($existingPatId, $patUpdPayload, false);
             if (!empty($updPat['error'])) {
                 return ['error' => $updPat['error'], 'code' => 'LOI_DU_LIEU'];
             }
@@ -1319,11 +1406,11 @@ class AppointmentModel
             'early_checkin_note' => trim((string)($options['early_note'] ?? $arrivalLabel)),
         ]);
 
-        // Đồng bộ ngay trạng thái [ĐÃ ĐẾN - THIẾU THÔNG TIN] sang TV1 (lập tức khóa Đổi/Hủy phía Khách hàng)
+        // Đồng bộ ngay trạng thái [Chờ khám] sang Cổng Phụ huynh (khóa Đổi/Hủy phía Khách hàng)
         if (!empty($appt['phone'])) {
             NotificationModel::create([
-                'title' => 'Quầy Lễ tân đã xác nhận bạn có mặt',
-                'content' => "Lịch hẹn {$appt['time_range']} hôm nay đã chuyển sang [Đã đến - Thiếu thông tin] để hoàn thiện hồ sơ & đo sinh hiệu.",
+                'title' => 'Quầy Lễ tân đã tiếp nhận bạn vào Chờ khám',
+                'content' => "Lịch hẹn {$appt['time_range']} hôm nay đã chuyển sang trạng thái [Chờ khám].",
                 'role_target' => 'PHU_HUYNH',
                 'phone' => $appt['phone'],
                 'user_id' => $appt['parent_user_id'] ?: null,
