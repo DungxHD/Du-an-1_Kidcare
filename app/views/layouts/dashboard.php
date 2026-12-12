@@ -44,7 +44,6 @@ $doctorGroups = [
     ['label' => 'Khám bệnh nhi', 'items' => [
         ['url' => 'index.php?page=doctor&action=dashboard', 'portal' => 'doctor', 'key' => 'dashboard', 'perm' => 'doc_queue', 'icon' => 'clipboard-list', 'text' => 'Danh sách Ca khám', 'badge' => $pendingQueueCount],
         ['url' => 'index.php?page=doctor&action=patientInfo&patient_id=' . $pidCur, 'portal' => 'doctor', 'key' => 'exam', 'perm' => 'doc_patient_info', 'icon' => 'stethoscope', 'text' => 'Khám'],
-        ['url' => 'index.php?page=doctor&action=clsQueue', 'portal' => 'doctor', 'key' => 'clsqueue', 'perm' => 'doc_exam', 'icon' => 'microscope', 'text' => 'Phòng CLS & Thủ thuật', 'badge' => count(ClinicService::getExternalClsQueue())],
     ]],
 ];
 $staffGroups = [

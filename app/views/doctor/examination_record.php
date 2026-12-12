@@ -126,31 +126,21 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                     <div class="grid sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
                         <?php foreach ($supplies as $sp):
                             $spId = (int)$sp['id'];
-                            $spSel = isset($draftSupplies[$spId]);
-                            $spQty = is_array($draftSupplies[$spId] ?? null) ? (int)$draftSupplies[$spId]['qty'] : (int)($draftSupplies[$spId] ?? 1);
+                            $spQty = is_array($draftSupplies[$spId] ?? null) ? (int)$draftSupplies[$spId]['qty'] : (int)($draftSupplies[$spId] ?? 0);
                             $spStock = (int)($sp['stock'] ?? 0);
                         ?>
                             <div id="sup-row-<?= $spId ?>" class="sup-row p-3 rounded-2xl border border-dominant-border bg-dominant-bg/40 flex items-center justify-between gap-2 text-xs transition">
-                                <label class="flex items-start gap-2 cursor-pointer min-w-0 flex-1">
-                                    <input type="checkbox" name="supplies[<?= $spId ?>][selected]" value="1"
-                                           id="sup-chk-<?= $spId ?>"
-                                           data-sup-id="<?= $spId ?>"
-                                           data-price="<?= (float)$sp['price'] ?>"
-                                           <?= $spSel ? 'checked' : '' ?>
-                                           onchange="kcRecalcStep2Totals()"
-                                           class="sup-chk mt-0.5 w-4 h-4 accent-secondary rounded">
-                                    <input type="hidden" id="sup-force-<?= $spId ?>" name="" value="1">
-                                    <div class="min-w-0">
-                                        <div class="font-bold text-slate-800 truncate" title="<?= htmlspecialchars($sp['name']) ?>"><?= htmlspecialchars($sp['name']) ?></div>
-                                        <div class="text-[11px] <?= $spStock <= 0 ? 'text-rose-600 font-bold' : 'text-slate-500' ?>">
-                                            <?= formatMoney($sp['price']) ?> · Kho: <strong><?= $spStock ?></strong><?= $spStock <= 0 ? ' (Hết tồn!)' : '' ?>
-                                        </div>
-                                        <span id="sup-badge-<?= $spId ?>" class="hidden inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold"></span>
+                                <div class="min-w-0 flex-1">
+                                    <div class="font-bold text-slate-800 truncate" title="<?= htmlspecialchars($sp['name']) ?>"><?= htmlspecialchars($sp['name']) ?></div>
+                                    <div class="text-[11px] <?= $spStock <= 0 ? 'text-rose-600 font-bold' : 'text-slate-500' ?>">
+                                        <?= formatMoney($sp['price']) ?> · Kho: <strong><?= $spStock ?></strong><?= $spStock <= 0 ? ' (Hết tồn!)' : '' ?>
                                     </div>
-                                </label>
-                                <input type="number" id="sup-qty-<?= $spId ?>" name="supplies[<?= $spId ?>][qty]" min="1" value="<?= max(1, $spQty) ?>"
-                                       onchange="kcRecalcStep2Totals()" oninput="kcRecalcStep2Totals()"
-                                       class="w-14 px-2 py-1 rounded-lg border border-dominant-border text-center bg-white font-bold shrink-0">
+                                    <span id="sup-badge-<?= $spId ?>" class="hidden inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold"></span>
+                                </div>
+                                <input type="number" id="sup-qty-<?= $spId ?>" name="supplies[<?= $spId ?>][qty]" min="0" value="<?= max(0, $spQty) ?>"
+                                       data-sup-id="<?= $spId ?>" data-price="<?= (float)$sp['price'] ?>"
+                                       onchange="kcOnSupplyQtyInput(<?= $spId ?>)" oninput="kcOnSupplyQtyInput(<?= $spId ?>)"
+                                       class="sup-qty-input w-14 px-2 py-1 rounded-lg border border-dominant-border text-center bg-white font-bold shrink-0">
                             </div>
                         <?php endforeach; ?>
                     </div>
@@ -179,6 +169,7 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                                 <input type="checkbox" name="services[]" value="<?= $sid ?>"
                                        <?= $checked ? 'checked' : '' ?>
                                        data-price="<?= (float)$s['price'] ?>"
+                                       data-name="<?= htmlspecialchars($s['name'], ENT_QUOTES) ?>"
                                        data-bundled='<?= htmlspecialchars(json_encode($bundled, JSON_UNESCAPED_UNICODE), ENT_QUOTES) ?>'
                                        onchange="kcOnServiceToggle(this)"
                                        class="srv-check mt-0.5 w-4 h-4 accent-secondary rounded">
@@ -196,7 +187,7 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                                     <?php endif; ?>
                                 </div>
                             </label>
-                            <select name="service_rooms[<?= $sid ?>]" class="px-2.5 py-1.5 rounded-xl border border-dominant-border bg-white text-[11px] font-semibold">
+                            <select name="service_rooms[<?= $sid ?>]" onchange="kcSyncClsTracking()" class="px-2.5 py-1.5 rounded-xl border border-dominant-border bg-white text-[11px] font-semibold">
                                 <option value="Tại chỗ (<?= htmlspecialchars($docDefaultRoom) ?>)" <?= str_contains($curRoom, 'Tại chỗ') ? 'selected' : '' ?>>Tại chỗ (<?= htmlspecialchars($docDefaultRoom) ?>)</option>
                                 <?php foreach ($rooms as $rm): ?>
                                     <option value="<?= htmlspecialchars($rm['name']) ?>" <?= ($curRoom === $rm['name'] || $curRoom === $rm['code']) ? 'selected' : '' ?>><?= htmlspecialchars($rm['code']) ?> — <?= htmlspecialchars($rm['name']) ?></option>
@@ -207,29 +198,30 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                 </div>
 
                 <!-- Live Cost Preview Strip -->
-                <div class="p-3.5 rounded-2xl bg-dominant-bg border border-dominant-border space-y-1 text-xs">
+                <div class="p-3.5 rounded-2xl bg-dominant-bg border border-dominant-border space-y-1.5 text-xs">
                     <div class="flex items-center justify-between text-slate-600">
-                        <span>Dịch vụ CLS/Thủ thuật: <strong id="step2-srv-sum" class="text-secondary">0 đ</strong></span>
-                        <span>Vật tư đi kèm: <strong id="step2-sup-sum" class="text-accent-teal">0 đ</strong></span>
+                        <span>Dịch vụ CLS/Thủ thuật</span>
+                        <strong id="step2-srv-sum" class="text-secondary">0 đ</strong>
                     </div>
-                    <div class="font-display font-extrabold text-sm text-accent text-right pt-1 border-t border-dominant-border/60">
-                        Tạm tính dịch vụ &amp; vật tư: <span id="step2-total-sum">0 đ</span>
+                    <div class="flex items-center justify-between text-slate-600">
+                        <span>Vật tư đi kèm</span>
+                        <strong id="step2-sup-sum" class="text-accent-teal">0 đ</strong>
+                    </div>
+                    <div class="flex items-center justify-between font-display font-extrabold text-sm text-accent pt-1 border-t border-dominant-border/60">
+                        <span>Tổng cộng Bước 2</span>
+                        <span id="step2-total-sum">0 đ</span>
                     </div>
                 </div>
 
                 <!-- Step 2 Action Buttons -->
                 <?php if (empty($isLocked)): ?>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                        <button type="submit" formaction="index.php?page=doctor&action=orderServices" formnovalidate
-                                class="py-2.5 px-3 rounded-2xl border border-secondary text-secondary hover:bg-secondary-light font-bold text-xs transition cursor-pointer flex items-center justify-center gap-1.5">
-                            <i data-lucide="send" class="w-3.5 h-3.5"></i> Chuyển phòng CLS
-                        </button>
+                    <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
                         <button type="button" onclick="kcOpenReferModal()"
                                 class="py-2.5 px-3 rounded-2xl border border-indigo-200 bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100 font-bold text-xs transition cursor-pointer flex items-center justify-center gap-1.5">
                             <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Chuyển tiếp BS
                         </button>
                         <button type="submit"
-                                class="sm:col-span-2 py-3.5 px-4 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-xs sm:text-sm shadow-lg shadow-orange-500/20 transition cursor-pointer flex items-center justify-center gap-2">
+                                class="flex-1 py-3.5 px-4 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-xs sm:text-sm shadow-lg shadow-orange-500/20 transition cursor-pointer flex items-center justify-center gap-2">
                             Kê đơn <i data-lucide="arrow-right" class="w-4 h-4"></i>
                         </button>
                     </div>
@@ -250,7 +242,7 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
             <div class="flex items-center gap-2">
                 <i data-lucide="microscope" class="w-5 h-5 text-accent"></i>
                 <h3 class="font-display font-bold text-base text-secondary">Theo Dõi Kết Quả Cận Lâm Sàng</h3>
-                <span class="px-2.5 py-0.5 rounded-full bg-dominant-bg border border-dominant-border text-[11px] font-bold text-slate-600"><?= count($clsItems) ?> mục</span>
+                <span id="cls-count-badge" class="px-2.5 py-0.5 rounded-full bg-dominant-bg border border-dominant-border text-[11px] font-bold text-slate-600"><?= count($clsItems) ?> mục</span>
             </div>
             <?php if (!empty($clsItems)): ?>
                 <a href="index.php?page=doctor&action=clsQueue" class="px-3.5 py-1.5 rounded-xl bg-teal-50 border border-teal-200 text-accent-teal text-xs font-bold hover:bg-teal-100 transition flex items-center gap-1.5">
@@ -289,20 +281,29 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                                     <?php endif; ?>
                                 </div>
                             </div>
-                            <div class="space-y-1.5">
-                                <input type="text" name="cls_results[<?= (int)$sid ?>]" value="<?= htmlspecialchars($item['result'] ?? '') ?>" placeholder="Kết quả xét nghiệm / thủ thuật..." class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs">
-                                <input type="text" name="cls_notes[<?= (int)$sid ?>]" value="<?= htmlspecialchars($item['note'] ?? '') ?>" placeholder="Ghi chú / tệp đính kèm (tùy chọn)..." class="w-full px-3 py-1.5 rounded-xl border border-dominant-border bg-white/80 text-[11px] text-slate-600">
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold <?= $isDone ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800' ?>">
+                                    <?= $isDone ? 'Đã có KQ' : 'Chờ thực hiện' ?>
+                                </span>
+                                <?php if (!$isDone): ?>
+                                    <button type="button" onclick="kcCancelClsCard(<?= (int)$sid ?>)"
+                                            class="px-2 py-0.5 rounded-lg bg-rose-100 text-rose-700 font-bold text-[10px] hover:bg-rose-200 transition cursor-pointer">Hủy</button>
+                                <?php endif; ?>
                             </div>
                         </div>
-                    <?php endforeach; ?>
-                </div>
-                <div class="flex justify-end">
-                    <button type="submit" class="px-6 py-2.5 rounded-xl bg-secondary hover:bg-secondary-dark text-white font-bold text-xs transition cursor-pointer">
-                        Lưu Kết Quả CLS Vào Hồ Sơ
-                    </button>
-                </div>
-            </form>
-        <?php endif; ?>
+                        <div class="space-y-1.5">
+                            <input type="text" name="cls_results[<?= (int)$sid ?>]" value="<?= htmlspecialchars($item['result'] ?? '') ?>" placeholder="Kết quả xét nghiệm / thủ thuật..." class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs">
+                            <input type="text" name="cls_notes[<?= (int)$sid ?>]" value="<?= htmlspecialchars($item['note'] ?? '') ?>" placeholder="Chẩn đoán / ghi chú kèm theo (tùy chọn)..." class="w-full px-3 py-1.5 rounded-xl border border-dominant-border bg-white/80 text-[11px] text-slate-600">
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+            <div class="flex justify-end">
+                <button type="submit" class="px-6 py-2.5 rounded-xl bg-secondary hover:bg-secondary-dark text-white font-bold text-xs transition cursor-pointer">
+                    Lưu Kết Quả CLS Vào Hồ Sơ
+                </button>
+            </div>
+        </form>
     </div>
 </div>
 
@@ -383,85 +384,92 @@ function kcFilterCatalog(q, sel) {
     });
 }
 
-function kcSyncBundledSupplies(autoCheckSuggested = false) {
-    const mandatoryReq = {};
-    const suggestedReq = {};
+const kcSupplyManualQty = {};
+
+function kcSupplyAutoReq() {
+    const autoReq = {};
+    const mandatoryMin = {};
     document.querySelectorAll('.srv-check:checked').forEach(chk => {
         let bundled = [];
         try { bundled = JSON.parse(chk.dataset.bundled || '[]'); } catch (e) { bundled = []; }
         bundled.forEach(b => {
             const spId = Number(b.supply_id);
             const qty = Math.max(1, Number(b.qty || 1));
+            autoReq[spId] = (autoReq[spId] || 0) + qty;
             if (b.mandatory) {
-                mandatoryReq[spId] = Math.max(mandatoryReq[spId] || 0, qty);
-            } else {
-                suggestedReq[spId] = Math.max(suggestedReq[spId] || 0, qty);
+                mandatoryMin[spId] = Math.max(mandatoryMin[spId] || 0, qty);
             }
         });
     });
+    return { autoReq, mandatoryMin };
+}
 
-    document.querySelectorAll('.sup-chk').forEach(spChk => {
-        const spId = Number(spChk.dataset.supId);
+function kcSyncSupplyQuantities() {
+    const { autoReq, mandatoryMin } = kcSupplyAutoReq();
+    document.querySelectorAll('.sup-qty-input').forEach(qtyEl => {
+        const spId = Number(qtyEl.dataset.supId);
         const row = document.getElementById('sup-row-' + spId);
-        const qtyEl = document.getElementById('sup-qty-' + spId);
         const badge = document.getElementById('sup-badge-' + spId);
-        const forceInput = document.getElementById('sup-force-' + spId);
+        const auto = autoReq[spId] || 0;
+        const mandatory = mandatoryMin[spId] || 0;
 
-        if (mandatoryReq[spId]) {
-            spChk.checked = true;
-            spChk.disabled = true;
-            if (forceInput) forceInput.name = `supplies[${spId}][selected]`;
-            if (qtyEl) {
-                qtyEl.min = mandatoryReq[spId];
-                if (Number(qtyEl.value || 0) < mandatoryReq[spId]) qtyEl.value = mandatoryReq[spId];
-            }
+        if (!(spId in kcSupplyManualQty)) {
+            kcSupplyManualQty[spId] = Math.max(0, Number(qtyEl.value || 0) - auto);
+        }
+
+        qtyEl.value = Math.max(kcSupplyManualQty[spId] + auto, mandatory);
+
+        if (mandatory > 0) {
             if (row) {
                 row.classList.add('border-emerald-300', 'bg-emerald-50/50');
                 row.classList.remove('border-sky-300', 'bg-sky-50/40');
             }
             if (badge) {
-                badge.textContent = 'Bắt buộc theo dịch vụ';
+                badge.textContent = 'Bắt buộc kèm dịch vụ';
                 badge.className = 'inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700';
             }
-        } else {
-            spChk.disabled = false;
-            if (forceInput) forceInput.name = '';
-            if (qtyEl) qtyEl.min = 1;
-            if (suggestedReq[spId]) {
-                if (autoCheckSuggested && !spChk.dataset.userTouched) {
-                    spChk.checked = true;
-                }
-                if (row) {
-                    row.classList.add('border-sky-300', 'bg-sky-50/40');
-                    row.classList.remove('border-emerald-300', 'bg-emerald-50/50');
-                }
-                if (badge) {
-                    badge.textContent = 'Gợi ý kèm dịch vụ';
-                    badge.className = 'inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-secondary';
-                }
-            } else {
-                if (row) row.classList.remove('border-emerald-300', 'bg-emerald-50/50', 'border-sky-300', 'bg-sky-50/40');
-                if (badge) badge.className = 'hidden';
+        } else if (auto > 0) {
+            if (row) {
+                row.classList.add('border-sky-300', 'bg-sky-50/40');
+                row.classList.remove('border-emerald-300', 'bg-emerald-50/50');
             }
+            if (badge) {
+                badge.textContent = 'Gợi ý kèm dịch vụ';
+                badge.className = 'inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-secondary';
+            }
+        } else {
+            if (row) row.classList.remove('border-emerald-300', 'bg-emerald-50/50', 'border-sky-300', 'bg-sky-50/40');
+            if (badge) badge.className = 'hidden';
         }
     });
     kcRecalcStep2Totals();
 }
 
+function kcOnSupplyQtyInput(spId) {
+    const qtyEl = document.getElementById('sup-qty-' + spId);
+    if (!qtyEl) return;
+    const { autoReq, mandatoryMin } = kcSupplyAutoReq();
+    const auto = autoReq[spId] || 0;
+    const mandatory = mandatoryMin[spId] || 0;
+    let typed = Math.max(0, Number(qtyEl.value || 0));
+    if (typed < mandatory) typed = mandatory;
+    kcSupplyManualQty[spId] = Math.max(0, typed - auto);
+    kcSyncSupplyQuantities();
+}
+
 function kcOnServiceToggle(srvChk) {
-    if (srvChk && srvChk.checked) {
-        let bundled = [];
-        try { bundled = JSON.parse(srvChk.dataset.bundled || '[]'); } catch (e) { bundled = []; }
-        bundled.forEach(b => {
-            if (!b.mandatory) {
-                const spChk = document.getElementById('sup-chk-' + Number(b.supply_id));
-                if (spChk && !spChk.dataset.userTouched) {
-                    spChk.checked = true;
-                }
-            }
-        });
+    const sid = Number(srvChk.value);
+    if (!srvChk.checked && document.getElementById('cls-card-' + sid)) {
+        const srvName = srvChk.dataset.name || ('Dịch vụ #' + sid);
+        if (!confirm('Xác nhận hủy chỉ định CLS "' + srvName + '"? Kết quả/chẩn đoán đã ghi (nếu có) cho mục này sẽ không còn được theo dõi.')) {
+            srvChk.checked = true;
+            return;
+        }
+        kcPerformClsRemoval(sid);
+        return;
     }
-    kcSyncBundledSupplies(false);
+    kcSyncSupplyQuantities();
+    kcSyncClsTracking();
 }
 
 function kcRecalcStep2Totals() {
@@ -470,15 +478,103 @@ function kcRecalcStep2Totals() {
         srvSum += Number(c.dataset.price || 0);
     });
     let supSum = 0;
-    document.querySelectorAll('.sup-chk').forEach(c => {
-        if (c.checked) {
-            const qty = Math.max(1, Number(document.getElementById('sup-qty-' + c.dataset.supId)?.value || 1));
+    document.querySelectorAll('.sup-qty-input').forEach(c => {
+        const qty = Math.max(0, Number(c.value || 0));
+        if (qty > 0) {
             supSum += Number(c.dataset.price || 0) * qty;
         }
     });
     document.getElementById('step2-srv-sum').textContent = formatMoney(srvSum);
     document.getElementById('step2-sup-sum').textContent = formatMoney(supSum);
     document.getElementById('step2-total-sum').textContent = formatMoney(srvSum + supSum);
+}
+
+function kcSyncClsTracking() {
+    const grid = document.getElementById('cls-tracking-grid');
+    const emptyHint = document.getElementById('cls-empty-hint');
+    const queueLink = document.getElementById('cls-queue-link');
+    const countBadge = document.getElementById('cls-count-badge');
+    if (!grid) return;
+
+    const checkedIds = new Set();
+    document.querySelectorAll('.srv-check:checked').forEach(chk => checkedIds.add(Number(chk.value)));
+
+    grid.querySelectorAll('[id^="cls-card-"]').forEach(card => {
+        const sid = Number(card.id.replace('cls-card-', ''));
+        if (!checkedIds.has(sid)) card.remove();
+    });
+
+    checkedIds.forEach(sid => {
+        const roomSel = document.querySelector('select[name="service_rooms[' + sid + ']"]');
+        const existing = document.getElementById('cls-card-' + sid);
+        if (existing) {
+            const roomSpan = document.getElementById('cls-room-' + sid);
+            if (roomSel && roomSpan && !existing.querySelector('.bg-emerald-100')) roomSpan.textContent = roomSel.value;
+            return;
+        }
+
+        const srvChk = document.querySelector('.srv-check[value="' + sid + '"]');
+        const sName = srvChk ? (srvChk.dataset.name || ('Dịch vụ #' + sid)) : ('Dịch vụ #' + sid);
+        const saved = (window.kcClsItemsSaved || {})[sid] || null;
+        const result = saved ? (saved.result || '') : '';
+        const note = saved ? (saved.note || '') : '';
+        const isDone = !!(saved && saved.status === 'done');
+        const roomDisplay = (saved && saved.room) ? saved.room : (roomSel ? roomSel.value : 'PK202');
+
+        const card = document.createElement('div');
+        card.id = 'cls-card-' + sid;
+        card.className = 'p-4 rounded-2xl border ' + (isDone ? 'bg-emerald-50/50 border-emerald-200' : 'bg-amber-50/50 border-amber-200') + ' space-y-2.5 flex flex-col justify-between';
+        card.innerHTML = `
+            <div class="flex items-start justify-between gap-2">
+                <div>
+                    <div class="font-bold text-slate-900">${escapeHtml(sName)}</div>
+                    <div class="text-[10px] text-slate-500 mt-0.5">Buồng: <span id="cls-room-${sid}">${escapeHtml(roomDisplay)}</span></div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isDone ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">${isDone ? 'Đã có KQ' : 'Chờ thực hiện'}</span>
+                    ${!isDone ? `<button type="button" onclick="kcCancelClsCard(${sid})" class="px-2 py-0.5 rounded-lg bg-rose-100 text-rose-700 font-bold text-[10px] hover:bg-rose-200 transition cursor-pointer">Hủy</button>` : ''}
+                </div>
+            </div>
+            <div class="space-y-1.5">
+                <input type="text" name="cls_results[${sid}]" value="${escapeHtml(result)}" placeholder="Kết quả xét nghiệm / thủ thuật..." class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs">
+                <input type="text" name="cls_notes[${sid}]" value="${escapeHtml(note)}" placeholder="Chẩn đoán / ghi chú kèm theo (tùy chọn)..." class="w-full px-3 py-1.5 rounded-xl border border-dominant-border bg-white/80 text-[11px] text-slate-600">
+            </div>
+        `;
+        grid.appendChild(card);
+    });
+
+    const total = grid.querySelectorAll('[id^="cls-card-"]').length;
+    if (countBadge) countBadge.textContent = total + ' mục';
+    if (emptyHint) emptyHint.classList.toggle('hidden', total > 0);
+    if (queueLink) queueLink.classList.toggle('hidden', total === 0);
+}
+
+function kcPerformClsRemoval(sid) {
+    sid = Number(sid);
+    const wasSaved = !!((window.kcClsItemsSaved || {})[sid]);
+    const srvChk = document.querySelector('.srv-check[value="' + sid + '"]');
+    if (srvChk) {
+        srvChk.checked = false;
+        kcSyncSupplyQuantities();
+        kcSyncClsTracking();
+    } else {
+        const card = document.getElementById('cls-card-' + sid);
+        if (card) card.remove();
+        kcSyncClsTracking();
+    }
+    if (wasSaved) {
+        window.location.href = 'index.php?page=doctor&action=cancelClsItem&patient_id=<?= $pid ?>&srv_id=' + sid + '<?= $emrIdParam ?>';
+    }
+}
+
+function kcCancelClsCard(sid) {
+    sid = Number(sid);
+    const card = document.getElementById('cls-card-' + sid);
+    const srvName = card?.querySelector('.font-bold.text-slate-900')?.textContent?.trim() || ('Dịch vụ #' + sid);
+    if (!confirm('Xác nhận hủy chỉ định CLS "' + srvName + '"? Kết quả/chẩn đoán đã ghi (nếu có) cho mục này sẽ không còn được theo dõi.')) {
+        return;
+    }
+    kcPerformClsRemoval(sid);
 }
 
 function kcOpenReferModal() {
@@ -557,11 +653,16 @@ async function kcSubmitReferDoctor(e) {
     return false;
 }
 
+window.kcClsItemsSaved = <?= json_encode(array_map(fn($item) => [
+    'result' => $item['result'] ?? '',
+    'note' => $item['note'] ?? '',
+    'status' => $item['status'] ?? '',
+    'room' => $item['room'] ?? '',
+], $clsItems), JSON_UNESCAPED_UNICODE) ?>;
+
 document.addEventListener('DOMContentLoaded', function () {
-    document.querySelectorAll('.sup-chk').forEach(c => {
-        c.addEventListener('change', () => { c.dataset.userTouched = '1'; });
-    });
-    kcSyncBundledSupplies(false);
+    kcSyncSupplyQuantities();
+    kcSyncClsTracking();
 
     const servicesData = <?= json_encode(array_values(array_map(fn($s) => ['id' => (int)$s['id'], 'name' => $s['name']], $services)), JSON_UNESCAPED_UNICODE) ?>;
     const medsData = <?= json_encode(array_values(array_map(fn($m) => ['id' => (int)$m['id'], 'name' => $m['name'], 'active_ingredient' => $m['active_ingredient'] ?? ''], $medications ?? [])), JSON_UNESCAPED_UNICODE) ?>;

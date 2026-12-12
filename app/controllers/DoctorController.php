@@ -599,9 +599,12 @@ class DoctorController
             if (isset($_POST['supplies'])) {
                 $savedSupplies = [];
                 foreach ($_POST['supplies'] as $supKey => $supVal) {
-                    if (is_array($supVal) && !empty($supVal['selected'])) {
-                        $savedSupplies[(int)$supKey] = max(1, (int)($supVal['qty'] ?? 1));
-                    } elseif (is_numeric($supVal) && !is_array($supVal)) {
+                    if (is_array($supVal)) {
+                        $q = (int)($supVal['qty'] ?? 0);
+                        if ($q > 0) {
+                            $savedSupplies[(int)$supKey] = $q;
+                        }
+                    } elseif (is_numeric($supVal)) {
                         $savedSupplies[(int)$supVal] = 1;
                     }
                 }
@@ -1175,8 +1178,12 @@ class DoctorController
 
             $savedSupplies = [];
             foreach ((array)($_POST['supplies'] ?? []) as $sk => $sv) {
-                if (is_array($sv) && !empty($sv['selected'])) $savedSupplies[(int)$sk] = max(1, (int)($sv['qty'] ?? 1));
-                elseif (is_numeric($sv) && !is_array($sv)) $savedSupplies[(int)$sv] = 1;
+                if (is_array($sv)) {
+                    $q = (int)($sv['qty'] ?? 0);
+                    if ($q > 0) $savedSupplies[(int)$sk] = $q;
+                } elseif (is_numeric($sv)) {
+                    $savedSupplies[(int)$sv] = 1;
+                }
             }
             $draft['supplies'] = ClinicService::enforceSuppliesForServices($selectedServices, $savedSupplies);
             if (isset($_POST['service_rooms']) && is_array($_POST['service_rooms'])) {
