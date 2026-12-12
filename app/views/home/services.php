@@ -12,7 +12,7 @@
             <div>
                 <span class="text-xs font-bold uppercase tracking-wider text-accent">Chuyên khoa &amp; Cận lâm sàng</span>
                 <h1 class="font-display font-extrabold text-3xl text-secondary mt-1">Dịch Vụ Y Khoa &amp; Bảng Giá Niêm Yết</h1>
-                <p class="text-sm text-slate-600 mt-1">Dữ liệu đồng bộ trực tiếp từ hệ thống quản trị KidCare, minh bạch không chi phí ẩn.</p>
+                <p class="text-sm text-slate-600 mt-1">Bảng giá khám và dịch vụ cận lâm sàng niêm yết rõ ràng, minh bạch.</p>
             </div>
             <a href="index.php#booking" class="px-5 py-3 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm shadow-md transition inline-flex items-center gap-2 shrink-0">
                 <i data-lucide="calendar-plus" class="w-4 h-4"></i> Đặt lịch khám ngay

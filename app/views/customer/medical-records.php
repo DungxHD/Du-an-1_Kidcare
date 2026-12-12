@@ -16,7 +16,7 @@
         <div class="flex flex-wrap items-center justify-between gap-4 no-print">
             <div>
                 <h1 class="font-display font-extrabold text-2xl text-secondary">Sổ Y Bạ Điện Tử &amp; Đơn Thuốc</h1>
-                <p class="text-xs sm:text-sm text-slate-500 mt-1">Xem kết quả khám, cận lâm sàng PK202 và liều thuốc Smart Dosing theo từng đợt khám.</p>
+                <p class="text-xs sm:text-sm text-slate-500 mt-1">Xem kết quả khám, cận lâm sàng và đơn thuốc theo từng đợt khám.</p>
             </div>
             <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl border border-dominant-border bg-white text-xs font-bold text-secondary hover:bg-secondary-light flex items-center gap-1.5">
                 <i data-lucide="printer" class="w-4 h-4"></i> In Sổ Y Bạ
@@ -24,7 +24,7 @@
         </div>
 
         <?php if (empty($records)): ?>
-            <div class="bg-white rounded-3xl p-10 border border-dominant-border text-center text-sm text-slate-500">Chưa có bệnh án hoàn tất nào cho các bé liên kết.</div>
+            <div class="bg-white rounded-3xl p-10 border border-dominant-border text-center text-sm text-slate-500">Chưa có bệnh án hoàn tất nào.</div>
         <?php else: foreach ($records as $rec): ?>
             <article class="bg-white rounded-3xl p-6 sm:p-7 border border-dominant-border shadow-sm space-y-5">
                 <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-dominant-border">

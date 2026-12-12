@@ -12,43 +12,43 @@ $roleFilterCur = $_GET['role'] ?? '';
 $tabCur = $_GET['tab'] ?? '';
 
 $portalRoleLabel = match ($role ?? 'staff') {
-    'admin' => 'Cổng Quản Trị Admin',
-    'doctor' => 'Cổng Bác Sĩ Lâm Sàng',
-    'customer' => 'Cổng Phụ Huynh',
-    default => 'Cổng Nhân Viên & Quầy Dược',
+    'admin' => 'Quản trị phòng khám',
+    'doctor' => 'Bác sĩ khám bệnh',
+    'customer' => 'Tài khoản phụ huynh',
+    default => 'Nhân viên phòng khám',
 };
 
 $pidCur = (int)($_GET['patient_id'] ?? 1);
 $adminGroups = [
-    ['label' => 'Điều hành & Lịch khám (Admin)', 'items' => [
+    ['label' => 'Điều hành & Lịch khám', 'items' => [
         ['url' => 'index.php?page=admin&action=dashboard', 'portal' => 'admin', 'key' => 'dashboard', 'perm' => 'adm_dashboard', 'icon' => 'layout-dashboard', 'text' => 'Tổng quan'],
         ['url' => 'index.php?page=admin&action=schedules', 'portal' => 'admin', 'key' => 'schedules', 'perm' => 'adm_dashboard', 'icon' => 'calendar-days', 'text' => 'Quản lý Lịch khám'],
         ['url' => 'index.php?page=admin&action=invoices', 'portal' => 'admin', 'key' => 'invoices', 'perm' => 'adm_dashboard', 'icon' => 'receipt', 'text' => 'Quản lý Hóa đơn', 'badge' => $pendingBillingCount],
     ]],
-    ['label' => 'Nhân sự & Bệnh nhi (Admin)', 'items' => [
+    ['label' => 'Nhân sự & Bệnh nhi', 'items' => [
         ['url' => 'index.php?page=admin&action=staff&tab=list', 'portal' => 'admin', 'key' => 'staff_list', 'perm' => 'adm_staff', 'icon' => 'users', 'text' => 'Quản lý Nhân viên'],
         ['url' => 'index.php?page=admin&action=customers', 'portal' => 'admin', 'key' => 'customers', 'perm' => 'adm_customers', 'icon' => 'baby', 'text' => 'Quản lý Bệnh nhi'],
     ]],
-    ['label' => 'Thuốc, Dịch vụ & Vật tư (Admin)', 'items' => [
+    ['label' => 'Thuốc, Dịch vụ & Vật tư', 'items' => [
         ['url' => 'index.php?page=admin&action=pharmacy', 'portal' => 'admin', 'key' => 'pharmacy', 'perm' => 'adm_pharmacy', 'icon' => 'pill', 'text' => 'Quản lý Thuốc', 'badge' => $medAlertsCount],
         ['url' => 'index.php?page=admin&action=services', 'portal' => 'admin', 'key' => 'services', 'perm' => 'adm_services', 'icon' => 'flask-conical', 'text' => 'Quản lý Dịch vụ & Vật tư'],
         ['url' => 'index.php?page=admin&action=supplies', 'portal' => 'admin', 'key' => 'supplies', 'perm' => 'adm_supplies', 'icon' => 'package', 'text' => 'Kho Vật tư Y tế'],
     ]],
-    ['label' => 'Hệ thống & Giám sát (Admin)', 'items' => [
-        ['url' => 'index.php?page=admin&action=rbac', 'portal' => 'admin', 'key' => 'rbac', 'perm' => 'adm_settings', 'icon' => 'shield-check', 'text' => 'Phân quyền Hệ thống'],
+    ['label' => 'Hệ thống & Giám sát', 'items' => [
+        ['url' => 'index.php?page=admin&action=rbac', 'portal' => 'admin', 'key' => 'rbac', 'perm' => 'adm_settings', 'icon' => 'shield-check', 'text' => 'Phân quyền nhân sự'],
         ['url' => 'index.php?page=admin&action=feedback', 'portal' => 'admin', 'key' => 'feedback', 'perm' => 'adm_feedback', 'icon' => 'message-square-warning', 'text' => 'Phản hồi & Duyệt hủy', 'badge' => $pendingFeedbackBadge],
-        ['url' => 'index.php?page=admin&action=settings', 'portal' => 'admin', 'key' => 'settings', 'perm' => 'adm_settings', 'icon' => 'settings', 'text' => 'Cấu hình Hệ thống'],
+        ['url' => 'index.php?page=admin&action=settings', 'portal' => 'admin', 'key' => 'settings', 'perm' => 'adm_settings', 'icon' => 'settings', 'text' => 'Cấu hình phòng khám'],
     ]],
 ];
 $doctorGroups = [
-    ['label' => 'Phiên Khám Bệnh Nhi (Bác sĩ)', 'items' => [
+    ['label' => 'Khám bệnh nhi', 'items' => [
         ['url' => 'index.php?page=doctor&action=dashboard', 'portal' => 'doctor', 'key' => 'dashboard', 'perm' => 'doc_queue', 'icon' => 'clipboard-list', 'text' => 'Danh sách Ca khám', 'badge' => $pendingQueueCount],
         ['url' => 'index.php?page=doctor&action=patientInfo&patient_id=' . $pidCur, 'portal' => 'doctor', 'key' => 'exam', 'perm' => 'doc_patient_info', 'icon' => 'stethoscope', 'text' => 'Khám'],
         ['url' => 'index.php?page=doctor&action=clsQueue', 'portal' => 'doctor', 'key' => 'clsqueue', 'perm' => 'doc_exam', 'icon' => 'microscope', 'text' => 'Phòng CLS & Thủ thuật', 'badge' => count(ClinicService::getExternalClsQueue())],
     ]],
 ];
 $staffGroups = [
-    ['label' => 'Vận hành Nhân viên (4 Trang chuẩn)', 'items' => [
+    ['label' => 'Vận hành phòng khám', 'items' => [
         ['url' => 'index.php?page=staff&action=dashboard', 'portal' => 'staff', 'key' => 'dashboard', 'perm' => 'stf_dashboard', 'icon' => 'layout-dashboard', 'text' => 'Trang Tổng quan'],
         ['url' => 'index.php?page=staff&action=reception', 'portal' => 'staff', 'key' => 'reception', 'perm' => ['stf_reception', 'stf_appointments'], 'icon' => 'calendar-check-2', 'text' => 'Quản lý Lịch khám', 'badge' => $pendingQueueCount],
         ['url' => 'index.php?page=staff&action=billing', 'portal' => 'staff', 'key' => 'billing', 'perm' => 'stf_cashier', 'icon' => 'receipt', 'text' => 'Quản lý Hóa đơn', 'badge' => $pendingBillingCount],
@@ -155,10 +155,10 @@ $innerViewPath = !empty($contentView)
 
             <div class="pt-3 border-t border-white/10 space-y-1">
                 <a href="index.php" class="flex items-center gap-3 px-3.5 py-2 rounded-2xl text-xs font-medium text-sky-200 hover:bg-white/10 hover:text-white transition">
-                    <i data-lucide="globe" class="w-4 h-4"></i> Trang chủ Cộng đồng
+                    <i data-lucide="globe" class="w-4 h-4"></i> Trang chủ phòng khám
                 </a>
                 <a href="index.php?page=auth&action=login" class="flex items-center gap-3 px-3.5 py-2 rounded-2xl text-xs font-medium text-sky-200 hover:bg-white/10 hover:text-white transition">
-                    <i data-lucide="arrow-left-right" class="w-4 h-4"></i> Đổi Tài khoản / Vai trò
+                    <i data-lucide="arrow-left-right" class="w-4 h-4"></i> Đổi tài khoản
                 </a>
             </div>
         </nav>
@@ -186,7 +186,7 @@ $innerViewPath = !empty($contentView)
             <div class="bg-amber-500 text-white px-4 py-2 text-xs font-semibold flex flex-wrap items-center justify-between gap-2 no-print">
                 <div class="flex items-center gap-2">
                     <i data-lucide="shield-alert" class="w-4 h-4"></i>
-                    <span>Đang xem hệ thống dưới góc nhìn tài khoản: <strong><?= htmlspecialchars($actor['full_name'] ?? '') ?></strong> (Chế độ Kiểm tra phân quyền Admin)</span>
+                    <span>Đang xem dưới tài khoản: <strong><?= htmlspecialchars($actor['full_name'] ?? '') ?></strong></span>
                 </div>
                 <a href="index.php?page=admin&action=stopImpersonate" class="px-3 py-1 rounded-xl bg-white text-amber-700 font-bold hover:bg-amber-50 transition">Quay về Admin</a>
             </div>
@@ -200,15 +200,11 @@ $innerViewPath = !empty($contentView)
                 </button>
                 <div class="min-w-0">
                     <h1 class="font-display font-bold text-base sm:text-lg text-slate-900 truncate"><?= htmlspecialchars($pageTitle ?? 'KidCare') ?></h1>
-                    <div class="text-[11px] text-slate-500 hidden sm:block">Phòng khám Chuyên khoa Nhi KidCare · Dữ liệu SQL đồng bộ realtime</div>
+                    <div class="text-[11px] text-slate-500 hidden sm:block">Phòng khám Chuyên khoa Nhi KidCare</div>
                 </div>
             </div>
 
             <div class="flex items-center gap-2.5 shrink-0">
-                <div class="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-secondary-light text-secondary text-xs font-semibold">
-                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                    <span>DB: <?= Database::isMysql() ? 'MySQL 8.0 PDO' : 'SQLite PDO Quan hệ' ?></span>
-                </div>
                 <a href="index.php?page=auth&action=login" class="px-3 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold text-slate-700 hover:border-secondary hover:text-secondary transition hidden sm:flex items-center gap-1.5">
                     <i data-lucide="users" class="w-3.5 h-3.5"></i> Chuyển tài khoản
                 </a>
@@ -221,7 +217,7 @@ $innerViewPath = !empty($contentView)
             if (file_exists($innerViewPath)) {
                 include $innerViewPath;
             } else {
-                echo '<div class="bg-white rounded-3xl p-8 border border-dominant-border text-center text-slate-500">Không tìm thấy màn hình: ' . htmlspecialchars($innerViewPath) . '</div>';
+                echo '<div class="bg-white rounded-3xl p-8 border border-dominant-border text-center text-slate-500">Không tìm thấy trang yêu cầu.</div>';
             }
             ?>
         </main>

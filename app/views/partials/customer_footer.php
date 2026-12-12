@@ -9,7 +9,7 @@
                     </div>
                     <div>
                         <div class="font-display font-extrabold text-xl text-white">KidCare</div>
-                        <div class="text-xs text-slate-400">Hệ thống Quản trị Phòng khám Chuyên khoa Nhi Thông minh</div>
+                        <div class="text-xs text-slate-400">Phòng khám Chuyên khoa Nhi KidCare</div>
                     </div>
                 </div>
                 <p class="text-sm text-slate-400 leading-relaxed max-w-md mb-4">
@@ -43,8 +43,8 @@
             </div>
         </div>
         <div class="pt-6 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-slate-500">
-            <div>&copy; <?= date('Y') ?> KidCare Smart Pediatric Clinic. Nền tảng SQL PDO thực tế.</div>
-            <div>Cổng thanh toán VietQR · Sổ tiêm chủng · Trợ lý Y tế AI</div>
+            <div>&copy; <?= date('Y') ?> Phòng khám Chuyên khoa Nhi KidCare.</div>
+            <div>Thanh toán VietQR · Sổ sức khỏe · Tư vấn trực tuyến</div>
         </div>
     </div>
 </footer>

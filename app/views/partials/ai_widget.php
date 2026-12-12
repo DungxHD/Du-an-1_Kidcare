@@ -12,7 +12,7 @@ $aiEndpoint = $isCustomerSession
             <i data-lucide="bot" class="w-4 h-4 text-white"></i>
             <span class="pulse-dot absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
         </span>
-        <span class="text-xs sm:text-sm font-bold tracking-tight">Hỏi KidBot AI</span>
+        <span class="text-xs sm:text-sm font-bold tracking-tight">Trợ lý KidCare</span>
     </button>
 
     <!-- Chat & Dose Calculator Panel -->
@@ -23,7 +23,7 @@ $aiEndpoint = $isCustomerSession
                     <i data-lucide="sparkles" class="w-5 h-5 text-orange-300"></i>
                 </div>
                 <div>
-                    <div class="font-display font-bold text-sm">KidBot AI Nhi khoa</div>
+                    <div class="font-display font-bold text-sm">Trợ lý KidCare</div>
                     <div class="text-[11px] text-sky-100">Tư vấn triệu chứng &amp; Tính liều hạ sốt</div>
                 </div>
             </div>
@@ -34,7 +34,7 @@ $aiEndpoint = $isCustomerSession
 
         <!-- Tabs -->
         <div class="flex border-b border-dominant-border bg-dominant-bg text-xs font-semibold">
-            <button type="button" onclick="kcSwitchAiTab('chat')" id="kc-ai-tab-chat" class="flex-1 py-2.5 text-secondary border-b-2 border-secondary bg-white">Hỏi đáp AI</button>
+            <button type="button" onclick="kcSwitchAiTab('chat')" id="kc-ai-tab-chat" class="flex-1 py-2.5 text-secondary border-b-2 border-secondary bg-white">Hỏi đáp</button>
             <button type="button" onclick="kcSwitchAiTab('dose')" id="kc-ai-tab-dose" class="flex-1 py-2.5 text-slate-500 hover:text-secondary">Tính liều hạ sốt</button>
         </div>
 
@@ -42,20 +42,20 @@ $aiEndpoint = $isCustomerSession
         <div id="kc-ai-body-chat" class="flex flex-col flex-1 min-h-0">
             <div id="kc-ai-messages" class="p-4 space-y-3 overflow-y-auto flex-1 bg-dominant-bg/50" style="max-height: 295px;">
                 <div class="bg-white border border-dominant-border rounded-2xl rounded-tl-none p-3 text-xs text-slate-700 leading-relaxed shadow-sm">
-                    <div class="font-bold text-secondary mb-1">KidBot AI xin chào!</div>
+                    <div class="font-bold text-secondary mb-1">KidCare xin chào!</div>
                     Ba mẹ cần tư vấn triệu chứng của bé (sốt, ho, tiêu hóa), giờ khám hoặc tính liều thuốc hạ sốt? Hãy nhắn tin ngay bên dưới nhé.
                 </div>
             </div>
             <div class="px-3 py-2 flex flex-wrap gap-1.5 border-t border-dominant-border bg-white">
                 <?php if ($isCustomerSession): ?>
-                    <button type="button" onclick="kcStartAiBooking()" class="px-2.5 py-1 rounded-full bg-accent text-white text-[11px] font-bold hover:bg-accent-hover transition">🤖 Đặt lịch nhanh 6 bước</button>
+                    <button type="button" onclick="kcStartAiBooking()" class="px-2.5 py-1 rounded-full bg-accent text-white text-[11px] font-bold hover:bg-accent-hover transition">Đặt lịch khám nhanh</button>
                 <?php endif; ?>
                 <button type="button" onclick="kcQuickAi('Bé bị sốt 38.6 độ thì xử lý sao?')" class="px-2.5 py-1 rounded-full bg-secondary-light text-secondary text-[11px] font-medium hover:bg-secondary hover:text-white transition">Bé sốt 38.6°C</button>
                 <button type="button" onclick="kcQuickAi('Bé ho có đờm khám bác sĩ nào?')" class="px-2.5 py-1 rounded-full bg-secondary-light text-secondary text-[11px] font-medium hover:bg-secondary hover:text-white transition">Bé ho khò khè</button>
                 <button type="button" onclick="kcQuickAi('Giờ mở cửa của phòng khám?')" class="px-2.5 py-1 rounded-full bg-secondary-light text-secondary text-[11px] font-medium hover:bg-secondary hover:text-white transition">Giờ khám</button>
             </div>
             <form id="kc-ai-form" class="p-3 border-t border-dominant-border bg-white flex gap-2">
-                <input type="text" id="kc-ai-input" placeholder="Nhập câu hỏi cho KidBot..." class="flex-1 text-xs px-3.5 py-2.5 rounded-xl border border-dominant-border focus:outline-none focus:border-secondary">
+                <input type="text" id="kc-ai-input" placeholder="Nhập câu hỏi hoặc triệu chứng của bé..." class="flex-1 text-xs px-3.5 py-2.5 rounded-xl border border-dominant-border focus:outline-none focus:border-secondary">
                 <button type="submit" class="px-3.5 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-white transition flex items-center justify-center">
                     <i data-lucide="send" class="w-4 h-4"></i>
                 </button>
@@ -78,7 +78,7 @@ $aiEndpoint = $isCustomerSession
                 </select>
             </div>
             <div id="kc-dose-result" class="p-3.5 rounded-2xl bg-accent-tealLight border border-teal-200 text-teal-900 space-y-1"></div>
-            <p class="text-[11px] text-slate-500 leading-relaxed">* Kết quả tham khảo theo phác đồ Nhi khoa chuẩn. Vui lòng đọc kỹ hướng dẫn bác sĩ và không tự ý vượt quá liều tối đa trong 24h.</p>
+            <p class="text-[11px] text-slate-500 leading-relaxed">* Kết quả chỉ mang tính tham khảo. Ba mẹ vui lòng tuân theo hướng dẫn của bác sĩ và không dùng quá liều tối đa trong 24 giờ.</p>
         </div>
     </div>
 </div>
@@ -140,7 +140,7 @@ function kcAppendBotReply(msgs, res) {
     if (Array.isArray(res.actions) && res.actions.length) {
         actionsHtml = '<div class="flex flex-wrap gap-1.5 mt-2 pt-2 border-t border-dominant-border">' + res.actions.map((act) => {
             if (act.trigger === 'ai_booking_start') {
-                return `<button type="button" onclick="kcStartAiBooking()" class="px-2.5 py-1 rounded-full bg-accent text-white text-[11px] font-bold hover:bg-accent-hover transition">${escapeHtml(act.label || 'Để AI đặt lịch giúp')}</button>`;
+                return `<button type="button" onclick="kcStartAiBooking()" class="px-2.5 py-1 rounded-full bg-accent text-white text-[11px] font-bold hover:bg-accent-hover transition">${escapeHtml(act.label || 'Hỗ trợ đặt lịch nhanh')}</button>`;
             }
             if (act.url) {
                 return `<a href="${escapeHtml(act.url)}" class="px-2.5 py-1 rounded-full bg-secondary-light text-secondary text-[11px] font-bold hover:bg-secondary hover:text-white transition">${escapeHtml(act.label || 'Mở')}</a>`;

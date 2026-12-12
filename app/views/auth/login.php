@@ -70,7 +70,7 @@ $hotline = $settings['phone'] ?? '1900 8668';
                     <?= csrf_field() ?>
                     <div>
                         <h1 class="font-display font-extrabold text-xl text-secondary">Chào mừng trở lại KidCare</h1>
-                        <p class="text-xs text-slate-500 mt-1">Đăng nhập bằng Số điện thoại (hỗ trợ cả <code class="px-1 py-0.5 rounded bg-slate-100">09...</code> và <code class="px-1 py-0.5 rounded bg-slate-100">+84...</code>) hoặc Email.</p>
+                        <p class="text-xs text-slate-500 mt-1">Đăng nhập bằng số điện thoại hoặc email đã đăng ký.</p>
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1.5">Số điện thoại / Email *</label>
@@ -95,7 +95,7 @@ $hotline = $settings['phone'] ?? '1900 8668';
                     <?= csrf_field() ?>
                     <div>
                         <h2 class="font-display font-extrabold text-xl text-secondary">Tạo tài khoản mới</h2>
-                        <p class="text-xs text-slate-500 mt-1">SĐT 10 số di động VN (tự chuẩn hóa +84 về 0). Mật khẩu 6–64 ký tự, mã hóa 1 chiều Bcrypt.</p>
+                        <p class="text-xs text-slate-500 mt-1">Sử dụng số điện thoại di động (10 số) và mật khẩu từ 6 ký tự trở lên.</p>
                     </div>
                     <div class="grid sm:grid-cols-2 gap-3">
                         <div>
@@ -175,16 +175,16 @@ $hotline = $settings['phone'] ?? '1900 8668';
             <div class="lg:col-span-7 bg-white rounded-3xl p-6 sm:p-7 border border-dominant-border shadow-sm space-y-6">
                 <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-dominant-border">
                     <div>
-                        <h2 class="font-display font-bold text-lg text-secondary">Danh sách Tài khoản Mẫu (Hỗ trợ kiểm thử)</h2>
-                        <p class="text-xs text-slate-500 mt-0.5">Nhấn vào một thẻ để tự điền <strong>Số điện thoại / Email</strong> vào khung Đăng nhập (mật khẩu mặc định tài khoản mẫu: <code class="px-1.5 py-0.5 rounded bg-slate-100 font-bold">123456</code>), sau đó nhập mật khẩu và bấm <strong>Đăng nhập ngay</strong>.</p>
+                        <h2 class="font-display font-bold text-lg text-secondary">Tài khoản đăng nhập nhanh</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Chọn một tài khoản bên dưới để điền sẵn <strong>Số điện thoại / Email</strong> (mật khẩu mặc định: <code class="px-1.5 py-0.5 rounded bg-slate-100 font-bold">123456</code>), sau đó bấm <strong>Đăng nhập ngay</strong>.</p>
                     </div>
                 </div>
 
                 <?php
                 $groupMeta = [
-                    'admin' => ['label' => 'Quản trị viên (Admin)', 'badge' => 'bg-purple-50 text-purple-700 border-purple-200', 'icon' => 'shield-check'],
-                    'doctor' => ['label' => 'Đội ngũ Bác sĩ Lâm sàng', 'badge' => 'bg-teal-50 text-teal-700 border-teal-200', 'icon' => 'stethoscope'],
-                    'staff' => ['label' => 'Nhân viên Quầy & Quầy Dược FEFO', 'badge' => 'bg-sky-50 text-sky-700 border-sky-200', 'icon' => 'user-check'],
+                    'admin' => ['label' => 'Quản trị viên', 'badge' => 'bg-purple-50 text-purple-700 border-purple-200', 'icon' => 'shield-check'],
+                    'doctor' => ['label' => 'Đội ngũ Bác sĩ', 'badge' => 'bg-teal-50 text-teal-700 border-teal-200', 'icon' => 'stethoscope'],
+                    'staff' => ['label' => 'Nhân viên phòng khám', 'badge' => 'bg-sky-50 text-sky-700 border-sky-200', 'icon' => 'user-check'],
                 ];
                 foreach ($groupMeta as $rKey => $meta): ?>
                     <div class="space-y-2.5">
@@ -219,7 +219,7 @@ $hotline = $settings['phone'] ?? '1900 8668';
                 <div class="space-y-2.5 pt-2 border-t border-dominant-border">
                     <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
                         <i data-lucide="baby" class="w-4 h-4 text-accent"></i>
-                        <span>Tài khoản Phụ huynh mẫu</span>
+                        <span>Tài khoản Phụ huynh</span>
                     </div>
                     <div class="grid sm:grid-cols-3 gap-3">
                         <?php foreach ($customerAccounts ?? [] as $ca): ?>

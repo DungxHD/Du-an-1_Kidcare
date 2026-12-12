@@ -28,14 +28,14 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
     <?php if (!empty($msg)): ?>
         <div class="p-4 rounded-2xl text-xs sm:text-sm font-semibold <?= $msg === 'cls_pending' || $msg === 'cls_empty' ? 'bg-red-50 border border-red-200 text-red-800' : 'bg-emerald-50 border border-emerald-200 text-emerald-800' ?>">
             <?= match ($msg) {
-                'cls_ordered' => 'Đã phát lệnh chuyển phiếu Cận lâm sàng tới Hàng đợi Phòng chức năng (PK202).',
-                'cls_local_saved' => 'Đã lưu dịch vụ thực hiện tại chỗ (tự tính phí cùng vật tư đi kèm).',
-                'cls_saved' => 'Đã lưu kết quả Cận lâm sàng. Bác sĩ có thể chuyển sang Bước 3 để kê đơn!',
+                'cls_ordered' => 'Đã chuyển phiếu chỉ định Cận lâm sàng đến Phòng chức năng.',
+                'cls_local_saved' => 'Đã lưu dịch vụ thực hiện tại chỗ.',
+                'cls_saved' => 'Đã lưu kết quả Cận lâm sàng.',
                 'room_updated' => 'Phòng CLS đã trả kết quả về màn hình Bác sĩ.',
                 'cls_item_cancelled' => 'Đã hủy mục dịch vụ CLS đang chờ.',
                 'cls_empty' => 'Vui lòng chọn ít nhất 1 dịch vụ trước khi bấm Chuyển phòng CLS.',
                 'cls_pending' => 'Chưa thể kết thúc ca vì vẫn còn dịch vụ chuyển phòng đang chờ kết quả: ' . htmlspecialchars(implode(', ', $pendingAlerts)),
-                default => 'Đã cập nhật hồ sơ khám Bước 2.',
+                default => 'Đã cập nhật hồ sơ khám.',
             } ?>
         </div>
     <?php endif; ?>
@@ -65,10 +65,10 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                 <div>
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                         <label class="block text-xs font-bold uppercase tracking-wider text-secondary">
-                            2. Chẩn đoán (Chuỗi chẩn đoán / ICD-10) <span class="text-red-500">*</span>
+                            2. Chẩn đoán (ICD-10) <span class="text-red-500">*</span>
                         </label>
                         <button type="button" id="btnAiScribeToggle" class="px-3 py-1.5 rounded-xl btn-outline-teal text-[11px] font-bold flex items-center gap-1.5 cursor-pointer shrink-0">
-                            <i data-lucide="mic" class="w-3.5 h-3.5"></i> AI Scribe
+                            <i data-lucide="mic" class="w-3.5 h-3.5"></i> Ghi âm hỗ trợ khám
                         </button>
                     </div>
                     <input type="text" name="diagnosis" id="exam-diagnosis-input" value="<?= htmlspecialchars($step2Diagnosis) ?>" required
@@ -90,12 +90,12 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                             </div>
                             <div class="flex gap-2">
                                 <button type="button" id="btnAiApplyStep2" class="px-3.5 py-1.5 rounded-xl bg-accent-teal text-white text-xs font-bold cursor-pointer">Lưu</button>
-                                <button type="button" id="btnAiClearTranscript" class="px-3 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold cursor-pointer">Xóa nháp AI</button>
+                                <button type="button" id="btnAiClearTranscript" class="px-3 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold cursor-pointer">Xóa nháp</button>
                             </div>
                         </div>
                         <div id="aiScribeError" class="d-none p-3 rounded-xl bg-red-50 text-red-700 text-xs"></div>
                         <div id="aiTranscriptBox" class="w-full min-h-[72px] max-h-36 overflow-y-auto px-4 py-3 rounded-xl border border-dominant-border bg-white text-xs text-slate-700 leading-relaxed"></div>
-                        <input type="text" id="aiQuickNoteInput" placeholder="Hoặc gõ nhanh ghi chú khám lâm sàng để AI gợi ý (VD: Bé sốt, viêm mũi họng cấp, test nhanh cúm, kê Hapacol 150)..." class="w-full px-4 py-2.5 rounded-xl border border-dominant-border text-xs focus:outline-none focus:border-accent-teal">
+                        <input type="text" id="aiQuickNoteInput" placeholder="Hoặc nhập nhanh ghi chú khám để gợi ý chẩn đoán, dịch vụ và thuốc..." class="w-full px-4 py-2.5 rounded-xl border border-dominant-border text-xs focus:outline-none focus:border-accent-teal">
                         <div class="grid sm:grid-cols-3 gap-3 text-xs">
                             <div class="p-3 rounded-2xl bg-white"><strong>Chẩn đoán gợi ý:</strong><div id="aiPrevDiag" class="mt-1 space-y-1"></div></div>
                             <div class="p-3 rounded-2xl bg-white"><strong>Dịch vụ gợi ý:</strong><div id="aiPrevServices" class="mt-1 space-y-1"></div></div>
@@ -121,7 +121,7 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                         <label class="text-xs font-bold uppercase tracking-wider text-secondary">
                             Vật tư Y tế Tiêu hao (Gắn kèm Dịch vụ)
                         </label>
-                        <span class="text-[10px] font-semibold text-slate-500">Tự khóa mục bắt buộc</span>
+                        <span class="text-[10px] font-semibold text-slate-500">Mục bắt buộc tự chọn theo dịch vụ</span>
                     </div>
                     <div class="grid sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
                         <?php foreach ($supplies as $sp):
@@ -161,9 +161,9 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
             <div class="lg:col-span-5 bg-white rounded-3xl p-5 sm:p-6 border border-dominant-border shadow-sm space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-dominant-border">
                     <label class="text-xs font-bold uppercase tracking-wider text-secondary">
-                        Dịch vụ / Chỉ định CLS <span class="text-slate-400 font-normal normal-case">(Tùy chọn — tìm không dấu)</span>
+                        Dịch vụ / Chỉ định CLS <span class="text-slate-400 font-normal normal-case">(Tùy chọn)</span>
                     </label>
-                    <input type="search" oninput="kcFilterCatalog(this.value, '.srv-item-row')" placeholder="Tìm không dấu VD: cum a, huyet do..." class="px-3 py-1.5 rounded-xl border border-dominant-border text-xs w-40 focus:outline-none focus:border-secondary">
+                    <input type="search" oninput="kcFilterCatalog(this.value, '.srv-item-row')" placeholder="Tìm dịch vụ, xét nghiệm..." class="px-3 py-1.5 rounded-xl border border-dominant-border text-xs w-40 focus:outline-none focus:border-secondary">
                 </div>
 
                 <div class="space-y-2 max-h-[390px] overflow-y-auto pr-1">
@@ -213,7 +213,7 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                         <span>Vật tư đi kèm: <strong id="step2-sup-sum" class="text-accent-teal">0 đ</strong></span>
                     </div>
                     <div class="font-display font-extrabold text-sm text-accent text-right pt-1 border-t border-dominant-border/60">
-                        Tổng cộng Bước 2: <span id="step2-total-sum">0 đ</span>
+                        Tạm tính dịch vụ &amp; vật tư: <span id="step2-total-sum">0 đ</span>
                     </div>
                 </div>
 
@@ -254,13 +254,13 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
             </div>
             <?php if (!empty($clsItems)): ?>
                 <a href="index.php?page=doctor&action=clsQueue" class="px-3.5 py-1.5 rounded-xl bg-teal-50 border border-teal-200 text-accent-teal text-xs font-bold hover:bg-teal-100 transition flex items-center gap-1.5">
-                    <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Mở Hàng đợi Phòng CLS (PK202)
+                    <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Mở danh sách Phòng CLS
                 </a>
             <?php endif; ?>
         </div>
 
         <?php if (empty($clsItems)): ?>
-            <p class="text-xs text-slate-400">Chưa có dịch vụ CLS nào được chỉ định hoặc lưu từ Bước 2.</p>
+            <p class="text-xs text-slate-400">Chưa có dịch vụ CLS nào được chỉ định.</p>
         <?php else: ?>
             <form method="POST" action="index.php?page=doctor&action=saveClsResult" class="space-y-4 text-xs">
                 <?= csrf_field() ?>
@@ -312,7 +312,7 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
         <div class="flex items-start justify-between gap-3 pb-3 border-b border-dominant-border">
             <div>
                 <h3 class="font-display font-extrabold text-base text-secondary flex items-center gap-2">
-                    <i data-lucide="user-plus" class="w-5 h-5 text-indigo-600"></i> Form 5: Chuyển Tiếp Bác Sĩ / Chuyên Khoa Khác
+                    <i data-lucide="user-plus" class="w-5 h-5 text-indigo-600"></i> Chuyển Tiếp Bác Sĩ / Chuyên Khoa Khác
                 </h3>
                 <p class="text-[11px] text-slate-500 mt-0.5">Mở thêm bệnh án chung nhóm để bác sĩ mới khám tiếp và xem đầy đủ dịch vụ đã thực hiện.</p>
             </div>
@@ -327,12 +327,12 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
             <input type="hidden" name="patient_id" value="<?= $pid ?>">
 
             <div>
-                <label class="font-bold block mb-1 text-slate-700">Bác sĩ hiện tại <span class="text-[10px] font-semibold text-slate-400">[Tự động · Khóa]</span></label>
+                <label class="font-bold block mb-1 text-slate-700">Bác sĩ hiện tại</label>
                 <input type="text" readonly value="<?= htmlspecialchars($curDoctorDisplay . ' (' . $docDefaultRoom . ')') ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-100 text-slate-600 font-bold cursor-not-allowed">
             </div>
 
             <div>
-                <label class="font-bold block mb-1 text-slate-700">Bác sĩ nhận <span class="text-red-500">*</span> <span class="text-[11px] font-normal text-slate-500">(Chỉ hiển thị BS đang Sẵn sàng, chặn BS nghỉ ca)</span></label>
+                <label class="font-bold block mb-1 text-slate-700">Bác sĩ nhận <span class="text-red-500">*</span> <span class="text-[11px] font-normal text-slate-500">(Chỉ hiển thị bác sĩ đang trực)</span></label>
                 <select id="refer-doctor-select" name="doctor" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border bg-white font-semibold text-xs">
                     <?php if (empty($availableDoctors)): ?>
                         <option value="">Hiện không còn Bác sĩ khác đang Sẵn sàng</option>
@@ -350,7 +350,7 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
             <div>
                 <div class="flex items-center justify-between mb-1">
                     <label class="font-bold text-slate-700">Lý do &amp; Tóm tắt đã khám <span class="text-red-500">*</span></label>
-                    <button type="button" onclick="kcPrefillReferSummary()" class="text-[11px] font-bold text-secondary hover:underline cursor-pointer">+ Điền từ Bước 2</button>
+                    <button type="button" onclick="kcPrefillReferSummary()" class="text-[11px] font-bold text-secondary hover:underline cursor-pointer">+ Lấy từ nội dung khám</button>
                 </div>
                 <textarea id="refer-reason-input" name="reason" rows="3" required placeholder="Tóm tắt tình trạng bé, kết quả khám sơ bộ và lý do chuyển chuyên khoa..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-xs"></textarea>
             </div>
@@ -589,7 +589,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         noteInp.value = noteInp.value.trim() ? (noteInp.value.trim() + ' | ' + transcript) : transcript;
                     }
                 }
-                showToast('AI Scribe', 'Đã áp dụng gợi ý chẩn đoán, dịch vụ, vật tư kèm & lời dặn của bác sĩ vào Bước 2.', 'success');
+                showToast('Hỗ trợ ghi chép', 'Đã áp dụng gợi ý chẩn đoán, dịch vụ và ghi chú khám.', 'success');
             }
         });
         const quickNote = document.getElementById('aiQuickNoteInput');

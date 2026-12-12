@@ -13,13 +13,13 @@
                 <div class="lg:col-span-7 space-y-4">
                     <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/15 text-xs font-bold">
                         <i data-lucide="award" class="w-4 h-4 text-orange-300"></i>
-                        <span>Hệ thống Phòng khám Nhi khoa Thông minh 4.0</span>
+                        <span>Phòng khám Chuyên khoa Nhi KidCare</span>
                     </span>
                     <h1 class="font-display font-extrabold text-3xl sm:text-4xl leading-[1.35]">
                         Về Phòng Khám Chuyên Khoa Nhi KidCare
                     </h1>
                     <p class="text-sky-100 text-sm sm:text-base leading-relaxed max-w-2xl">
-                        KidCare được xây dựng với sứ mệnh mang lại trải nghiệm khám chữa bệnh nhẹ nhàng, minh bạch và chuẩn y khoa cho trẻ em Việt Nam — kết hợp đội ngũ Bác sĩ Nhi khoa đầu ngành cùng nền tảng công nghệ AI &amp; Sổ Y bạ điện tử.
+                        KidCare được xây dựng với sứ mệnh mang lại trải nghiệm khám chữa bệnh nhẹ nhàng, minh bạch và chuẩn y khoa cho trẻ em Việt Nam — kết hợp đội ngũ Bác sĩ Nhi khoa giàu kinh nghiệm cùng Sổ sức khỏe điện tử tiện lợi.
                     </p>
                 </div>
                 <div class="lg:col-span-5 grid grid-cols-2 gap-4">
@@ -56,15 +56,15 @@
                     <div class="w-12 h-12 rounded-2xl bg-accent-light text-accent flex items-center justify-center">
                         <i data-lucide="cpu" class="w-6 h-6"></i>
                     </div>
-                    <h2 class="font-display font-bold text-lg text-secondary">Công Nghệ Smart Dosing &amp; AI</h2>
-                    <p class="text-sm text-slate-600 leading-relaxed">Tính liều thuốc tự động theo cân nặng thực tế của từng bé, cảnh báo dị ứng thuốc và hỗ trợ Trợ lý KidBot AI 24/7.</p>
+                    <h2 class="font-display font-bold text-lg text-secondary">Kê Đơn An Toàn Theo Cân Nặng</h2>
+                    <p class="text-sm text-slate-600 leading-relaxed">Tính liều thuốc chính xác theo cân nặng thực tế của từng bé, cảnh báo dị ứng thuốc và hỗ trợ tư vấn trực tuyến 24/7.</p>
                 </div>
                 <div class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm kc-smooth-card space-y-3">
                     <div class="w-12 h-12 rounded-2xl bg-teal-50 text-accent-teal flex items-center justify-center">
                         <i data-lucide="shield-check" class="w-6 h-6"></i>
                     </div>
-                    <h2 class="font-display font-bold text-lg text-secondary">Minh Bạch Chi Phí &amp; Dược FEFO</h2>
-                    <p class="text-sm text-slate-600 leading-relaxed">Bảng giá niêm yết rõ ràng, thanh toán VietQR 0đ phí và cấp phát thuốc chuẩn FEFO kiểm soát hạn dùng nghiêm ngặt.</p>
+                    <h2 class="font-display font-bold text-lg text-secondary">Minh Bạch Chi Phí &amp; Dược Phẩm An Toàn</h2>
+                    <p class="text-sm text-slate-600 leading-relaxed">Bảng giá niêm yết rõ ràng, thanh toán VietQR tiện lợi và kiểm soát hạn sử dụng thuốc chặt chẽ.</p>
                 </div>
             </div>
 

@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
     <?php include VIEW_PATH . '/partials/kidcare_head.php'; ?>
-    <title><?= htmlspecialchars($pageTitle ?? 'KidCare — Phòng Khám Chuyên Khoa Nhi Thông Minh') ?></title>
+    <title><?= htmlspecialchars($pageTitle ?? 'KidCare — Phòng Khám Chuyên Khoa Nhi') ?></title>
 </head>
 <body class="bg-dominant-bg text-slate-900 min-h-screen flex flex-col">
     <?php include VIEW_PATH . '/partials/customer_navbar.php'; ?>
@@ -108,7 +108,7 @@
         <!-- Reviews Strip -->
         <section id="reviews" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
             <div class="mb-8">
-                <span class="text-xs font-bold uppercase tracking-wider text-accent">Phản hồi thực tế đã kiểm duyệt</span>
+                <span class="text-xs font-bold uppercase tracking-wider text-accent">Đánh giá từ phụ huynh</span>
                 <h2 class="font-display font-extrabold text-2xl text-secondary mt-1">Phụ Huynh Nói Gì Về KidCare?</h2>
             </div>
             <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -157,8 +157,7 @@
                         <input type="hidden" name="appointment_type" id="kc-home-cust-type" value="Khám thường">
                         <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-dominant-border">
                             <div class="text-xs">
-                                <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">Cổng Phụ huynh</span>
-                                <strong class="text-slate-900 ml-1"><?= htmlspecialchars($parent['name'] ?? '') ?></strong>
+                                <strong class="text-slate-900"><?= htmlspecialchars($parent['name'] ?? '') ?></strong>
                                 <span class="text-slate-500">· <?= htmlspecialchars($parent['phone'] ?? '') ?></span>
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
@@ -172,11 +171,11 @@
                         <!-- Khung xem Lịch tái khám chỉ đọc (ẩn form đặt lịch khi bấm Lịch tái khám) -->
                         <div id="kc-home-cust-reexam-view" class="hidden p-3.5 rounded-2xl bg-orange-50/70 border border-orange-200 space-y-3">
                             <div class="flex items-center justify-between gap-2">
-                                <span class="text-xs font-bold text-orange-900">Lịch tái khám do Bác sĩ / Nhân viên hẹn</span>
-                                <button type="button" onclick="kcSetHomeCustMode('new')" class="text-[11px] font-bold text-secondary hover:underline cursor-pointer">← Quay lại Đặt lịch mới</button>
+                                <span class="text-xs font-bold text-orange-900">Lịch tái khám</span>
+                                <button type="button" onclick="kcSetHomeCustMode('new')" class="text-[11px] font-bold text-secondary hover:underline cursor-pointer">← Quay lại đặt lịch mới</button>
                             </div>
                             <?php if (empty($reexams)): ?>
-                                <div class="p-3 rounded-xl bg-white border border-orange-200 text-xs text-slate-500 text-center">Hiện chưa có lịch tái khám nào do Bác sĩ hoặc Nhân viên hẹn.</div>
+                                <div class="p-3 rounded-xl bg-white border border-orange-200 text-xs text-slate-500 text-center">Hiện chưa có lịch tái khám nào.</div>
                             <?php else: ?>
                                 <div class="grid sm:grid-cols-2 gap-2.5">
                                     <?php foreach ($reexams as $rx): ?>
@@ -198,7 +197,7 @@
                             <div id="kc-home-child-empty-wrap">
                                 <input type="hidden" name="child_id" id="kc-home-cust-child-hidden" value="0">
                                 <div class="p-3 rounded-2xl bg-sky-50 border border-sky-200 text-sky-900 text-xs flex flex-wrap items-center justify-between gap-2">
-                                    <span>Tài khoản chưa có hồ sơ bé — bạn vẫn có thể đặt lịch ngay (ghi nhận <strong>Chưa có thông tin bé</strong> để Lễ tân bổ sung tại quầy).</span>
+                                    <span>Tài khoản chưa có hồ sơ bé — bạn vẫn có thể đặt lịch ngay và bổ sung thông tin bé tại quầy Lễ tân.</span>
                                     <button type="button" onclick="openModal('kc-home-add-child-modal')" class="font-bold text-secondary underline cursor-pointer">+ Thêm hồ sơ bé ngay</button>
                                 </div>
                             </div>
@@ -224,7 +223,7 @@
                         <?php endif; ?>
 
                         <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Bác sĩ phụ trách (Bỏ trống = Khám thường)</label>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Bác sĩ phụ trách (tùy chọn)</label>
                             <button type="button" onclick="kcToggleHomeCustDocPanel()" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border hover:border-secondary bg-white text-left flex items-center justify-between gap-2 transition cursor-pointer">
                                 <span id="kc-home-cust-doc-label" class="text-sm font-semibold text-slate-800 truncate">Chọn bác sĩ</span>
                                 <span class="flex items-center gap-1.5 shrink-0">
@@ -311,7 +310,7 @@
                         </div>
 
                         <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Bác sĩ phụ trách <span class="font-normal text-slate-400">(Bỏ trống = Khám thường)</span></label>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Bác sĩ phụ trách <span class="font-normal text-slate-400">(Tùy chọn)</span></label>
                             <button type="button" onclick="kcToggleGuestDocPanel()" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border hover:border-secondary bg-white text-left flex items-center justify-between gap-2 transition cursor-pointer">
                                 <span id="kc-guest-doc-label" class="text-sm font-semibold text-slate-800 truncate">Chọn bác sĩ</span>
                                 <span class="flex items-center gap-1.5 shrink-0">
@@ -382,13 +381,13 @@
                     </div>
                     <div><label class="font-bold block mb-1">Mã số định danh <span class="font-normal text-slate-400">(Tùy chọn)</span></label><input type="text" name="national_id" placeholder="Mã định danh / Giấy khai sinh (nếu có)" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
                     <div>
-                        <label class="font-bold block mb-1">Ghi chú hồ sơ bé (Dị ứng / Bệnh nền / Lưu ý đặc thù — tùy chọn)</label>
+                        <label class="font-bold block mb-1">Ghi chú sức khỏe (Dị ứng, bệnh nền — tùy chọn)</label>
                         <textarea name="ghi_chu_ho_so" rows="2" placeholder="VD: Dị ứng Penicillin, bé hay nôn khi uống thuốc đắng..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></textarea>
                     </div>
                     <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-[11px] text-sky-800">
                         Cân nặng và Chiều cao của bé sẽ được nhân viên y tế đo và cập nhật thực tế tại mỗi lần khám.
                     </div>
-                    <button type="submit" class="w-full py-3 rounded-2xl bg-accent text-white font-bold text-sm cursor-pointer">Lưu hồ sơ bé &amp; Chọn đặt ngay</button>
+                    <button type="submit" class="w-full py-3 rounded-2xl bg-accent text-white font-bold text-sm cursor-pointer">Lưu hồ sơ bé</button>
                 </form>
             </div>
         </div>

@@ -75,15 +75,15 @@ $bookableDoctors = $doctors ?? [];
                         <div class="p-4 rounded-2xl bg-orange-50/70 border border-orange-200 space-y-3">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <div class="text-sm font-bold text-orange-900 flex items-center gap-1.5">
-                                    <i data-lucide="refresh-cw" class="w-4 h-4"></i> Lịch Tái Khám Do Bác Sĩ / Nhân Viên Hẹn
+                                    <i data-lucide="refresh-cw" class="w-4 h-4"></i> Lịch Tái Khám
                                 </div>
                                 <button type="button" onclick="kcSetProfBookingMode('new')" class="px-3 py-1.5 rounded-xl bg-white border border-orange-200 text-xs font-bold text-secondary hover:bg-secondary-light cursor-pointer">
-                                    ← Quay lại Đặt lịch mới
+                                    ← Quay lại đặt lịch mới
                                 </button>
                             </div>
                             <?php if (empty($reexams)): ?>
                                 <div class="p-5 rounded-xl bg-white border border-orange-200 text-center text-xs text-slate-500">
-                                    Hiện chưa có lịch tái khám nào do Bác sĩ hoặc Nhân viên hẹn cho gia đình bạn.
+                                    Hiện chưa có lịch tái khám nào.
                                 </div>
                             <?php else: ?>
                                 <div class="grid sm:grid-cols-2 gap-3">
@@ -124,7 +124,7 @@ $bookableDoctors = $doctors ?? [];
                                 <div id="prof-book-empty-child">
                                     <input type="hidden" name="child_id" id="prof-book-empty-child-inp" value="0">
                                     <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-900 flex flex-wrap items-center justify-between gap-2">
-                                        <span>Chưa có hồ sơ bé — bạn vẫn có thể đặt trước với ghi nhận <strong>Chưa có thông tin bé</strong> để Lễ tân hoàn tất tại quầy.</span>
+                                        <span>Chưa có hồ sơ bé — bạn vẫn có thể đặt lịch trước và bổ sung thông tin bé tại quầy Lễ tân.</span>
                                         <button type="button" onclick="profOpenAddChildModal(true)" class="font-bold text-secondary underline cursor-pointer">Thêm hồ sơ bé →</button>
                                     </div>
                                 </div>
@@ -140,7 +140,7 @@ $bookableDoctors = $doctors ?? [];
 
                         <!-- Chọn bác sĩ -->
                         <div class="sm:col-span-2">
-                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Bác sĩ phụ trách (Bỏ trống = Khám thường)</label>
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Bác sĩ phụ trách (tùy chọn)</label>
                             <button type="button" id="prof-btn-toggle-doctors" onclick="kcToggleProfDoctorPanel()"
                                 class="w-full px-4 py-2.5 rounded-xl border border-dominant-border hover:border-secondary bg-white text-left flex items-center justify-between gap-2 transition cursor-pointer">
                                 <span id="prof-doctor-btn-label" class="text-sm font-semibold text-slate-800 truncate">Chọn bác sĩ</span>
@@ -230,7 +230,7 @@ $bookableDoctors = $doctors ?? [];
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <h2 class="font-display font-bold text-lg text-secondary">Danh Sách Lịch Hẹn (<?= count($appointments ?? []) ?>)</h2>
-                            <p class="text-xs text-slate-500">Hỗ trợ thêm ghi chú, đổi ngày/giờ và hủy lịch trước giờ khám &ge; 60 phút (tự động khóa sau khi tiếp nhận tại quầy).</p>
+                            <p class="text-xs text-slate-500">Hỗ trợ thêm ghi chú, đổi ngày/giờ và hủy lịch trước giờ khám ít nhất 60 phút.</p>
                         </div>
                         <div class="flex gap-2">
                             <a href="index.php?page=customer&action=home_appointments" class="px-3.5 py-2 rounded-xl border border-dominant-border text-xs font-bold text-secondary hover:bg-dominant-bg">Mở chế độ chi tiết &amp; Đổi giờ</a>
@@ -282,7 +282,7 @@ $bookableDoctors = $doctors ?? [];
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <h2 class="font-display font-bold text-lg text-secondary">Hồ Sơ Các Bé (<?= count($children ?? []) ?>)</h2>
-                            <p class="text-xs text-slate-500">Thông tin cố định của bé &amp; liên kết người giám hộ. Chỉ số Cân nặng / Chiều cao được tự động đồng bộ từ lần khám gần nhất tại quầy (chỉ đọc).</p>
+                            <p class="text-xs text-slate-500">Quản lý thông tin các bé. Chỉ số cân nặng và chiều cao được cập nhật sau mỗi lần khám tại phòng khám.</p>
                         </div>
                         <button type="button" onclick="profOpenAddChildModal(false)" class="px-4 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5 cursor-pointer">
                             <i data-lucide="plus" class="w-4 h-4"></i> Thêm hồ sơ bé mới
@@ -333,7 +333,7 @@ $bookableDoctors = $doctors ?? [];
 
                                     <?php $ghiChuBe = trim((string)($c['ghi_chu_ho_so'] ?? ($c['fixed_notes'] ?? ''))); ?>
                                     <div class="p-3 rounded-xl text-xs <?= $ghiChuBe === '' ? 'bg-emerald-50 border border-emerald-200 text-emerald-900' : 'bg-rose-50 border border-rose-200 text-rose-900' ?>">
-                                        <strong>Ghi chú hồ sơ bé (Dị ứng / Bệnh nền / Đặc thù):</strong>
+                                        <strong>Lưu ý sức khỏe (Dị ứng, bệnh nền):</strong>
                                         <span><?= $ghiChuBe !== '' ? htmlspecialchars($ghiChuBe) : 'Không ghi nhận lưu ý đặc biệt' ?></span>
                                     </div>
 
@@ -539,9 +539,9 @@ $bookableDoctors = $doctors ?? [];
                     <div><label class="font-bold block mb-1">Giới tính *</label><select name="gender" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select></div>
                 </div>
                 <div><label class="font-bold block mb-1">Mã định danh / Giấy khai sinh (tùy chọn)</label><input type="text" name="national_id" placeholder="Tùy chọn" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Ghi chú hồ sơ bé (Dị ứng / Bệnh nền / Đặc thù — tùy chọn)</label><textarea name="ghi_chu_ho_so" rows="2" placeholder="VD: Dị ứng Penicillin, hen phế quản nhẹ, bé dễ nôn khi uống thuốc đắng..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></textarea></div>
+                <div><label class="font-bold block mb-1">Lưu ý sức khỏe (Dị ứng, bệnh nền — tùy chọn)</label><textarea name="ghi_chu_ho_so" rows="2" placeholder="VD: Dị ứng Penicillin, hen phế quản nhẹ, bé dễ nôn khi uống thuốc đắng..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></textarea></div>
                 <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-[11px] text-sky-800">
-                    Cân nặng &amp; Chiều cao sẽ được đo và cập nhật tự động bởi nhân viên phòng khám trong mỗi lần khám thực tế.
+                    Cân nặng và chiều cao sẽ được nhân viên y tế đo và cập nhật trong mỗi lần khám.
                 </div>
                 <button type="submit" id="prof-quick-child-submit-btn" class="w-full py-3 rounded-2xl bg-accent text-white font-bold text-sm cursor-pointer">Lưu hồ sơ bé</button>
             </form>
@@ -558,7 +558,7 @@ $bookableDoctors = $doctors ?? [];
             <form id="prof-edit-child-form" class="space-y-3 text-xs">
                 <input type="hidden" name="id" id="pec-id">
                 <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-[11px] text-slate-600">
-                    <span>Chỉ số lần khám gần nhất (chỉ đọc):</span>
+                    <span>Chỉ số lần khám gần nhất:</span>
                     <strong id="pec-vitals-readonly" class="text-secondary">Chưa có dữ liệu đo</strong>
                 </div>
                 <div><label class="font-bold block mb-1">Họ tên bé *</label><input type="text" name="name" id="pec-name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
@@ -567,7 +567,7 @@ $bookableDoctors = $doctors ?? [];
                     <div><label class="font-bold block mb-1">Giới tính</label><select name="gender" id="pec-gender" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select></div>
                 </div>
                 <div><label class="font-bold block mb-1">Mã định danh / Giấy khai sinh (tùy chọn)</label><input type="text" name="national_id" id="pec-nid" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Ghi chú hồ sơ bé (Dị ứng / Bệnh nền / Đặc thù)</label><textarea name="ghi_chu_ho_so" id="pec-notes" rows="3" placeholder="VD: Dị ứng Penicillin, bệnh nền..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></textarea></div>
+                <div><label class="font-bold block mb-1">Lưu ý sức khỏe (Dị ứng, bệnh nền)</label><textarea name="ghi_chu_ho_so" id="pec-notes" rows="3" placeholder="VD: Dị ứng Penicillin, bệnh nền..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></textarea></div>
                 <button type="submit" class="w-full py-3 rounded-2xl bg-secondary text-white font-bold text-sm cursor-pointer">Lưu cập nhật hồ sơ bé</button>
             </form>
         </div>
@@ -757,7 +757,7 @@ $bookableDoctors = $doctors ?? [];
     function profOpenAddChildModal(fromBooking = false) {
         _profAddChildFromBooking = Boolean(fromBooking);
         const btn = document.getElementById('prof-quick-child-submit-btn');
-        if (btn) btn.textContent = fromBooking ? 'Lưu hồ sơ bé & Chọn đặt ngay' : 'Lưu hồ sơ bé mới';
+        if (btn) btn.textContent = fromBooking ? 'Lưu hồ sơ bé' : 'Lưu hồ sơ bé mới';
         openModal('prof-quick-child-modal');
     }
 
@@ -804,7 +804,7 @@ $bookableDoctors = $doctors ?? [];
         e.preventDefault();
         try {
             await kcPost('index.php?page=customer&action=update_account', new FormData(e.target));
-            showToast('Đã lưu!', 'Thông tin tài khoản phụ huynh đã được cập nhật vào SQL.', 'success');
+            showToast('Đã lưu!', 'Thông tin tài khoản phụ huynh đã được cập nhật.', 'success');
         } catch (err) { showToast('Lỗi', err.message, 'error'); }
     });
 
@@ -921,7 +921,7 @@ $bookableDoctors = $doctors ?? [];
         document.getElementById('pr-summary').innerHTML = `
             <div><strong>Bệnh nhi:</strong> ${escapeHtml(a.patient)} · <span class="text-secondary font-semibold">${escapeHtml(a.appointment_type)}</span></div>
             <div><strong>Bác sĩ:</strong> ${escapeHtml(a.doctor)}</div>
-            <div><strong>Lịch cũ [Khóa]:</strong> ${escapeHtml(a.time_range)} ngày ${escapeHtml(a.date)}</div>`;
+            <div><strong>Lịch hiện tại:</strong> ${escapeHtml(a.time_range)} ngày ${escapeHtml(a.date)}</div>`;
         openModal('prof-resched-modal');
         profLoadReschedSlots(a.time);
     }
@@ -1044,7 +1044,7 @@ $bookableDoctors = $doctors ?? [];
             fd.append('id', id);
             fd.append('method', 'vietqr');
             await kcPost('index.php?page=customer&action=pay_invoice', fd);
-            showToast('Thanh toán thành công!', 'Hóa đơn ' + id + ' đã được gạch nợ.', 'success');
+            showToast('Thanh toán thành công!', 'Hóa đơn ' + id + ' đã được thanh toán.', 'success');
             setTimeout(() => { window.location.href = 'index.php?page=customer&action=account&tab=invoices'; }, 600);
         } catch (err) { showToast('Lỗi', err.message, 'error'); }
     }

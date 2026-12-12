@@ -91,11 +91,7 @@ class DoctorController
     {
         $actor = ClinicService::getCurrentStaff();
         $uid = (int)($actor['id'] ?? ($_SESSION['auth_staff_id'] ?? 0));
-        $rawShifts = $_POST['shifts'] ?? [];
-        if (is_string($rawShifts)) {
-            $decoded = json_decode($rawShifts, true);
-            $rawShifts = is_array($decoded) ? $decoded : array_filter(array_map('trim', explode(',', $rawShifts)));
-        }
+        $rawShifts = AttendanceModel::extractShiftInput($_POST);
         $note = trim((string)($_POST['note'] ?? ($_POST['ghi_chu'] ?? '')));
         $res = AttendanceModel::saveToday($uid, 'doctor', (array)$rawShifts, $note);
         if (!empty($res['error'])) {

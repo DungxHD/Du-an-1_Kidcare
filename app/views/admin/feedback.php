@@ -16,7 +16,7 @@
                         <div><strong class="text-sm text-slate-900"><?= htmlspecialchars($fb['parent_name']) ?></strong> · Đánh giá: <strong class="text-secondary"><?= htmlspecialchars($fb['doctor_name']) ?></strong></div>
                         <div class="flex items-center gap-2">
                             <span class="text-amber-500 font-bold"><?= str_repeat('★', (int)$fb['rating']) ?></span>
-                            <span class="px-2.5 py-0.5 rounded-full font-bold <?= $fb['status'] === 'approved' ? 'bg-emerald-50 text-emerald-700' : ($fb['status'] === 'hidden' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-800') ?>"><?= htmlspecialchars($fb['status']) ?></span>
+                            <span class="px-2.5 py-0.5 rounded-full font-bold <?= $fb['status'] === 'approved' ? 'bg-emerald-50 text-emerald-700' : ($fb['status'] === 'hidden' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-800') ?>"><?= match ($fb['status']) { 'approved' => 'Đã duyệt', 'hidden' => 'Đã ẩn', default => 'Chờ duyệt' } ?></span>
                         </div>
                     </div>
                     <p class="text-slate-700 text-sm"><?= htmlspecialchars($fb['content']) ?></p>
@@ -42,7 +42,7 @@
                 <div class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-3 text-xs">
                     <div class="flex justify-between font-bold text-sm">
                         <span class="text-accent"><?= htmlspecialchars($cp['code']) ?> — <?= htmlspecialchars($cp['topic']) ?> (<?= htmlspecialchars($cp['parent_name']) ?> · <?= htmlspecialchars($cp['phone']) ?>)</span>
-                        <span class="px-2.5 py-0.5 rounded-full bg-dominant-bg text-secondary text-xs"><?= htmlspecialchars($cp['status']) ?></span>
+                        <span class="px-2.5 py-0.5 rounded-full bg-dominant-bg text-secondary text-xs"><?= match ($cp['status']) { 'resolved' => 'Đã giải quyết', 'processing' => 'Đang xác minh', default => 'Mới tiếp nhận' } ?></span>
                     </div>
                     <p class="text-slate-700 text-sm"><?= htmlspecialchars($cp['content']) ?></p>
                     <form method="POST" action="index.php?page=admin&action=feedback" class="flex flex-wrap gap-2">
@@ -67,7 +67,7 @@
                 <div class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-3 text-xs">
                     <div class="flex justify-between items-center">
                         <div><strong class="text-sm text-secondary"><?= htmlspecialchars($cr['invoice_code']) ?></strong> — Bé <?= htmlspecialchars($cr['patient_name']) ?> · Giá trị: <strong class="text-accent"><?= formatMoney($cr['amount']) ?></strong></div>
-                        <span class="px-2.5 py-0.5 rounded-full font-bold <?= $cr['status'] === 'pending' ? 'bg-amber-100 text-amber-800' : ($cr['status'] === 'approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700') ?>"><?= htmlspecialchars($cr['status']) ?></span>
+                        <span class="px-2.5 py-0.5 rounded-full font-bold <?= $cr['status'] === 'pending' ? 'bg-amber-100 text-amber-800' : ($cr['status'] === 'approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700') ?>"><?= match ($cr['status']) { 'approved' => 'Đã duyệt', 'rejected' => 'Từ chối', default => 'Chờ duyệt' } ?></span>
                     </div>
                     <div>Lý do thu ngân đề nghị: <strong><?= htmlspecialchars($cr['reason']) ?></strong></div>
                     <?php if ($cr['status'] === 'pending'): ?>
@@ -90,7 +90,7 @@
                 <div class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-3 text-xs">
                     <div class="flex justify-between items-center">
                         <div><strong class="text-sm text-purple-800"><?= htmlspecialchars($rr['invoice_code']) ?></strong> — Bé <?= htmlspecialchars($rr['patient_name']) ?> · Đề nghị hoàn: <strong class="text-accent"><?= formatMoney($rr['refund_amount']) ?></strong> (<?= htmlspecialchars($rr['refund_method']) ?>)</div>
-                        <span class="px-2.5 py-0.5 rounded-full font-bold <?= $rr['status'] === 'pending' ? 'bg-amber-100 text-amber-800' : ($rr['status'] === 'approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700') ?>"><?= htmlspecialchars($rr['status']) ?></span>
+                        <span class="px-2.5 py-0.5 rounded-full font-bold <?= $rr['status'] === 'pending' ? 'bg-amber-100 text-amber-800' : ($rr['status'] === 'approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700') ?>"><?= match ($rr['status']) { 'approved' => 'Đã duyệt', 'rejected' => 'Từ chối', default => 'Chờ duyệt' } ?></span>
                     </div>
                     <div>Lý do: <strong><?= htmlspecialchars($rr['reason']) ?></strong></div>
                     <?php if ($rr['status'] === 'pending'): ?>

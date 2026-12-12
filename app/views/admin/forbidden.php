@@ -7,11 +7,11 @@ $landing = $actor ? ClinicService::getLandingUrlForActor($actor) : 'index.php?pa
         <i data-lucide="shield-x" class="w-8 h-8"></i>
     </div>
     <div>
-        <span class="px-3 py-1 rounded-full bg-red-50 text-red-700 text-xs font-bold border border-red-200">HTTP 403 — Không có quyền truy cập</span>
+        <span class="px-3 py-1 rounded-full bg-red-50 text-red-700 text-xs font-bold border border-red-200">Không có quyền truy cập</span>
         <h2 class="font-display font-extrabold text-2xl text-slate-900 mt-3">Chức năng chưa được cấp phép</h2>
         <p class="text-sm text-slate-600 mt-2 leading-relaxed">
-            Tài khoản hiện tại (<strong><?= htmlspecialchars($actor['full_name'] ?? 'Khách') ?></strong>) chưa được Admin cấp quyền:
-            <strong class="text-red-700"><?= htmlspecialchars($permMeta['label']) ?></strong> (<code><?= htmlspecialchars($permKey ?? '') ?></code>).
+            Tài khoản hiện tại (<strong><?= htmlspecialchars($actor['full_name'] ?? 'Khách') ?></strong>) chưa được cấp quyền:
+            <strong class="text-red-700"><?= htmlspecialchars($permMeta['label']) ?></strong>.
         </p>
     </div>
     <div class="flex flex-wrap justify-center gap-3 pt-2">

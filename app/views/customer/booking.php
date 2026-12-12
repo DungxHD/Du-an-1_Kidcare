@@ -18,7 +18,7 @@
         <form id="kc-cust-booking-form" class="bg-white rounded-3xl p-6 sm:p-8 border border-dominant-border shadow-sm space-y-6">
             <input type="hidden" name="appointment_type" id="cust-book-type" value="Khám thường">
             <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-dominant-border">
-                <div class="text-xs text-slate-600">Chọn đặt lịch mới hoặc xem lịch tái khám do Bác sĩ / Nhân viên hẹn.</div>
+                <div class="text-xs text-slate-600">Chọn đặt lịch mới hoặc xem lịch tái khám của bé.</div>
                 <div class="inline-flex p-1 rounded-2xl bg-dominant-bg border border-dominant-border gap-1">
                     <button type="button" id="cust-mode-btn-new" onclick="kcSetCustBookingMode('new')" class="px-4 py-2 rounded-xl text-xs font-bold bg-secondary text-white shadow-sm cursor-pointer">Đặt lịch mới</button>
                     <button type="button" id="cust-mode-btn-reexam" onclick="kcSetCustBookingMode('reexam')" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:text-secondary cursor-pointer">Lịch tái khám (<?= count($reexams ?? []) ?>)</button>
@@ -28,11 +28,11 @@
             <!-- Khung xem Lịch tái khám chỉ đọc (ẩn form đặt lịch khi bấm Lịch tái khám) -->
             <div id="cust-reexam-view" class="hidden p-4 rounded-2xl bg-orange-50/70 border border-orange-200 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div class="text-sm font-bold text-orange-900">Lịch Tái Khám Do Bác Sĩ / Nhân Viên Hẹn</div>
-                    <button type="button" onclick="kcSetCustBookingMode('new')" class="px-3 py-1.5 rounded-xl bg-white border border-orange-200 text-xs font-bold text-secondary hover:bg-secondary-light cursor-pointer">← Quay lại Đặt lịch mới</button>
+                    <div class="text-sm font-bold text-orange-900">Lịch Tái Khám</div>
+                    <button type="button" onclick="kcSetCustBookingMode('new')" class="px-3 py-1.5 rounded-xl bg-white border border-orange-200 text-xs font-bold text-secondary hover:bg-secondary-light cursor-pointer">← Quay lại đặt lịch mới</button>
                 </div>
                 <?php if (empty($reexams)): ?>
-                    <div class="p-5 rounded-xl bg-white border border-orange-200 text-center text-xs text-slate-500">Hiện chưa có lịch tái khám nào do Bác sĩ hoặc Nhân viên hẹn.</div>
+                    <div class="p-5 rounded-xl bg-white border border-orange-200 text-center text-xs text-slate-500">Hiện chưa có lịch tái khám nào.</div>
                 <?php else: ?>
                     <div class="grid sm:grid-cols-2 gap-3">
                         <?php foreach ($reexams as $rx): ?>
@@ -64,7 +64,7 @@
                         <input type="hidden" name="child_id" id="cust-book-empty-child-inp" value="0">
                         <div class="p-4 rounded-2xl bg-sky-50 border border-sky-200 text-xs text-sky-900 flex flex-wrap items-center justify-between gap-3">
                             <div>
-                                <strong>Tài khoản chưa có hồ sơ bé:</strong> Hệ thống vẫn cho phép bạn đặt lịch ngay (lưu tạm <em>Chưa có thông tin bé</em> để Lễ tân bổ sung khi đến khám), hoặc bạn có thể thêm hồ sơ bé ngay tại đây.
+                                <strong>Tài khoản chưa có hồ sơ bé:</strong> Bạn vẫn có thể đặt lịch ngay và bổ sung thông tin bé tại quầy Lễ tân khi đến khám, hoặc thêm hồ sơ bé ngay tại đây.
                             </div>
                             <button type="button" onclick="openModal('modal-cust-book-add-child')" class="px-3.5 py-2 rounded-xl bg-secondary text-white font-bold shrink-0 cursor-pointer">Thêm Hồ sơ Bé</button>
                         </div>
@@ -96,7 +96,7 @@
                 </label>
 
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Chọn bác sĩ (Bỏ trống = Khám thường)</label>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Chọn bác sĩ (tùy chọn)</label>
                     <button type="button" onclick="kcToggleCustDoctorsPanel()" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border hover:border-secondary bg-white text-left flex items-center justify-between gap-2 transition cursor-pointer">
                         <span id="cust-doctor-btn-label" class="text-sm font-semibold text-slate-800 truncate">Chọn bác sĩ</span>
                         <span class="flex items-center gap-1.5 shrink-0">
@@ -167,11 +167,11 @@
                     <div><label class="font-bold block mb-1">Giới tính *</label><select name="gender" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select></div>
                 </div>
                 <div><label class="font-bold block mb-1">Mã số định danh <span class="font-normal text-slate-400">(Tùy chọn)</span></label><input type="text" name="national_id" placeholder="Mã định danh / Giấy khai sinh (nếu có)" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Ghi chú hồ sơ bé (Dị ứng / Bệnh nền / Đặc thù — tùy chọn)</label><textarea name="ghi_chu_ho_so" rows="2" placeholder="VD: Dị ứng Penicillin, bệnh nền..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></textarea></div>
+                <div><label class="font-bold block mb-1">Lưu ý sức khỏe (Dị ứng, bệnh nền — tùy chọn)</label><textarea name="ghi_chu_ho_so" rows="2" placeholder="VD: Dị ứng Penicillin, bệnh nền..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></textarea></div>
                 <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-[11px] text-sky-800">
-                    Cân nặng &amp; Chiều cao sẽ được đo và cập nhật thực tế tại mỗi lượt khám.
+                    Cân nặng &amp; Chiều cao sẽ được đo và cập nhật tại mỗi lượt khám.
                 </div>
-                <button type="submit" class="w-full py-3 rounded-2xl bg-accent text-white font-bold text-sm cursor-pointer">Lưu hồ sơ &amp; Chọn bé</button>
+                <button type="submit" class="w-full py-3 rounded-2xl bg-accent text-white font-bold text-sm cursor-pointer">Lưu hồ sơ bé</button>
             </form>
         </div>
     </div>

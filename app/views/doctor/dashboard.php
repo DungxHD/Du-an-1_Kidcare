@@ -4,11 +4,11 @@
             <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i>
             <span>
                 <?= match ($msg) {
-                    'finished' => 'Đã hoàn tất ca khám, lưu Sổ Y Bạ Điện Tử & đẩy Hóa đơn/Đơn thuốc khớp 100% sang Thu Ngân — Dược!',
+                    'finished' => 'Đã hoàn tất ca khám và chuyển hóa đơn, đơn thuốc sang quầy Thu ngân — Dược.',
                     'room_updated' => 'Đã cập nhật kết quả Cận lâm sàng về buồng khám.',
                     'room_released' => 'Đã giải phóng buồng khám — Bác sĩ sẵn sàng đón ca tiếp theo.',
-                    'cancelled_turn' => 'Ca khám này đã bị Tiếp nhận hủy lượt (ĐÃ HỦY LƯỢT), thao tác khám đã được khóa.',
-                    'reset' => 'Đã khôi phục dữ liệu hệ thống SQL.',
+                    'cancelled_turn' => 'Ca khám này đã bị hủy lượt tại quầy Tiếp nhận.',
+                    'reset' => 'Đã khôi phục dữ liệu.',
                     default => 'Cập nhật trạng thái thành công.',
                 } ?>
             </span>
@@ -47,7 +47,7 @@
                             </span>
                         <?php endif; ?>
                     </div>
-                    <div class="text-[11px] text-slate-500">Danh sách ca khám đồng bộ thời gian thực từ Tiếp nhận</div>
+                    <div class="text-[11px] text-slate-500">Danh sách ca khám trong ngày</div>
                 </div>
             </div>
 
@@ -230,7 +230,7 @@
                                 <div class="inline-flex items-center justify-end gap-1.5">
                                     <?php if ($isCancelled): ?>
                                         <button type="button" disabled
-                                                title="Tiếp nhận (TV2) đã hủy lượt khám này — thao tác bắt đầu khám bị khóa"
+                                                title="Lượt khám này đã bị hủy tại quầy Tiếp nhận"
                                                 class="px-2.5 py-1.5 rounded-xl bg-slate-200 text-slate-500 text-[11px] font-bold cursor-not-allowed inline-flex items-center gap-1">
                                             <i data-lucide="lock" class="w-3 h-3"></i> Đã khóa
                                         </button>

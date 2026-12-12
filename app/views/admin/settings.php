@@ -3,7 +3,7 @@
 <div class="space-y-6">
     <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div class="flex flex-wrap gap-2">
-            <a href="index.php?page=admin&action=settings&tab=clinic" class="px-4 py-2 rounded-xl text-xs font-bold <?= $tab === 'clinic' ? 'bg-secondary text-white' : 'bg-dominant-bg text-slate-600' ?>">Thông tin Phòng khám &amp; Slot</a>
+            <a href="index.php?page=admin&action=settings&tab=clinic" class="px-4 py-2 rounded-xl text-xs font-bold <?= $tab === 'clinic' ? 'bg-secondary text-white' : 'bg-dominant-bg text-slate-600' ?>">Thông tin Phòng khám &amp; Lịch khám</a>
             <a href="index.php?page=admin&action=settings&tab=payment" class="px-4 py-2 rounded-xl text-xs font-bold <?= $tab === 'payment' ? 'bg-secondary text-white' : 'bg-dominant-bg text-slate-600' ?>">Cấu hình VietQR</a>
             <a href="index.php?page=admin&action=settings&tab=notify" class="px-4 py-2 rounded-xl text-xs font-bold <?= $tab === 'notify' ? 'bg-secondary text-white' : 'bg-dominant-bg text-slate-600' ?>">SMS / Zalo ZNS</a>
         </div>
@@ -41,9 +41,9 @@
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-3 border-t border-dominant-border">
                 <div><label class="font-bold block mb-1">Phí khám mặc định</label><input type="number" name="exam_fee" value="<?= htmlspecialchars($settings['exam_fee'] ?? '200000') ?>" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Độ dài slot (phút)</label><input type="number" name="slot_minutes" value="<?= htmlspecialchars($settings['slot_minutes'] ?? '60') ?>" min="15" max="120" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Thời lượng khung giờ (phút)</label><input type="number" name="slot_minutes" value="<?= htmlspecialchars($settings['slot_minutes'] ?? '60') ?>" min="15" max="120" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm"></div>
                 <div><label class="font-bold block mb-1">Tự vắng mặt sau (phút)</label><input type="number" name="no_show_grace_minutes" value="<?= htmlspecialchars($settings['no_show_grace_minutes'] ?? '30') ?>" min="5" max="120" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Báo cận date (ngày)</label><input type="number" name="fefo_alert_days" value="<?= htmlspecialchars($settings['fefo_alert_days'] ?? '60') ?>" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Cảnh báo cận hạn (ngày)</label><input type="number" name="fefo_alert_days" value="<?= htmlspecialchars($settings['fefo_alert_days'] ?? '60') ?>" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm"></div>
                 <div><label class="font-bold block mb-1">Ngưỡng tồn kho thấp</label><input type="number" name="low_stock_threshold" value="<?= htmlspecialchars($settings['low_stock_threshold'] ?? '20') ?>" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm"></div>
             </div>
         <?php elseif ($tab === 'payment'): ?>
@@ -61,6 +61,6 @@
             </div>
         <?php endif; ?>
 
-        <button type="submit" class="px-6 py-3 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm shadow-md">Lưu Cấu Hình Vào SQL</button>
+        <button type="submit" class="px-6 py-3 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm shadow-md">Lưu Cấu Hình</button>
     </form>
 </div>

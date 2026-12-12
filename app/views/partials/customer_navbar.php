@@ -41,8 +41,8 @@ $profileNav = [
             </span>
         </div>
         <div class="flex items-center gap-3">
-            <span class="px-2.5 py-0.5 rounded-full bg-white/15 font-medium text-[11px]">Không dùng mã QR Check-in — Tra cứu SĐT</span>
-            <span class="px-2.5 py-0.5 rounded-full bg-accent text-white font-semibold text-[11px]">Thanh toán VietQR 0đ phí</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-white/15 font-medium text-[11px]">Tiếp nhận nhanh bằng SĐT</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-accent text-white font-semibold text-[11px]">Thanh toán VietQR</span>
         </div>
     </div>
 </div>
@@ -56,7 +56,7 @@ $profileNav = [
             </div>
             <div>
                 <div class="font-display font-extrabold text-lg sm:text-xl text-secondary leading-none tracking-tight">KidCare</div>
-                <div class="text-[10px] sm:text-[11px] font-medium text-slate-500 mt-0.5">Nhi khoa Thông minh</div>
+                <div class="text-[10px] sm:text-[11px] font-medium text-slate-500 mt-0.5">Chuyên khoa Nhi</div>
             </div>
         </a>
 

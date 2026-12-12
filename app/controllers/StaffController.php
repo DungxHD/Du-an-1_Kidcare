@@ -203,11 +203,7 @@ class StaffController
     {
         $actor = ClinicService::getCurrentStaff();
         $uid = (int)($actor['id'] ?? ($_SESSION['auth_staff_id'] ?? 0));
-        $rawShifts = $_POST['shifts'] ?? [];
-        if (is_string($rawShifts)) {
-            $decoded = json_decode($rawShifts, true);
-            $rawShifts = is_array($decoded) ? $decoded : array_filter(array_map('trim', explode(',', $rawShifts)));
-        }
+        $rawShifts = AttendanceModel::extractShiftInput($_POST);
         $note = trim((string)($_POST['note'] ?? ($_POST['ghi_chu'] ?? '')));
         $res = AttendanceModel::saveToday($uid, 'staff', (array)$rawShifts, $note);
         if (!empty($res['error'])) {
@@ -616,8 +612,13 @@ class StaffController
 
     public function dispensing()
     {
-        header('Location: index.php?page=staff&action=pharmacy');
-        exit;
+        renderDashboard('staff', 'dispensing', [
+            'pageTitle' => $this->getPageTitle('dispensing'),
+            'lowStock' => MedicationModel::lowStockList(),
+            'dispensingQueue' => DispensingModel::all(['status' => 'pending']),
+            'medications' => ClinicService::getMedications(),
+            'msg' => $_GET['msg'] ?? null,
+        ]);
     }
 
     /**
@@ -656,6 +657,7 @@ class StaffController
             'appointments' => 'Quản lý Lịch khám',
             'billing' => 'Quản lý Hóa đơn & Thu ngân',
             'pharmacy' => 'Quản lý Thuốc & Kho Dược',
+            'dispensing' => 'Cấp phát thuốc FEFO',
             'services_supplies' => 'Quản lý Dịch vụ & Vật tư',
             default => 'Trang Tổng quan — Nhân viên',
         };

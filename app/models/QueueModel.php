@@ -492,6 +492,76 @@ class QueueModel
     }
 
     /**
+     * Xác nhận bệnh nhi đã có mặt tại quầy (chỉ áp dụng khi đang [Chờ khám]).
+     * StaffController::queue_confirm() gọi method này — trước đây chưa tồn tại gây Fatal error.
+     */
+    public static function confirm($number): array
+    {
+        $row = self::find($number);
+        if (!$row) {
+            return ['error' => 'Không tìm thấy lượt trong Danh sách khám.'];
+        }
+        if ($row['status'] !== 'waiting') {
+            return ['error' => 'Chỉ có thể xác nhận bệnh nhi đang ở trạng thái [Chờ khám].'];
+        }
+        Database::execute("UPDATE hang_doi_kham_benh SET da_xac_nhan=1 WHERE ma_hang_doi_id=?", [$row['id']]);
+        WorkflowStore::patchMeta('wf_q_' . $row['number'], ['confirmed_at' => date('H:i:s')]);
+        WorkflowStore::bumpSyncTick('queue_confirmed');
+        return self::find($row['id']) ?? $row;
+    }
+
+    /**
+     * Điều chuyển lượt đang [Chờ khám] sang buồng khám khác.
+     * StaffController::queue_assign_room() gọi method này (doctor tùy chọn):
+     * nếu đổi bác sĩ thì chuyển qua reassignDoctors() sẵn có để đồng bộ EMR/nhóm khám,
+     * sau đó áp dụng buồng được chỉ định lên hàng đợi/EMR/lịch hẹn gốc.
+     */
+    public static function assignRoom($number, string $room, ?string $doctor = null): array
+    {
+        $row = self::find($number);
+        if (!$row) {
+            return ['error' => 'Không tìm thấy lượt trong Danh sách khám.'];
+        }
+        if ($row['status'] !== 'waiting') {
+            return ['error' => 'Chỉ có thể điều chuyển buồng khi bệnh nhi đang [Chờ khám].'];
+        }
+
+        $roomLabel = trim($room);
+        $matchedRoom = null;
+        foreach (ClinicService::getRooms() as $r) {
+            $code = (string)($r['code'] ?? '');
+            $name = (string)($r['name'] ?? '');
+            if ($roomLabel === $code || $roomLabel === $name || ($code !== '' && stripos($roomLabel, $code) !== false)) {
+                $matchedRoom = $r;
+                break;
+            }
+        }
+        if (!$matchedRoom) {
+            return ['error' => 'Buồng khám "' . $roomLabel . '" không tồn tại.'];
+        }
+
+        $targetDoctor = trim((string)$doctor);
+        if ($targetDoctor !== '' && !ClinicService::isSameDoctor($targetDoctor, (string)($row['doctor'] ?? ''))) {
+            $res = self::reassignDoctors($number, [$targetDoctor]);
+            if (isset($res['error'])) {
+                return $res;
+            }
+            $row = self::find($number) ?? $row;
+        }
+
+        $roomId = (int)$matchedRoom['id'];
+        Database::execute("UPDATE hang_doi_kham_benh SET ma_buong_kham_id=? WHERE ma_hang_doi_id=?", [$roomId, $row['id']]);
+        if (!empty($row['emr_id'])) {
+            Database::execute("UPDATE benh_an_dien_tu_emr SET ma_buong_kham_id=? WHERE ma_benh_an_id=? AND trang_thai_ca='CHO_KHAM'", [$roomId, (int)$row['emr_id']]);
+        }
+        if (!empty($row['appointment_id'])) {
+            Database::execute("UPDATE phieu_hen_kham SET ma_buong_kham_id=?, thoi_diem_cap_nhat=? WHERE ma_phieu_hen_id=?", [$roomId, date('Y-m-d H:i:s'), (int)$row['appointment_id']]);
+        }
+        WorkflowStore::bumpSyncTick('queue_room_assigned');
+        return self::find($row['id']) ?? $row;
+    }
+
+    /**
      * Gọi tên bệnh nhi tại sảnh (không phát số thứ tự, không tạm hoãn)
      */
     public static function callPatient($number): array

@@ -50,7 +50,7 @@
 
             <!-- Form 2: Confidential Complaint -->
             <form id="form-cust-complaint" class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-4">
-                <h2 class="font-display font-bold text-lg text-accent flex items-center gap-2"><i data-lucide="shield-alert" class="w-5 h-5"></i> Hòm Thư Khiếu Nại Bảo Mật (Gửi Trực Tiếp Admin)</h2>
+                <h2 class="font-display font-bold text-lg text-accent flex items-center gap-2"><i data-lucide="shield-alert" class="w-5 h-5"></i> Gửi Phản Ánh &amp; Khiếu Nại</h2>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Chủ đề phản ánh</label>
                     <select name="topic" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
@@ -72,7 +72,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Nội dung khiếu nại *</label>
-                    <textarea name="content" rows="3" required placeholder="Mô tả sự việc để Quản trị viên xác minh và phản hồi trực tiếp..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></textarea>
+                    <textarea name="content" rows="3" required placeholder="Mô tả sự việc để phòng khám tiếp nhận và phản hồi sớm nhất..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></textarea>
                 </div>
                 <button type="submit" class="w-full py-3 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm transition">Gửi Khiếu Nại Bảo Mật</button>
             </form>
@@ -92,7 +92,7 @@
                         </div>
                         <div class="text-slate-700"><?= htmlspecialchars($fb['comment']) ?></div>
                         <?php if (!empty($fb['reply'])): ?>
-                            <div class="p-2 rounded-xl bg-secondary-light text-secondary font-medium">Admin: <?= htmlspecialchars($fb['reply']) ?></div>
+                            <div class="p-2 rounded-xl bg-secondary-light text-secondary font-medium">Phòng khám phản hồi: <?= htmlspecialchars($fb['reply']) ?></div>
                         <?php endif; ?>
                     </div>
                 <?php endforeach; endif; ?>
@@ -106,11 +106,11 @@
                     <div class="p-3.5 rounded-2xl bg-dominant-bg border border-dominant-border text-xs space-y-1.5">
                         <div class="flex justify-between font-bold">
                             <span><?= htmlspecialchars($cp['code']) ?> — <?= htmlspecialchars($cp['topic']) ?></span>
-                            <span class="px-2 py-0.5 rounded-full text-[10px] <?= $cp['status'] === 'resolved' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800' ?>"><?= htmlspecialchars($cp['status']) ?></span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] <?= $cp['status'] === 'resolved' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800' ?>"><?= $cp['status'] === 'resolved' ? 'Đã xử lý' : 'Đang tiếp nhận' ?></span>
                         </div>
                         <div class="text-slate-700"><?= htmlspecialchars($cp['content']) ?></div>
                         <?php if (!empty($cp['resolution_note'])): ?>
-                            <div class="p-2 rounded-xl bg-emerald-50 text-emerald-800 font-medium">Xử lý từ Admin: <?= htmlspecialchars($cp['resolution_note']) ?></div>
+                            <div class="p-2 rounded-xl bg-emerald-50 text-emerald-800 font-medium">Phản hồi xử lý: <?= htmlspecialchars($cp['resolution_note']) ?></div>
                         <?php endif; ?>
                     </div>
                 <?php endforeach; endif; ?>
@@ -125,7 +125,7 @@
         e.preventDefault();
         try {
             await kcPost('index.php?page=customer&action=submit_feedback', new FormData(e.target));
-            showToast('Cảm ơn ba mẹ!', 'Đánh giá đã gửi tới Quản trị viên kiểm duyệt.', 'success');
+            showToast('Cảm ơn ba mẹ!', 'Đánh giá của bạn đã được ghi nhận.', 'success');
             setTimeout(() => location.reload(), 700);
         } catch (err) { showToast('Lỗi', err.message, 'error'); }
     });
@@ -133,7 +133,7 @@
         e.preventDefault();
         try {
             await kcPost('index.php?page=customer&action=submit_complaint', new FormData(e.target));
-            showToast('Đã tiếp nhận!', 'Phiếu khiếu nại đã gửi thẳng tới Admin.', 'success');
+            showToast('Đã tiếp nhận!', 'Phản ánh của bạn đã được gửi đến phòng khám.', 'success');
             setTimeout(() => location.reload(), 700);
         } catch (err) { showToast('Lỗi', err.message, 'error'); }
     });

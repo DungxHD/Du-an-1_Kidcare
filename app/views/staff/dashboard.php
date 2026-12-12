@@ -174,7 +174,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h2 class="font-display font-bold text-lg text-secondary">Danh Sách Khám Sắp Vào</h2>
-                <p class="text-xs text-slate-500 mt-0.5">Thứ tự tự động theo giờ hẹn / thời điểm tiếp nhận sớm hơn ở trên.</p>
+                <p class="text-xs text-slate-500 mt-0.5">Sắp xếp theo giờ hẹn và thời điểm tiếp nhận.</p>
             </div>
             <div class="flex gap-2">
                 <a href="index.php?page=staff&action=new_visit" class="px-4 py-2 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold transition flex items-center gap-1.5">

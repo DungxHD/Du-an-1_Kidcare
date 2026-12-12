@@ -25,7 +25,7 @@ $draftFollowUpSlot = (string)($draft['follow_up_slot'] ?? '');
     <?php if (($msg ?? '') === 'draft_saved'): ?>
         <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-semibold flex items-center gap-2">
             <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i>
-            <span>Đã lưu nháp đơn thuốc, ngày hẹn tái khám &amp; lời dặn bác sĩ (chưa chốt kết thúc ca).</span>
+            <span>Đã lưu nháp đơn thuốc, ngày hẹn tái khám và lời dặn bác sĩ.</span>
         </div>
     <?php endif; ?>
 
@@ -33,9 +33,9 @@ $draftFollowUpSlot = (string)($draft['follow_up_slot'] ?? '');
         <div class="bg-amber-50 border border-amber-300 rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 text-xs text-amber-900">
             <div>
                 <div class="font-bold text-sm flex items-center gap-1.5">
-                    <i data-lucide="lock" class="w-4 h-4 text-amber-700"></i> Chốt chặn Chuyên môn: Chưa thể Kết thúc ca vì còn CLS đang chờ kết quả!
+                    <i data-lucide="lock" class="w-4 h-4 text-amber-700"></i> Chưa thể kết thúc ca vì còn dịch vụ CLS đang chờ kết quả
                 </div>
-                <div class="mt-0.5">Mục đang chờ: <strong><?= htmlspecialchars(implode(', ', array_column($pendingClsServices, 'name'))) ?></strong>. Hãy chờ kết quả hoặc quay lại Bước 2 để Hủy CLS nếu đổi chỉ định.</div>
+                <div class="mt-0.5">Mục đang chờ: <strong><?= htmlspecialchars(implode(', ', array_column($pendingClsServices, 'name'))) ?></strong>. Vui lòng chờ kết quả hoặc quay lại Bước 2 nếu đổi chỉ định.</div>
             </div>
             <a href="index.php?page=doctor&action=examinationRecord&patient_id=<?= $pid . $emrIdParam ?>" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold transition">Quay lại Bước 2 →</a>
         </div>
@@ -44,7 +44,7 @@ $draftFollowUpSlot = (string)($draft['follow_up_slot'] ?? '');
     <!-- Live CDSS Alert Banner (Allergy + Duplicate Ingredient + Stock) -->
     <div id="cdss-allergy-banner" class="hidden bg-rose-50 border border-rose-300 rounded-3xl p-4 text-xs text-rose-900">
         <div class="font-bold text-sm flex items-center gap-2 text-rose-700">
-            <i data-lucide="alert-triangle" class="w-4 h-4"></i> Cảnh báo An toàn Thuốc &amp; Tồn kho (CDSS)
+            <i data-lucide="alert-triangle" class="w-4 h-4"></i> Cảnh báo an toàn thuốc &amp; tồn kho
         </div>
         <ul id="cdss-allergy-msg" class="mt-1.5 space-y-1 list-disc pl-4"></ul>
     </div>
@@ -53,11 +53,11 @@ $draftFollowUpSlot = (string)($draft['follow_up_slot'] ?? '');
     <div id="aiActiveBanner" class="d-none bg-teal-50 border border-teal-200 rounded-3xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
         <div class="flex items-center gap-2">
             <span id="aiBannerDot" class="w-2.5 h-2.5 rounded-full bg-teal-500"></span>
-            <strong id="aiBannerStatusText" class="text-accent-teal">Gợi ý từ AI Scribe</strong>
+            <strong id="aiBannerStatusText" class="text-accent-teal">Gợi ý từ ghi âm khám</strong>
             <span id="aiBannerSnippet" class="text-slate-600"></span>
         </div>
         <div class="flex gap-2">
-            <button type="button" id="btnAiApplyStep3" class="px-3 py-1.5 rounded-xl bg-accent-teal text-white font-bold cursor-pointer">Áp dụng thuốc AI gợi ý</button>
+            <button type="button" id="btnAiApplyStep3" class="px-3 py-1.5 rounded-xl bg-accent-teal text-white font-bold cursor-pointer">Áp dụng thuốc gợi ý</button>
             <button type="button" id="btnAiStopFromStep" class="px-3 py-1.5 rounded-xl border border-teal-300 text-teal-800 font-semibold cursor-pointer">Đóng gợi ý</button>
         </div>
     </div>
@@ -68,7 +68,7 @@ $draftFollowUpSlot = (string)($draft['follow_up_slot'] ?? '');
             <!-- Tìm nhanh thuốc theo tên / hoạt chất / nhóm -->
             <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span class="text-xs font-bold uppercase tracking-wider text-secondary">Kho Thuốc Smart Dosing (FEFO)</span>
+                    <span class="text-xs font-bold uppercase tracking-wider text-secondary">Danh Mục Thuốc Kê Đơn</span>
                     <input type="search" oninput="kcFilterMeds(this.value)" placeholder="Tìm tên / hoạt chất / nhóm..." class="px-3 py-1.5 rounded-xl border border-dominant-border text-xs w-48 focus:outline-none focus:border-secondary">
                 </div>
                 <div class="space-y-2 max-h-[420px] overflow-y-auto pr-1">
@@ -143,7 +143,7 @@ $draftFollowUpSlot = (string)($draft['follow_up_slot'] ?? '');
             <!-- Hẹn tái khám (Ngày >= hôm nay & Khung giờ trống) + Lời dặn dò BS -->
             <div class="grid sm:grid-cols-2 gap-3 pt-3 border-t border-dominant-border text-xs">
                 <div>
-                    <label class="font-bold block mb-1 text-slate-700">Ngày tái khám <span class="text-slate-400 font-normal">(Tùy chọn, ≥ hôm nay)</span></label>
+                    <label class="font-bold block mb-1 text-slate-700">Ngày tái khám <span class="text-slate-400 font-normal">(Tùy chọn)</span></label>
                     <input type="date" name="follow_up_date" min="<?= date('Y-m-d') ?>" value="<?= htmlspecialchars($draftFollowUpDate) ?>"
                            class="w-full px-3 py-2 rounded-xl border border-dominant-border text-xs bg-white focus:outline-none focus:border-secondary">
                 </div>
@@ -169,10 +169,10 @@ $draftFollowUpSlot = (string)($draft['follow_up_slot'] ?? '');
             <!-- Step 3 Bottom Actions: [Kết thúc ca & Chốt bệnh án] (Locked if pending CLS, hidden if case already finished) -->
             <?php if (empty($isLocked)): ?>
                 <div class="flex flex-wrap items-center gap-3 pt-2 border-t border-dominant-border">
-                    <button type="submit" <?= $hasPendingCls ? 'disabled title="Khóa: Còn dịch vụ CLS chưa có kết quả"' : '' ?>
+                    <button type="submit" <?= $hasPendingCls ? 'disabled title="Còn dịch vụ CLS chưa có kết quả"' : '' ?>
                             class="flex-1 py-3.5 px-4 rounded-2xl font-bold text-xs sm:text-sm transition flex items-center justify-center gap-2 <?= $hasPendingCls ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'bg-accent hover:bg-accent-hover text-white shadow-xl shadow-orange-500/25 cursor-pointer' ?>">
                         <i data-lucide="<?= $hasPendingCls ? 'lock' : 'check-circle-2' ?>" class="w-4 h-4"></i>
-                        Kết thúc ca &amp; Chốt bệnh án<?= $hasPendingCls ? ' (Khóa - Chờ KQ CLS)' : '' ?>
+                        Kết thúc ca &amp; Chốt bệnh án<?= $hasPendingCls ? ' (Chờ KQ CLS)' : '' ?>
                     </button>
                 </div>
             <?php else: ?>
@@ -377,7 +377,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         }
                     });
                 }
-                if (typeof showToast === 'function') showToast('AI Scribe', 'Đã áp dụng thuốc AI gợi ý vào đơn.', 'success');
+                if (typeof showToast === 'function') showToast('Hỗ trợ kê đơn', 'Đã áp dụng thuốc gợi ý vào đơn.', 'success');
             }
         });
     }

@@ -11,7 +11,7 @@ $dynamicVitals = $dynamicVitals ?? BoKiemTraDuLieu::lay_cau_hinh_chi_so_do(Datab
         <div class="flex items-center justify-between">
             <h2 class="font-display font-bold text-lg text-secondary flex items-center gap-2">
                 <i data-lucide="file-badge" class="w-5 h-5 text-accent"></i>
-                <span id="lt08-title">Hồ Sơ Cố Định Phụ Huynh &amp; Bé</span>
+                <span id="lt08-title">Hồ Sơ Phụ Huynh &amp; Bé</span>
             </h2>
             <button type="button" data-modal-close="modal-lt08" class="p-1 rounded-xl hover:bg-slate-100 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
@@ -22,7 +22,7 @@ $dynamicVitals = $dynamicVitals ?? BoKiemTraDuLieu::lay_cau_hinh_chi_so_do(Datab
             <input type="hidden" name="relink_patient_id" id="lt08-relink-id" value="">
 
             <div class="p-3 rounded-2xl bg-dominant-bg border border-dominant-border space-y-2.5">
-                <div class="font-bold text-secondary">I · Thông tin Phụ huynh cố định</div>
+                <div class="font-bold text-secondary">I · Thông tin Phụ huynh</div>
                 <div class="grid sm:grid-cols-3 gap-2.5">
                     <div><label class="font-bold block mb-1">Họ tên Phụ huynh *</label><input type="text" name="parent_name" id="lt08-parent-name" required class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"></div>
                     <div><label class="font-bold block mb-1">SĐT chính *</label><input type="tel" name="phone" id="lt08-phone" required class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"></div>
@@ -39,7 +39,7 @@ $dynamicVitals = $dynamicVitals ?? BoKiemTraDuLieu::lay_cau_hinh_chi_so_do(Datab
             </div>
 
             <div class="p-3 rounded-2xl bg-sky-50/50 border border-sky-200 space-y-2.5">
-                <div class="font-bold text-secondary">II · Thông tin Hồ sơ Bé cố định (Không nhập Cân nặng/Chiều cao ở bước này)</div>
+                <div class="font-bold text-secondary">II · Thông tin Hồ sơ Bé</div>
                 <div class="grid sm:grid-cols-3 gap-2.5">
                     <div><label class="font-bold block mb-1">Họ tên Bé *</label><input type="text" name="child_name" id="lt08-child-name" required class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"></div>
                     <div>
@@ -48,12 +48,12 @@ $dynamicVitals = $dynamicVitals ?? BoKiemTraDuLieu::lay_cau_hinh_chi_so_do(Datab
                     </div>
                     <div><label class="font-bold block mb-1">Giới tính *</label><select name="gender" id="lt08-gender" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select></div>
                     <div class="sm:col-span-3"><label class="font-bold block mb-1">Mã định danh / Giấy khai sinh bé (tùy chọn)</label><input type="text" name="national_id" id="lt08-nid" placeholder="Nếu có" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"></div>
-                    <div class="sm:col-span-3"><label class="font-bold block mb-1">Ghi chú hồ sơ bé (Dị ứng / Bệnh nền / Đặc thù)</label><textarea name="ghi_chu_ho_so" id="lt08-fixed-notes" rows="2" placeholder="VD: Dị ứng Penicillin, bệnh nền..." class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"></textarea></div>
+                    <div class="sm:col-span-3"><label class="font-bold block mb-1">Lưu ý sức khỏe (Dị ứng, bệnh nền)</label><textarea name="ghi_chu_ho_so" id="lt08-fixed-notes" rows="2" placeholder="VD: Dị ứng Penicillin, bệnh nền..." class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"></textarea></div>
                 </div>
             </div>
 
             <div class="flex flex-wrap gap-2">
-                <button type="submit" id="lt08-submit-only" class="px-5 py-3 rounded-2xl border border-secondary text-secondary hover:bg-secondary-light font-bold text-xs cursor-pointer">Chỉ lưu hồ sơ cố định</button>
+                <button type="submit" id="lt08-submit-only" class="px-5 py-3 rounded-2xl border border-secondary text-secondary hover:bg-secondary-light font-bold text-xs cursor-pointer">Chỉ lưu hồ sơ</button>
                 <button type="button" id="lt08-submit-step2" onclick="kcSubmitLt08ThenLt09()" class="flex-1 py-3 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm cursor-pointer">Lưu Hồ Sơ &amp; Đo Chỉ Số Chờ Khám</button>
             </div>
         </form>
@@ -74,9 +74,9 @@ $dynamicVitals = $dynamicVitals ?? BoKiemTraDuLieu::lay_cau_hinh_chi_so_do(Datab
 
             <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
                 <div class="grid sm:grid-cols-3 gap-2">
-                    <div><span class="text-slate-500">Bệnh nhi 🔒:</span> <strong id="lt09-ro-name" class="text-slate-900"></strong></div>
+                    <div><span class="text-slate-500">Bệnh nhi:</span> <strong id="lt09-ro-name" class="text-slate-900"></strong></div>
                     <div><span class="text-slate-500">Ngày sinh / Giới:</span> <strong id="lt09-ro-dob" class="text-slate-900"></strong></div>
-                    <div><span class="text-slate-500">Phụ huynh 🔒:</span> <strong id="lt09-ro-parent" class="text-slate-900"></strong></div>
+                    <div><span class="text-slate-500">Phụ huynh:</span> <strong id="lt09-ro-parent" class="text-slate-900"></strong></div>
                 </div>
                 <div id="lt09-ro-profile-note" class="hidden p-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-[11px] font-semibold"></div>
                 <div id="lt09-ro-prev-vitals" class="hidden text-[11px] text-slate-500"></div>
@@ -119,7 +119,7 @@ $dynamicVitals = $dynamicVitals ?? BoKiemTraDuLieu::lay_cau_hinh_chi_so_do(Datab
 
             <div>
                 <label class="font-bold block mb-1 flex items-center justify-between">
-                    <span>Chọn Bác sĩ phụ trách * <span class="text-slate-400 font-normal">(có thể chọn >= 2 BS; bỏ trống = tự gán BS sẵn sàng)</span></span>
+                    <span>Chọn Bác sĩ phụ trách * <span class="text-slate-400 font-normal">(có thể chọn nhiều bác sĩ; bỏ trống để tự sắp xếp)</span></span>
                     <span id="lt09-doctor-count" class="px-2 py-0.5 rounded-full bg-secondary-light text-secondary font-bold">Tự động</span>
                 </label>
                 <div class="grid sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto pr-1">
@@ -252,7 +252,7 @@ function kcOpenLt08Modal(mode, pat, ap, opts = {}) {
     document.getElementById('lt08-relink-id').value = '';
     document.getElementById('lt08-title').textContent = opts.title || (mode === 'new'
         ? 'Tạo Hồ Sơ Bệnh Nhi Mới'
-        : (mode === 'add_child' ? 'Thêm Bé Cho Gia Đình' : 'Hoàn Thiện / Sửa Hồ Sơ Cố Định'));
+        : (mode === 'add_child' ? 'Thêm Bé Cho Gia Đình' : 'Cập Nhật Hồ Sơ Bé'));
 
     const step2Btn = document.getElementById('lt08-submit-step2');
     const onlyBtn = document.getElementById('lt08-submit-only');
@@ -263,7 +263,7 @@ function kcOpenLt08Modal(mode, pat, ap, opts = {}) {
             onlyBtn.className = 'w-full py-3 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm cursor-pointer';
         } else {
             step2Btn.classList.remove('hidden');
-            onlyBtn.textContent = 'Chỉ lưu hồ sơ cố định';
+            onlyBtn.textContent = 'Chỉ lưu hồ sơ';
             onlyBtn.className = 'px-5 py-3 rounded-2xl border border-secondary text-secondary hover:bg-secondary-light font-bold text-xs cursor-pointer';
         }
     }
@@ -343,7 +343,7 @@ function kcOpenLt09Modal(pat, ap, actionMode = '') {
     const ghiChuHoSo = (pat && (pat.ghi_chu_ho_so || pat.fixed_notes)) || '';
     if (profNoteEl) {
         if (ghiChuHoSo) {
-            profNoteEl.textContent = '⚠️ Ghi chú hồ sơ bé (cố định): ' + ghiChuHoSo;
+            profNoteEl.textContent = '⚠️ Lưu ý sức khỏe: ' + ghiChuHoSo;
             profNoteEl.classList.remove('hidden');
         } else {
             profNoteEl.classList.add('hidden');

@@ -10,14 +10,13 @@
     <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <a href="index.php?page=customer&action=account&tab=appointments" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-dominant-border hover:border-secondary text-secondary text-xs font-bold shadow-sm transition">
-                <i data-lucide="arrow-left" class="w-4 h-4"></i> Quay lại Cổng Phụ huynh
+                <i data-lucide="arrow-left" class="w-4 h-4"></i> Quay lại tài khoản
             </a>
-            <span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">Đồng bộ 2 chiều real-time với quầy Lễ tân</span>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
                 <h1 class="font-display font-extrabold text-2xl text-secondary">Lịch Hẹn Khám Bệnh Của Bé</h1>
-                <p class="text-xs sm:text-sm text-slate-500 mt-1">Theo dõi trạng thái tiếp nhận real-time, thêm ghi chú hoặc dời/hủy trước giờ khám &ge; 60 phút.</p>
+                <p class="text-xs sm:text-sm text-slate-500 mt-1">Theo dõi trạng thái lịch khám, thêm ghi chú hoặc đổi/hủy trước giờ khám ít nhất 60 phút.</p>
             </div>
             <a href="index.php?page=customer&action=booking" class="px-5 py-2.5 rounded-2xl bg-accent hover:bg-accent-hover text-white text-xs sm:text-sm font-bold shadow-md transition flex items-center gap-2">
                 <i data-lucide="calendar-plus" class="w-4 h-4"></i> Đặt lịch mới
@@ -243,7 +242,7 @@
         document.getElementById('resched-summary').innerHTML = `
             <div><strong>Bệnh nhi:</strong> ${escapeHtml(a.patient)} · <span class="text-secondary font-semibold">${escapeHtml(a.appointment_type)}</span></div>
             <div><strong>Bác sĩ:</strong> ${escapeHtml(a.doctor)}</div>
-            <div><strong>Lịch cũ [Khóa]:</strong> ${escapeHtml(a.time_range)} ngày ${escapeHtml(a.date)}</div>`;
+            <div><strong>Lịch hiện tại:</strong> ${escapeHtml(a.time_range)} ngày ${escapeHtml(a.date)}</div>`;
         openModal('reschedule-modal');
         kcLoadReschedSlots(a.time);
     }

@@ -16,8 +16,8 @@
     <div class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-                <h2 class="font-display font-bold text-lg text-secondary">Đơn Thuốc Chờ Cấp Phát (Đã Thanh Toán · Trừ Lô FEFO)</h2>
-                <p class="text-xs text-slate-500 mt-0.5">Hệ thống tự động xuất lô có Hạn sử dụng gần nhất trước theo nguyên tắc FEFO.</p>
+                <h2 class="font-display font-bold text-lg text-secondary">Đơn Thuốc Chờ Cấp Phát</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Ưu tiên xuất các lô thuốc có hạn sử dụng gần nhất.</p>
             </div>
             <span class="px-3 py-1 rounded-full bg-accent-tealLight text-accent-teal text-xs font-bold"><?= count($dispensingQueue) ?> đơn sẵn sàng</span>
         </div>
@@ -42,7 +42,7 @@
                                     <div class="p-2.5 rounded-xl bg-white border border-dominant-border text-xs flex justify-between items-center gap-2">
                                         <div>
                                             <div class="font-bold text-slate-800"><?= htmlspecialchars($it['name']) ?></div>
-                                            <div class="text-[11px] text-slate-500">Lô FEFO: <strong><?= htmlspecialchars($it['lot']) ?></strong> (HSD: <?= htmlspecialchars($it['expiry']) ?>) · <?= htmlspecialchars($it['dose_guide']) ?></div>
+                                            <div class="text-[11px] text-slate-500">Số lô: <strong><?= htmlspecialchars($it['lot']) ?></strong> (HSD: <?= htmlspecialchars($it['expiry']) ?>) · <?= htmlspecialchars($it['dose_guide']) ?></div>
                                         </div>
                                         <span class="font-bold text-secondary whitespace-nowrap">x<?= (int)$it['qty'] ?> <?= htmlspecialchars($it['unit']) ?></span>
                                     </div>
@@ -50,7 +50,7 @@
                             </div>
                         </div>
                         <button type="button" onclick="kcDispenseOrder('<?= htmlspecialchars($ord['id']) ?>')" class="w-full py-2.5 rounded-2xl bg-accent-teal hover:bg-teal-700 text-white text-xs font-bold shadow-md transition">
-                            Cấp Phát Thuốc &amp; Trừ Tồn Kho FEFO
+                            Xác Nhận Cấp Phát Thuốc
                         </button>
                     </div>
                 <?php endforeach; ?>
@@ -66,7 +66,7 @@
                 <thead class="bg-dominant-bg text-slate-500 uppercase font-bold">
                     <tr>
                         <th class="px-4 py-3">Thuốc &amp; Hoạt chất</th>
-                        <th class="px-4 py-3">Lô FEFO gần nhất</th>
+                        <th class="px-4 py-3">Lô hạn gần nhất</th>
                         <th class="px-4 py-3">Tổng tồn</th>
                         <th class="px-4 py-3">Trạng thái</th>
                         <th class="px-4 py-3 text-right">Thao tác Dược sĩ</th>

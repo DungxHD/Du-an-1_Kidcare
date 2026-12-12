@@ -26,7 +26,7 @@
     <!-- Active Alerts -->
     <?php if (!empty($summary['alerts'])): ?>
         <div class="bg-amber-50 border border-amber-200 rounded-3xl p-5 space-y-2">
-            <div class="font-bold text-sm text-amber-900 flex items-center gap-2"><i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600"></i> Cảnh Báo Kho Dược FEFO Tự Động</div>
+            <div class="font-bold text-sm text-amber-900 flex items-center gap-2"><i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600"></i> Cảnh Báo Thuốc Cận Hạn &amp; Tồn Thấp</div>
             <div class="flex flex-wrap gap-2 text-xs">
                 <?php foreach ($summary['alerts'] as $al): ?>
                     <span class="px-3 py-1.5 rounded-2xl bg-white border border-amber-200 text-amber-900 font-medium">
@@ -42,7 +42,7 @@
         <!-- Header + Live Search + Page Size Selector (giống ảnh: Xem [10 ▾] mục) -->
         <div class="p-5 border-b border-dominant-border space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
-                <h2 class="font-display font-bold text-base text-secondary">Danh Mục Thuốc &amp; Biến Thể Lô Theo Ngày Nhập (FEFO)</h2>
+                <h2 class="font-display font-bold text-base text-secondary">Danh Mục Thuốc &amp; Lô Nhập</h2>
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="button" onclick="openModal('modal-add-med')" class="px-3.5 py-2 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold cursor-pointer">+ Thêm thuốc mới</button>
                     <button type="button" onclick="kcOpenImportModalDefault()" class="px-4 py-2 rounded-xl bg-secondary hover:bg-secondary-dark text-white text-xs font-bold cursor-pointer">+ Nhập Lô Mới</button>
@@ -88,7 +88,7 @@
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="px-2.5 py-0.5 rounded-full bg-secondary-light text-secondary text-xs font-bold"><?= htmlspecialchars($m['code']) ?></span>
                                 <h3 class="font-bold text-base text-slate-900"><?= htmlspecialchars($m['name']) ?></h3>
-                                <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold"><?= count($m['lots']) ?> biến thể lô</span>
+                                <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold"><?= count($m['lots']) ?> lô nhập</span>
                             </div>
                             <div class="text-xs text-slate-500 mt-1">
                                 Hoạt chất: <strong><?= htmlspecialchars($m['active_ingredient']) ?></strong> · Nhóm: <?= htmlspecialchars($m['group']) ?> · Giá bán: <strong class="text-accent"><?= formatMoney($m['price_sell']) ?> / <?= htmlspecialchars($m['default_unit']) ?></strong>
@@ -110,7 +110,7 @@
                     ?>
                         <div class="space-y-2.5 text-xs">
                             <div class="flex flex-wrap items-center gap-2">
-                                <label for="med-var-select-<?= $medId ?>" class="text-[11px] font-semibold text-slate-500">Chọn biến thể lô:</label>
+                                <label for="med-var-select-<?= $medId ?>" class="text-[11px] font-semibold text-slate-500">Chọn lô nhập:</label>
                                 <select id="med-var-select-<?= $medId ?>"
                                         onchange="kcSelectLotVariant(<?= $medId ?>, Number(this.value))"
                                         class="px-3 py-1.5 rounded-xl border border-dominant-border bg-white text-xs font-bold text-slate-800 focus:outline-none focus:border-secondary cursor-pointer">
@@ -160,7 +160,7 @@
 
     <!-- Disposal Audit Logs -->
     <div class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-3">
-        <h3 class="font-display font-bold text-base text-secondary">Nhật Ký Xuất Hủy Kho Dược (SQL Audit)</h3>
+        <h3 class="font-display font-bold text-base text-secondary">Nhật Ký Xuất Hủy Thuốc</h3>
         <?php if (empty($disposalLogs)): ?>
             <p class="text-xs text-slate-400">Chưa có phiếu xuất hủy nào.</p>
         <?php else: ?>
@@ -189,7 +189,7 @@
             <div class="grid sm:grid-cols-2 gap-3">
                 <div><label class="font-bold block mb-1">Hoạt chất chính *</label><input type="text" name="active_ingredient" required placeholder="VD: Paracetamol..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
                 <div>
-                    <label class="font-bold block mb-1">Nhóm / Loại thuốc (nhập tự do)</label>
+                    <label class="font-bold block mb-1">Nhóm thuốc</label>
                     <input type="text" name="group" list="med-group-list" value="Nhi khoa" placeholder="Nhập nhóm thuốc bất kỳ..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm">
                     <datalist id="med-group-list">
                         <option value="Hạ sốt - Giảm đau">
@@ -220,7 +220,7 @@
             </div>
             <div class="grid grid-cols-3 gap-2">
                 <div><label class="font-bold block mb-1">Ngày nhập lô đầu</label><input type="date" name="import_date" value="<?= date('Y-m-d') ?>" class="w-full px-2.5 py-2 rounded-xl border border-dominant-border text-xs"></div>
-                <div><label class="font-bold block mb-1">Hạn dùng FEFO</label><input type="date" name="expiry" value="<?= date('Y-m-d', strtotime('+365 days')) ?>" class="w-full px-2.5 py-2 rounded-xl border border-dominant-border text-xs"></div>
+                <div><label class="font-bold block mb-1">Hạn sử dụng</label><input type="date" name="expiry" value="<?= date('Y-m-d', strtotime('+365 days')) ?>" class="w-full px-2.5 py-2 rounded-xl border border-dominant-border text-xs"></div>
                 <div><label class="font-bold block mb-1">SL nhập đầu</label><input type="number" name="qty" value="50" min="0" class="w-full px-2.5 py-2 rounded-xl border border-dominant-border text-xs"></div>
             </div>
             <button type="submit" class="w-full py-3 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm cursor-pointer">Lưu Thuốc Mới Vào Kho</button>
@@ -231,7 +231,7 @@
 <!-- Import Lot Modal (Chung Mã thuốc, chỉ khác ngày nhập & HSD) -->
 <div id="modal-import-lot" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-dominant-border">
-        <div class="flex items-center justify-between"><h3 class="font-display font-bold text-lg text-secondary">Nhập Thêm Lô (Chung Mã Thuốc)</h3><button type="button" data-modal-close="modal-import-lot" class="p-1"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+        <div class="flex items-center justify-between"><h3 class="font-display font-bold text-lg text-secondary">Nhập Lô Thuốc Mới</h3><button type="button" data-modal-close="modal-import-lot" class="p-1"><i data-lucide="x" class="w-5 h-5"></i></button></div>
         <form method="POST" action="index.php?page=<?= htmlspecialchars($currentPortal ?? 'admin') ?>&action=pharmacy" class="space-y-3 text-xs">
             <input type="hidden" name="med_action" value="import_lot">
             <div>
@@ -245,11 +245,11 @@
             </div>
             <div class="grid grid-cols-2 gap-3">
                 <div><label class="font-bold block mb-1">Ngày nhập lô *</label><input type="date" name="import_date" required value="<?= date('Y-m-d') ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Hạn dùng FEFO *</label><input type="date" name="expiry" required value="<?= date('Y-m-d', strtotime('+300 days')) ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Hạn sử dụng *</label><input type="date" name="expiry" required value="<?= date('Y-m-d', strtotime('+300 days')) ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             </div>
             <div class="grid grid-cols-2 gap-3">
                 <div><label class="font-bold block mb-1">Số lượng nhập *</label><input type="number" name="qty" min="1" required value="50" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Ghi chú biến thể (tùy chọn)</label><input type="text" name="lot_no" placeholder="Để trống = theo ngày nhập" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Số lô / Ghi chú (tùy chọn)</label><input type="text" name="lot_no" placeholder="Để trống = theo ngày nhập" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             </div>
             <button type="submit" class="w-full py-3 rounded-2xl bg-secondary hover:bg-secondary-dark text-white font-bold text-sm cursor-pointer">Xác Nhận Nhập Lô</button>
         </form>
@@ -259,13 +259,13 @@
 <!-- Edit Lot Modal -->
 <div id="modal-edit-lot" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-dominant-border">
-        <div class="flex items-center justify-between"><h3 class="font-display font-bold text-lg text-secondary">Cập Nhật Biến Thể Lô</h3><button type="button" data-modal-close="modal-edit-lot" class="p-1"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+        <div class="flex items-center justify-between"><h3 class="font-display font-bold text-lg text-secondary">Cập Nhật Lô Thuốc</h3><button type="button" data-modal-close="modal-edit-lot" class="p-1"><i data-lucide="x" class="w-5 h-5"></i></button></div>
         <form method="POST" action="index.php?page=<?= htmlspecialchars($currentPortal ?? 'admin') ?>&action=pharmacy" class="space-y-3 text-xs">
             <input type="hidden" name="med_action" value="update_lot">
             <input type="hidden" name="med_id" id="el-med-id">
             <input type="hidden" name="lot_id" id="el-lot-id">
             <input type="hidden" name="old_lot_no" id="el-old-lot">
-            <div><label class="font-bold block mb-1">Nhãn biến thể / Ngày nhập</label><input type="text" name="lot_no" id="el-lot-no" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+            <div><label class="font-bold block mb-1">Số lô / Ngày nhập</label><input type="text" name="lot_no" id="el-lot-no" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <div class="grid grid-cols-2 gap-3">
                 <div><label class="font-bold block mb-1">Hạn dùng</label><input type="date" name="expiry" id="el-expiry" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
                 <div><label class="font-bold block mb-1">Số lượng tồn</label><input type="number" name="qty" id="el-qty" min="0" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>

@@ -17,7 +17,7 @@ $filteredStaff = array_values(array_filter($staffList, fn($s) => $roleFilterCur 
             <a href="index.php?page=admin&action=staff&tab=list<?= $roleFilterCur ? '&role=' . urlencode($roleFilterCur) : '' ?>"
                class="px-4 py-2 rounded-xl text-xs font-bold <?= $tab === 'list' ? 'bg-secondary text-white' : 'bg-dominant-bg text-slate-600' ?>">Danh sách Nhân sự (<?= count($filteredStaff) ?>)</a>
             <a href="index.php?page=admin&action=staff&tab=permissions"
-               class="px-4 py-2 rounded-xl text-xs font-bold <?= $tab === 'permissions' ? 'bg-secondary text-white' : 'bg-dominant-bg text-slate-600' ?>">Phân quyền Động (4 Nhóm)</a>
+               class="px-4 py-2 rounded-xl text-xs font-bold <?= $tab === 'permissions' ? 'bg-secondary text-white' : 'bg-dominant-bg text-slate-600' ?>">Phân quyền nhân sự</a>
             <a href="index.php?page=admin&action=staff&tab=shifts"
                class="px-4 py-2 rounded-xl text-xs font-bold <?= $tab === 'shifts' ? 'bg-secondary text-white' : 'bg-dominant-bg text-slate-600' ?>">Ma trận Ca trực</a>
         </div>
@@ -32,7 +32,7 @@ $filteredStaff = array_values(array_filter($staffList, fn($s) => $roleFilterCur 
                 <table class="w-full text-left text-xs sm:text-sm">
                     <thead class="bg-dominant-bg text-slate-500 uppercase text-[11px] font-bold">
                         <tr>
-                            <th class="px-3.5 py-3">Nhân sự &amp; Username</th>
+                            <th class="px-3.5 py-3">Nhân sự &amp; Tài khoản</th>
                             <th class="px-3.5 py-3">Vai trò &amp; Buồng</th>
                             <th class="px-3.5 py-3">Quyền</th>
                             <th class="px-3.5 py-3">Trạng thái</th>
@@ -88,7 +88,7 @@ $filteredStaff = array_values(array_filter($staffList, fn($s) => $roleFilterCur 
             <div class="lg:col-span-7 bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-4">
                 <h2 class="font-display font-bold text-lg text-secondary">Chọn Nhân Sự Để Cấp / Thu Hồi Quyền</h2>
                 <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
-                    <strong>Nguyên tắc DEC-06:</strong> Hệ thống tự động chặn cấp đồng thời quyền <code>Thu ngân</code> và <code>Admin Duyệt hủy/hoàn</code> cho cùng một nhân viên.
+                    <strong>Lưu ý phân quyền:</strong> Không thể cấp đồng thời quyền <strong>Thu ngân</strong> và <strong>Duyệt hủy / hoàn hóa đơn</strong> cho cùng một nhân viên.
                 </div>
                 <div class="space-y-2.5">
                     <?php foreach ($staffList as $st): ?>
@@ -104,10 +104,10 @@ $filteredStaff = array_values(array_filter($staffList, fn($s) => $roleFilterCur 
             </div>
 
             <div class="lg:col-span-5 bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-4">
-                <h3 class="font-display font-bold text-base text-secondary">Nhật Ký Thay Đổi Phân Quyền (SQL)</h3>
+                <h3 class="font-display font-bold text-base text-secondary">Nhật Ký Thay Đổi Phân Quyền</h3>
                 <div class="space-y-2 max-h-96 overflow-y-auto text-xs">
                     <?php if (empty($permLogs)): ?>
-                        <p class="text-slate-400">Chưa có log thay đổi phân quyền.</p>
+                        <p class="text-slate-400">Chưa có lịch sử thay đổi phân quyền.</p>
                     <?php else: foreach ($permLogs as $pl): ?>
                         <div class="p-3 rounded-2xl bg-dominant-bg border border-dominant-border space-y-1">
                             <div class="font-bold text-slate-800"><?= htmlspecialchars($pl['target_name']) ?></div>
@@ -183,7 +183,7 @@ $filteredStaff = array_values(array_filter($staffList, fn($s) => $roleFilterCur 
             <input type="hidden" name="staff_action" value="add">
             <div><label class="font-bold block mb-1">Họ và Tên *</label><input type="text" name="full_name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <div class="grid grid-cols-2 gap-3">
-                <div><label class="font-bold block mb-1">Username *</label><input type="text" name="username" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Tên đăng nhập *</label><input type="text" name="username" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
                 <div><label class="font-bold block mb-1">Số điện thoại *</label><input type="tel" name="phone" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             </div>
             <div class="grid grid-cols-2 gap-3">
@@ -191,7 +191,7 @@ $filteredStaff = array_values(array_filter($staffList, fn($s) => $roleFilterCur 
                 <div><label class="font-bold block mb-1">Phòng trực</label><input type="text" name="default_room" value="PK101" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             </div>
             <div><label class="font-bold block mb-1">Chuyên khoa / Chức danh</label><input type="text" name="specialty" placeholder="Nhi Tổng Quát / Dược sĩ Quầy thuốc" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-            <button type="submit" class="w-full py-3 rounded-2xl bg-accent text-white font-bold text-sm">Tạo Tài Khoản (Pass: 123456)</button>
+            <button type="submit" class="w-full py-3 rounded-2xl bg-accent text-white font-bold text-sm">Tạo Tài Khoản</button>
         </form>
     </div>
 </div>
@@ -221,7 +221,7 @@ $filteredStaff = array_values(array_filter($staffList, fn($s) => $roleFilterCur 
 <div id="modal-perm-staff" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-dominant-border overflow-hidden">
         <div class="px-6 py-4 border-b border-dominant-border flex items-center justify-between bg-dominant-bg">
-            <h3 class="font-display font-bold text-base text-secondary">Phân Quyền Động: <span id="pm-name"></span></h3>
+            <h3 class="font-display font-bold text-base text-secondary">Phân quyền: <span id="pm-name"></span></h3>
             <button type="button" data-modal-close="modal-perm-staff" aria-label="Đóng" class="p-1 rounded-xl hover:bg-slate-200"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
         <form method="POST" action="index.php?page=admin&action=staff" class="flex-1 overflow-y-auto p-6 space-y-5 text-xs">
@@ -244,7 +244,7 @@ $filteredStaff = array_values(array_filter($staffList, fn($s) => $roleFilterCur 
                     </div>
                 </div>
             <?php endforeach; ?>
-            <button type="submit" class="w-full py-3.5 rounded-2xl bg-accent text-white font-bold text-sm">Lưu Phân Quyền Động Vào SQL</button>
+            <button type="submit" class="w-full py-3.5 rounded-2xl bg-accent text-white font-bold text-sm">Lưu Phân Quyền</button>
         </form>
     </div>
 </div>

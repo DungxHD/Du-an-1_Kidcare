@@ -37,7 +37,7 @@ $workingDoctors = $extras['working_doctors'] ?? [];
     <!-- Period Filters & CSV Export -->
     <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div class="flex flex-wrap items-center gap-2">
-            <?php foreach (['today' => 'Hôm nay', 'week' => '7 ngày qua', 'month' => '30 ngày qua', 'all' => 'Toàn bộ SQL'] as $pKey => $pLbl): ?>
+            <?php foreach (['today' => 'Hôm nay', 'week' => '7 ngày qua', 'month' => '30 ngày qua', 'all' => 'Tất cả'] as $pKey => $pLbl): ?>
                 <a href="index.php?page=admin&action=dashboard&period=<?= $pKey ?>"
                    class="px-4 py-2 rounded-xl text-xs font-bold transition <?= $period === $pKey ? 'bg-secondary text-white shadow-sm' : 'bg-dominant-bg text-slate-600 hover:bg-secondary-light' ?>">
                     <?= $pLbl ?>
@@ -68,17 +68,17 @@ $workingDoctors = $extras['working_doctors'] ?? [];
             <div class="text-[11px] text-sky-200 mt-1"><?= (int)$report['total_visits'] ?> hóa đơn đã thu · Chờ thu: <?= formatMoney($report['pending_revenue'] ?? 0) ?></div>
         </div>
         <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm">
-            <div class="text-xs font-semibold text-slate-500">Nguồn 1: Khám Lâm Sàng</div>
+            <div class="text-xs font-semibold text-slate-500">Doanh Thu Khám Lâm Sàng</div>
             <div class="font-display font-extrabold text-xl xl:text-2xl text-secondary mt-2 whitespace-nowrap"><?= formatMoney($report['exam_revenue']) ?></div>
             <div class="text-[11px] text-slate-400 mt-1"><?= (int)$report['exam_count'] ?> lượt khám hoàn tất</div>
         </div>
         <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm">
-            <div class="text-xs font-semibold text-slate-500">Nguồn 2: Dịch vụ CLS &amp; Vật tư</div>
+            <div class="text-xs font-semibold text-slate-500">Dịch Vụ CLS &amp; Vật Tư</div>
             <div class="font-display font-extrabold text-xl xl:text-2xl text-accent mt-2 whitespace-nowrap"><?= formatMoney($report['service_revenue']) ?></div>
             <div class="text-[11px] text-slate-500 mt-1">CLS: <?= formatMoney($report['service_only_revenue']) ?> · VT: <?= formatMoney($report['supply_revenue']) ?></div>
         </div>
         <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm">
-            <div class="text-xs font-semibold text-slate-500">Nguồn 3: Doanh Thu Thuốc FEFO</div>
+            <div class="text-xs font-semibold text-slate-500">Doanh Thu Thuốc</div>
             <div class="font-display font-extrabold text-xl xl:text-2xl text-accent-teal mt-2 whitespace-nowrap"><?= formatMoney($report['drug_revenue']) ?></div>
             <div class="text-[11px] text-slate-500 mt-1">Tồn kho cảnh báo: <?= (int)($report['med_summary']['near_expiry_count'] ?? 0) + (int)($report['med_summary']['low_stock_count'] ?? 0) ?> mục</div>
         </div>
@@ -102,7 +102,7 @@ $workingDoctors = $extras['working_doctors'] ?? [];
     <div class="grid lg:grid-cols-12 gap-6">
         <div class="lg:col-span-8 bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-4">
             <div class="flex items-center justify-between">
-                <h2 class="font-display font-bold text-base text-secondary">Biểu Đồ Doanh Thu Theo Ngày (SQL Realtime)</h2>
+                <h2 class="font-display font-bold text-base text-secondary">Biểu Đồ Doanh Thu Theo Ngày</h2>
                 <span class="text-xs text-slate-400">Đơn vị: VNĐ</span>
             </div>
             <div class="h-52 flex items-end gap-3 pt-4 border-b border-dominant-border pb-2 overflow-x-auto">
@@ -122,7 +122,7 @@ $workingDoctors = $extras['working_doctors'] ?? [];
             <h2 class="font-display font-bold text-base text-secondary">Kênh Tiếp Đón &amp; Đặt Lịch</h2>
             <div class="space-y-3 text-xs">
                 <div>
-                    <div class="flex justify-between font-bold mb-1"><span>Đặt lịch Online / AI</span><span class="text-secondary"><?= (int)$report['online_count'] ?> (<?= (int)$report['online_pct'] ?>%)</span></div>
+                    <div class="flex justify-between font-bold mb-1"><span>Đặt lịch trực tuyến</span><span class="text-secondary"><?= (int)$report['online_count'] ?> (<?= (int)$report['online_pct'] ?>%)</span></div>
                     <div class="h-2.5 rounded-full bg-dominant-bg overflow-hidden"><div class="h-full bg-secondary rounded-full" style="width: <?= (int)$report['online_pct'] ?>%;"></div></div>
                 </div>
                 <div>

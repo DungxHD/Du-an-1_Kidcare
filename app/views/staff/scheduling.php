@@ -4,7 +4,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
                 <h2 class="font-display font-bold text-lg text-secondary">Sơ Đồ Phân Công Buồng Khám &amp; Cận Lâm Sàng</h2>
-                <p class="text-xs text-slate-500 mt-0.5">Phân công bác sĩ phụ trách từng buồng thực tế trên SQL DB.</p>
+                <p class="text-xs text-slate-500 mt-0.5">Phân công bác sĩ phụ trách từng buồng khám.</p>
             </div>
         </div>
         <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">

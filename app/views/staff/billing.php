@@ -21,7 +21,7 @@
     <!-- Invoices Table -->
     <div class="bg-white rounded-3xl border border-dominant-border shadow-sm overflow-hidden">
         <div class="p-5 border-b border-dominant-border flex flex-wrap items-center justify-between gap-3">
-            <h2 class="font-display font-bold text-base text-secondary">Danh Sách Hóa Đơn Viện Phí (3 Nguồn Thu)</h2>
+            <h2 class="font-display font-bold text-base text-secondary">Danh Sách Hóa Đơn Viện Phí</h2>
             <div class="flex gap-2">
                 <button type="button" onclick="kcFilterInv('')" class="inv-tab px-3 py-1.5 rounded-xl text-xs font-bold bg-secondary text-white">Tất cả</button>
                 <button type="button" onclick="kcFilterInv('pending')" class="inv-tab px-3 py-1.5 rounded-xl text-xs font-semibold bg-dominant-bg text-slate-600">Chờ thu</button>
@@ -120,16 +120,16 @@
 <div id="modal-bill-meds" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-dominant-border">
         <div class="flex items-center justify-between">
-            <h3 class="font-display font-bold text-lg text-secondary">Đồng Bộ Đơn Thuốc Bác Sĩ — <span id="bm-inv-lbl"></span></h3>
+            <h3 class="font-display font-bold text-lg text-secondary">Chọn Thuốc Theo Đơn — <span id="bm-inv-lbl"></span></h3>
             <button type="button" data-modal-close="modal-bill-meds" aria-label="Đóng" class="p-1 rounded-xl hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
-        <p class="text-xs text-slate-500">Tích chọn các thuốc phụ huynh mua tại Quầy Dược phòng khám (hệ thống tự cập nhật tiền thuốc &amp; đồng bộ Quầy Dược FEFO):</p>
+        <p class="text-xs text-slate-500">Chọn các thuốc phụ huynh mua tại Quầy Dược phòng khám:</p>
         <div id="bm-meds-list" class="space-y-2 max-h-72 overflow-y-auto text-xs"></div>
         <div class="flex items-center justify-between pt-2 border-t border-dominant-border text-xs">
             <span class="font-semibold text-slate-600">Tiền thuốc dự kiến tại quầy:</span>
             <strong id="bm-med-total" class="font-display text-base text-accent">0 đ</strong>
         </div>
-        <button type="button" onclick="kcSaveBillMeds()" class="w-full py-3 rounded-2xl bg-accent-teal hover:bg-teal-700 text-white font-bold text-sm">Lưu &amp; Đồng Bộ Quầy Thuốc</button>
+        <button type="button" onclick="kcSaveBillMeds()" class="w-full py-3 rounded-2xl bg-accent-teal hover:bg-teal-700 text-white font-bold text-sm">Lưu lựa chọn thuốc</button>
     </div>
 </div>
 
@@ -164,7 +164,7 @@ async function kcPayInvoice(id, method) {
     } catch (err) { showToast('Lỗi', err.message, 'error'); }
 }
 async function kcReqCancelInv(id) {
-    const reason = prompt('Nhập lý do đề nghị hủy hóa đơn (sẽ chuyển Admin phê duyệt DEC-06):', 'Khách hủy khám / Nhầm thông tin');
+    const reason = prompt('Nhập lý do đề nghị hủy hóa đơn (chờ Quản trị viên phê duyệt):', 'Khách hủy khám / Nhầm thông tin');
     if (reason === null) return;
     try {
         const res = await kcPost('index.php?page=staff&action=invoice_request_cancel', { id, reason });
@@ -243,7 +243,7 @@ async function kcSaveBillMeds() {
             id: kcBmActiveId,
             medications: JSON.stringify(kcBmActiveMeds)
         });
-        showToast('Đã đồng bộ', res.message, 'success');
+        showToast('Đã lưu', res.message, 'success');
         setTimeout(() => location.reload(), 700);
     } catch (err) { showToast('Lỗi', err.message, 'error'); }
 }
