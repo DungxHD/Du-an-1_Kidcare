@@ -1191,8 +1191,9 @@ class ClinicService
             if ($isList && is_numeric($v)) {
                 $clean[(int)$v] = max(1, (int)($clean[(int)$v] ?? 1));
             } elseif (is_array($v)) {
-                if (!empty($v['selected'])) {
-                    $clean[(int)$k] = max(1, (int)($v['qty'] ?? 1));
+                $q = (int)($v['qty'] ?? 0);
+                if ($q > 0) {
+                    $clean[(int)$k] = $q;
                 }
             } elseif ((int)$k > 0 && (int)$v > 0) {
                 $clean[(int)$k] = (int)$v;
