@@ -28,7 +28,7 @@
                             <option value="hidden" <?= $fb['status'] === 'hidden' ? 'selected' : '' ?>>Ẩn đánh giá</option>
                         </select>
                         <input type="text" name="reply" value="<?= htmlspecialchars($fb['reply']) ?>" placeholder="Nhập phản hồi chính thức của KidCare..." class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl border border-dominant-border">
-                        <button type="submit" class="px-4 py-2 rounded-xl bg-secondary text-white font-bold">Lưu &amp; Phản hồi</button>
+                        <button type="submit" <?= ClinicService::permLockAttr('adm_feedback_reply', 'Xử lý đánh giá & khiếu nại') ?> class="px-4 py-2 rounded-xl bg-secondary text-white font-bold">Lưu &amp; Phản hồi</button>
                     </form>
                 </div>
             <?php endforeach; ?>
@@ -53,7 +53,7 @@
                             <option value="resolved" <?= $cp['status'] === 'resolved' ? 'selected' : '' ?>>Đã giải quyết</option>
                         </select>
                         <input type="text" name="resolution_note" value="<?= htmlspecialchars($cp['resolution_note']) ?>" placeholder="Ghi chú hướng giải quyết gửi phụ huynh..." class="flex-1 min-w-[220px] px-3.5 py-2 rounded-xl border border-dominant-border">
-                        <button type="submit" class="px-4 py-2 rounded-xl bg-accent text-white font-bold">Cập nhật &amp; Thông báo</button>
+                        <button type="submit" <?= ClinicService::permLockAttr('adm_feedback_reply', 'Xử lý đánh giá & khiếu nại') ?> class="px-4 py-2 rounded-xl bg-accent text-white font-bold">Cập nhật &amp; Thông báo</button>
                     </form>
                 </div>
             <?php endforeach; endif; ?>
@@ -74,8 +74,8 @@
                         <form method="POST" action="index.php?page=admin&action=feedback" class="flex flex-wrap gap-2">
                             <input type="hidden" name="feedback_action" value="decide_cancel"><input type="hidden" name="id" value="<?= (int)$cr['id'] ?>">
                             <input type="text" name="admin_note" placeholder="Ghi chú phê duyệt Admin..." class="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-dominant-border">
-                            <button type="submit" name="decision" value="approved" class="px-4 py-2 rounded-xl bg-emerald-600 text-white font-bold">Duyệt Hủy HĐ</button>
-                            <button type="submit" name="decision" value="rejected" class="px-4 py-2 rounded-xl bg-red-600 text-white font-bold">Từ chối</button>
+                            <button type="submit" name="decision" value="approved" <?= ClinicService::permLockAttr('adm_feedback_approve_cancel', 'Duyệt / Từ chối hủy hóa đơn') ?> class="px-4 py-2 rounded-xl bg-emerald-600 text-white font-bold">Duyệt Hủy HĐ</button>
+                            <button type="submit" name="decision" value="rejected" <?= ClinicService::permLockAttr('adm_feedback_approve_cancel', 'Duyệt / Từ chối hủy hóa đơn') ?> class="px-4 py-2 rounded-xl bg-red-600 text-white font-bold">Từ chối</button>
                         </form>
                     <?php endif; ?>
                 </div>
@@ -97,8 +97,8 @@
                         <form method="POST" action="index.php?page=admin&action=feedback" class="flex flex-wrap gap-2">
                             <input type="hidden" name="feedback_action" value="decide_refund"><input type="hidden" name="id" value="<?= (int)$rr['id'] ?>">
                             <input type="text" name="admin_note" placeholder="Ghi chú duyệt hoàn tiền..." class="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-dominant-border">
-                            <button type="submit" name="decision" value="approved" class="px-4 py-2 rounded-xl bg-emerald-600 text-white font-bold">Duyệt Hoàn Tiền</button>
-                            <button type="submit" name="decision" value="rejected" class="px-4 py-2 rounded-xl bg-red-600 text-white font-bold">Từ chối</button>
+                            <button type="submit" name="decision" value="approved" <?= ClinicService::permLockAttr('adm_feedback_approve_refund', 'Duyệt / Từ chối hoàn tiền thuốc') ?> class="px-4 py-2 rounded-xl bg-emerald-600 text-white font-bold">Duyệt Hoàn Tiền</button>
+                            <button type="submit" name="decision" value="rejected" <?= ClinicService::permLockAttr('adm_feedback_approve_refund', 'Duyệt / Từ chối hoàn tiền thuốc') ?> class="px-4 py-2 rounded-xl bg-red-600 text-white font-bold">Từ chối</button>
                         </form>
                     <?php endif; ?>
                 </div>

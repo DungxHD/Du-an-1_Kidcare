@@ -25,7 +25,7 @@ $totalPaidAmount = $totalPaidAmount ?? array_sum(array_map(fn($i) => max(0.0, (f
                 <div class="text-xs font-semibold text-slate-500">VietQR MB Bank</div>
                 <div class="font-bold text-sm text-emerald-700 mt-1 truncate"><?= htmlspecialchars($settings['vietqr_account'] ?? '888866669999') ?></div>
             </div>
-            <button type="button" onclick="openModal('modal-new-invoice')" class="px-3.5 py-2 rounded-xl bg-secondary hover:bg-secondary-dark text-white text-xs font-bold whitespace-nowrap shrink-0">+ Tạo HĐ lẻ</button>
+            <button type="button" <?= ClinicService::permLockAttr('stf_cashier_create', 'Tạo hóa đơn lẻ') ?> onclick="openModal('modal-new-invoice')" class="px-3.5 py-2 rounded-xl bg-secondary hover:bg-secondary-dark text-white text-xs font-bold whitespace-nowrap shrink-0">+ Tạo HĐ lẻ</button>
         </div>
         <?php endif; ?>
     </div>
@@ -102,16 +102,16 @@ $totalPaidAmount = $totalPaidAmount ?? array_sum(array_map(fn($i) => max(0.0, (f
                             <?php if (!$isAdminView): ?>
                             <td class="px-3.5 py-3.5 text-right">
                                 <div class="flex flex-wrap justify-end gap-1.5">
-                                <button type="button" onclick="kcInspectInvoice(<?= json_attr($inv) ?>)" class="px-2.5 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold hover:bg-secondary-light">Chi tiết</button>
+                                <button type="button" <?= $isAdminView ? '' : ClinicService::permLockAttr('stf_cashier_view', 'Xem hóa đơn') ?> onclick="kcInspectInvoice(<?= json_attr($inv) ?>)" class="px-2.5 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold hover:bg-secondary-light">Chi tiết</button>
                                 <?php if ($st === 'pending'): ?>
                                     <?php if (!empty($inv['medications'])): ?>
-                                        <button type="button" onclick="kcOpenMedSelectModal(<?= json_attr($inv) ?>)" class="px-2.5 py-1.5 rounded-xl border border-teal-200 bg-teal-50/70 text-accent-teal text-xs font-bold">Chọn thuốc</button>
+                                        <button type="button" <?= ClinicService::permLockAttr('stf_cashier_pay', 'Chọn thuốc thanh toán') ?> onclick="kcOpenMedSelectModal(<?= json_attr($inv) ?>)" class="px-2.5 py-1.5 rounded-xl border border-teal-200 bg-teal-50/70 text-accent-teal text-xs font-bold">Chọn thuốc</button>
                                     <?php endif; ?>
-                                    <button type="button" onclick="kcPayInvoice('<?= htmlspecialchars($inv['id']) ?>','vietqr')" class="px-2.5 py-1.5 rounded-xl bg-secondary text-white text-xs font-bold">VietQR</button>
-                                    <button type="button" onclick="kcPayInvoice('<?= htmlspecialchars($inv['id']) ?>','cash')" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">Tiền mặt</button>
-                                    <button type="button" onclick="kcReqCancelInv('<?= htmlspecialchars($inv['id']) ?>')" class="px-2.5 py-1.5 rounded-xl border border-red-200 text-red-600 text-xs font-semibold">Yêu cầu Hủy</button>
+                                    <button type="button" <?= ClinicService::permLockAttr('stf_cashier_pay', 'Thu tiền VietQR') ?> onclick="kcPayInvoice('<?= htmlspecialchars($inv['id']) ?>','vietqr')" class="px-2.5 py-1.5 rounded-xl bg-secondary text-white text-xs font-bold">VietQR</button>
+                                    <button type="button" <?= ClinicService::permLockAttr('stf_cashier_pay', 'Thu tiền Tiền mặt') ?> onclick="kcPayInvoice('<?= htmlspecialchars($inv['id']) ?>','cash')" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">Tiền mặt</button>
+                                    <button type="button" <?= ClinicService::permLockAttr('stf_cashier_cancel_refund', 'Gửi yêu cầu hủy hóa đơn') ?> onclick="kcReqCancelInv('<?= htmlspecialchars($inv['id']) ?>')" class="px-2.5 py-1.5 rounded-xl border border-red-200 text-red-600 text-xs font-semibold">Yêu cầu Hủy</button>
                                 <?php elseif ($st === 'paid' && $inv['refund_status'] !== 'refund_pending' && $medRefundRemain > 0): ?>
-                                    <button type="button" onclick="kcOpenRefundModal(<?= json_attr($inv) ?>)" class="px-2.5 py-1.5 rounded-xl border border-purple-200 text-purple-700 text-xs font-bold">Hoàn tiền thuốc</button>
+                                    <button type="button" <?= ClinicService::permLockAttr('stf_cashier_cancel_refund', 'Gửi yêu cầu hoàn tiền thuốc') ?> onclick="kcOpenRefundModal(<?= json_attr($inv) ?>)" class="px-2.5 py-1.5 rounded-xl border border-purple-200 text-purple-700 text-xs font-bold">Hoàn tiền thuốc</button>
                                 <?php endif; ?>
                                 </div>
                             </td>

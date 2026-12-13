@@ -70,10 +70,12 @@
 
             <div class="flex flex-wrap items-center gap-2">
                 <a href="index.php?page=doctor&action=releaseRoom"
+                   <?= ClinicService::permLockAttr('doc_queue', 'Giải phóng buồng khám') ?>
                    class="px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50/70 text-emerald-700 text-xs font-bold hover:bg-emerald-100 transition flex items-center gap-1.5">
                     <i data-lucide="door-open" class="w-3.5 h-3.5"></i> Giải phóng buồng
                 </a>
                 <a href="index.php?page=doctor&action=clsQueue"
+                   <?= ClinicService::permLockAttr('doc_cls_execute', 'Phòng CLS — Thực hiện & trả kết quả') ?>
                    class="px-3 py-1.5 rounded-xl border border-teal-200 bg-teal-50/70 text-accent-teal text-xs font-bold hover:bg-teal-100 transition flex items-center gap-1.5">
                     <i data-lucide="microscope" class="w-3.5 h-3.5"></i> Phòng CLS (<?= $clsQueueCount ?> chờ)
                 </a>
@@ -202,6 +204,7 @@
                                 </td>
                                 <td class="px-3.5 py-2.5 align-top text-right whitespace-nowrap">
                                     <a href="index.php?page=doctor&action=clsExam&order_id=<?= (int)$as['order_id'] ?>"
+                                       <?= ClinicService::permLockAttr('doc_cls_execute', 'Thực hiện khám CLS') ?>
                                        class="px-3 py-1.5 rounded-xl <?= $asDone ? 'bg-dominant-bg text-slate-600 border border-dominant-border hover:bg-slate-100' : 'bg-indigo-600 hover:bg-indigo-700 text-white' ?> text-[11px] font-bold transition inline-flex items-center gap-1">
                                         <i data-lucide="<?= $asDone ? 'file-text' : 'stethoscope' ?>" class="w-3 h-3"></i> <?= $asDone ? 'Xem lại' : 'Khám' ?>
                                     </a>
@@ -345,11 +348,13 @@
                                         $startIcon = $st === 'completed' ? 'file-text' : 'play';
                                     ?>
                                         <a href="index.php?page=doctor&action=<?= htmlspecialchars($app['resume_action'] ?? 'patientInfo') ?>&patient_id=<?= (int)$app['patient_id'] ?>&emr_id=<?= (int)($app['emr_id'] ?? 0) ?>"
+                                           <?= ClinicService::permLockAttr('doc_queue', 'Mở ca khám từ hàng chờ') ?>
                                            class="px-3 py-1.5 rounded-xl bg-secondary hover:bg-secondary-dark text-white text-[11px] font-bold transition inline-flex items-center gap-1">
                                             <i data-lucide="<?= $startIcon ?>" class="w-3 h-3"></i> <?= $startLabel ?>
                                         </a>
                                         <?php if ($st === 'waiting_results'): ?>
                                             <a href="index.php?page=doctor&action=clsQueue"
+                                               <?= ClinicService::permLockAttr('doc_cls_execute', 'Phòng CLS') ?>
                                                title="Mở Hàng đợi Phòng CLS"
                                                class="px-2 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold transition inline-flex items-center gap-1">
                                                 <i data-lucide="microscope" class="w-3 h-3"></i> CLS

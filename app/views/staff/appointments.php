@@ -30,7 +30,7 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
                     <div>• <strong><?= htmlspecialchars($al['doctor_name']) ?></strong>: <?= (int)$al['appointment_count'] ?> lịch hẹn cần chuyển bác sĩ.</div>
                 <?php endforeach; ?>
             </div>
-            <button type="button" onclick="kcOpenReassignModal()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition cursor-pointer">Điều phối BS nghỉ ca</button>
+            <button type="button" <?= ClinicService::permLockAttr('stf_appointments_edit', 'Điều phối BS nghỉ ca') ?> onclick="kcOpenReassignModal()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition cursor-pointer">Điều phối BS nghỉ ca</button>
         </div>
     <?php endif; ?>
 
@@ -44,10 +44,10 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
                     class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
             </div>
             <div class="flex flex-wrap gap-2 shrink-0">
-                <button type="button" onclick="kcOpenReassignModal()" class="px-3.5 py-2.5 rounded-xl border border-dominant-border text-xs font-bold text-secondary hover:bg-secondary-light cursor-pointer flex items-center gap-1.5">
+                <button type="button" <?= ClinicService::permLockAttr('stf_appointments_edit', 'Sửa lịch hẹn & đổi bác sĩ') ?> onclick="kcOpenReassignModal()" class="px-3.5 py-2.5 rounded-xl border border-dominant-border text-xs font-bold text-secondary hover:bg-secondary-light cursor-pointer flex items-center gap-1.5">
                     <i data-lucide="repeat" class="w-3.5 h-3.5"></i> Chuyển ca BS nghỉ
                 </button>
-                <button type="button" onclick="kcOpenNewAppt()" class="px-4 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-md flex items-center gap-1.5 cursor-pointer">
+                <button type="button" <?= ClinicService::permLockAttr('stf_appointments_create', 'Tạo lịch hẹn mới') ?> onclick="kcOpenNewAppt()" class="px-4 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-md flex items-center gap-1.5 cursor-pointer">
                     <i data-lucide="plus" class="w-4 h-4"></i> Tạo Lịch Hẹn Mới
                 </button>
             </div>
@@ -120,7 +120,7 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
             <button type="button" id="btn-bulk-clear" onclick="kcClearBulkSelection()" class="hidden px-3 py-2 rounded-xl border border-dominant-border bg-white text-slate-600 hover:bg-slate-50 text-xs font-bold cursor-pointer">
                 Bỏ chọn
             </button>
-            <button type="button" id="btn-bulk-cancel" onclick="kcBulkCancelSelected()" class="hidden px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm cursor-pointer">
+            <button type="button" id="btn-bulk-cancel" <?= ClinicService::permLockAttr('stf_appointments_cancel', 'Hủy & khôi phục lịch hẹn') ?> onclick="kcBulkCancelSelected()" class="hidden px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm cursor-pointer">
                 Hủy / Xóa hàng loạt (<span id="bulk-selected-count">0</span>)
             </button>
         </div>
@@ -206,10 +206,10 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
                             <td class="px-4 py-3.5 text-right whitespace-nowrap">
                                 <div class="flex flex-wrap justify-end gap-1.5">
                                     <?php if (!$isCancelled): ?>
-                                        <button type="button" onclick="kcOpenEditAppt(<?= json_attr($a) ?>)" class="px-3 py-1.5 rounded-xl border border-secondary text-secondary hover:bg-secondary hover:text-white text-xs font-bold cursor-pointer">Sửa</button>
-                                        <button type="button" onclick="kcOpenCancelApptModal([<?= json_attr($a) ?>])" class="px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold cursor-pointer">Hủy</button>
+                                        <button type="button" <?= ClinicService::permLockAttr('stf_appointments_edit', 'Sửa lịch hẹn & đổi bác sĩ') ?> onclick="kcOpenEditAppt(<?= json_attr($a) ?>)" class="px-3 py-1.5 rounded-xl border border-secondary text-secondary hover:bg-secondary hover:text-white text-xs font-bold cursor-pointer">Sửa</button>
+                                        <button type="button" <?= ClinicService::permLockAttr('stf_appointments_cancel', 'Hủy & khôi phục lịch hẹn') ?> onclick="kcOpenCancelApptModal([<?= json_attr($a) ?>])" class="px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold cursor-pointer">Hủy</button>
                                     <?php else: ?>
-                                        <button type="button" onclick="kcOpenRestoreAppt(<?= json_attr($a) ?>)" class="px-3.5 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-sm cursor-pointer">Hoàn tác / Đặt lại</button>
+                                        <button type="button" <?= ClinicService::permLockAttr('stf_appointments_cancel', 'Hủy & khôi phục lịch hẹn') ?> onclick="kcOpenRestoreAppt(<?= json_attr($a) ?>)" class="px-3.5 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-sm cursor-pointer">Hoàn tác / Đặt lại</button>
                                     <?php endif; ?>
                                 </div>
                             </td>

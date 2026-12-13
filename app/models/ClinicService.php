@@ -231,47 +231,223 @@ class ClinicService
      * 2. PHÂN QUYỀN ĐỘNG (RBAC 4 NHÓM), ĐĂNG NHẬP & ĐĂNG KÝ TÀI KHOẢN
      * ========================================================================= */
 
-    public static function getPermissionCatalog(): array
+    /** Các mã quyền độc quyền chỉ dành cho Quản trị viên (Admin) — không hiển thị trong bảng phân quyền nhân sự */
+    public static function getAdminOnlyPermissionKeys(): array
+    {
+        return ['adm_dashboard', 'adm_settings', 'adm_rbac', 'adm_impersonate'];
+    }
+
+    /** Bản đồ kế thừa từ quyền trang cũ sang danh sách quyền con chi tiết */
+    public static function getLegacyPermissionMap(): array
     {
         return [
-            'admin' => [
-                'label' => 'Phân hệ Chủ phòng khám (Admin)',
+            'adm_pharmacy' => ['adm_pharmacy_view', 'adm_pharmacy_add', 'adm_pharmacy_import', 'adm_pharmacy_edit', 'adm_pharmacy_dispose'],
+            'adm_services' => ['adm_services_view', 'adm_services_add', 'adm_services_edit', 'adm_services_delete'],
+            'adm_supplies' => ['adm_supplies_view', 'adm_supplies_add', 'adm_supplies_edit', 'adm_supplies_delete'],
+            'adm_staff' => ['adm_staff_view', 'adm_staff_add', 'adm_staff_edit', 'adm_staff_lock', 'adm_shifts'],
+            'adm_doctors' => ['adm_staff_view', 'adm_staff_add', 'adm_staff_edit', 'adm_staff_lock'],
+            'adm_customers' => ['adm_customers_view', 'adm_customers_account_add', 'adm_customers_account_edit', 'adm_customers_account_lock', 'adm_customers_profile_manage'],
+            'adm_feedback' => ['adm_feedback_view', 'adm_feedback_reply', 'adm_feedback_approve_cancel', 'adm_feedback_approve_refund'],
+            'stf_reception' => ['stf_reception_view', 'stf_reception_checkin', 'stf_reception_queue_ops'],
+            'stf_appointments' => ['stf_appointments_view', 'stf_appointments_create', 'stf_appointments_edit', 'stf_appointments_cancel'],
+            'stf_cashier' => ['stf_cashier_view', 'stf_cashier_create', 'stf_cashier_pay', 'stf_cashier_cancel_refund'],
+            'stf_dispense' => ['stf_dispense_view', 'stf_dispense_order', 'stf_dispense_stock'],
+            'stf_services_supplies' => ['stf_services_supplies_view', 'stf_services_supplies_restock'],
+        ];
+    }
+
+    /** Danh sách 13 nhóm quyền chi tiết được phép phân quyền trên trang RBAC */
+    public static function getAssignablePermissionModules(): array
+    {
+        return [
+            [
+                'id' => 'mod_adm_pharmacy',
+                'portal' => 'admin',
+                'portal_label' => 'Khối Quản trị (Admin)',
                 'color' => 'purple',
+                'label' => '1. Quản lý Thuốc',
+                'desc' => 'Danh mục thuốc, lô nhập FEFO và xuất hủy cận date',
                 'items' => [
-                    'adm_dashboard' => ['label' => 'Dashboard Báo cáo & Doanh thu', 'desc' => 'Xem tổng quan 3 nguồn thu, biểu đồ, hiệu suất BS và xuất CSV'],
-                    'adm_staff' => ['label' => 'Quản trị Nhân sự & Phân quyền', 'desc' => 'Thêm/sửa/khóa nhân viên, phân quyền động 4 nhóm'],
-                    'adm_doctors' => ['label' => 'Quản lý Bác sĩ', 'desc' => 'Quản lý danh sách bác sĩ, chuyên khoa và trạng thái làm việc'],
-                    'adm_shifts' => ['label' => 'Phân ca trực & Buồng khám', 'desc' => 'Sắp xếp ca sáng/chiều toàn tuần cho các buồng khám'],
-                    'adm_pharmacy' => ['label' => 'Kho Dược & Lô FEFO', 'desc' => 'Quản lý danh mục thuốc, nhập lô, sửa lô và xuất hủy cận date'],
-                    'adm_services' => ['label' => 'Dịch vụ kỹ thuật & Đơn mẫu', 'desc' => 'Bảng giá dịch vụ lâm sàng/CLS và phác đồ đơn thuốc mẫu'],
-                    'adm_supplies' => ['label' => 'Quản trị Vật tư y tế', 'desc' => 'Quản lý vật tư tiêu hao, đơn giá và định mức tồn kho'],
-                    'adm_customers' => ['label' => 'Khách hàng & Hồ sơ Bé', 'desc' => 'Quản lý tài khoản phụ huynh và hồ sơ bệnh nhi liên kết'],
-                    'adm_settings' => ['label' => 'Cấu hình Hệ thống & VietQR', 'desc' => 'Giờ mở cửa, thời lượng slot 15p, VietQR, Zalo ZNS'],
-                    'adm_feedback' => ['label' => 'Phản hồi, Khiếu nại & Duyệt hủy/hoàn', 'desc' => 'Kiểm duyệt sao, giải quyết khiếu nại và duyệt hủy/hoàn HĐ (DEC-06)'],
+                    'adm_pharmacy_view' => ['label' => 'Xem danh mục thuốc & lô nhập', 'desc' => 'Xem danh sách thuốc, chọn biến thể lô, tồn kho & cảnh báo HSD'],
+                    'adm_pharmacy_add' => ['label' => 'Thêm thuốc mới', 'desc' => 'Sử dụng nút + Thêm thuốc mới'],
+                    'adm_pharmacy_import' => ['label' => 'Nhập lô thuốc', 'desc' => 'Sử dụng nút + Nhập Lô Mới / + Nhập lô'],
+                    'adm_pharmacy_edit' => ['label' => 'Sửa thuốc & lô', 'desc' => 'Sử dụng nút Sửa thông tin thuốc & lô nhập'],
+                    'adm_pharmacy_dispose' => ['label' => 'Xuất hủy / Xóa lô', 'desc' => 'Sử dụng nút Hủy / xuất hủy hoặc xóa lô thuốc'],
                 ],
             ],
-            'doctor' => [
-                'label' => 'Phân hệ Bác sĩ Nhi khoa',
-                'color' => 'teal',
+            [
+                'id' => 'mod_adm_services',
+                'portal' => 'admin',
+                'portal_label' => 'Khối Quản trị (Admin)',
+                'color' => 'purple',
+                'label' => '2. Quản lý Dịch vụ & Đơn mẫu',
+                'desc' => 'Bảng giá dịch vụ lâm sàng/CLS và phác đồ đơn thuốc mẫu chuẩn',
                 'items' => [
-                    'doc_queue' => ['label' => 'Danh sách Ca khám trong ngày', 'desc' => 'Xem bệnh nhi chờ khám, chờ CLS và đã hoàn tất'],
-                    'doc_patient_info' => ['label' => 'Màn 1: Hồ sơ & Tiền sử Bệnh nhi', 'desc' => 'Xem sinh hiệu, tiền sử dị ứng, lịch sử khám quá khứ'],
-                    'doc_exam' => ['label' => 'Màn 2: Khám lâm sàng & Chỉ định CLS', 'desc' => 'AI Scribe, chẩn đoán, chuyển phiếu XN/Thủ thuật PK202'],
-                    'doc_prescribe' => ['label' => 'Màn 3: Kê đơn Smart Dosing & Kết thúc', 'desc' => 'Tính liều theo cân nặng, kiểm tra dị ứng, hẹn tái khám'],
+                    'adm_services_view' => ['label' => 'Xem dịch vụ & phác đồ mẫu', 'desc' => 'Xem Bảng giá Dịch vụ và Đơn thuốc mẫu chuẩn'],
+                    'adm_services_add' => ['label' => 'Thêm dịch vụ / đơn mẫu', 'desc' => 'Sử dụng nút + Thêm Dịch Vụ Mới và + Thêm Phác Đồ Mẫu'],
+                    'adm_services_edit' => ['label' => 'Sửa & bật/tắt dịch vụ', 'desc' => 'Sử dụng nút Sửa và bật/tắt trạng thái dịch vụ'],
+                    'adm_services_delete' => ['label' => 'Xóa dịch vụ / đơn mẫu', 'desc' => 'Sử dụng nút Xóa dịch vụ và Xóa phác đồ mẫu'],
                 ],
             ],
-            'staff' => [
-                'label' => 'Phân hệ Nhân viên Quầy & Kho Dược (6 Trang chuẩn)',
+            [
+                'id' => 'mod_adm_supplies',
+                'portal' => 'admin',
+                'portal_label' => 'Khối Quản trị (Admin)',
+                'color' => 'purple',
+                'label' => '3. Kho Vật tư Y tế',
+                'desc' => 'Quản lý danh mục, tồn kho và vật tư tiêu hao đi kèm dịch vụ',
+                'items' => [
+                    'adm_supplies_view' => ['label' => 'Xem kho vật tư y tế', 'desc' => 'Xem danh mục, tồn kho và định mức vật tư y tế'],
+                    'adm_supplies_add' => ['label' => 'Thêm vật tư mới', 'desc' => 'Sử dụng nút + Thêm Vật Tư Mới'],
+                    'adm_supplies_edit' => ['label' => 'Sửa & bật/tắt vật tư', 'desc' => 'Sử dụng nút Sửa và đổi trạng thái hoạt động'],
+                    'adm_supplies_delete' => ['label' => 'Xóa vật tư', 'desc' => 'Sử dụng nút Xóa vật tư'],
+                ],
+            ],
+            [
+                'id' => 'mod_adm_staff',
+                'portal' => 'admin',
+                'portal_label' => 'Khối Quản trị (Admin)',
+                'color' => 'purple',
+                'label' => '4. Quản lý Nhân viên & Phân ca trực',
+                'desc' => 'Thêm/sửa/khóa nhân viên và sắp xếp lịch ca trực tuần',
+                'items' => [
+                    'adm_staff_view' => ['label' => 'Xem nhân viên & lịch trực', 'desc' => 'Xem danh sách nhân viên và lịch phân ca tuần'],
+                    'adm_staff_add' => ['label' => 'Thêm nhân viên mới', 'desc' => 'Sử dụng nút + Thêm Nhân sự Mới'],
+                    'adm_staff_edit' => ['label' => 'Sửa thông tin & mật khẩu', 'desc' => 'Sử dụng nút Sửa thông tin, vai trò, phòng & đổi mật khẩu'],
+                    'adm_staff_lock' => ['label' => 'Khóa / Mở khóa nhân viên', 'desc' => 'Sử dụng nút Khóa / Mở tài khoản nhân sự'],
+                    'adm_shifts' => ['label' => 'Phân ca trực', 'desc' => 'Gán và lưu lịch ca trực tuần cho bác sĩ / nhân viên'],
+                ],
+            ],
+            [
+                'id' => 'mod_adm_customers',
+                'portal' => 'admin',
+                'portal_label' => 'Khối Quản trị (Admin)',
+                'color' => 'purple',
+                'label' => '5. Quản lý Khách hàng',
+                'desc' => 'Tài khoản phụ huynh và hồ sơ bệnh nhi liên kết',
+                'items' => [
+                    'adm_customers_view' => ['label' => 'Xem khách hàng & hồ sơ bé', 'desc' => 'Xem danh sách tại tab Tài khoản và tab Hồ sơ'],
+                    'adm_customers_account_add' => ['label' => 'Thêm tài khoản phụ huynh', 'desc' => 'Sử dụng nút + Thêm tài khoản ở tab Tài khoản'],
+                    'adm_customers_account_edit' => ['label' => 'Sửa & đổi mật khẩu tài khoản', 'desc' => 'Sử dụng nút Sửa và Đổi mật khẩu tài khoản khách hàng'],
+                    'adm_customers_account_lock' => ['label' => 'Khóa / Mở tài khoản khách hàng', 'desc' => 'Sử dụng nút Khóa TK / Mở TK'],
+                    'adm_customers_profile_manage' => ['label' => 'Quản lý hồ sơ bệnh nhi', 'desc' => 'Sử dụng nút + Thêm hồ sơ bé, sửa chi tiết bé và Xóa hồ sơ chưa khám'],
+                ],
+            ],
+            [
+                'id' => 'mod_adm_feedback',
+                'portal' => 'admin',
+                'portal_label' => 'Khối Quản trị (Admin)',
+                'color' => 'purple',
+                'label' => '6. Phản hồi & Duyệt hủy',
+                'desc' => 'Đánh giá phụ huynh, khiếu nại, duyệt hủy HĐ và duyệt hoàn tiền',
+                'items' => [
+                    'adm_feedback_view' => ['label' => 'Xem đánh giá, khiếu nại & chờ duyệt', 'desc' => 'Xem danh sách cả 4 tab trong Phản hồi & Duyệt hủy'],
+                    'adm_feedback_reply' => ['label' => 'Xử lý đánh giá & khiếu nại', 'desc' => 'Duyệt/Ẩn, trả lời đánh giá sao và cập nhật khiếu nại'],
+                    'adm_feedback_approve_cancel' => ['label' => 'Duyệt / Từ chối hủy hóa đơn', 'desc' => 'Phê duyệt hoặc từ chối yêu cầu hủy hóa đơn'],
+                    'adm_feedback_approve_refund' => ['label' => 'Duyệt / Từ chối hoàn tiền thuốc', 'desc' => 'Phê duyệt hoặc từ chối yêu cầu hoàn tiền thuốc'],
+                ],
+            ],
+            [
+                'id' => 'mod_stf_dashboard',
+                'portal' => 'staff',
+                'portal_label' => 'Khối Nhân viên (Lễ tân / Thu ngân / Dược)',
                 'color' => 'blue',
+                'label' => '7. Tổng quan Nhân viên',
+                'desc' => 'Thống kê nhanh lượt khám, lịch hẹn và thu ngân trong ngày',
                 'items' => [
-                    'stf_dashboard' => ['label' => '1. Trang Tổng quan', 'desc' => 'Thống kê nhanh lịch hẹn, ca khám theo trạng thái & doanh thu hôm nay'],
-                    'stf_reception' => ['label' => '2. Quản lý Lịch khám — Tab Danh sách khám', 'desc' => 'Tiếp nhận, đo sinh hiệu động & điều phối hàng đợi hôm nay'],
-                    'stf_appointments' => ['label' => '3. Quản lý Lịch khám — Tab Lịch hẹn', 'desc' => 'Lọc spam, đặt lịch hộ, sửa/đổi/hủy, hoàn tác & xử lý BS nghỉ'],
-                    'stf_cashier' => ['label' => '4. Quản lý Hóa đơn', 'desc' => 'Kiểm tra dịch vụ/thuốc, thu tiền VietQR/tiền mặt, gửi duyệt hủy/hoàn'],
-                    'stf_dispense' => ['label' => '5. Quản lý Thuốc', 'desc' => 'Quản lý danh mục thuốc, lô FEFO & cấp phát sau thanh toán'],
-                    'stf_services_supplies' => ['label' => '6. Quản lý Dịch vụ & Vật tư', 'desc' => 'Danh mục dịch vụ khám/CLS, bảng giá & vật tư y tế tiêu hao'],
+                    'stf_dashboard' => ['label' => 'Xem Tổng quan nhân viên', 'desc' => 'Xem số liệu tổng quan ca trực, lượt tiếp nhận & hóa đơn hôm nay'],
                 ],
             ],
+            [
+                'id' => 'mod_stf_reception',
+                'portal' => 'staff',
+                'portal_label' => 'Khối Nhân viên (Lễ tân / Thu ngân / Dược)',
+                'color' => 'blue',
+                'label' => '8. Tiếp nhận & Hàng chờ khám',
+                'desc' => 'Tiếp nhận bệnh nhi hôm nay, đo sinh hiệu và điều phối phòng',
+                'items' => [
+                    'stf_reception_view' => ['label' => 'Xem danh sách tiếp nhận hôm nay', 'desc' => 'Xem hàng chờ, lọc trạng thái/bác sĩ và xem hồ sơ bé'],
+                    'stf_reception_checkin' => ['label' => 'Tiếp nhận & đo sinh hiệu', 'desc' => 'Bấm Tiếp nhận, Thêm ca khám mới, lưu sinh hiệu (LT-08/LT-09), Tiếp nhận lại'],
+                    'stf_reception_queue_ops' => ['label' => 'Điều phối lượt chờ', 'desc' => 'Bấm Đổi BS, Hủy lượt, đánh dấu Vắng mặt'],
+                ],
+            ],
+            [
+                'id' => 'mod_stf_appointments',
+                'portal' => 'staff',
+                'portal_label' => 'Khối Nhân viên (Lễ tân / Thu ngân / Dược)',
+                'color' => 'blue',
+                'label' => '9. Quản lý Lịch hẹn',
+                'desc' => 'Đặt lịch hộ, điều chỉnh ngày giờ và xử lý lịch hẹn',
+                'items' => [
+                    'stf_appointments_view' => ['label' => 'Xem & lọc lịch hẹn', 'desc' => 'Xem tab lịch hoạt động và tab lịch đã hủy'],
+                    'stf_appointments_create' => ['label' => 'Tạo lịch hẹn mới', 'desc' => 'Bấm + Tạo lịch hẹn mới (đặt lịch hộ cho khách)'],
+                    'stf_appointments_edit' => ['label' => 'Sửa lịch hẹn & đổi bác sĩ', 'desc' => 'Bấm Sửa lịch hẹn và xử lý điều chuyển BS khi BS nghỉ'],
+                    'stf_appointments_cancel' => ['label' => 'Hủy & khôi phục lịch hẹn', 'desc' => 'Bấm Hủy lịch, Hủy hàng loạt và Khôi phục lịch đã hủy'],
+                ],
+            ],
+            [
+                'id' => 'mod_stf_cashier',
+                'portal' => 'staff',
+                'portal_label' => 'Khối Nhân viên (Lễ tân / Thu ngân / Dược)',
+                'color' => 'blue',
+                'label' => '10. Quản lý Hóa đơn & Thu ngân',
+                'desc' => 'Thu tiền dịch vụ/thuốc VietQR hoặc tiền mặt và gửi duyệt hủy/hoàn',
+                'items' => [
+                    'stf_cashier_view' => ['label' => 'Xem hóa đơn', 'desc' => 'Xem danh sách hóa đơn và mở popup Chi tiết / Xem hóa đơn'],
+                    'stf_cashier_create' => ['label' => 'Tạo hóa đơn lẻ', 'desc' => 'Bấm + Tạo HĐ lẻ'],
+                    'stf_cashier_pay' => ['label' => 'Thu tiền & chọn thuốc thanh toán', 'desc' => 'Bấm Thanh toán, Chọn thuốc, Tiền mặt/VietQR, In phiếu thu/hóa đơn'],
+                    'stf_cashier_cancel_refund' => ['label' => 'Gửi yêu cầu hủy & hoàn tiền thuốc', 'desc' => 'Bấm Yêu cầu Hủy hóa đơn và gửi Hoàn tiền thuốc'],
+                ],
+            ],
+            [
+                'id' => 'mod_stf_dispense',
+                'portal' => 'staff',
+                'portal_label' => 'Khối Nhân viên (Lễ tân / Thu ngân / Dược)',
+                'color' => 'blue',
+                'label' => '11. Cấp phát & Tồn kho Thuốc quầy',
+                'desc' => 'Cấp phát đơn thuốc đã thanh toán và theo dõi tồn kho quầy dược',
+                'items' => [
+                    'stf_dispense_view' => ['label' => 'Xem đơn cấp phát & tồn kho quầy', 'desc' => 'Xem đơn chờ cấp phát và danh sách tồn kho thuốc quầy'],
+                    'stf_dispense_order' => ['label' => 'Xác nhận cấp phát thuốc', 'desc' => 'Bấm Xác Nhận Cấp Phát Thuốc cho phụ huynh'],
+                    'stf_dispense_stock' => ['label' => 'Nhập bổ sung & báo thiếu thuốc', 'desc' => 'Nhập bổ sung tồn kho lô thuốc và ghi nhận thiếu thuốc'],
+                ],
+            ],
+            [
+                'id' => 'mod_stf_services_supplies',
+                'portal' => 'staff',
+                'portal_label' => 'Khối Nhân viên (Lễ tân / Thu ngân / Dược)',
+                'color' => 'blue',
+                'label' => '12. Dịch vụ & Vật tư quầy',
+                'desc' => 'Tra cứu bảng giá dịch vụ và bổ sung vật tư y tế tiêu hao',
+                'items' => [
+                    'stf_services_supplies_view' => ['label' => 'Xem dịch vụ & tồn kho vật tư', 'desc' => 'Xem danh mục dịch vụ khám/CLS và tồn kho vật tư y tế'],
+                    'stf_services_supplies_restock' => ['label' => 'Nhập bổ sung vật tư', 'desc' => 'Bấm + Nhập bổ sung số lượng vật tư y tế'],
+                ],
+            ],
+            [
+                'id' => 'mod_doc_exam',
+                'portal' => 'doctor',
+                'portal_label' => 'Khối Bác sĩ (Khám chữa bệnh)',
+                'color' => 'teal',
+                'label' => '13. Quy trình Khám bệnh & CLS',
+                'desc' => 'Hàng chờ khám, 3 bước khám chữa bệnh và thực hiện CLS',
+                'items' => [
+                    'doc_queue' => ['label' => 'Hàng chờ khám & chọn phòng', 'desc' => 'Xem danh sách bệnh nhi trong ngày, chọn/đổi phòng và mở ca khám'],
+                    'doc_patient_info' => ['label' => 'Bước 1 — Hồ sơ & Sinh hiệu', 'desc' => 'Xem và lưu cập nhật sinh hiệu, cân nặng, dị ứng, thông tin bé'],
+                    'doc_exam' => ['label' => 'Bước 2 — Khám lâm sàng & Chỉ định CLS', 'desc' => 'Lưu triệu chứng, chẩn đoán ICD-10, chỉ định CLS và chuyển bác sĩ'],
+                    'doc_cls_execute' => ['label' => 'Phòng CLS — Thực hiện & trả kết quả', 'desc' => 'Xem hàng chờ phòng CLS và nhập/trả kết quả CLS'],
+                    'doc_prescribe' => ['label' => 'Bước 3 — Kê đơn & Kết thúc ca', 'desc' => 'Kê đơn thuốc, nạp đơn mẫu, hẹn tái khám và kết thúc ca khám'],
+                ],
+            ],
+        ];
+    }
+
+    public static function getPermissionCatalog(): array
+    {
+        $groups = [
+            'admin' => ['label' => 'Khối Quản trị (Admin)', 'color' => 'purple', 'items' => []],
+            'staff' => ['label' => 'Khối Nhân viên Quầy & Kho Dược', 'color' => 'blue', 'items' => []],
+            'doctor' => ['label' => 'Khối Bác sĩ Nhi khoa', 'color' => 'teal', 'items' => []],
             'customer' => [
                 'label' => 'Phân hệ Cổng Phụ huynh',
                 'color' => 'orange',
@@ -283,14 +459,34 @@ class ClinicService
                 ],
             ],
         ];
+        foreach (self::getAssignablePermissionModules() as $mod) {
+            $portal = $mod['portal'];
+            foreach ($mod['items'] as $k => $meta) {
+                $groups[$portal]['items'][$k] = $meta;
+            }
+        }
+        return $groups;
+    }
+
+    public static function getAssignablePermissionKeys(): array
+    {
+        $keys = [];
+        foreach (self::getAssignablePermissionModules() as $mod) {
+            foreach (array_keys($mod['items']) as $k) {
+                $keys[] = $k;
+            }
+        }
+        return $keys;
     }
 
     public static function getAllPermissionKeys(): array
     {
-        $keys = [];
+        $keys = self::getAdminOnlyPermissionKeys();
         foreach (self::getPermissionCatalog() as $group) {
             foreach (array_keys($group['items']) as $k) {
-                $keys[] = $k;
+                if (!in_array($k, $keys, true)) {
+                    $keys[] = $k;
+                }
             }
         }
         return $keys;
@@ -298,6 +494,15 @@ class ClinicService
 
     public static function getPermissionMeta(string $permKey): array
     {
+        $adminOnlyMeta = [
+            'adm_dashboard' => ['label' => 'Tổng quan, Lịch khám & Hóa đơn Admin', 'desc' => 'Độc quyền Quản trị viên'],
+            'adm_settings' => ['label' => 'Cấu hình phòng khám', 'desc' => 'Độc quyền Quản trị viên'],
+            'adm_rbac' => ['label' => 'Phân quyền nhân sự', 'desc' => 'Độc quyền Quản trị viên'],
+            'adm_impersonate' => ['label' => 'Vào quyền tài khoản khác', 'desc' => 'Độc quyền Quản trị viên'],
+        ];
+        if (isset($adminOnlyMeta[$permKey])) {
+            return array_merge($adminOnlyMeta[$permKey], ['group' => 'admin', 'group_label' => 'Độc quyền Admin']);
+        }
         foreach (self::getPermissionCatalog() as $gk => $group) {
             if (isset($group['items'][$permKey])) {
                 return array_merge($group['items'][$permKey], ['group' => $gk, 'group_label' => $group['label']]);
@@ -306,30 +511,45 @@ class ClinicService
         return ['label' => $permKey, 'desc' => '', 'group' => 'system', 'group_label' => 'Hệ thống'];
     }
 
+    public static function isAdminAccount(array $staffMember): bool
+    {
+        return !empty($staffMember['is_super_admin']) || ($staffMember['role'] ?? '') === 'admin';
+    }
+
+    public static function isAdminActor(?array $actor = null): bool
+    {
+        $actor = $actor ?? self::getCurrentStaff();
+        return $actor ? self::isAdminAccount($actor) : false;
+    }
+
     public static function getDefaultPermissionsForRole(string $role, string $dbRoleCode = ''): array
     {
         $perms = [];
         foreach (self::getAllPermissionKeys() as $k) {
             $perms[$k] = false;
         }
+        $catalog = self::getPermissionCatalog();
         if ($role === 'admin') {
-            foreach (array_keys(self::getPermissionCatalog()['admin']['items']) as $k) {
+            foreach (self::getAdminOnlyPermissionKeys() as $k) {
+                $perms[$k] = true;
+            }
+            foreach (array_keys($catalog['admin']['items']) as $k) {
                 $perms[$k] = true;
             }
         } elseif ($role === 'doctor') {
-            foreach (array_keys(self::getPermissionCatalog()['doctor']['items']) as $k) {
+            foreach (array_keys($catalog['doctor']['items']) as $k) {
                 $perms[$k] = true;
             }
         } elseif ($role === 'customer') {
-            foreach (array_keys(self::getPermissionCatalog()['customer']['items']) as $k) {
+            foreach (array_keys($catalog['customer']['items']) as $k) {
                 $perms[$k] = true;
             }
         } elseif ($dbRoleCode === 'DUOC_SI') {
-            foreach (['stf_dashboard', 'stf_dispense'] as $k) {
+            foreach (['stf_dashboard', 'stf_dispense_view', 'stf_dispense_order', 'stf_dispense_stock'] as $k) {
                 $perms[$k] = true;
             }
         } else {
-            foreach (['stf_dashboard', 'stf_reception', 'stf_appointments', 'stf_cashier', 'stf_dispense', 'stf_services_supplies'] as $k) {
+            foreach (array_keys($catalog['staff']['items']) as $k) {
                 $perms[$k] = true;
             }
         }
@@ -350,10 +570,32 @@ class ClinicService
         foreach (self::getAllPermissionKeys() as $k) {
             $normalized[$k] = $hasExplicitMap ? !empty($raw[$k]) : ($defaults[$k] ?? false);
         }
-        if (!empty($staffMember['is_super_admin'])) {
-            foreach (array_keys(self::getPermissionCatalog()['admin']['items']) as $admKey) {
-                $normalized[$admKey] = true;
+
+        // Kế thừa tự động từ mã quyền trang cũ (nếu tài khoản chưa lưu danh sách quyền con mới)
+        if ($hasExplicitMap) {
+            foreach (self::getLegacyPermissionMap() as $legacyKey => $childKeys) {
+                $hasAnyChildExplicit = false;
+                foreach ($childKeys as $ck) {
+                    if (array_key_exists($ck, $raw)) {
+                        $hasAnyChildExplicit = true;
+                        break;
+                    }
+                }
+                if (!$hasAnyChildExplicit && !empty($raw[$legacyKey])) {
+                    foreach ($childKeys as $ck) {
+                        $normalized[$ck] = true;
+                    }
+                }
             }
+            if (!array_key_exists('doc_cls_execute', $raw) && !empty($raw['doc_exam'])) {
+                $normalized['doc_cls_execute'] = true;
+            }
+        }
+
+        // Bảo vệ tuyệt đối các quyền độc quyền Admin (Dashboard Admin, Cấu hình, Phân quyền, Vào quyền)
+        $isAdm = self::isAdminAccount($staffMember);
+        foreach (self::getAdminOnlyPermissionKeys() as $admOnlyKey) {
+            $normalized[$admOnlyKey] = $isAdm;
         }
         return $normalized;
     }
@@ -362,9 +604,11 @@ class ClinicService
     {
         $perms = self::normalizeStaffPermissions($staffMember);
         $activeCount = 0;
+        $assignableKeys = self::getAssignablePermissionKeys();
         $byGroup = ['admin' => 0, 'doctor' => 0, 'staff' => 0, 'customer' => 0];
-        foreach (self::getPermissionCatalog() as $gk => $group) {
-            foreach (array_keys($group['items']) as $k) {
+        foreach (self::getAssignablePermissionModules() as $mod) {
+            $gk = $mod['portal'];
+            foreach (array_keys($mod['items']) as $k) {
                 if (!empty($perms[$k])) {
                     $activeCount++;
                     $byGroup[$gk]++;
@@ -373,7 +617,7 @@ class ClinicService
         }
         return [
             'active_count' => $activeCount,
-            'total_count' => count($perms),
+            'total_count' => count($assignableKeys),
             'by_group' => $byGroup,
         ];
     }
@@ -736,17 +980,62 @@ class ClinicService
             && (int)$_SESSION['impersonator_staff_id'] !== (int)($_SESSION['auth_staff_id'] ?? 0);
     }
 
+    private static function checkActorPerm(array $actor, array $perms, string $permKey): bool
+    {
+        if (in_array($permKey, self::getAdminOnlyPermissionKeys(), true)) {
+            return self::isAdminAccount($actor);
+        }
+        $legacyMap = self::getLegacyPermissionMap();
+        if (isset($legacyMap[$permKey])) {
+            foreach ($legacyMap[$permKey] as $ck) {
+                if (!empty($perms[$ck])) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        return !empty($perms[$permKey]);
+    }
+
     public static function hasPermission(string $permKey): bool
     {
         $actor = self::getCurrentStaff();
         if (!$actor) {
             return false;
         }
-        if (!empty($actor['is_super_admin']) && str_starts_with($permKey, 'adm_')) {
-            return true;
+        $perms = self::normalizeStaffPermissions($actor);
+        return self::checkActorPerm($actor, $perms, $permKey);
+    }
+
+    public static function hasAnyPermission(array $permKeys): bool
+    {
+        $actor = self::getCurrentStaff();
+        if (!$actor) {
+            return false;
         }
         $perms = self::normalizeStaffPermissions($actor);
-        return !empty($perms[$permKey]);
+        foreach ($permKeys as $permKey) {
+            if (self::checkActorPerm($actor, $perms, (string)$permKey)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static function can(string $permKey): bool
+    {
+        return !self::shouldEnforceRbac() || self::hasPermission($permKey);
+    }
+
+    public static function permLockAttr(string $permKey, string $actionLabel = ''): string
+    {
+        if (self::can($permKey)) {
+            return '';
+        }
+        $label = $actionLabel !== '' ? $actionLabel : (self::getPermissionMeta($permKey)['label'] ?? $permKey);
+        return ' data-kc-locked-perm="' . htmlspecialchars($permKey, ENT_QUOTES, 'UTF-8') . '"'
+            . ' data-kc-locked-label="' . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '"'
+            . ' title="Bạn không đủ quyền hạn: ' . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '"';
     }
 
     public static function getLandingUrlForActor(array $actor): string
@@ -757,19 +1046,19 @@ class ClinicService
             'admin' => [
                 'adm_dashboard' => 'index.php?page=admin&action=dashboard',
                 'adm_staff' => 'index.php?page=admin&action=staff',
-                'adm_doctors' => 'index.php?page=admin&action=staff&role=doctor',
                 'adm_shifts' => 'index.php?page=admin&action=staff&tab=shifts',
+                'adm_customers' => 'index.php?page=admin&action=customers',
                 'adm_pharmacy' => 'index.php?page=admin&action=pharmacy',
                 'adm_services' => 'index.php?page=admin&action=services',
                 'adm_supplies' => 'index.php?page=admin&action=supplies',
-                'adm_customers' => 'index.php?page=admin&action=customers',
-                'adm_settings' => 'index.php?page=admin&action=settings',
                 'adm_feedback' => 'index.php?page=admin&action=feedback',
+                'adm_settings' => 'index.php?page=admin&action=settings',
             ],
             'doctor' => [
                 'doc_queue' => 'index.php?page=doctor&action=dashboard',
                 'doc_patient_info' => 'index.php?page=doctor&action=patientInfo',
                 'doc_exam' => 'index.php?page=doctor&action=examinationRecord',
+                'doc_cls_execute' => 'index.php?page=doctor&action=clsQueue',
                 'doc_prescribe' => 'index.php?page=doctor&action=prescription',
             ],
             'staff' => [
@@ -792,7 +1081,7 @@ class ClinicService
         }
         $order = array_merge($priorityMap[$role] ?? [], $priorityMap['staff'], $priorityMap['doctor'], $priorityMap['admin']);
         foreach ($order as $key => $url) {
-            if (!empty($perms[$key])) {
+            if (self::checkActorPerm($actor, $perms, $key)) {
                 return $url;
             }
         }
@@ -838,13 +1127,18 @@ class ClinicService
         $username = strtolower(preg_replace('/\s+/', '', trim((string)($post['username'] ?? ''))));
         $phone = trim((string)($post['phone'] ?? ''));
         $role = $post['role'] ?? 'staff';
-        $roomLabel = trim((string)($post['default_room'] ?? 'PK101'));
-        $specialty = trim((string)($post['specialty'] ?? 'Nhi Tổng Quát'));
+        $roomLabel = ($role === 'doctor') ? trim((string)($post['default_room'] ?? 'PK101')) : '';
+        $specialty = trim((string)($post['specialty'] ?? ($role === 'doctor' ? 'Nhi Tổng Quát' : '')));
         $email = trim((string)($post['email'] ?? ($username . '@KidCare.vn')));
+        $rawPw = trim((string)($post['password'] ?? ''));
 
         if ($fullName === '' || $phone === '') {
             return ['ok' => false, 'msg' => 'staff_invalid'];
         }
+        if ($rawPw !== '' && mb_strlen($rawPw, 'UTF-8') < 6) {
+            return ['ok' => false, 'msg' => 'staff_pw_short'];
+        }
+        $plainPw = $rawPw !== '' ? $rawPw : '123456';
         if ($username === '') {
             $username = 'nv_' . substr(preg_replace('/\D+/', '', $phone), -6);
         }
@@ -863,7 +1157,7 @@ class ClinicService
         $newUid = Database::insert(
             "INSERT INTO nguoi_dung (ten_dang_nhap, so_dien_thoai, mat_khau_ma_hoa, ho_va_ten, email_lien_he, ma_vai_tro_id, chuc_danh_hien_thi, phong_mac_dinh, quyen_han_json, trang_thai_hoat_dong)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
-            [$username, $phone, password_hash('123456', PASSWORD_BCRYPT), $fullName, $email, $roleId, $specialty ?: self::resolveRoleLabel($role), $roomLabel, $permsJson]
+            [$username, $phone, password_hash($plainPw, PASSWORD_BCRYPT), $fullName, $email, $roleId, $specialty ?: self::resolveRoleLabel($role), $roomLabel, $permsJson]
         );
 
         if ($role === 'doctor') {
@@ -880,28 +1174,44 @@ class ClinicService
         return ['ok' => true, 'id' => $newUid, 'msg' => 'staff_added'];
     }
 
-    public static function updateStaff(array $post): void
+    public static function updateStaff(array $post): array
     {
         $id = (int)($post['id'] ?? 0);
         $existing = self::getStaffById($id);
         if (!$existing) {
-            return;
+            return ['ok' => false, 'msg' => 'staff_invalid'];
         }
         $fullName = trim((string)($post['full_name'] ?? $existing['full_name']));
         $phone = trim((string)($post['phone'] ?? $existing['phone']));
         $email = trim((string)($post['email'] ?? $existing['email']));
         $specialty = trim((string)($post['specialty'] ?? $existing['specialty']));
-        $roomLabel = trim((string)($post['default_room'] ?? $existing['default_room']));
         $role = $post['role'] ?? $existing['role'];
+        $roomLabel = ($role === 'doctor') ? trim((string)($post['default_room'] ?? $existing['default_room'])) : '';
+        $rawPw = trim((string)($post['password'] ?? ''));
+
+        if ($fullName === '' || $phone === '') {
+            return ['ok' => false, 'msg' => 'staff_invalid'];
+        }
+        if ($rawPw !== '' && mb_strlen($rawPw, 'UTF-8') < 6) {
+            return ['ok' => false, 'msg' => 'staff_pw_short'];
+        }
+
         $roleId = match ($role) {
             'admin' => 1,
             'doctor' => 2,
             default => (str_contains(mb_strtolower($specialty, 'UTF-8'), 'dược') ? 4 : 3),
         };
 
+        $sets = ['ho_va_ten=?', 'so_dien_thoai=?', 'email_lien_he=?', 'ma_vai_tro_id=?', 'chuc_danh_hien_thi=?', 'phong_mac_dinh=?'];
+        $params = [$fullName, $phone, $email, $roleId, $specialty ?: self::resolveRoleLabel($role), $roomLabel];
+        if ($rawPw !== '') {
+            $sets[] = 'mat_khau_ma_hoa=?';
+            $params[] = password_hash($rawPw, PASSWORD_BCRYPT);
+        }
+        $params[] = $id;
         Database::execute(
-            "UPDATE nguoi_dung SET ho_va_ten=?, so_dien_thoai=?, email_lien_he=?, ma_vai_tro_id=?, chuc_danh_hien_thi=?, phong_mac_dinh=? WHERE ma_nguoi_dung_id=?",
-            [$fullName, $phone, $email, $roleId, $specialty ?: self::resolveRoleLabel($role), $roomLabel, $id]
+            "UPDATE nguoi_dung SET " . implode(', ', $sets) . " WHERE ma_nguoi_dung_id=?",
+            $params
         );
 
         if ($role === 'doctor') {
@@ -920,30 +1230,43 @@ class ClinicService
                 );
             }
         }
+        return ['ok' => true, 'msg' => 'staff_updated'];
     }
 
     public static function updateStaffPermissions(array $post): array
     {
+        $actor = self::getCurrentStaff();
+        if (!$actor || !self::isAdminAccount($actor)) {
+            return ['ok' => false, 'msg' => 'forbidden', 'error' => 'Chỉ Quản trị viên (Admin) mới được phép thay đổi phân quyền.'];
+        }
         $id = (int)($post['id'] ?? 0);
         $staff = self::getStaffById($id);
         if (!$staff) {
-            return ['ok' => false, 'msg' => 'staff_not_found'];
+            return ['ok' => false, 'msg' => 'staff_not_found', 'error' => 'Không tìm thấy tài khoản nhân sự.'];
+        }
+        $isTargetAdmin = self::isAdminAccount($staff);
+        $isSelf = ((int)$staff['id'] === (int)($actor['id'] ?? 0));
+        if ($isTargetAdmin && !$isSelf) {
+            return ['ok' => false, 'msg' => 'cannot_edit_other_admin', 'error' => 'Không thể thay đổi quyền của tài khoản Quản trị viên (Admin) khác.'];
         }
         $submitted = $post['perms'] ?? [];
+        if (is_string($submitted)) {
+            $submitted = json_decode($submitted, true) ?: [];
+        }
         $perms = [];
-        foreach (self::getAllPermissionKeys() as $k) {
+        foreach (self::getAssignablePermissionKeys() as $k) {
             $perms[$k] = !empty($submitted[$k]);
         }
-        if (!empty($staff['is_super_admin'])) {
-            foreach (array_keys(self::getPermissionCatalog()['admin']['items']) as $admKey) {
-                $perms[$admKey] = true;
-            }
+        $isTargetAdmin = self::isAdminAccount($staff);
+        foreach (self::getAdminOnlyPermissionKeys() as $admOnlyKey) {
+            $perms[$admOnlyKey] = $isTargetAdmin;
         }
 
         $oldPerms = $staff['permissions'] ?? [];
         $granted = [];
         $revoked = [];
-        foreach ($perms as $k => $v) {
+        foreach (self::getAssignablePermissionKeys() as $k) {
+            $v = !empty($perms[$k]);
             $was = !empty($oldPerms[$k]);
             if ($v && !$was) {
                 $granted[] = self::getPermissionMeta($k)['label'];
@@ -955,7 +1278,74 @@ class ClinicService
         Database::execute("UPDATE nguoi_dung SET quyen_han_json = ? WHERE ma_nguoi_dung_id = ?", [json_encode($perms, JSON_UNESCAPED_UNICODE), $id]);
         $summary = 'Cập nhật phân quyền' . (!empty($granted) ? (' · Cấp: ' . implode(', ', $granted)) : '') . (!empty($revoked) ? (' · Thu hồi: ' . implode(', ', $revoked)) : '');
         self::appendPermissionLog($staff['full_name'], $summary);
-        return ['ok' => true, 'msg' => 'perm_saved'];
+        $updated = self::getStaffById($id);
+        return [
+            'ok' => true,
+            'msg' => 'perm_saved',
+            'staff' => $updated,
+            'logs' => self::getPermissionLogs(),
+        ];
+    }
+
+    public static function updateAdminProfile(int $adminId, array $post): array
+    {
+        $existing = self::getStaffById($adminId);
+        if (!$existing || !self::isAdminAccount($existing)) {
+            return ['ok' => false, 'msg' => 'admin_profile_invalid', 'error' => 'Không tìm thấy tài khoản Quản trị viên hợp lệ.'];
+        }
+        $fullName = trim((string)($post['full_name'] ?? ''));
+        $phone = trim((string)($post['phone'] ?? ''));
+        $email = trim((string)($post['email'] ?? ''));
+        $specialty = trim((string)($post['specialty'] ?? ''));
+        $address = trim((string)($post['address'] ?? ''));
+
+        if ($fullName === '' || $phone === '') {
+            return ['ok' => false, 'msg' => 'admin_profile_invalid'];
+        }
+        $dup = Database::fetchOne(
+            "SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE so_dien_thoai = ? AND ma_nguoi_dung_id != ? LIMIT 1",
+            [$phone, $adminId]
+        );
+        if ($dup) {
+            return ['ok' => false, 'msg' => 'admin_phone_exists'];
+        }
+
+        $titleVal = $specialty !== '' ? $specialty : self::resolveRoleLabel('admin');
+        Database::execute(
+            "UPDATE nguoi_dung SET ho_va_ten = ?, so_dien_thoai = ?, email_lien_he = ?, chuc_danh_hien_thi = ?, dia_chi = ? WHERE ma_nguoi_dung_id = ?",
+            [$fullName, $phone, $email, $titleVal, $address, $adminId]
+        );
+
+        if ((int)($_SESSION['auth_staff_id'] ?? 0) === $adminId && isset($_SESSION['user']) && is_array($_SESSION['user'])) {
+            $_SESSION['user']['name'] = $fullName;
+            $_SESSION['user']['phone'] = $phone;
+            $_SESSION['user']['email'] = $email;
+            $_SESSION['user']['title'] = $titleVal;
+            $_SESSION['user']['avatar'] = self::makeInitials($fullName);
+        }
+
+        return ['ok' => true, 'msg' => 'admin_profile_updated'];
+    }
+
+    public static function changeAdminOwnPassword(int $adminId, string $newPw, string $confirmPw): array
+    {
+        $existing = self::getStaffById($adminId);
+        if (!$existing || !self::isAdminAccount($existing)) {
+            return ['ok' => false, 'msg' => 'admin_profile_invalid', 'error' => 'Không tìm thấy tài khoản Quản trị viên hợp lệ.'];
+        }
+        $newPw = trim($newPw);
+        $confirmPw = trim($confirmPw);
+        if (mb_strlen($newPw, 'UTF-8') < 6) {
+            return ['ok' => false, 'msg' => 'admin_pw_short'];
+        }
+        if ($newPw !== $confirmPw) {
+            return ['ok' => false, 'msg' => 'admin_pw_mismatch'];
+        }
+        Database::execute(
+            "UPDATE nguoi_dung SET mat_khau_ma_hoa = ? WHERE ma_nguoi_dung_id = ?",
+            [password_hash($newPw, PASSWORD_BCRYPT), $adminId]
+        );
+        return ['ok' => true, 'msg' => 'admin_pw_changed'];
     }
 
     public static function getAffectedVisitsForDoctor(string $doctorName): array
@@ -3914,26 +4304,44 @@ class ClinicService
         }, $parents);
     }
 
-    public static function addCustomer(array $post): void
+    public static function addCustomer(array $post): array
     {
-        $name = trim((string)($post['full_name'] ?? ''));
-        $phone = trim((string)($post['phone'] ?? ''));
-        if ($name === '' || $phone === '') {
-            return;
+        $chkName = BoKiemTraDuLieu::kiem_tra_ho_ten((string)($post['full_name'] ?? ''), 'Họ tên khách hàng', true);
+        if (!$chkName['hop_le']) {
+            return ['ok' => false, 'msg' => 'cust_invalid', 'error' => $chkName['loi']];
         }
+        $name = (string)$chkName['gia_tri'];
+
+        $chkPhone = BoKiemTraDuLieu::chuan_hoa_va_kiem_tra_sdt((string)($post['phone'] ?? ''), true);
+        if (!$chkPhone['hop_le']) {
+            return ['ok' => false, 'msg' => 'cust_invalid', 'error' => $chkPhone['loi']];
+        }
+        $phone = (string)$chkPhone['gia_tri'];
+
         $exists = Database::fetchOne("SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE so_dien_thoai=?", [$phone]);
         if ($exists) {
-            return;
+            return ['ok' => false, 'msg' => 'cust_phone_exists', 'error' => 'Số điện thoại này đã tồn tại trên hệ thống!'];
         }
+
+        $rawPw = trim((string)($post['password'] ?? ''));
+        if ($rawPw !== '' && mb_strlen($rawPw, 'UTF-8') < 6) {
+            return ['ok' => false, 'msg' => 'cust_pw_short', 'error' => 'Mật khẩu phải có ít nhất 6 ký tự.'];
+        }
+        $plainPw = $rawPw !== '' ? $rawPw : '123456';
+
         WorkflowStore::ensureUserDobColumn();
         $dobIso = self::toIsoDate((string)($post['dob'] ?? '')) ?: null;
         $gRaw = mb_strtolower(trim((string)($post['gender'] ?? 'Nữ')), 'UTF-8');
         $gDb = ($gRaw === 'nam' || $gRaw === 'male') ? 'NAM' : 'NU';
         $perms = json_encode(self::getDefaultPermissionsForRole('customer'), JSON_UNESCAPED_UNICODE);
+        $username = 'ph_' . preg_replace('/\D+/', '', $phone);
+        if (Database::fetchOne("SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE ten_dang_nhap=?", [$username])) {
+            $username .= '_' . rand(10, 99);
+        }
         $newId = Database::insert(
             "INSERT INTO nguoi_dung (ten_dang_nhap, so_dien_thoai, mat_khau_ma_hoa, ho_va_ten, email_lien_he, dia_chi, gioi_tinh, ngay_sinh, ma_vai_tro_id, chuc_danh_hien_thi, quyen_han_json, trang_thai_hoat_dong)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, 5, 'Phụ huynh', ?, 1)",
-            ['ph_' . preg_replace('/\D+/', '', $phone), $phone, password_hash('123456', PASSWORD_BCRYPT), $name, trim((string)($post['email'] ?? '')), trim((string)($post['address'] ?? '')), $gDb, $dobIso, $perms]
+            [$username, $phone, password_hash($plainPw, PASSWORD_BCRYPT), $name, trim((string)($post['email'] ?? '')), trim((string)($post['address'] ?? '')), $gDb, $dobIso, $perms]
         );
         if ($newId > 0) {
             WorkflowStore::setMeta('wf_user_' . $newId, [
@@ -3942,17 +4350,33 @@ class ClinicService
                 'address' => trim((string)($post['address'] ?? '')),
             ]);
         }
+        return ['ok' => true, 'msg' => 'cust_added'];
     }
 
-    public static function updateCustomer(array $post): void
+    public static function updateCustomer(array $post): array
     {
         $id = (int)($post['id'] ?? 0);
         if ($id <= 0) {
-            return;
+            return ['ok' => false, 'msg' => 'cust_invalid', 'error' => 'Không tìm thấy tài khoản khách hàng.'];
         }
+        $chkName = BoKiemTraDuLieu::kiem_tra_ho_ten((string)($post['full_name'] ?? ''), 'Họ tên khách hàng', true);
+        if (!$chkName['hop_le']) {
+            return ['ok' => false, 'msg' => 'cust_invalid', 'error' => $chkName['loi']];
+        }
+        $name = (string)$chkName['gia_tri'];
+
+        $chkPhone = BoKiemTraDuLieu::chuan_hoa_va_kiem_tra_sdt((string)($post['phone'] ?? ''), true);
+        if (!$chkPhone['hop_le']) {
+            return ['ok' => false, 'msg' => 'cust_invalid', 'error' => $chkPhone['loi']];
+        }
+        $phone = (string)$chkPhone['gia_tri'];
+
+        $dup = Database::fetchOne("SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE so_dien_thoai=? AND ma_nguoi_dung_id!=?", [$phone, $id]);
+        if ($dup) {
+            return ['ok' => false, 'msg' => 'cust_phone_exists', 'error' => 'Số điện thoại mới đã được sử dụng bởi tài khoản khác!'];
+        }
+
         WorkflowStore::ensureUserDobColumn();
-        $name = trim((string)($post['full_name'] ?? ''));
-        $phone = trim((string)($post['phone'] ?? ''));
         $meta = WorkflowStore::getMeta('wf_user_' . $id, []);
         $dobInput = array_key_exists('dob', $post) ? trim((string)$post['dob']) : null;
         $dobIso = $dobInput !== null ? (self::toIsoDate($dobInput) ?: null) : null;
@@ -3984,6 +4408,28 @@ class ClinicService
             "UPDATE ho_so_benh_nhi SET ho_ten_nguoi_giam_ho=?, so_dien_thoai_tra_cuu=? WHERE ma_phu_huynh_nguoi_dung_id=?",
             [$name, $phone, $id]
         );
+        return ['ok' => true, 'msg' => 'cust_updated'];
+    }
+
+    public static function changeCustomerPassword(array $post): array
+    {
+        $id = (int)($post['id'] ?? 0);
+        $newPw = (string)($post['new_password'] ?? '');
+        $confirmPw = (string)($post['confirm_password'] ?? '');
+        if ($id <= 0) {
+            return ['ok' => false, 'msg' => 'cust_invalid', 'error' => 'Không xác định được tài khoản cần đổi mật khẩu.'];
+        }
+        if (mb_strlen(trim($newPw), 'UTF-8') < 6) {
+            return ['ok' => false, 'msg' => 'cust_pw_short', 'error' => 'Mật khẩu mới phải có ít nhất 6 ký tự.'];
+        }
+        if ($newPw !== $confirmPw) {
+            return ['ok' => false, 'msg' => 'cust_pw_mismatch', 'error' => 'Xác nhận mật khẩu mới không khớp.'];
+        }
+        Database::execute(
+            "UPDATE nguoi_dung SET mat_khau_ma_hoa = ? WHERE ma_nguoi_dung_id = ? AND ma_vai_tro_id = 5",
+            [password_hash($newPw, PASSWORD_BCRYPT), $id]
+        );
+        return ['ok' => true, 'msg' => 'cust_pw_changed'];
     }
 
     public static function toggleCustomerStatus(int $id): void
@@ -4001,40 +4447,58 @@ class ClinicService
         }
     }
 
-    public static function addCustomerChild(array $post): void
+    public static function addCustomerChild(array $post): array
     {
         $cid = (int)($post['customer_id'] ?? 0);
-        $parent = Database::fetchOne("SELECT * FROM nguoi_dung WHERE ma_nguoi_dung_id=?", [$cid]);
-        PatientModel::create([
+        $parent = $cid > 0 ? Database::fetchOne("SELECT * FROM nguoi_dung WHERE ma_nguoi_dung_id=?", [$cid]) : null;
+        $res = PatientModel::create([
             'name' => trim((string)($post['name'] ?? '')),
             'dob' => trim((string)($post['dob'] ?? '')),
             'gender' => trim((string)($post['gender'] ?? 'Nam')),
             'national_id' => trim((string)($post['national_id'] ?? '')),
-            'weight' => trim((string)($post['weight'] ?? '12.0')),
-            'height' => trim((string)($post['height'] ?? '85.0')),
-            'allergy' => trim((string)($post['allergy'] ?? '')),
-            'condition' => trim((string)($post['condition'] ?? '')),
-            'guardian' => $parent['ho_va_ten'] ?? 'Phụ huynh',
-            'guardian_phone' => $parent['so_dien_thoai'] ?? CUSTOMER_DEMO_PHONE,
+            'ghi_chu_ho_so' => trim((string)($post['ghi_chu_ho_so'] ?? ($post['allergy'] ?? ''))),
+            'guardian' => trim((string)($post['guardian'] ?? ($parent['ho_va_ten'] ?? ''))),
+            'parent_relation' => trim((string)($post['parent_relation'] ?? 'Cha/Mẹ')),
+            'guardian_phone' => trim((string)($post['phone'] ?? ($parent['so_dien_thoai'] ?? ''))),
+            'secondary_phone' => trim((string)($post['secondary_phone'] ?? '')),
+            'email' => trim((string)($post['email'] ?? ($parent['email_lien_he'] ?? ''))),
+            'address' => trim((string)($post['address'] ?? ($parent['dia_chi'] ?? ''))),
         ]);
+        if (!empty($res['error'])) {
+            return ['ok' => false, 'msg' => 'child_invalid', 'error' => $res['error']];
+        }
+        return ['ok' => true, 'msg' => 'child_added'];
     }
 
-    public static function updateCustomerChild(array $post): void
+    public static function updateCustomerChild(array $post): array
     {
-        PatientModel::update((int)($post['child_id'] ?? 0), [
+        $childId = (int)($post['child_id'] ?? ($post['id'] ?? 0));
+        $res = PatientModel::update($childId, [
             'name' => trim((string)($post['name'] ?? '')),
             'dob' => trim((string)($post['dob'] ?? '')),
-            'gender' => trim((string)($post['gender'] ?? '')),
-            'weight' => trim((string)($post['weight'] ?? '')),
-            'height' => trim((string)($post['height'] ?? '')),
-            'allergy' => trim((string)($post['allergy'] ?? '')),
-            'condition' => trim((string)($post['condition'] ?? '')),
+            'gender' => trim((string)($post['gender'] ?? 'Nam')),
+            'national_id' => trim((string)($post['national_id'] ?? '')),
+            'ghi_chu_ho_so' => trim((string)($post['ghi_chu_ho_so'] ?? '')),
+            'guardian' => trim((string)($post['guardian'] ?? '')),
+            'parent_relation' => trim((string)($post['parent_relation'] ?? 'Cha/Mẹ')),
+            'guardian_phone' => trim((string)($post['phone'] ?? '')),
+            'secondary_phone' => trim((string)($post['secondary_phone'] ?? '')),
+            'email' => trim((string)($post['email'] ?? '')),
+            'address' => trim((string)($post['address'] ?? '')),
         ]);
+        if (!empty($res['error'])) {
+            return ['ok' => false, 'msg' => 'child_invalid', 'error' => $res['error']];
+        }
+        return ['ok' => true, 'msg' => 'child_updated'];
     }
 
-    public static function deleteCustomerChild(int $customerId, int $childId): void
+    public static function deleteCustomerChild(int $customerId, int $childId): array
     {
-        PatientModel::delete($childId);
+        $res = PatientModel::delete($childId);
+        if (empty($res['ok'])) {
+            return ['ok' => false, 'msg' => 'child_invalid', 'error' => $res['error'] ?? 'Không thể xóa hồ sơ bệnh nhi này.'];
+        }
+        return ['ok' => true, 'msg' => 'child_deleted'];
     }
 
     public static function syncPatientToCustomers(array $patient, string $action = 'upsert'): void

@@ -20,9 +20,11 @@ class AdminController
         if ($action === 'staff') {
             $postAct = $_POST['staff_action'] ?? '';
             $reqTab = $_GET['tab'] ?? 'list';
-            if ($postAct === 'save_shifts' || ($_SERVER['REQUEST_METHOD'] === 'GET' && $reqTab === 'shifts')) {
+            if ($postAct === 'save_shifts') {
                 $this->requirePerm('adm_shifts');
-            } elseif (ClinicService::shouldEnforceRbac() && !ClinicService::hasPermission('adm_staff') && !ClinicService::hasPermission('adm_doctors')) {
+            } elseif ($reqTab === 'shifts' && $_SERVER['REQUEST_METHOD'] === 'GET') {
+                $this->requirePerm('adm_staff');
+            } else {
                 $this->requirePerm('adm_staff');
             }
             return;
@@ -32,10 +34,11 @@ class AdminController
             'dashboard' => 'adm_dashboard',
             'schedules' => 'adm_dashboard',
             'invoices' => 'adm_dashboard',
-            'rbac' => 'adm_settings',
-            'impersonate' => 'adm_staff',
-            'resetDemo' => 'adm_staff',
-            'reset_demo' => 'adm_staff',
+            'rbac' => 'adm_rbac',
+            'profile' => 'adm_dashboard',
+            'impersonate' => 'adm_impersonate',
+            'resetDemo' => 'adm_settings',
+            'reset_demo' => 'adm_settings',
             'pharmacy' => 'adm_pharmacy',
             'services' => 'adm_services',
             'supplies' => 'adm_supplies',
@@ -54,6 +57,14 @@ class AdminController
     private function requirePerm($permKey)
     {
         if (ClinicService::shouldEnforceRbac() && !ClinicService::hasPermission($permKey)) {
+            $isAjax = !empty($_GET['ajax']) || !empty($_POST['ajax'])
+                || str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json');
+            if ($isAjax) {
+                jsonResponse([
+                    'success' => false,
+                    'message' => 'Bạn không đủ quyền hạn: ' . (ClinicService::getPermissionMeta((string)$permKey)['label'] ?? $permKey),
+                ], 403);
+            }
             http_response_code(403);
             renderDashboard('admin', 'forbidden', [
                 'pageTitle' => 'Không có quyền truy cập',
@@ -307,15 +318,19 @@ class AdminController
                 $redirectParams['role'] = $roleFilter;
             }
             if ($act === 'add') {
+                $this->requirePerm('adm_staff_add');
                 $res = ClinicService::addStaff($_POST);
                 $this->redirect('staff', $redirectParams + ['msg' => $res['msg'] ?? 'staff_added']);
             } elseif ($act === 'update') {
-                ClinicService::updateStaff($_POST);
-                $this->redirect('staff', $redirectParams + ['msg' => 'staff_updated']);
+                $this->requirePerm('adm_staff_edit');
+                $res = ClinicService::updateStaff($_POST);
+                $this->redirect('staff', $redirectParams + ['msg' => $res['msg'] ?? 'staff_updated']);
             } elseif ($act === 'permissions') {
+                $this->requirePerm('adm_rbac');
                 $res = ClinicService::updateStaffPermissions($_POST);
                 $this->redirect('staff', $redirectParams + ['msg' => $res['msg'] ?? 'perm_saved']);
             } elseif ($act === 'toggle_status') {
+                $this->requirePerm('adm_staff_lock');
                 $res = ClinicService::toggleStaffStatusDetailed((int)($_POST['id'] ?? 0));
                 $redirectParams['msg'] = $res['msg'] ?? 'status_toggled';
                 if (!empty($res['affected_appointments'])) {
@@ -326,6 +341,7 @@ class AdminController
                 }
                 $this->redirect('staff', $redirectParams);
             } elseif ($act === 'save_shifts') {
+                $this->requirePerm('adm_shifts');
                 ClinicService::saveShiftMatrix($_POST['shifts'] ?? []);
                 $this->redirect('staff', ['tab' => 'shifts', 'msg' => 'shifts_saved']);
             }
@@ -333,6 +349,9 @@ class AdminController
 
         if ($tab === 'permissions') {
             $tab = 'list';
+        }
+        if ($tab === 'list' && !ClinicService::hasAnyPermission(['adm_staff_view', 'adm_staff_add', 'adm_staff_edit', 'adm_staff_lock']) && ClinicService::can('adm_shifts')) {
+            $tab = 'shifts';
         }
         $pageTitle = match ($roleFilter) {
             'doctor' => 'Quản lý Bác sĩ & Chuyên khoa',
@@ -362,21 +381,27 @@ class AdminController
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $act = $_POST['med_action'] ?? '';
             if ($act === 'add_med') {
+                $this->requirePerm('adm_pharmacy_add');
                 ClinicService::addMedication($_POST);
                 $this->redirect('pharmacy', ['msg' => 'med_added']);
             } elseif ($act === 'update_med') {
+                $this->requirePerm('adm_pharmacy_edit');
                 ClinicService::updateMedication($_POST);
                 $this->redirect('pharmacy', ['msg' => 'med_updated']);
             } elseif ($act === 'import_lot') {
+                $this->requirePerm('adm_pharmacy_import');
                 ClinicService::importMedicationLot($_POST);
                 $this->redirect('pharmacy', ['msg' => 'lot_imported']);
             } elseif ($act === 'update_lot') {
+                $this->requirePerm('adm_pharmacy_edit');
                 $ok = ClinicService::updateMedicationLot($_POST);
                 $this->redirect('pharmacy', ['msg' => $ok ? 'lot_updated' : 'lot_action_failed']);
             } elseif ($act === 'delete_lot') {
+                $this->requirePerm('adm_pharmacy_dispose');
                 $ok = ClinicService::deleteMedicationLot($_POST);
                 $this->redirect('pharmacy', ['msg' => $ok ? 'lot_deleted' : 'lot_action_failed']);
             } elseif ($act === 'dispose_lot') {
+                $this->requirePerm('adm_pharmacy_dispose');
                 $ok = ClinicService::disposeMedicationLot($_POST);
                 $this->redirect('pharmacy', ['msg' => $ok ? 'lot_disposed' : 'dispose_failed']);
             }
@@ -419,33 +444,43 @@ class AdminController
             $act = $_POST['catalog_action'] ?? '';
             $tab = $_POST['return_tab'] ?? $tab;
             if ($act === 'add_service') {
+                $this->requirePerm('adm_services_add');
                 ClinicService::addService($_POST);
                 $this->redirect('services', ['tab' => 'services', 'msg' => 'srv_added']);
             } elseif ($act === 'update_service') {
+                $this->requirePerm('adm_services_edit');
                 ClinicService::updateService($_POST);
                 $this->redirect('services', ['tab' => 'services', 'msg' => 'srv_updated']);
             } elseif ($act === 'toggle_service') {
+                $this->requirePerm('adm_services_edit');
                 ClinicService::toggleService((int)($_POST['id'] ?? 0));
                 $this->redirect('services', ['tab' => 'services', 'msg' => 'srv_toggled']);
             } elseif ($act === 'delete_service') {
+                $this->requirePerm('adm_services_delete');
                 ClinicService::deleteService((int)($_POST['id'] ?? 0));
                 $this->redirect('services', ['tab' => 'services', 'msg' => 'srv_deleted']);
             } elseif ($act === 'add_supply') {
+                $this->requirePerm('adm_supplies_add');
                 ClinicService::addSupply($_POST);
                 $this->redirect('services', ['tab' => 'supplies', 'msg' => 'sup_added']);
             } elseif ($act === 'update_supply') {
+                $this->requirePerm('adm_supplies_edit');
                 ClinicService::updateSupply($_POST);
                 $this->redirect('services', ['tab' => 'supplies', 'msg' => 'sup_updated']);
             } elseif ($act === 'toggle_supply') {
+                $this->requirePerm('adm_supplies_edit');
                 ClinicService::toggleSupply((int)($_POST['id'] ?? 0));
                 $this->redirect('services', ['tab' => 'supplies', 'msg' => 'sup_toggled']);
             } elseif ($act === 'delete_supply') {
+                $this->requirePerm('adm_supplies_delete');
                 ClinicService::deleteSupply((int)($_POST['id'] ?? 0));
                 $this->redirect('services', ['tab' => 'supplies', 'msg' => 'sup_deleted']);
             } elseif ($act === 'add_template') {
+                $this->requirePerm('adm_services_add');
                 $ok = ClinicService::addPrescriptionTemplate($_POST);
                 $this->redirect('services', ['tab' => 'templates', 'msg' => $ok ? 'tpl_added' : 'tpl_failed']);
             } elseif ($act === 'delete_template') {
+                $this->requirePerm('adm_services_delete');
                 ClinicService::deletePrescriptionTemplate($_POST['id'] ?? '');
                 $this->redirect('services', ['tab' => 'templates', 'msg' => 'tpl_deleted']);
             }
@@ -468,15 +503,19 @@ class AdminController
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $act = $_POST['catalog_action'] ?? '';
             if ($act === 'add_supply') {
+                $this->requirePerm('adm_supplies_add');
                 ClinicService::addSupply($_POST);
                 $this->redirect('supplies', ['msg' => 'sup_added']);
             } elseif ($act === 'update_supply') {
+                $this->requirePerm('adm_supplies_edit');
                 ClinicService::updateSupply($_POST);
                 $this->redirect('supplies', ['msg' => 'sup_updated']);
             } elseif ($act === 'toggle_supply') {
+                $this->requirePerm('adm_supplies_edit');
                 ClinicService::toggleSupply((int)($_POST['id'] ?? 0));
                 $this->redirect('supplies', ['msg' => 'sup_toggled']);
             } elseif ($act === 'delete_supply') {
+                $this->requirePerm('adm_supplies_delete');
                 ClinicService::deleteSupply((int)($_POST['id'] ?? 0));
                 $this->redirect('supplies', ['msg' => 'sup_deleted']);
             }
@@ -519,18 +558,23 @@ class AdminController
             $act = $_POST['feedback_action'] ?? '';
             $tab = $_POST['return_tab'] ?? $tab;
             if ($act === 'moderate_review') {
+                $this->requirePerm('adm_feedback_reply');
                 ClinicService::moderateFeedback((int)($_POST['id'] ?? 0), $_POST['status'] ?? 'pending', null);
                 $this->redirect('feedback', ['tab' => 'reviews', 'msg' => 'review_updated']);
             } elseif ($act === 'reply_review') {
+                $this->requirePerm('adm_feedback_reply');
                 ClinicService::moderateFeedback((int)($_POST['id'] ?? 0), $_POST['status'] ?? 'approved', $_POST['reply'] ?? '');
                 $this->redirect('feedback', ['tab' => 'reviews', 'msg' => 'review_replied']);
             } elseif ($act === 'update_complaint') {
+                $this->requirePerm('adm_feedback_reply');
                 ClinicService::updateComplaintStatus((int)($_POST['id'] ?? 0), $_POST['status'] ?? 'processing', $_POST['resolution_note'] ?? '');
                 $this->redirect('feedback', ['tab' => 'complaints', 'msg' => 'complaint_updated']);
             } elseif ($act === 'decide_cancel') {
+                $this->requirePerm('adm_feedback_approve_cancel');
                 $resMsg = ClinicService::decideCancelRequest((int)($_POST['id'] ?? 0), $_POST['decision'] ?? 'rejected', $_POST['admin_note'] ?? '');
                 $this->redirect('feedback', ['tab' => 'cancel_requests', 'msg' => $resMsg]);
             } elseif ($act === 'decide_refund') {
+                $this->requirePerm('adm_feedback_approve_refund');
                 $resMsg = ClinicService::decideRefundRequest((int)($_POST['id'] ?? 0), $_POST['decision'] ?? 'rejected', $_POST['admin_note'] ?? '');
                 $this->redirect('feedback', ['tab' => 'refund_requests', 'msg' => $resMsg]);
             }
@@ -554,35 +598,57 @@ class AdminController
 
     public function customers()
     {
+        $tab = $_GET['tab'] ?? 'accounts';
+        if (!in_array($tab, ['accounts', 'profiles'], true)) {
+            $tab = 'accounts';
+        }
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $act = $_POST['customer_action'] ?? '';
+            $tab = $_POST['return_tab'] ?? $tab;
+            if (!in_array($tab, ['accounts', 'profiles'], true)) {
+                $tab = 'accounts';
+            }
+            $handleRes = function (array $res) use ($tab) {
+                if (empty($res['ok']) && !empty($res['error'])) {
+                    $_SESSION['admin_flash_error'] = $res['error'];
+                }
+                $this->redirect('customers', ['tab' => $tab, 'msg' => $res['msg'] ?? 'cust_invalid']);
+            };
+
             if ($act === 'add_customer') {
-                ClinicService::addCustomer($_POST);
-                $this->redirect('customers', ['msg' => 'cust_added']);
+                $this->requirePerm('adm_customers_account_add');
+                $handleRes(ClinicService::addCustomer($_POST));
             } elseif ($act === 'update_customer') {
-                ClinicService::updateCustomer($_POST);
-                $this->redirect('customers', ['msg' => 'cust_updated']);
+                $this->requirePerm('adm_customers_account_edit');
+                $handleRes(ClinicService::updateCustomer($_POST));
+            } elseif ($act === 'change_password') {
+                $this->requirePerm('adm_customers_account_edit');
+                $handleRes(ClinicService::changeCustomerPassword($_POST));
             } elseif ($act === 'toggle_status') {
+                $this->requirePerm('adm_customers_account_lock');
                 ClinicService::toggleCustomerStatus((int)($_POST['id'] ?? 0));
-                $this->redirect('customers', ['msg' => 'cust_toggled']);
+                $this->redirect('customers', ['tab' => $tab, 'msg' => 'cust_toggled']);
             } elseif ($act === 'delete_customer') {
+                $this->requirePerm('adm_customers_account_lock');
                 ClinicService::deleteCustomer((int)($_POST['id'] ?? 0));
-                $this->redirect('customers', ['msg' => 'cust_deleted']);
+                $this->redirect('customers', ['tab' => $tab, 'msg' => 'cust_deleted']);
             } elseif ($act === 'add_child') {
-                ClinicService::addCustomerChild($_POST);
-                $this->redirect('customers', ['msg' => 'child_added']);
+                $this->requirePerm('adm_customers_profile_manage');
+                $handleRes(ClinicService::addCustomerChild($_POST));
             } elseif ($act === 'update_child') {
-                ClinicService::updateCustomerChild($_POST);
-                $this->redirect('customers', ['msg' => 'child_updated']);
+                $this->requirePerm('adm_customers_profile_manage');
+                $handleRes(ClinicService::updateCustomerChild($_POST));
             } elseif ($act === 'delete_child') {
-                ClinicService::deleteCustomerChild((int)($_POST['customer_id'] ?? 0), (int)($_POST['child_id'] ?? 0));
-                $this->redirect('customers', ['msg' => 'child_deleted']);
+                $this->requirePerm('adm_customers_profile_manage');
+                $handleRes(ClinicService::deleteCustomerChild((int)($_POST['customer_id'] ?? 0), (int)($_POST['child_id'] ?? 0)));
             }
         }
 
         renderDashboard('admin', 'customers', [
-            'pageTitle' => 'Quản lý Khách hàng & Hồ sơ Bệnh nhi',
+            'pageTitle' => 'Quản lý Khách hàng',
+            'currentTab' => $tab,
             'customers' => ClinicService::getCustomers(),
+            'patients' => PatientModel::all(),
             'msg' => $_GET['msg'] ?? null,
         ]);
     }
@@ -648,7 +714,113 @@ class AdminController
 
     public function rbac()
     {
-        $this->redirect('staff', ['tab' => 'list']);
+        $this->requirePerm('adm_rbac');
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $act = $_POST['rbac_action'] ?? 'save_staff_perms';
+            $isAjax = !empty($_GET['ajax']) || !empty($_POST['ajax'])
+                || str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json');
+            if ($act === 'save_staff_perms') {
+                $res = ClinicService::updateStaffPermissions($_POST);
+                if ($isAjax) {
+                    jsonResponse([
+                        'success' => !empty($res['ok']),
+                        'message' => !empty($res['ok'])
+                            ? 'Đã lưu phân quyền mới và ghi nhật ký thành công.'
+                            : ($res['error'] ?? 'Không thể cập nhật phân quyền.'),
+                        'staff' => $res['staff'] ?? null,
+                        'logs' => $res['logs'] ?? [],
+                    ], !empty($res['ok']) ? 200 : 400);
+                }
+                if (empty($res['ok']) && !empty($res['error'])) {
+                    $_SESSION['admin_flash_error'] = $res['error'];
+                }
+                $this->redirect('rbac', ['staff_id' => (int)($_POST['id'] ?? 0), 'msg' => $res['msg'] ?? 'perm_saved']);
+            }
+        }
+
+        $staffList = ClinicService::getStaff();
+        $reqStaffId = (int)($_GET['staff_id'] ?? 0);
+        $selectedStaff = null;
+        foreach ($staffList as $st) {
+            if ($reqStaffId > 0 && (int)$st['id'] === $reqStaffId) {
+                $selectedStaff = $st;
+                break;
+            }
+        }
+        if (!$selectedStaff) {
+            foreach ($staffList as $st) {
+                if (empty($st['is_super_admin'])) {
+                    $selectedStaff = $st;
+                    break;
+                }
+            }
+        }
+        if (!$selectedStaff && !empty($staffList)) {
+            $selectedStaff = $staffList[0];
+        }
+
+        $roles = Database::fetchAll("SELECT * FROM vai_tro ORDER BY ma_vai_tro_id ASC");
+        renderDashboard('admin', 'rbac', [
+            'pageTitle' => 'Phân quyền Nhân sự Chi tiết',
+            'staffList' => $staffList,
+            'selectedStaff' => $selectedStaff,
+            'permModules' => ClinicService::getAssignablePermissionModules(),
+            'roles' => $roles,
+            'logs' => ClinicService::getPermissionLogs(),
+            'msg' => $_GET['msg'] ?? null,
+        ]);
+    }
+
+    public function profile()
+    {
+        $this->requirePerm('adm_dashboard');
+        $actor = ClinicService::getCurrentStaff();
+        if (!$actor || !ClinicService::isAdminAccount($actor)) {
+            $this->requirePerm('adm_rbac');
+        }
+        $adminId = (int)$actor['id'];
+
+        $reqFrom = trim((string)($_GET['from'] ?? ''));
+        if ($reqFrom !== '' && str_starts_with($reqFrom, 'index.php?') && !str_contains($reqFrom, 'action=profile')) {
+            $_SESSION['admin_profile_back_url'] = $reqFrom;
+        } elseif ($_SERVER['REQUEST_METHOD'] === 'GET' && empty($_GET['msg'])) {
+            $ref = (string)($_SERVER['HTTP_REFERER'] ?? '');
+            if ($ref !== '' && str_contains($ref, 'index.php') && !str_contains($ref, 'action=profile')) {
+                $pos = strpos($ref, 'index.php');
+                if ($pos !== false) {
+                    $_SESSION['admin_profile_back_url'] = substr($ref, $pos);
+                }
+            }
+        }
+        $backUrl = (string)($_SESSION['admin_profile_back_url'] ?? 'index.php?page=admin&action=dashboard');
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $act = $_POST['profile_action'] ?? '';
+            if ($act === 'update_info') {
+                $res = ClinicService::updateAdminProfile($adminId, $_POST);
+                if (empty($res['ok']) && !empty($res['error'])) {
+                    $_SESSION['admin_flash_error'] = $res['error'];
+                }
+                $this->redirect('profile', ['msg' => $res['msg'] ?? 'admin_profile_invalid']);
+            } elseif ($act === 'change_password') {
+                $res = ClinicService::changeAdminOwnPassword(
+                    $adminId,
+                    (string)($_POST['new_password'] ?? ''),
+                    (string)($_POST['confirm_password'] ?? '')
+                );
+                if (empty($res['ok']) && !empty($res['error'])) {
+                    $_SESSION['admin_flash_error'] = $res['error'];
+                }
+                $this->redirect('profile', ['msg' => $res['msg'] ?? 'admin_profile_invalid']);
+            }
+        }
+
+        renderDashboard('admin', 'profile', [
+            'pageTitle' => 'Hồ Sơ Cá Nhân Quản Trị Viên',
+            'adminProfile' => ClinicService::getStaffById($adminId),
+            'backUrl' => $backUrl,
+            'msg' => $_GET['msg'] ?? null,
+        ]);
     }
 
     public function resetDemo()

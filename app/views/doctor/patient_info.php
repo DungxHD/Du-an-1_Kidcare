@@ -270,7 +270,7 @@ $pastVisits = $pastVisits ?? [];
                 <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-dominant-border">
                     <span id="step1AutosaveStatus" class="text-[11px] text-slate-400 italic"></span>
                     <?php if (empty($isLocked)): ?>
-                        <button type="submit" name="next_step" value="examinationRecord" class="px-6 py-3 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm shadow-lg shadow-orange-500/20 transition cursor-pointer flex items-center gap-2">
+                        <button type="submit" name="next_step" value="examinationRecord" <?= ClinicService::permLockAttr('doc_patient_info', 'Bước 1 — Lưu Hồ sơ & Sinh hiệu') ?> class="px-6 py-3 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm shadow-lg shadow-orange-500/20 transition cursor-pointer flex items-center gap-2">
                             Khám <i data-lucide="arrow-right" class="w-4 h-4"></i>
                         </button>
                     <?php else: ?>
