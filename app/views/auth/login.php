@@ -176,7 +176,7 @@ $hotline = $settings['phone'] ?? '1900 8668';
                 <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-dominant-border">
                     <div>
                         <h2 class="font-display font-bold text-lg text-secondary">Tài khoản đăng nhập nhanh</h2>
-                        <p class="text-xs text-slate-500 mt-0.5">Chọn một tài khoản bên dưới để điền sẵn <strong>Số điện thoại / Email</strong> (mật khẩu mặc định: <code class="px-1.5 py-0.5 rounded bg-slate-100 font-bold">123456</code>), sau đó bấm <strong>Đăng nhập ngay</strong>.</p>
+                        <p class="text-xs text-slate-500 mt-0.5">Chọn một tài khoản bên dưới để điền sẵn <strong>Số điện thoại / Email</strong> và <strong>mật khẩu mặc định</strong> (<code class="px-1.5 py-0.5 rounded bg-slate-100 font-bold">123456</code>), sau đó bấm <strong>Đăng nhập ngay</strong>.</p>
                     </div>
                 </div>
 
@@ -256,7 +256,7 @@ $hotline = $settings['phone'] ?? '1900 8668';
             uEl.value = ident;
         }
         if (pEl) {
-            pEl.focus();
+            pEl.value = '123456';
         }
     }
     </script>

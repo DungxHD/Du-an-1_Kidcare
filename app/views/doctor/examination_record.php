@@ -2,7 +2,6 @@
 $pid = (int)($patient['patient_id'] ?? 1);
 $emrIdParam = !empty($patient['emr_id']) ? '&emr_id=' . (int)$patient['emr_id'] : '';
 $selectedServices = array_map('intval', (array)($draft['services'] ?? []));
-$serviceRooms = (array)($draft['service_rooms'] ?? []);
 $clsItems = (array)($draft['cls_items'] ?? []);
 $draftSupplies = (array)($draft['supplies'] ?? []);
 $pendingAlerts = $_SESSION['doctor_cls_pending_names'][$pid] ?? [];
@@ -23,6 +22,16 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
             <span class="text-slate-300">→</span>
             <a href="index.php?page=doctor&action=prescription&patient_id=<?= $pid . $emrIdParam ?>" class="px-4 py-2 rounded-xl bg-dominant-bg text-slate-600 font-semibold hover:bg-secondary-light">3. Kê đơn &amp; Kết thúc</a>
         </div>
+        <?php if (empty($isLocked)): ?>
+            <div class="flex items-center gap-3">
+                <span id="step2AutosaveStatus" class="text-[11px] font-semibold text-slate-400"></span>
+                <button type="button" onclick="kcOpenTransferModal()"
+                    title="Bệnh ngoài chuyên khoa: chuyển hẳn bé sang bác sĩ khác, tiền khám tính cho bác sĩ tiếp nhận"
+                    class="px-4 py-2 rounded-xl border border-indigo-200 bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100 font-bold text-xs transition cursor-pointer flex items-center gap-1.5">
+                    <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Chuyển bác sĩ
+                </button>
+            </div>
+        <?php endif; ?>
     </div>
 
     <?php if (!empty($msg)): ?>
@@ -160,7 +169,6 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                     <?php foreach ($services as $s):
                         $sid = (int)$s['id'];
                         $checked = in_array($sid, $selectedServices, true);
-                        $curRoom = $serviceRooms[$sid] ?? $s['room'] ?? 'Tại chỗ';
                         $bundled = $s['bundled_supplies'] ?? [];
                     ?>
                         <div class="srv-item-row p-3 rounded-2xl border border-dominant-border bg-dominant-bg/40 flex flex-wrap items-center justify-between gap-2 text-xs"
@@ -187,12 +195,6 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                                     <?php endif; ?>
                                 </div>
                             </label>
-                            <select name="service_rooms[<?= $sid ?>]" onchange="kcSyncClsTracking()" class="px-2.5 py-1.5 rounded-xl border border-dominant-border bg-white text-[11px] font-semibold">
-                                <option value="Tại chỗ (<?= htmlspecialchars($docDefaultRoom) ?>)" <?= str_contains($curRoom, 'Tại chỗ') ? 'selected' : '' ?>>Tại chỗ (<?= htmlspecialchars($docDefaultRoom) ?>)</option>
-                                <?php foreach ($rooms as $rm): ?>
-                                    <option value="<?= htmlspecialchars($rm['name']) ?>" <?= ($curRoom === $rm['name'] || $curRoom === $rm['code']) ? 'selected' : '' ?>><?= htmlspecialchars($rm['code']) ?> — <?= htmlspecialchars($rm['name']) ?></option>
-                                <?php endforeach; ?>
-                            </select>
                         </div>
                     <?php endforeach; ?>
                 </div>
@@ -215,13 +217,9 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
 
                 <!-- Step 2 Action Buttons -->
                 <?php if (empty($isLocked)): ?>
-                    <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
-                        <button type="button" onclick="kcOpenReferModal()"
-                                class="py-2.5 px-3 rounded-2xl border border-indigo-200 bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100 font-bold text-xs transition cursor-pointer flex items-center justify-center gap-1.5">
-                            <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Chuyển tiếp BS
-                        </button>
+                    <div class="pt-1">
                         <button type="submit"
-                                class="flex-1 py-3.5 px-4 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-xs sm:text-sm shadow-lg shadow-orange-500/20 transition cursor-pointer flex items-center justify-center gap-2">
+                                class="w-full py-3.5 px-4 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-xs sm:text-sm shadow-lg shadow-orange-500/20 transition cursor-pointer flex items-center justify-center gap-2">
                             Kê đơn <i data-lucide="arrow-right" class="w-4 h-4"></i>
                         </button>
                     </div>
@@ -244,88 +242,130 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                 <h3 class="font-display font-bold text-base text-secondary">Theo Dõi Kết Quả Cận Lâm Sàng</h3>
                 <span id="cls-count-badge" class="px-2.5 py-0.5 rounded-full bg-dominant-bg border border-dominant-border text-[11px] font-bold text-slate-600"><?= count($clsItems) ?> mục</span>
             </div>
-            <?php if (!empty($clsItems)): ?>
-                <a href="index.php?page=doctor&action=clsQueue" class="px-3.5 py-1.5 rounded-xl bg-teal-50 border border-teal-200 text-accent-teal text-xs font-bold hover:bg-teal-100 transition flex items-center gap-1.5">
-                    <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Mở danh sách Phòng CLS
-                </a>
-            <?php endif; ?>
+            <a id="cls-queue-link" href="index.php?page=doctor&action=clsQueue"
+               class="px-3.5 py-1.5 rounded-xl bg-teal-50 border border-teal-200 text-accent-teal text-xs font-bold hover:bg-teal-100 transition flex items-center gap-1.5 <?= empty($clsItems) ? 'hidden' : '' ?>">
+                <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Mở danh sách Phòng CLS
+            </a>
         </div>
 
-        <?php if (empty($clsItems)): ?>
-            <p class="text-xs text-slate-400">Chưa có dịch vụ CLS nào được chỉ định.</p>
-        <?php else: ?>
-            <form method="POST" action="index.php?page=doctor&action=saveClsResult" class="space-y-4 text-xs">
+        <p id="cls-empty-hint" class="text-xs text-slate-400 <?= empty($clsItems) ? '' : 'hidden' ?>">Chưa có dịch vụ CLS nào được chỉ định.</p>
+        <form id="cls-tracking-form" method="POST" action="index.php?page=doctor&action=saveClsResult" class="space-y-4 text-xs <?= empty($clsItems) ? 'hidden' : '' ?>">
                 <?= csrf_field() ?>
                 <input type="hidden" name="patient_id" value="<?= $pid ?>">
-                <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div id="cls-tracking-grid" class="grid md:grid-cols-2 lg:grid-cols-3 gap-3">
                     <?php
                     $srvMap = [];
                     foreach ($services as $s) $srvMap[(int)$s['id']] = $s;
                     foreach ($clsItems as $sid => $item):
                         $sName = $srvMap[(int)$sid]['name'] ?? ('Dịch vụ #' . $sid);
                         $isDone = ($item['status'] ?? '') === 'done';
+                        $byDoctor = trim((string)($item['doctor'] ?? ''));
+                        $cardCls = $isDone ? 'bg-emerald-50/50 border-emerald-200' : ($byDoctor !== '' ? 'bg-indigo-50/50 border-indigo-200' : 'bg-amber-50/50 border-amber-200');
                     ?>
-                        <div class="p-4 rounded-2xl border <?= $isDone ? 'bg-emerald-50/50 border-emerald-200' : 'bg-amber-50/50 border-amber-200' ?> space-y-2.5 flex flex-col justify-between">
+                        <div id="cls-card-<?= (int)$sid ?>" class="p-4 rounded-2xl border <?= $cardCls ?> space-y-2.5 flex flex-col">
                             <div class="flex items-start justify-between gap-2">
-                                <div>
+                                <div class="min-w-0">
                                     <div class="font-bold text-slate-900"><?= htmlspecialchars($sName) ?></div>
-                                    <div class="text-[10px] text-slate-500 mt-0.5">Buồng: <?= htmlspecialchars($item['room'] ?? 'PK202') ?></div>
+                                    <?php if ($byDoctor !== ''): ?>
+                                        <div class="text-[10px] font-bold text-indigo-700 mt-0.5 flex items-center gap-1">
+                                            <i data-lucide="user-check" class="w-3 h-3 shrink-0"></i>
+                                            Nhờ: <?= htmlspecialchars($byDoctor) ?>
+                                        </div>
+                                    <?php endif; ?>
                                 </div>
                                 <div class="flex items-center gap-1.5 shrink-0">
-                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold <?= $isDone ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800' ?>">
-                                        <?= $isDone ? 'Đã có KQ' : 'Chờ thực hiện' ?>
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold <?= $isDone ? 'bg-emerald-100 text-emerald-700' : ($byDoctor !== '' ? 'bg-indigo-100 text-indigo-700' : 'bg-amber-100 text-amber-800') ?>">
+                                        <?= $isDone ? 'Đã khám' : ($byDoctor !== '' ? 'Đang chờ BS' : 'Chờ thực hiện') ?>
                                     </span>
                                     <?php if (!$isDone): ?>
-                                        <a href="index.php?page=doctor&action=cancelClsItem&patient_id=<?= $pid ?>&srv_id=<?= (int)$sid ?>"
-                                           class="px-2 py-0.5 rounded-lg bg-rose-100 text-rose-700 font-bold text-[10px] hover:bg-rose-200 transition">Hủy CLS</a>
+                                        <button type="button" onclick="kcCancelClsCard(<?= (int)$sid ?>)"
+                                                class="px-2 py-0.5 rounded-lg bg-rose-100 text-rose-700 font-bold text-[10px] hover:bg-rose-200 transition cursor-pointer">Hủy</button>
                                     <?php endif; ?>
                                 </div>
                             </div>
-                            <div class="flex items-center gap-1.5 shrink-0">
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold <?= $isDone ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800' ?>">
-                                    <?= $isDone ? 'Đã có KQ' : 'Chờ thực hiện' ?>
-                                </span>
-                                <?php if (!$isDone): ?>
-                                    <button type="button" onclick="kcCancelClsCard(<?= (int)$sid ?>)"
-                                            class="px-2 py-0.5 rounded-lg bg-rose-100 text-rose-700 font-bold text-[10px] hover:bg-rose-200 transition cursor-pointer">Hủy</button>
+
+                            <?php if ($byDoctor !== ''): ?>
+                                <?php if ($isDone): ?>
+                                    <div class="space-y-1.5">
+                                        <div class="p-2.5 rounded-xl bg-white border border-emerald-200">
+                                            <div class="text-[10px] font-bold text-emerald-700 uppercase tracking-wide">Chẩn đoán của <?= htmlspecialchars($item['updated_by'] ?: $byDoctor) ?></div>
+                                            <div class="text-xs text-slate-800 font-semibold mt-0.5"><?= htmlspecialchars($item['result'] ?? '') ?></div>
+                                        </div>
+                                        <?php if (trim((string)($item['note'] ?? '')) !== ''): ?>
+                                            <div class="p-2.5 rounded-xl bg-white/80 border border-dominant-border">
+                                                <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Ghi chú bác sĩ</div>
+                                                <div class="text-[11px] text-slate-700 mt-0.5"><?= htmlspecialchars($item['note']) ?></div>
+                                            </div>
+                                        <?php endif; ?>
+                                    </div>
+                                <?php else: ?>
+                                    <div class="p-2.5 rounded-xl bg-white border border-indigo-200 text-[11px] text-indigo-800 font-semibold flex items-start gap-1.5">
+                                        <i data-lucide="clock" class="w-3.5 h-3.5 shrink-0 mt-0.5"></i>
+                                        <span>Đang chờ <?= htmlspecialchars($byDoctor) ?> khám dịch vụ này cho bé. Kết quả sẽ tự động trả về đây.</span>
+                                    </div>
+                                    <?php if (empty($isLocked)): ?>
+                                        <button type="button" onclick="kcAssignClsDoctor(<?= (int)$sid ?>, '')"
+                                                class="w-full px-3 py-1.5 rounded-xl border border-dominant-border bg-white text-[11px] font-bold text-slate-600 hover:bg-dominant-bg transition cursor-pointer">
+                                            Thu hồi — tự thực hiện
+                                        </button>
+                                    <?php endif; ?>
                                 <?php endif; ?>
-                            </div>
+                            <?php else: ?>
+                                <div class="space-y-1.5">
+                                    <input type="text" name="cls_results[<?= (int)$sid ?>]" value="<?= htmlspecialchars($item['result'] ?? '') ?>" placeholder="Kết quả xét nghiệm / thủ thuật..." class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs">
+                                    <input type="text" name="cls_notes[<?= (int)$sid ?>]" value="<?= htmlspecialchars($item['note'] ?? '') ?>" placeholder="Chẩn đoán / ghi chú kèm theo (tùy chọn)..." class="w-full px-3 py-1.5 rounded-xl border border-dominant-border bg-white/80 text-[11px] text-slate-600">
+                                </div>
+                                <?php if (empty($isLocked) && !empty($availableDoctors)): ?>
+                                    <div class="pt-2 border-t border-dominant-border/70 space-y-1.5">
+                                        <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Người thực hiện dịch vụ</div>
+                                        <div class="flex items-center gap-1.5">
+                                            <select id="cls-assign-sel-<?= (int)$sid ?>"
+                                                    class="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl border border-dominant-border bg-white text-[11px] font-semibold focus:outline-none focus:border-secondary">
+                                                <option value="">Tôi tự thực hiện</option>
+                                                <?php foreach ($availableDoctors as $ad): ?>
+                                                    <option value="<?= htmlspecialchars($ad['name']) ?>"><?= htmlspecialchars($ad['name']) ?> (<?= htmlspecialchars($ad['current_room'] ?? '') ?>)</option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                            <button type="button" onclick="kcAssignClsDoctor(<?= (int)$sid ?>)"
+                                                    class="shrink-0 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition cursor-pointer">
+                                                Xác nhận
+                                            </button>
+                                        </div>
+                                    </div>
+                                <?php endif; ?>
+                            <?php endif; ?>
                         </div>
-                        <div class="space-y-1.5">
-                            <input type="text" name="cls_results[<?= (int)$sid ?>]" value="<?= htmlspecialchars($item['result'] ?? '') ?>" placeholder="Kết quả xét nghiệm / thủ thuật..." class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs">
-                            <input type="text" name="cls_notes[<?= (int)$sid ?>]" value="<?= htmlspecialchars($item['note'] ?? '') ?>" placeholder="Chẩn đoán / ghi chú kèm theo (tùy chọn)..." class="w-full px-3 py-1.5 rounded-xl border border-dominant-border bg-white/80 text-[11px] text-slate-600">
-                        </div>
-                    </div>
-                <?php endforeach; ?>
-            </div>
-            <div class="flex justify-end">
-                <button type="submit" class="px-6 py-2.5 rounded-xl bg-secondary hover:bg-secondary-dark text-white font-bold text-xs transition cursor-pointer">
-                    Lưu Kết Quả CLS Vào Hồ Sơ
-                </button>
-            </div>
+                    <?php endforeach; ?>
+                </div>
+                <div class="flex justify-end">
+                    <button type="submit" class="px-6 py-2.5 rounded-xl bg-secondary hover:bg-secondary-dark text-white font-bold text-xs transition cursor-pointer">
+                        Lưu Kết Quả CLS Vào Hồ Sơ
+                    </button>
+                </div>
         </form>
     </div>
 </div>
 
-<!-- Form 5 Modal: Chuyển tiếp Bác sĩ / Chuyên khoa khác -->
+<!-- Form 5 Modal: Chuyển hẳn bệnh nhi sang Bác sĩ khác -->
 <div id="modal-refer-doctor" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-lg w-full p-6 border border-dominant-border shadow-2xl space-y-4">
         <div class="flex items-start justify-between gap-3 pb-3 border-b border-dominant-border">
             <div>
                 <h3 class="font-display font-extrabold text-base text-secondary flex items-center gap-2">
-                    <i data-lucide="user-plus" class="w-5 h-5 text-indigo-600"></i> Chuyển Tiếp Bác Sĩ / Chuyên Khoa Khác
+                    <i data-lucide="user-plus" class="w-5 h-5 text-indigo-600"></i> Chuyển Bác Sĩ Phụ Trách
                 </h3>
-                <p class="text-[11px] text-slate-500 mt-0.5">Mở thêm bệnh án chung nhóm để bác sĩ mới khám tiếp và xem đầy đủ dịch vụ đã thực hiện.</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">Bệnh ngoài chuyên khoa: chuyển hẳn hồ sơ bé sang bác sĩ khác. Tiền khám sẽ tính cho bác sĩ tiếp nhận.</p>
             </div>
-            <button type="button" onclick="kcCloseReferModal()" class="w-8 h-8 rounded-xl bg-dominant-bg text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer">
+            <button type="button" onclick="kcCloseTransferModal()" class="w-8 h-8 rounded-xl bg-dominant-bg text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer">
                 <i data-lucide="x" class="w-4 h-4"></i>
             </button>
         </div>
 
         <div id="refer-modal-alert" class="hidden p-3 rounded-2xl text-xs font-semibold"></div>
 
-        <form id="formReferDoctor" onsubmit="return kcSubmitReferDoctor(event)" class="space-y-4 text-xs">
+        <form id="formReferDoctor" onsubmit="return kcSubmitTransferDoctor(event)" class="space-y-4 text-xs">
             <input type="hidden" name="patient_id" value="<?= $pid ?>">
+            <input type="hidden" name="emr_id" value="<?= (int)($patient['emr_id'] ?? 0) ?>">
 
             <div>
                 <label class="font-bold block mb-1 text-slate-700">Bác sĩ hiện tại</label>
@@ -333,7 +373,7 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
             </div>
 
             <div>
-                <label class="font-bold block mb-1 text-slate-700">Bác sĩ nhận <span class="text-red-500">*</span> <span class="text-[11px] font-normal text-slate-500">(Chỉ hiển thị bác sĩ đang trực)</span></label>
+                <label class="font-bold block mb-1 text-slate-700">Bác sĩ tiếp nhận <span class="text-red-500">*</span> <span class="text-[11px] font-normal text-slate-500">(Chỉ hiển thị bác sĩ đang trực)</span></label>
                 <select id="refer-doctor-select" name="doctor" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border bg-white font-semibold text-xs">
                     <?php if (empty($availableDoctors)): ?>
                         <option value="">Hiện không còn Bác sĩ khác đang Sẵn sàng</option>
@@ -356,8 +396,13 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                 <textarea id="refer-reason-input" name="reason" rows="3" required placeholder="Tóm tắt tình trạng bé, kết quả khám sơ bộ và lý do chuyển chuyên khoa..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-xs"></textarea>
             </div>
 
+            <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 leading-relaxed">
+                Sau khi xác nhận, bé sẽ rời khỏi danh sách khám của bạn và xuất hiện trong danh sách của bác sĩ tiếp nhận.
+                Tiền khám tính theo bác sĩ tiếp nhận, bạn không được tính tiền khám cho ca này.
+            </div>
+
             <div class="flex items-center justify-end gap-2 pt-2 border-t border-dominant-border">
-                <button type="button" onclick="kcCloseReferModal()" class="px-4 py-2.5 rounded-xl border border-dominant-border text-slate-600 font-bold hover:bg-dominant-bg cursor-pointer">Hủy</button>
+                <button type="button" onclick="kcCloseTransferModal()" class="px-4 py-2.5 rounded-xl border border-dominant-border text-slate-600 font-bold hover:bg-dominant-bg cursor-pointer">Hủy</button>
                 <button type="submit" id="btnReferConfirm" <?= empty($availableDoctors) ? 'disabled' : '' ?>
                         class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold transition cursor-pointer flex items-center gap-1.5">
                     <i data-lucide="check" class="w-4 h-4"></i> Xác nhận
@@ -494,6 +539,7 @@ function kcSyncClsTracking() {
     const emptyHint = document.getElementById('cls-empty-hint');
     const queueLink = document.getElementById('cls-queue-link');
     const countBadge = document.getElementById('cls-count-badge');
+    const trackingForm = document.getElementById('cls-tracking-form');
     if (!grid) return;
 
     const checkedIds = new Set();
@@ -505,39 +551,39 @@ function kcSyncClsTracking() {
     });
 
     checkedIds.forEach(sid => {
-        const roomSel = document.querySelector('select[name="service_rooms[' + sid + ']"]');
-        const existing = document.getElementById('cls-card-' + sid);
-        if (existing) {
-            const roomSpan = document.getElementById('cls-room-' + sid);
-            if (roomSel && roomSpan && !existing.querySelector('.bg-emerald-100')) roomSpan.textContent = roomSel.value;
-            return;
-        }
+        if (document.getElementById('cls-card-' + sid)) return;
 
         const srvChk = document.querySelector('.srv-check[value="' + sid + '"]');
         const sName = srvChk ? (srvChk.dataset.name || ('Dịch vụ #' + sid)) : ('Dịch vụ #' + sid);
-        const saved = (window.kcClsItemsSaved || {})[sid] || null;
-        const result = saved ? (saved.result || '') : '';
-        const note = saved ? (saved.note || '') : '';
-        const isDone = !!(saved && saved.status === 'done');
-        const roomDisplay = (saved && saved.room) ? saved.room : (roomSel ? roomSel.value : 'PK202');
+        const docOptions = (window.kcAvailableDoctors || [])
+            .map(d => `<option value="${escapeHtml(d.name)}">${escapeHtml(d.name)}${d.room ? ' (' + escapeHtml(d.room) + ')' : ''}</option>`)
+            .join('');
 
+        // Thẻ dịch vụ vừa tick: chọn người thực hiện ngay, bấm Xác nhận là lưu chỉ định luôn
         const card = document.createElement('div');
         card.id = 'cls-card-' + sid;
-        card.className = 'p-4 rounded-2xl border ' + (isDone ? 'bg-emerald-50/50 border-emerald-200' : 'bg-amber-50/50 border-amber-200') + ' space-y-2.5 flex flex-col justify-between';
+        card.className = 'p-4 rounded-2xl border bg-amber-50/50 border-amber-200 space-y-2.5 flex flex-col';
         card.innerHTML = `
             <div class="flex items-start justify-between gap-2">
-                <div>
+                <div class="min-w-0">
                     <div class="font-bold text-slate-900">${escapeHtml(sName)}</div>
-                    <div class="text-[10px] text-slate-500 mt-0.5">Buồng: <span id="cls-room-${sid}">${escapeHtml(roomDisplay)}</span></div>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isDone ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">${isDone ? 'Đã có KQ' : 'Chờ thực hiện'}</span>
-                    ${!isDone ? `<button type="button" onclick="kcCancelClsCard(${sid})" class="px-2 py-0.5 rounded-lg bg-rose-100 text-rose-700 font-bold text-[10px] hover:bg-rose-200 transition cursor-pointer">Hủy</button>` : ''}
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">Chưa lưu</span>
+                    <button type="button" onclick="kcCancelClsCard(${sid})" class="px-2 py-0.5 rounded-lg bg-rose-100 text-rose-700 font-bold text-[10px] hover:bg-rose-200 transition cursor-pointer">Hủy</button>
                 </div>
             </div>
             <div class="space-y-1.5">
-                <input type="text" name="cls_results[${sid}]" value="${escapeHtml(result)}" placeholder="Kết quả xét nghiệm / thủ thuật..." class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs">
-                <input type="text" name="cls_notes[${sid}]" value="${escapeHtml(note)}" placeholder="Chẩn đoán / ghi chú kèm theo (tùy chọn)..." class="w-full px-3 py-1.5 rounded-xl border border-dominant-border bg-white/80 text-[11px] text-slate-600">
+                <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Người thực hiện dịch vụ</div>
+                <div class="flex items-center gap-1.5">
+                    <select id="cls-assign-sel-${sid}" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl border border-dominant-border bg-white text-[11px] font-semibold focus:outline-none focus:border-secondary">
+                        <option value="">Tôi tự thực hiện</option>
+                        ${docOptions}
+                    </select>
+                    <button type="button" onclick="kcAssignClsDoctor(${sid})" class="shrink-0 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition cursor-pointer">
+                        Xác nhận
+                    </button>
+                </div>
             </div>
         `;
         grid.appendChild(card);
@@ -547,6 +593,7 @@ function kcSyncClsTracking() {
     if (countBadge) countBadge.textContent = total + ' mục';
     if (emptyHint) emptyHint.classList.toggle('hidden', total > 0);
     if (queueLink) queueLink.classList.toggle('hidden', total === 0);
+    if (trackingForm) trackingForm.classList.toggle('hidden', total === 0);
 }
 
 function kcPerformClsRemoval(sid) {
@@ -567,6 +614,37 @@ function kcPerformClsRemoval(sid) {
     }
 }
 
+async function kcAssignClsDoctor(sid, forcedDoctor = null) {
+    sid = Number(sid);
+    const sel = document.getElementById('cls-assign-sel-' + sid);
+    const doctor = forcedDoctor !== null ? forcedDoctor : (sel?.value || '');
+    const confirmMsg = doctor !== ''
+        ? 'Xác nhận chuyển dịch vụ này cho ' + doctor + '? Bác sĩ đó sẽ khám và trả kết quả về cho bạn.'
+        : 'Xác nhận bạn tự thực hiện dịch vụ này?';
+    if (!confirm(confirmMsg)) return;
+
+    const fd = new FormData();
+    fd.append('_csrf', '<?= csrf_token() ?>');
+    fd.append('patient_id', '<?= $pid ?>');
+    fd.append('emr_id', '<?= (int)($patient['emr_id'] ?? 0) ?>');
+    fd.append('srv_id', String(sid));
+    fd.append('doctor', doctor);
+    // Gửi kèm mọi dịch vụ đang tick để không mất các dịch vụ chưa kịp lưu
+    document.querySelectorAll('.srv-check:checked').forEach(chk => fd.append('services[]', chk.value));
+    try {
+        const res = await fetch('index.php?page=doctor&action=assignClsDoctor', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (data.success) {
+            if (typeof showToast === 'function') showToast('Cập nhật dịch vụ CLS', data.message || '', 'success');
+            window.location.reload();
+        } else {
+            alert(data.message || 'Không chuyển được dịch vụ cho bác sĩ khác.');
+        }
+    } catch (err) {
+        alert('Lỗi kết nối máy chủ khi chuyển dịch vụ.');
+    }
+}
+
 function kcCancelClsCard(sid) {
     sid = Number(sid);
     const card = document.getElementById('cls-card-' + sid);
@@ -577,14 +655,15 @@ function kcCancelClsCard(sid) {
     kcPerformClsRemoval(sid);
 }
 
-function kcOpenReferModal() {
+function kcOpenTransferModal() {
     const m = document.getElementById('modal-refer-doctor');
     const al = document.getElementById('refer-modal-alert');
     if (al) al.classList.add('hidden');
     if (m) m.classList.remove('hidden');
+    kcPrefillReferSummary();
 }
 
-function kcCloseReferModal() {
+function kcCloseTransferModal() {
     const m = document.getElementById('modal-refer-doctor');
     if (m) m.classList.add('hidden');
 }
@@ -601,7 +680,7 @@ function kcPrefillReferSummary() {
     }
 }
 
-async function kcSubmitReferDoctor(e) {
+async function kcSubmitTransferDoctor(e) {
     e.preventDefault();
     const form = document.getElementById('formReferDoctor');
     const alertBox = document.getElementById('refer-modal-alert');
@@ -611,15 +690,18 @@ async function kcSubmitReferDoctor(e) {
     if (!docSel?.value || !reasonEl?.value.trim()) {
         if (alertBox) {
             alertBox.className = 'p-3 rounded-2xl text-xs font-semibold bg-rose-50 border border-rose-200 text-rose-700';
-            alertBox.textContent = 'Vui lòng chọn Bác sĩ nhận và nhập lý do + tóm tắt đã khám.';
+            alertBox.textContent = 'Vui lòng chọn Bác sĩ tiếp nhận và nhập lý do + tóm tắt đã khám.';
             alertBox.classList.remove('hidden');
         }
+        return false;
+    }
+    if (!confirm('Xác nhận chuyển bé sang ' + docSel.value + '? Bạn sẽ không còn phụ trách ca này và tiền khám tính cho bác sĩ tiếp nhận.')) {
         return false;
     }
 
     if (btn) btn.disabled = true;
     try {
-        const res = await fetch('index.php?page=doctor&action=referToDoctor', {
+        const res = await fetch('index.php?page=doctor&action=transferToDoctor', {
             method: 'POST',
             body: new FormData(form),
         });
@@ -627,13 +709,15 @@ async function kcSubmitReferDoctor(e) {
         if (data.success) {
             if (alertBox) {
                 alertBox.className = 'p-3 rounded-2xl text-xs font-semibold bg-emerald-50 border border-emerald-200 text-emerald-700';
-                alertBox.textContent = data.message || 'Đã chuyển tiếp bác sĩ thành công.';
+                alertBox.textContent = data.message || 'Đã chuyển bác sĩ thành công.';
                 alertBox.classList.remove('hidden');
             }
             if (typeof showToast === 'function') {
-                showToast('Chuyển tiếp thành công', data.message || '', 'success');
+                showToast('Chuyển bác sĩ thành công', data.message || '', 'success');
             }
-            setTimeout(() => kcCloseReferModal(), 900);
+            setTimeout(() => {
+                window.location.href = 'index.php?page=doctor&action=dashboard&msg=case_transferred';
+            }, 900);
         } else {
             if (alertBox) {
                 alertBox.className = 'p-3 rounded-2xl text-xs font-semibold bg-rose-50 border border-rose-200 text-rose-700';
@@ -653,12 +737,65 @@ async function kcSubmitReferDoctor(e) {
     return false;
 }
 
+window.kcAvailableDoctors = <?= json_encode(array_map(fn($d) => [
+    'name' => $d['name'],
+    'room' => $d['current_room'] ?? '',
+], array_values($availableDoctors ?? [])), JSON_UNESCAPED_UNICODE) ?>;
+
 window.kcClsItemsSaved = <?= json_encode(array_map(fn($item) => [
     'result' => $item['result'] ?? '',
     'note' => $item['note'] ?? '',
     'status' => $item['status'] ?? '',
     'room' => $item['room'] ?? '',
+    'doctor' => $item['doctor'] ?? '',
+    'updated_by' => $item['updated_by'] ?? '',
 ], $clsItems), JSON_UNESCAPED_UNICODE) ?>;
+
+// Tự lưu tiến trình Bước 2: bác sĩ rời trang giữa chừng vẫn giữ nguyên triệu chứng,
+// chẩn đoán, ghi chú, dịch vụ CLS đã chọn và vật tư đã nhập.
+(function () {
+    var form = document.getElementById('formExamStep2');
+    if (!form || <?= !empty($isLocked) ? 'true' : 'false' ?>) return;
+    var statusEl = document.getElementById('step2AutosaveStatus');
+    var timer = null;
+    var dirty = false;
+
+    function setStatus(text) {
+        if (statusEl) statusEl.textContent = text;
+    }
+    function buildData() {
+        var fd = new FormData(form);
+        fd.set('_autosave', '1');
+        fd.set('emr_id', '<?= (int)($patient['emr_id'] ?? 0) ?>');
+        return fd;
+    }
+    function doAutosave() {
+        if (!dirty || typeof window.kcPost !== 'function') return;
+        setStatus('Đang lưu...');
+        window.kcPost(form.getAttribute('action'), buildData()).then(function (res) {
+            dirty = false;
+            var t = (res && res.saved_at) ? res.saved_at : '';
+            setStatus(t ? ('Đã tự động lưu lúc ' + t) : 'Đã tự động lưu');
+        }).catch(function () {
+            setStatus('Chưa lưu được, sẽ thử lại khi bạn nhập tiếp.');
+        });
+    }
+    function markDirty() {
+        dirty = true;
+        setStatus('Có thay đổi chưa lưu...');
+        clearTimeout(timer);
+        timer = setTimeout(doAutosave, 900);
+    }
+
+    form.addEventListener('input', markDirty);
+    form.addEventListener('change', markDirty);
+    window.addEventListener('pagehide', function () {
+        if (dirty && navigator.sendBeacon) {
+            navigator.sendBeacon(form.getAttribute('action'), buildData());
+            dirty = false;
+        }
+    });
+})();
 
 document.addEventListener('DOMContentLoaded', function () {
     kcSyncSupplyQuantities();

@@ -1740,7 +1740,7 @@ class ClinicService
             'license_no' => '08686/HCM-GPHĐ',
             'phone' => '1900 8668',
             'email' => 'cskh@KidCare.vn',
-            'address' => 'Số 86 Hoa Lan, Phường 2, Quận Phú Nhuận, TP. Hồ Chí Minh',
+            'address' => 'Phan Đình Phùng, Thái Nguyên',
             'exam_fee' => '200000',
             'morning_hours' => '08:00 - 11:00',
             'afternoon_hours' => '14:00 - 17:00',
@@ -2668,6 +2668,7 @@ class ClinicService
              JOIN buong_kham pk ON pk.ma_buong_kham_id = e.ma_buong_kham_id
              WHERE cd.trang_thai_thuc_hien IN ('DA_CHI_DINH', 'DANG_THUC_HIEN')
                AND cd.ma_buong_thuc_hien NOT LIKE '%Tại chỗ%'
+               AND (cd.bac_si_thuc_hien IS NULL OR TRIM(cd.bac_si_thuc_hien) = '')
                AND e.trang_thai_ca != 'DA_HUY'
                AND COALESCE(e.hien_thi_ben_bac_si, 1) = 1
              ORDER BY cd.ma_chi_dinh_id DESC"
@@ -2699,6 +2700,278 @@ class ClinicService
             ];
         }
         return $out;
+    }
+
+    /**
+     * Phiếu CLS mà bác sĩ chỉ định đã nhờ một bác sĩ khác trực tiếp thực hiện.
+     * Chỉ lấy ca còn hiệu lực trong ngày; bệnh án đã hủy lượt / ẩn khỏi bác sĩ bị loại.
+     *
+     * @param string $doctorName Tên bác sĩ được nhờ thực hiện
+     * @param bool   $includeDone Kèm cả phiếu đã trả kết quả (để xem lại)
+     */
+    public static function getClsAssignmentsForDoctor(string $doctorName, bool $includeDone = false): array
+    {
+        $needle = self::normalizeDoctorName($doctorName);
+        if ($needle === '') {
+            return [];
+        }
+        $rows = Database::fetchAll(
+            "SELECT cd.ma_chi_dinh_id, cd.ma_benh_an_id, cd.ma_dich_vu_id, cd.ma_buong_thuc_hien,
+                    cd.bac_si_thuc_hien, cd.ket_qua_xet_nghiem_test, cd.ghi_chu_cls, cd.nguoi_cap_nhat,
+                    cd.thoi_gian_cap_nhat, cd.trang_thai_thuc_hien, cd.don_gia_tai_thoi_diem_kham,
+                    dv.ten_dich_vu_ky_thuat, dv.nhom_dich_vu,
+                    e.ma_dinh_danh_dot_kham, e.ma_benh_nhi_id, e.trieu_chung_lam_sang, e.ket_luan_chan_doan,
+                    e.ghi_chu_kham, e.can_nang_thuc_te_kg, e.than_nhiet_do_c, e.thoi_diem_kham,
+                    b.ho_va_ten_cua_be, b.ma_dinh_danh_y_te_pid, b.ngay_thang_nam_sinh, b.gioi_tinh_cua_be,
+                    b.ho_ten_nguoi_giam_ho, b.so_dien_thoai_tra_cuu, b.co_do_tien_su_di_ung,
+                    u.ho_va_ten AS ordering_doctor, pk.ma_dinh_danh_buong AS ordering_room
+             FROM chi_dinh_dich_vu cd
+             JOIN danh_muc_dich_vu dv ON dv.ma_dich_vu_id = cd.ma_dich_vu_id
+             JOIN benh_an_dien_tu_emr e ON e.ma_benh_an_id = cd.ma_benh_an_id
+             JOIN ho_so_benh_nhi b ON b.ma_benh_nhi_id = e.ma_benh_nhi_id
+             JOIN ho_so_bac_si bs ON bs.ma_bac_si_id = e.ma_bac_si_id
+             JOIN nguoi_dung u ON u.ma_nguoi_dung_id = bs.ma_nguoi_dung_id
+             JOIN buong_kham pk ON pk.ma_buong_kham_id = e.ma_buong_kham_id
+             WHERE cd.bac_si_thuc_hien IS NOT NULL AND TRIM(cd.bac_si_thuc_hien) <> ''
+               AND cd.trang_thai_thuc_hien <> 'DA_HUY'
+               AND e.trang_thai_ca <> 'DA_HUY'
+               AND COALESCE(e.hien_thi_ben_bac_si, 1) = 1
+               AND DATE(e.thoi_diem_kham) = ?
+             ORDER BY (CASE WHEN cd.trang_thai_thuc_hien = 'HOAN_TAT' THEN 1 ELSE 0 END) ASC, cd.ma_chi_dinh_id DESC",
+            [date('Y-m-d')]
+        );
+        $out = [];
+        foreach ($rows as $r) {
+            if (self::normalizeDoctorName((string)$r['bac_si_thuc_hien']) !== $needle) {
+                continue;
+            }
+            $isDone = ($r['trang_thai_thuc_hien'] ?? '') === 'HOAN_TAT';
+            if ($isDone && !$includeDone) {
+                continue;
+            }
+            $out[] = [
+                'order_id' => (int)$r['ma_chi_dinh_id'],
+                'emr_id' => (int)$r['ma_benh_an_id'],
+                'emr_code' => (string)$r['ma_dinh_danh_dot_kham'],
+                'patient_id' => (int)$r['ma_benh_nhi_id'],
+                'patient_name' => (string)$r['ho_va_ten_cua_be'],
+                'patient_code' => (string)$r['ma_dinh_danh_y_te_pid'],
+                'gender' => ($r['gioi_tinh_cua_be'] ?? 'NAM') === 'NU' ? 'Nữ' : 'Nam',
+                'age_text' => self::calcAge($r['ngay_thang_nam_sinh']),
+                'parent_name' => (string)($r['ho_ten_nguoi_giam_ho'] ?? ''),
+                'phone' => (string)($r['so_dien_thoai_tra_cuu'] ?? ''),
+                'allergy' => trim((string)($r['co_do_tien_su_di_ung'] ?? '')),
+                'weight' => (string)(float)($r['can_nang_thuc_te_kg'] ?? 0),
+                'temp' => (string)(float)($r['than_nhiet_do_c'] ?? 0),
+                'service_id' => (int)$r['ma_dich_vu_id'],
+                'service_name' => (string)$r['ten_dich_vu_ky_thuat'],
+                'service_category' => (string)($r['nhom_dich_vu'] ?? ''),
+                'service_price' => (float)($r['don_gia_tai_thoi_diem_kham'] ?? 0),
+                'room' => (string)($r['ma_buong_thuc_hien'] ?? ''),
+                'assigned_doctor' => trim((string)$r['bac_si_thuc_hien']),
+                'ordering_doctor' => (string)$r['ordering_doctor'],
+                'ordering_room' => (string)$r['ordering_room'],
+                'symptoms' => trim((string)($r['trieu_chung_lam_sang'] ?? '')),
+                'ordering_diagnosis' => trim((string)($r['ket_luan_chan_doan'] ?? '')),
+                'ordering_note' => trim((string)($r['ghi_chu_kham'] ?? '')),
+                'result' => (string)($r['ket_qua_xet_nghiem_test'] ?? ''),
+                'cls_note' => (string)($r['ghi_chu_cls'] ?? ''),
+                'updated_by' => (string)($r['nguoi_cap_nhat'] ?? ''),
+                'updated_at' => (string)($r['thoi_gian_cap_nhat'] ?? ''),
+                'status' => $isDone ? 'done' : 'waiting',
+                'is_done' => $isDone,
+            ];
+        }
+        return $out;
+    }
+
+    /**
+     * Chuyển hẳn ca khám sang bác sĩ khác (bệnh ngoài chuyên khoa của bác sĩ đang khám).
+     * Giữ nguyên bệnh án và chuyển chủ sở hữu sang bác sĩ nhận nên tiền khám tính cho
+     * bác sĩ nhận, bác sĩ chuyển đi không còn ca này và không phát sinh tiền khám.
+     *
+     * @return array{ok:bool,error?:string,code?:string,doctor?:array,emr_id?:int}
+     */
+    public static function transferCaseToDoctor(int $patientId, int $emrId, string $targetDoctorName, string $reason, string $fromDoctorName = ''): array
+    {
+        $targetDoctorName = trim($targetDoctorName);
+        $reason = trim($reason);
+        if ($patientId <= 0 || $targetDoctorName === '') {
+            return ['ok' => false, 'code' => 'THIEU_DU_LIEU', 'error' => 'Thiếu bệnh nhi hoặc bác sĩ cần chuyển.'];
+        }
+        if ($reason === '') {
+            return ['ok' => false, 'code' => 'THIEU_LY_DO', 'error' => 'Vui lòng nhập Lý do & Tóm tắt đã khám trước khi chuyển bác sĩ.'];
+        }
+        $fromDoctorName = trim($fromDoctorName) ?: self::currentDoctorName();
+        if (self::isSameDoctor($fromDoctorName, $targetDoctorName)) {
+            return ['ok' => false, 'code' => 'TRUNG_BAC_SI', 'error' => 'Không thể chuyển ca cho chính bác sĩ đang khám.'];
+        }
+
+        $targetDocModel = null;
+        foreach (DoctorModel::all() as $dm) {
+            if (self::isSameDoctor((string)$dm['name'], $targetDoctorName)) {
+                $targetDocModel = $dm;
+                break;
+            }
+        }
+        if (!$targetDocModel) {
+            return ['ok' => false, 'code' => 'KHONG_TIM_THAY_BS', 'error' => 'Không tìm thấy bác sĩ tiếp nhận.'];
+        }
+        if (DoctorModel::isDoctorOffOnDate($targetDocModel, date('Y-m-d'), date('H:i'))) {
+            return ['ok' => false, 'code' => 'BAC_SI_DANG_NGHI', 'error' => 'Bác sĩ ' . $targetDocModel['name'] . ' hiện đang nghỉ ca / không trực. Vui lòng chọn bác sĩ đang Sẵn sàng.'];
+        }
+
+        $emr = self::findActiveEmrRow($patientId, $fromDoctorName, $emrId);
+        if (!$emr) {
+            return ['ok' => false, 'code' => 'KHONG_CO_BENH_AN', 'error' => 'Không tìm thấy bệnh án đang khám của bệnh nhi.'];
+        }
+        $emrId = (int)$emr['ma_benh_an_id'];
+        if (self::isEmrLocked($emrId)) {
+            return ['ok' => false, 'code' => 'EMR_DA_KHOA', 'error' => 'Bệnh án đã hoàn tất và khóa cứng, không thể chuyển bác sĩ.'];
+        }
+
+        $targetProf = self::resolveDoctorProfile($targetDocModel['name']);
+        $targetDocId = (int)$targetProf['id'];
+        if ((int)$emr['ma_bac_si_id'] === $targetDocId) {
+            return ['ok' => false, 'code' => 'TRUNG_BAC_SI', 'error' => 'Bệnh án này đã thuộc về bác sĩ ' . $targetProf['name'] . '.'];
+        }
+        // Bé đặt nhiều bác sĩ: nếu bác sĩ nhận đã có bệnh án riêng trong cùng lượt thì không chuyển
+        // (tránh tạo 2 bệnh án trùng cho cùng một bác sĩ trong một lượt khám).
+        $dupEmr = Database::fetchOne(
+            "SELECT ma_benh_an_id FROM benh_an_dien_tu_emr
+              WHERE ma_benh_nhi_id = ? AND ma_bac_si_id = ? AND ma_benh_an_id <> ?
+                AND DATE(thoi_diem_kham) = ? AND trang_thai_ca <> 'DA_HUY' AND COALESCE(hien_thi_ben_bac_si, 1) = 1
+              LIMIT 1",
+            [$patientId, $targetDocId, $emrId, date('Y-m-d')]
+        );
+        if ($dupEmr) {
+            return ['ok' => false, 'code' => 'DA_CO_BENH_AN', 'error' => 'Bé đã có sẵn một bệnh án với bác sĩ ' . $targetProf['name'] . ' trong lượt khám này, không cần chuyển.'];
+        }
+
+        $roomId = self::getRoomIdByLabel($targetProf['room']);
+        // Giữ nguyên tiến độ CLS nếu đang chờ kết quả; ca đang khám trở lại trạng thái chờ ở bác sĩ nhận.
+        $curState = (string)($emr['trang_thai_ca'] ?? 'CHO_KHAM');
+        $newState = in_array($curState, ['CHO_CLS', 'DA_CO_KQ_CLS'], true) ? $curState : 'CHO_KHAM';
+        $transferNote = 'Chuyển từ ' . $fromDoctorName . ': ' . $reason;
+        $mergedNote = trim((string)($emr['ghi_chu_kham'] ?? ''));
+        $mergedNote = $mergedNote !== '' ? ($mergedNote . ' | ' . $transferNote) : $transferNote;
+
+        Database::execute(
+            "UPDATE benh_an_dien_tu_emr
+                SET ma_bac_si_id = ?, ma_buong_kham_id = ?, chi_phi_kham_bac_si = ?, trang_thai_ca = ?, ghi_chu_kham = ?
+              WHERE ma_benh_an_id = ?",
+            [$targetDocId, $roomId, (float)$targetProf['price'], $newState, $mergedNote, $emrId]
+        );
+
+        // Đồng bộ hàng đợi & phiếu hẹn để quầy Lễ tân thấy đúng bác sĩ đang phụ trách bé.
+        $qRow = Database::fetchOne(
+            "SELECT ma_hang_doi_id, so_thu_tu, ma_phieu_hen_id FROM hang_doi_kham_benh
+              WHERE ma_benh_nhi_id = ? AND ngay_hang_doi = ? AND trang_thai <> 'cancelled'
+              ORDER BY (CASE WHEN ma_benh_an_id = ? THEN 0 ELSE 1 END) ASC, ma_hang_doi_id DESC LIMIT 1",
+            [$patientId, date('Y-m-d'), $emrId]
+        );
+        if ($qRow) {
+            Database::execute(
+                "UPDATE hang_doi_kham_benh SET ma_bac_si_id = ?, ma_buong_kham_id = ?, ma_benh_an_id = ? WHERE ma_hang_doi_id = ?",
+                [$targetDocId, $roomId, $emrId, (int)$qRow['ma_hang_doi_id']]
+            );
+            WorkflowStore::patchMeta('wf_q_' . $qRow['so_thu_tu'], [
+                'doctors_list' => [$targetProf['name']],
+                'reassign_reason' => $transferNote,
+            ]);
+        }
+        $apptId = (int)($emr['ma_phieu_hen_id'] ?? ($qRow['ma_phieu_hen_id'] ?? 0));
+        if ($apptId > 0) {
+            Database::execute(
+                "UPDATE phieu_hen_kham SET ma_bac_si_id = ?, ma_buong_kham_id = ?, thoi_diem_cap_nhat = ? WHERE ma_phieu_hen_id = ?",
+                [$targetDocId, $roomId, date('Y-m-d H:i:s'), $apptId]
+            );
+            WorkflowStore::patchMeta('wf_appt_' . $apptId, ['doctors_list' => [$targetProf['name']]]);
+        }
+
+        WorkflowStore::bumpSyncTick('doctor_case_transferred');
+        return ['ok' => true, 'doctor' => $targetProf, 'emr_id' => $emrId];
+    }
+
+    /**
+     * Bác sĩ được nhờ thực hiện CLS trả kết quả (chẩn đoán + ghi chú) về bác sĩ chỉ định.
+     * Chỉ ghi vào phiếu chỉ định của bệnh án gốc nên toàn bộ tiền dịch vụ vẫn thuộc bác sĩ chỉ định,
+     * bác sĩ thực hiện không phát sinh bệnh án mới và không phát sinh tiền khám.
+     *
+     * @return array{ok:bool,error?:string,code?:string,all_done?:bool,assignment?:array}
+     */
+    public static function completeClsAssignment(int $orderId, string $diagnosis, string $note, string $performerName): array
+    {
+        $assignment = self::findClsAssignment($orderId, $performerName);
+        if (!$assignment) {
+            return ['ok' => false, 'code' => 'KHONG_TIM_THAY', 'error' => 'Không tìm thấy phiếu CLS được giao cho bạn (có thể bác sĩ chỉ định đã hủy phiếu).'];
+        }
+        if (!empty($assignment['is_done'])) {
+            return ['ok' => false, 'code' => 'DA_TRA_KQ', 'error' => 'Phiếu CLS này đã được trả kết quả trước đó.'];
+        }
+        $emrId = (int)$assignment['emr_id'];
+        if (self::isEmrLocked($emrId)) {
+            return ['ok' => false, 'code' => 'EMR_DA_KHOA', 'error' => 'Bệnh án của bệnh nhi đã hoàn tất và khóa, không thể trả kết quả thêm.'];
+        }
+        $diagnosis = trim($diagnosis);
+        if ($diagnosis === '') {
+            return ['ok' => false, 'code' => 'THIEU_CHAN_DOAN', 'error' => 'Vui lòng nhập Chẩn đoán trước khi kết thúc khám CLS.'];
+        }
+        $note = trim($note);
+
+        Database::execute(
+            "UPDATE chi_dinh_dich_vu
+                SET ket_qua_xet_nghiem_test = ?, ghi_chu_cls = ?, nguoi_cap_nhat = ?, thoi_gian_cap_nhat = ?, trang_thai_thuc_hien = 'HOAN_TAT'
+              WHERE ma_chi_dinh_id = ? AND trang_thai_thuc_hien <> 'DA_HUY'",
+            [$diagnosis, $note !== '' ? $note : null, $performerName, date('Y-m-d H:i:s'), $orderId]
+        );
+
+        // Đồng bộ lại du_thao_json của bác sĩ chỉ định (ghi thẳng, không chạy qua saveActiveConsultation
+        // để tránh xóa & tạo lại toàn bộ phiếu chỉ định làm đổi mã phiếu đang mở ở màn hình khác).
+        $emrRow = Database::fetchOne("SELECT du_thao_json FROM benh_an_dien_tu_emr WHERE ma_benh_an_id = ?", [$emrId]);
+        $draft = json_decode((string)($emrRow['du_thao_json'] ?? ''), true);
+        if (is_array($draft)) {
+            $sid = (int)$assignment['service_id'];
+            $item = (array)($draft['cls_items'][$sid] ?? []);
+            $draft['cls_items'][$sid] = array_merge($item, [
+                'status' => 'done',
+                'result' => $diagnosis,
+                'note' => $note,
+                'updated_by' => $performerName,
+                'doctor' => $assignment['assigned_doctor'],
+                'room' => $item['room'] ?? $assignment['room'],
+            ]);
+            Database::execute(
+                "UPDATE benh_an_dien_tu_emr SET du_thao_json = ? WHERE ma_benh_an_id = ?",
+                [json_encode($draft, JSON_UNESCAPED_UNICODE), $emrId]
+            );
+        }
+
+        $stillWaiting = (int)Database::fetchValue(
+            "SELECT COUNT(*) FROM chi_dinh_dich_vu WHERE ma_benh_an_id = ? AND trang_thai_thuc_hien NOT IN ('HOAN_TAT', 'DA_HUY')",
+            [$emrId]
+        );
+        $allDone = $stillWaiting === 0;
+        if ($allDone) {
+            self::updateAppointmentStatus((int)$assignment['patient_id'], 'ready_results', null, $emrId);
+        }
+        WorkflowStore::bumpSyncTick('cls_assignment_done');
+
+        return ['ok' => true, 'all_done' => $allDone, 'assignment' => $assignment];
+    }
+
+    /** Một phiếu CLS được giao cho bác sĩ (theo mã chỉ định), kèm kiểm tra đúng người được giao. */
+    public static function findClsAssignment(int $orderId, string $doctorName = ''): ?array
+    {
+        if ($orderId <= 0) {
+            return null;
+        }
+        foreach (self::getClsAssignmentsForDoctor($doctorName !== '' ? $doctorName : self::currentDoctorName(), true) as $a) {
+            if ($a['order_id'] === $orderId) {
+                return $a;
+            }
+        }
+        return null;
     }
 
     public static function updateAppointmentStatus($patientId, $status, $diagnosis = null, int $emrId = 0): void
@@ -2782,11 +3055,18 @@ class ClinicService
                     'note' => $cr['ghi_chu_cls'] ?? '',
                     'updated_by' => $cr['nguoi_cap_nhat'] ?? '',
                     'room' => $cr['ma_buong_thuc_hien'] ?? '',
+                    'doctor' => trim((string)($cr['bac_si_thuc_hien'] ?? '')),
                 ];
             }
             $draft['services'] = $draft['services'] ?? $services;
             $draft['service_rooms'] = $draft['service_rooms'] ?? $serviceRooms;
-            $draft['cls_items'] = $draft['cls_items'] ?? $clsItems;
+            // Bảng chi_dinh_dich_vu là nguồn đúng nhất cho tiến độ CLS: bác sĩ được nhờ thực hiện
+            // ghi kết quả trực tiếp vào đây, trong khi du_thao_json của bác sĩ chỉ định vẫn là bản cũ.
+            $draftCls = (array)($draft['cls_items'] ?? []);
+            foreach ($clsItems as $sid => $dbItem) {
+                $draftCls[$sid] = array_merge($draftCls[$sid] ?? [], $dbItem);
+            }
+            $draft['cls_items'] = $draftCls;
         }
 
         $supRows = Database::fetchAll("SELECT * FROM chi_tiet_vat_tu_emr WHERE ma_benh_an_id = ?", [$emrId]);
@@ -2839,25 +3119,52 @@ class ClinicService
             $srvPriceMap[(int)$s['id']] = $s;
         }
         if (isset($draft['services'])) {
-            Database::execute("DELETE FROM chi_dinh_dich_vu WHERE ma_benh_an_id = ?", [$emrId]);
             $clsItems = $draft['cls_items'] ?? [];
             $srvRooms = $draft['service_rooms'] ?? [];
+            // Cập nhật tại chỗ theo từng dịch vụ (không xóa & tạo lại) để mã phiếu chỉ định giữ nguyên:
+            // bác sĩ được nhờ thực hiện đang mở phiếu ở màn hình khác vẫn thao tác được bình thường.
+            $existingRows = Database::fetchAll(
+                "SELECT ma_chi_dinh_id, ma_dich_vu_id FROM chi_dinh_dich_vu WHERE ma_benh_an_id = ?",
+                [$emrId]
+            );
+            $existingBySrv = [];
+            foreach ($existingRows as $er) {
+                $existingBySrv[(int)$er['ma_dich_vu_id']] = (int)$er['ma_chi_dinh_id'];
+            }
+            $keepSrvIds = [];
             foreach ((array)$draft['services'] as $sid) {
                 $sid = (int)$sid;
                 if (!isset($srvPriceMap[$sid])) {
                     continue;
                 }
+                $keepSrvIds[$sid] = true;
                 $srv = $srvPriceMap[$sid];
                 $item = $clsItems[$sid] ?? [];
                 $room = $item['room'] ?? ($srvRooms[$sid] ?? ($srv['room'] ?? 'Tại chỗ'));
                 $st = (($item['status'] ?? '') === 'done') ? 'HOAN_TAT' : 'DA_CHI_DINH';
                 $price = (float)$srv['price'];
                 $clsNote = trim((string)($item['note'] ?? '')) ?: null;
-                Database::insert(
-                    "INSERT INTO chi_dinh_dich_vu (ma_benh_an_id, ma_dich_vu_id, ma_buong_thuc_hien, so_luong_thuc_hien, don_gia_tai_thoi_diem_kham, thanh_tien_dich_vu, ket_qua_xet_nghiem_test, ghi_chu_cls, nguoi_cap_nhat, trang_thai_thuc_hien)
-                     VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?)",
-                    [$emrId, $sid, $room, $price, $price, $item['result'] ?? '', $clsNote, $item['updated_by'] ?? '', $st]
-                );
+                $clsDoctor = trim((string)($item['doctor'] ?? '')) ?: null;
+                if (isset($existingBySrv[$sid])) {
+                    Database::execute(
+                        "UPDATE chi_dinh_dich_vu
+                            SET ma_buong_thuc_hien = ?, bac_si_thuc_hien = ?, don_gia_tai_thoi_diem_kham = ?, thanh_tien_dich_vu = ?,
+                                ket_qua_xet_nghiem_test = ?, ghi_chu_cls = ?, nguoi_cap_nhat = ?, trang_thai_thuc_hien = ?
+                          WHERE ma_chi_dinh_id = ?",
+                        [$room, $clsDoctor, $price, $price, $item['result'] ?? '', $clsNote, $item['updated_by'] ?? '', $st, $existingBySrv[$sid]]
+                    );
+                } else {
+                    Database::insert(
+                        "INSERT INTO chi_dinh_dich_vu (ma_benh_an_id, ma_dich_vu_id, ma_buong_thuc_hien, bac_si_thuc_hien, so_luong_thuc_hien, don_gia_tai_thoi_diem_kham, thanh_tien_dich_vu, ket_qua_xet_nghiem_test, ghi_chu_cls, nguoi_cap_nhat, trang_thai_thuc_hien)
+                         VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)",
+                        [$emrId, $sid, $room, $clsDoctor, $price, $price, $item['result'] ?? '', $clsNote, $item['updated_by'] ?? '', $st]
+                    );
+                }
+            }
+            foreach ($existingBySrv as $sid => $rowId) {
+                if (!isset($keepSrvIds[$sid])) {
+                    Database::execute("DELETE FROM chi_dinh_dich_vu WHERE ma_chi_dinh_id = ?", [$rowId]);
+                }
             }
         }
 

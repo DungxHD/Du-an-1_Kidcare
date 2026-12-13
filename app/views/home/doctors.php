@@ -20,24 +20,25 @@
         </div>
 
         <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            <?php foreach ($doctors ?? [] as $doc):
-                $isBusy = ($doc['status'] ?? 'available') !== 'available';
+            <?php
+            $docPhotos = [
+                'public/images/doctors/doctor1.webp',
+                'public/images/doctors/doctor2.jpg',
+                'public/images/doctors/doctor3.avif',
+                'public/images/doctors/doctor4.jpg',
+            ];
+            foreach ($doctors ?? [] as $i => $doc):
+                $photo = $docPhotos[$i % count($docPhotos)];
             ?>
-                <div class="kc-smooth-card bg-white rounded-3xl p-6 border border-dominant-border shadow-sm hover:shadow-md flex flex-col justify-between gap-5">
+                <div class="kc-smooth-card bg-white rounded-3xl overflow-hidden border border-dominant-border shadow-sm hover:shadow-md flex flex-col justify-between gap-5">
                     <div class="space-y-4">
-                        <div class="flex items-start justify-between gap-3">
-                            <div class="flex items-center gap-3.5">
-                                <div class="w-14 h-14 rounded-2xl bg-secondary text-white font-display font-extrabold text-lg flex items-center justify-center shrink-0 shadow-md shadow-secondary/15">
-                                    <?= htmlspecialchars($doc['avatar'] ?? 'BS') ?>
-                                </div>
-                                <div>
-                                    <h2 class="font-display font-bold text-base text-slate-900"><?= htmlspecialchars($doc['name']) ?></h2>
-                                    <div class="text-xs font-semibold text-accent mt-0.5"><?= htmlspecialchars($doc['specialty'] ?? 'Nhi khoa Tổng quát') ?></div>
-                                </div>
-                            </div>
+                        <img src="<?= $photo ?>" alt="<?= htmlspecialchars($doc['name']) ?>" class="w-full h-72 sm:h-80 object-cover object-top">
+                        <div class="px-6">
+                            <h2 class="font-display font-bold text-base text-slate-900"><?= htmlspecialchars($doc['name']) ?></h2>
+                            <div class="text-xs font-semibold text-accent mt-0.5"><?= htmlspecialchars($doc['specialty'] ?? 'Nhi khoa Tổng quát') ?></div>
                         </div>
 
-                        <div class="space-y-2 text-xs text-slate-600 bg-dominant-bg rounded-2xl p-4 border border-dominant-border">
+                        <div class="mx-6 space-y-2 text-xs text-slate-600 bg-dominant-bg rounded-2xl p-4 border border-dominant-border">
                             <div class="flex items-center justify-between">
                                 <span class="text-slate-500">Phòng khám trực:</span>
                                 <strong class="text-secondary"><?= htmlspecialchars($doc['current_room'] ?? 'PK101') ?></strong>
@@ -46,16 +47,10 @@
                                 <span class="text-slate-500">Kinh nghiệm:</span>
                                 <strong class="text-slate-800"><?= htmlspecialchars($doc['experience'] ?? '10+ năm lâm sàng') ?></strong>
                             </div>
-                            <div class="flex items-center justify-between">
-                                <span class="text-slate-500">Trạng thái:</span>
-                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold <?= $isBusy ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700' ?>">
-                                    <?= $isBusy ? 'Đang có ca khám' : 'Sẵn sàng tiếp nhận' ?>
-                                </span>
-                            </div>
                         </div>
                     </div>
 
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-2 px-6 pb-6">
                         <a href="<?= isLoggedIn() && getCurrentRole() === 'customer' ? 'index.php?page=customer&action=booking' : 'index.php#booking' ?>" class="flex-1 py-2.5 rounded-xl bg-secondary hover:bg-secondary-dark text-white text-xs font-bold text-center transition">
                             Đặt lịch với Bác sĩ
                         </a>

@@ -88,22 +88,37 @@
                 <?php endif; ?>
             </div>
 
-            <!-- Step 2: Select Doctor(s) -->
+            <!-- Step 2: Date & Slot Picker -->
+            <div class="pt-4 border-t border-dominant-border space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <label class="font-display font-bold text-sm text-secondary flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-secondary text-white text-xs flex items-center justify-center">2</span>
+                        Ngày Khám &amp; Khung Giờ Dự Kiến
+                    </label>
+                    <input type="date" name="booking_date" id="cust-book-date" min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d') ?>" onchange="kcLoadBookingSlots()"
+                        class="px-4 py-2.5 rounded-xl border border-dominant-border bg-white text-sm font-medium focus:outline-none focus:border-secondary">
+                </div>
+                <input type="hidden" name="slot_time" id="cust-book-slot">
+                <div id="cust-slots-grid"></div>
+            </div>
+
+            <!-- Step 3: Select Doctor(s) -->
             <div class="pt-4 border-t border-dominant-border space-y-4">
                 <label class="font-display font-bold text-sm text-secondary flex items-center gap-2">
-                    <span class="w-6 h-6 rounded-full bg-secondary text-white text-xs flex items-center justify-center">2</span>
+                    <span class="w-6 h-6 rounded-full bg-secondary text-white text-xs flex items-center justify-center">3</span>
                     Bác Sĩ Phụ Trách
                 </label>
 
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Chọn bác sĩ (tùy chọn)</label>
-                    <button type="button" onclick="kcToggleCustDoctorsPanel()" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border hover:border-secondary bg-white text-left flex items-center justify-between gap-2 transition cursor-pointer">
+                    <button type="button" id="cust-doctor-toggle-btn" onclick="kcToggleCustDoctorsPanel()" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border hover:border-secondary bg-white text-left flex items-center justify-between gap-2 transition cursor-pointer">
                         <span id="cust-doctor-btn-label" class="text-sm font-semibold text-slate-800 truncate">Chọn bác sĩ</span>
                         <span class="flex items-center gap-1.5 shrink-0">
                             <span id="cust-book-doctor-count" class="hidden px-2 py-0.5 rounded-full bg-secondary-light text-secondary text-[11px] font-bold"></span>
                             <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
                         </span>
                     </button>
+                    <p class="text-[11px] text-slate-400 mt-1">Chỉ hiển thị bác sĩ còn trống lịch đúng khung giờ bạn đã chọn ở trên; bác sĩ đã kín lịch sẽ bị mờ đi và không thể chọn.</p>
                 </div>
 
                 <div id="cust-doctors-wrap" class="hidden p-4 rounded-2xl border border-dominant-border bg-dominant-bg/40 space-y-2.5">
@@ -124,20 +139,6 @@
                         <?php endforeach; ?>
                     </div>
                 </div>
-            </div>
-
-            <!-- Step 3: Date & Slot Picker -->
-            <div class="pt-4 border-t border-dominant-border space-y-4">
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                    <label class="font-display font-bold text-sm text-secondary flex items-center gap-2">
-                        <span class="w-6 h-6 rounded-full bg-secondary text-white text-xs flex items-center justify-center">3</span>
-                        Ngày Khám &amp; Khung Giờ Dự Kiến
-                    </label>
-                    <input type="date" name="booking_date" id="cust-book-date" min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d') ?>" onchange="kcLoadBookingSlots()"
-                        class="px-4 py-2.5 rounded-xl border border-dominant-border bg-white text-sm font-medium focus:outline-none focus:border-secondary">
-                </div>
-                <input type="hidden" name="slot_time" id="cust-book-slot">
-                <div id="cust-slots-grid"></div>
             </div>
 
             <!-- Step 4: Notes & Submit -->
@@ -181,6 +182,7 @@
 
     <script>
     let _custLastSchedule = null;
+    let _custBaseSchedule = null;
     let _custBookingMode = 'new';
 
     function kcPickedDoctorIds() {
@@ -277,6 +279,11 @@
                 doctors: ids,
             });
             _custLastSchedule = sch;
+            _custBaseSchedule = ids.length === 0 ? sch : await KcBookingFlow.fetchSchedule({
+                endpoint: 'index.php?page=customer&action=slots_schedule',
+                date,
+                doctors: [],
+            });
             const slotEl = document.getElementById('cust-book-slot');
             // Giữ khung giờ hiện tại nếu vẫn hợp lệ, ngược lại tự chọn slot mở đầu tiên
             let current = slotEl.value;
@@ -304,11 +311,28 @@
                             kcLoadBookingSlots();
                         },
                     });
+                    kcApplyCustDoctorAvailability();
                 },
             });
+            kcApplyCustDoctorAvailability();
         } catch (err) {
             grid.innerHTML = `<div class="text-xs text-red-600 py-2">${escapeHtml(err.message)}</div>`;
         }
+    }
+
+    function kcApplyCustDoctorAvailability() {
+        const slotEl = document.getElementById('cust-book-slot');
+        const btn = document.getElementById('cust-doctor-toggle-btn');
+        const timeVal = slotEl?.value || '';
+        KcBookingFlow.setDoctorPickerEnabled(btn, !!timeVal);
+        if (!timeVal) {
+            KcBookingFlow.applyDoctorAvailability('.cust-book-doctor-pick', null, '');
+            kcRefreshCustBookingSummary();
+            return;
+        }
+        const unchecked = KcBookingFlow.applyDoctorAvailability('.cust-book-doctor-pick', _custBaseSchedule, timeVal);
+        kcRefreshCustBookingSummary();
+        if (unchecked) kcLoadBookingSlots();
     }
 
     async function kcSubmitCustBookingForm(form, confirmReplace = false) {

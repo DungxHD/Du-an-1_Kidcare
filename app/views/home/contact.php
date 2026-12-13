@@ -23,7 +23,7 @@
                         </div>
                         <div>
                             <div class="text-xs font-bold text-slate-400 uppercase">Địa chỉ phòng khám</div>
-                            <div class="text-sm font-bold text-slate-900 mt-0.5"><?= htmlspecialchars($settings['address'] ?? '86 Hoa Lan, Q. Phú Nhuận, TP.HCM') ?></div>
+                            <div class="text-sm font-bold text-slate-900 mt-0.5"><?= htmlspecialchars($settings['address'] ?? 'Phan Đình Phùng, Thái Nguyên') ?></div>
                         </div>
                     </div>
                     <div class="flex items-start gap-3.5">

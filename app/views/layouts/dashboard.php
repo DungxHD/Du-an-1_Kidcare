@@ -77,6 +77,9 @@ $isMenuActive = function (array $item) use ($currentAct, $currentPage, $roleFilt
     if ($portal === 'doctor' && $k === 'exam') {
         return in_array(strtolower($currentAct), ['patientinfo', 'examinationrecord', 'prescription'], true);
     }
+    if ($portal === 'doctor' && $k === 'dashboard' && in_array(strtolower($currentAct), ['clsexam', 'finishclsexam'], true)) {
+        return true;
+    }
     return strtolower($currentAct) === strtolower($k);
 };
 
@@ -99,8 +102,8 @@ $innerViewPath = !empty($contentView)
         <!-- Brand Logo -->
         <div class="p-5 border-b border-white/10 flex items-center justify-between">
             <a href="index.php" class="flex items-center gap-3">
-                <div class="w-10 h-10 bg-accent rounded-2xl flex items-center justify-center text-white shadow-lg shadow-emerald-500/30">
-                    <i data-lucide="heart-pulse" class="w-5 h-5"></i>
+                <div class="w-10 h-10">
+                    <img src="public/images/logo-mark.png" alt="KidCare" class="w-full h-full object-contain">
                 </div>
                 <div>
                     <div class="font-display font-extrabold text-lg leading-none">KidCare</div>
