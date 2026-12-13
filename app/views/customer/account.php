@@ -3,13 +3,14 @@ $activeTab = $_GET['tab'] ?? 'booking';
 if ($activeTab === 'reexams') {
     $activeTab = 'booking';
 }
-$validTabs = ['booking', 'appointments', 'children', 'invoices', 'feedback', 'info'];
+$validTabs = ['booking', 'appointments', 'history', 'children', 'invoices', 'feedback', 'info'];
 if (!in_array($activeTab, $validTabs, true)) {
     $activeTab = 'booking';
 }
 $tabsConfig = [
     ['booking', 'Đặt lịch', 'calendar-plus'],
     ['appointments', 'Lịch hẹn', 'calendar-check'],
+    ['history', 'Lịch sử khám', 'clipboard-list'],
     ['children', 'Hồ sơ Bé', 'baby'],
     ['invoices', 'Hóa đơn', 'receipt'],
     ['feedback', 'Đánh giá', 'star'],
@@ -75,15 +76,15 @@ $bookableDoctors = $doctors ?? [];
                         <div class="p-4 rounded-2xl bg-orange-50/70 border border-orange-200 space-y-3">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <div class="text-sm font-bold text-orange-900 flex items-center gap-1.5">
-                                    <i data-lucide="refresh-cw" class="w-4 h-4"></i> Lịch Tái Khám Do Bác Sĩ / Nhân Viên Hẹn
+                                    <i data-lucide="refresh-cw" class="w-4 h-4"></i> Lịch Tái Khám
                                 </div>
                                 <button type="button" onclick="kcSetProfBookingMode('new')" class="px-3 py-1.5 rounded-xl bg-white border border-orange-200 text-xs font-bold text-secondary hover:bg-secondary-light cursor-pointer">
-                                    ← Quay lại Đặt lịch mới
+                                    ← Quay lại đặt lịch mới
                                 </button>
                             </div>
                             <?php if (empty($reexams)): ?>
                                 <div class="p-5 rounded-xl bg-white border border-orange-200 text-center text-xs text-slate-500">
-                                    Hiện chưa có lịch tái khám nào do Bác sĩ hoặc Nhân viên hẹn cho gia đình bạn.
+                                    Hiện chưa có lịch tái khám nào.
                                 </div>
                             <?php else: ?>
                                 <div class="grid sm:grid-cols-2 gap-3">
@@ -124,7 +125,7 @@ $bookableDoctors = $doctors ?? [];
                                 <div id="prof-book-empty-child">
                                     <input type="hidden" name="child_id" id="prof-book-empty-child-inp" value="0">
                                     <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-900 flex flex-wrap items-center justify-between gap-2">
-                                        <span>Chưa có hồ sơ bé — bạn vẫn có thể đặt trước với ghi nhận <strong>Chưa có thông tin bé</strong> để Lễ tân hoàn tất tại quầy.</span>
+                                        <span>Chưa có hồ sơ bé — bạn vẫn có thể đặt lịch trước và bổ sung thông tin bé tại quầy Lễ tân.</span>
                                         <button type="button" onclick="profOpenAddChildModal(true)" class="font-bold text-secondary underline cursor-pointer">Thêm hồ sơ bé →</button>
                                     </div>
                                 </div>
@@ -138,9 +139,20 @@ $bookableDoctors = $doctors ?? [];
                             <?php endif; ?>
                         </div>
 
-                        <!-- Chọn bác sĩ -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Ngày khám *</label>
+                            <input type="date" name="booking_date" id="prof-book-date" value="<?= date('Y-m-d') ?>" min="<?= date('Y-m-d') ?>" onchange="kcSyncAcctSlots()" required class="w-full px-4 py-2.5 rounded-xl border border-dominant-border text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Khung giờ dự kiến *</label>
+                            <select name="slot_time" id="prof-book-time" onchange="kcRenderAcctSeq(); kcApplyAcctDoctorAvailability();" class="w-full px-4 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"></select>
+                        </div>
+                        <div class="sm:col-span-2 hidden p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900" id="prof-book-shift-note"></div>
+                        <div class="sm:col-span-2 hidden p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-900" id="prof-book-seq-note"></div>
+
+                        <!-- Chọn bác sĩ (ở dưới Ngày & Giờ giống đặt vãng lai, chỉ chọn được BS có lịch trong ngày/giờ đã chọn) -->
                         <div class="sm:col-span-2">
-                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Bác sĩ phụ trách (Bỏ trống = Khám thường)</label>
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Bác sĩ phụ trách (tùy chọn)</label>
                             <button type="button" id="prof-btn-toggle-doctors" onclick="kcToggleProfDoctorPanel()"
                                 class="w-full px-4 py-2.5 rounded-xl border border-dominant-border hover:border-secondary bg-white text-left flex items-center justify-between gap-2 transition cursor-pointer">
                                 <span id="prof-doctor-btn-label" class="text-sm font-semibold text-slate-800 truncate">Chọn bác sĩ</span>
@@ -149,12 +161,13 @@ $bookableDoctors = $doctors ?? [];
                                     <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
                                 </span>
                             </button>
+                            <p class="text-[11px] text-slate-400 mt-1">Vui lòng chọn ngày khám &amp; khung giờ dự kiến ở trên trước; chỉ chọn được bác sĩ có ca trực và còn trống lịch trong ngày/giờ đó.</p>
                         </div>
 
-                        <!-- Danh sách bác sĩ có thể đặt lịch (Ẩn hoàn toàn BS tạm nghỉ) -->
+                        <!-- Danh sách bác sĩ có thể đặt lịch (Ẩn hoàn toàn BS tạm nghỉ / ngoài lịch ngày đã chọn) -->
                         <div class="sm:col-span-2 hidden p-4 rounded-2xl border border-dominant-border bg-dominant-bg/40 space-y-2.5" id="prof-book-doctors-wrap">
                             <div class="flex flex-wrap items-center justify-between gap-2">
-                                <span class="text-xs font-bold text-secondary">Danh sách Bác sĩ đang mở nhận lịch</span>
+                                <span class="text-xs font-bold text-secondary">Danh sách Bác sĩ đang mở nhận lịch trong khung giờ đã chọn</span>
                                 <button type="button" onclick="kcClearProfDoctors()" class="text-[11px] font-bold text-slate-500 hover:text-rose-600 cursor-pointer">Bỏ chọn</button>
                             </div>
                             <?php if (empty($bookableDoctors)): ?>
@@ -173,17 +186,6 @@ $bookableDoctors = $doctors ?? [];
                                 </div>
                             <?php endif; ?>
                         </div>
-
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Ngày khám *</label>
-                            <input type="date" name="booking_date" id="prof-book-date" value="<?= date('Y-m-d') ?>" min="<?= date('Y-m-d') ?>" onchange="kcSyncAcctSlots()" required class="w-full px-4 py-2.5 rounded-xl border border-dominant-border text-sm">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Khung giờ dự kiến *</label>
-                            <select name="slot_time" id="prof-book-time" onchange="kcRenderAcctSeq()" class="w-full px-4 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"></select>
-                        </div>
-                        <div class="sm:col-span-2 hidden p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900" id="prof-book-shift-note"></div>
-                        <div class="sm:col-span-2 hidden p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-900" id="prof-book-seq-note"></div>
 
                         <div class="sm:col-span-2">
                             <label class="block text-xs font-bold text-slate-700 mb-1.5">Ghi chú</label>
@@ -230,7 +232,7 @@ $bookableDoctors = $doctors ?? [];
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <h2 class="font-display font-bold text-lg text-secondary">Danh Sách Lịch Hẹn (<?= count($appointments ?? []) ?>)</h2>
-                            <p class="text-xs text-slate-500">Hỗ trợ thêm ghi chú, đổi ngày/giờ và hủy lịch trước giờ khám &ge; 60 phút (tự động khóa sau khi tiếp nhận tại quầy).</p>
+                            <p class="text-xs text-slate-500">Hỗ trợ thêm ghi chú, đổi ngày/giờ và hủy lịch trước giờ khám ít nhất 60 phút.</p>
                         </div>
                         <div class="flex gap-2">
                             <a href="index.php?page=customer&action=home_appointments" class="px-3.5 py-2 rounded-xl border border-dominant-border text-xs font-bold text-secondary hover:bg-dominant-bg">Mở chế độ chi tiết &amp; Đổi giờ</a>
@@ -277,12 +279,51 @@ $bookableDoctors = $doctors ?? [];
                     <?php endif; ?>
                 </div>
 
+                <!-- TAB: LỊCH SỬ KHÁM (Mỗi lượt khám 1 hàng, bấm Xem chi tiết để xổ ra đầy đủ thông tin) -->
+                <div id="prof-panel-history" class="prof-panel <?= $activeTab === 'history' ? '' : 'hidden' ?> space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h2 class="font-display font-bold text-lg text-secondary">Lịch Sử Khám (<?= count($pastVisits ?? []) ?>)</h2>
+                            <p class="text-xs text-slate-500 mt-0.5">Toàn bộ các lượt khám đã hoàn tất của các bé — bấm "Xem chi tiết" để xem đầy đủ chẩn đoán, dịch vụ &amp; đơn thuốc.</p>
+                        </div>
+                    </div>
+
+                    <?php if (empty($pastVisits)): ?>
+                        <div class="p-6 rounded-2xl bg-dominant-bg text-center text-sm text-slate-500">Chưa có lượt khám nào được ghi nhận.</div>
+                    <?php else: ?>
+                        <div class="space-y-2.5">
+                            <?php foreach ($pastVisits as $rec): ?>
+                                <div class="p-4 rounded-2xl border border-dominant-border bg-dominant-bg/40 hover:border-secondary transition flex flex-wrap items-center justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <div class="flex items-center gap-2 flex-wrap">
+                                            <span class="px-2.5 py-0.5 rounded-full bg-accent-light text-secondary-dark text-xs font-bold"><?= htmlspecialchars((string)($rec['id'] ?? '')) ?></span>
+                                            <span class="font-bold text-sm text-slate-900"><?= htmlspecialchars((string)($rec['child_name'] ?? '')) ?></span>
+                                            <span class="text-xs text-slate-500">· Ngày khám: <?= htmlspecialchars((string)($rec['date'] ?? '')) ?></span>
+                                        </div>
+                                        <div class="text-xs text-slate-600 mt-1">
+                                            BS: <strong><?= htmlspecialchars((string)($rec['doctor'] ?? '')) ?></strong> (<?= htmlspecialchars((string)($rec['specialty'] ?? '')) ?>)
+                                            · Chẩn đoán: <strong class="text-secondary-dark"><?= htmlspecialchars((string)($rec['diagnosis'] ?? 'Chưa có kết luận')) ?></strong>
+                                        </div>
+                                        <div class="text-[11px] text-slate-500 mt-1">
+                                            <?= count($rec['tests'] ?? []) ?> dịch vụ/CLS đã dùng · <?= count($rec['medications'] ?? []) ?> loại thuốc đã kê
+                                        </div>
+                                    </div>
+                                    <button type="button" onclick='kcOpenMedicalRecordDetail(<?= json_attr($rec) ?>)'
+                                        class="px-3.5 py-2 rounded-xl bg-secondary hover:bg-secondary-dark text-white text-xs font-bold cursor-pointer shrink-0 flex items-center gap-1.5">
+                                        <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Xem chi tiết
+                                    </button>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+
                 <!-- TAB 3: HỒ SƠ BÉ (Hiển thị đầy đủ toàn bộ thông tin bé & cho phép thêm/sửa/xóa tại chỗ, không còn Sổ tiêm chủng) -->
                 <div id="prof-panel-children" class="prof-panel <?= $activeTab === 'children' ? '' : 'hidden' ?> space-y-5">
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <h2 class="font-display font-bold text-lg text-secondary">Hồ Sơ Các Bé (<?= count($children ?? []) ?>)</h2>
-                            <p class="text-xs text-slate-500">Thông tin cố định của bé &amp; liên kết người giám hộ. Chỉ số Cân nặng / Chiều cao được tự động đồng bộ từ lần khám gần nhất tại quầy (chỉ đọc).</p>
+                            <p class="text-xs text-slate-500">Quản lý thông tin các bé. Chỉ số cân nặng và chiều cao được cập nhật sau mỗi lần khám tại phòng khám.</p>
                         </div>
                         <button type="button" onclick="profOpenAddChildModal(false)" class="px-4 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5 cursor-pointer">
                             <i data-lucide="plus" class="w-4 h-4"></i> Thêm hồ sơ bé mới
@@ -333,7 +374,7 @@ $bookableDoctors = $doctors ?? [];
 
                                     <?php $ghiChuBe = trim((string)($c['ghi_chu_ho_so'] ?? ($c['fixed_notes'] ?? ''))); ?>
                                     <div class="p-3 rounded-xl text-xs <?= $ghiChuBe === '' ? 'bg-emerald-50 border border-emerald-200 text-emerald-900' : 'bg-rose-50 border border-rose-200 text-rose-900' ?>">
-                                        <strong>Ghi chú hồ sơ bé (Dị ứng / Bệnh nền / Đặc thù):</strong>
+                                        <strong>Lưu ý sức khỏe (Dị ứng, bệnh nền):</strong>
                                         <span><?= $ghiChuBe !== '' ? htmlspecialchars($ghiChuBe) : 'Không ghi nhận lưu ý đặc biệt' ?></span>
                                     </div>
 
@@ -525,6 +566,20 @@ $bookableDoctors = $doctors ?? [];
         </div>
     </div>
 
+    <!-- Modal Chi Tiết Lượt Khám (Lịch sử khám) -->
+    <div id="prof-medrecord-detail-modal" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 space-y-4 shadow-2xl border border-dominant-border max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-dominant-border pb-3">
+                <div>
+                    <h3 class="font-display font-bold text-lg text-secondary">Chi Tiết Lượt Khám <span id="prof-rec-det-code"></span></h3>
+                    <div class="text-xs text-slate-500 mt-0.5" id="prof-rec-det-meta"></div>
+                </div>
+                <button type="button" data-modal-close="prof-medrecord-detail-modal" class="p-1.5 rounded-xl hover:bg-slate-100 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div id="prof-rec-det-body" class="space-y-4 text-xs"></div>
+        </div>
+    </div>
+
     <!-- Modal Thêm Hồ Sơ Bé Inline (Dùng chung từ Tab Đặt lịch & Tab Hồ sơ Bé) -->
     <div id="prof-quick-child-modal" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
         <div class="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-dominant-border max-h-[92vh] overflow-y-auto">
@@ -539,9 +594,9 @@ $bookableDoctors = $doctors ?? [];
                     <div><label class="font-bold block mb-1">Giới tính *</label><select name="gender" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select></div>
                 </div>
                 <div><label class="font-bold block mb-1">Mã định danh / Giấy khai sinh (tùy chọn)</label><input type="text" name="national_id" placeholder="Tùy chọn" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Ghi chú hồ sơ bé (Dị ứng / Bệnh nền / Đặc thù — tùy chọn)</label><textarea name="ghi_chu_ho_so" rows="2" placeholder="VD: Dị ứng Penicillin, hen phế quản nhẹ, bé dễ nôn khi uống thuốc đắng..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></textarea></div>
+                <div><label class="font-bold block mb-1">Lưu ý sức khỏe (Dị ứng, bệnh nền — tùy chọn)</label><textarea name="ghi_chu_ho_so" rows="2" placeholder="VD: Dị ứng Penicillin, hen phế quản nhẹ, bé dễ nôn khi uống thuốc đắng..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></textarea></div>
                 <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-[11px] text-sky-800">
-                    Cân nặng &amp; Chiều cao sẽ được đo và cập nhật tự động bởi nhân viên phòng khám trong mỗi lần khám thực tế.
+                    Cân nặng và chiều cao sẽ được nhân viên y tế đo và cập nhật trong mỗi lần khám.
                 </div>
                 <button type="submit" id="prof-quick-child-submit-btn" class="w-full py-3 rounded-2xl bg-accent text-white font-bold text-sm cursor-pointer">Lưu hồ sơ bé</button>
             </form>
@@ -558,7 +613,7 @@ $bookableDoctors = $doctors ?? [];
             <form id="prof-edit-child-form" class="space-y-3 text-xs">
                 <input type="hidden" name="id" id="pec-id">
                 <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-[11px] text-slate-600">
-                    <span>Chỉ số lần khám gần nhất (chỉ đọc):</span>
+                    <span>Chỉ số lần khám gần nhất:</span>
                     <strong id="pec-vitals-readonly" class="text-secondary">Chưa có dữ liệu đo</strong>
                 </div>
                 <div><label class="font-bold block mb-1">Họ tên bé *</label><input type="text" name="name" id="pec-name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
@@ -567,7 +622,7 @@ $bookableDoctors = $doctors ?? [];
                     <div><label class="font-bold block mb-1">Giới tính</label><select name="gender" id="pec-gender" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select></div>
                 </div>
                 <div><label class="font-bold block mb-1">Mã định danh / Giấy khai sinh (tùy chọn)</label><input type="text" name="national_id" id="pec-nid" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Ghi chú hồ sơ bé (Dị ứng / Bệnh nền / Đặc thù)</label><textarea name="ghi_chu_ho_so" id="pec-notes" rows="3" placeholder="VD: Dị ứng Penicillin, bệnh nền..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></textarea></div>
+                <div><label class="font-bold block mb-1">Lưu ý sức khỏe (Dị ứng, bệnh nền)</label><textarea name="ghi_chu_ho_so" id="pec-notes" rows="3" placeholder="VD: Dị ứng Penicillin, bệnh nền..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></textarea></div>
                 <button type="submit" class="w-full py-3 rounded-2xl bg-secondary text-white font-bold text-sm cursor-pointer">Lưu cập nhật hồ sơ bé</button>
             </form>
         </div>
@@ -638,6 +693,7 @@ $bookableDoctors = $doctors ?? [];
     <script>
     const _profPastDoctors = <?= json_encode($pastDoctorsByChild ?? [], JSON_UNESCAPED_UNICODE) ?>;
     let _profAcctSchedule = null;
+    let _profAcctBaseSchedule = null;
     let _profBookingMode = 'new';
     let _profAddChildFromBooking = true;
     let _profSyncTick = <?= (int)($syncTick ?? 1) ?>;
@@ -728,9 +784,35 @@ $bookableDoctors = $doctors ?? [];
                 doctors: docs,
             });
             _profAcctSchedule = sch;
+            _profAcctBaseSchedule = docs.length === 0
+                ? sch
+                : await KcBookingFlow.fetchSchedule({
+                    endpoint: 'index.php?page=customer&action=slots_schedule',
+                    date: dEl.value,
+                    doctors: [],
+                });
             KcBookingFlow.syncSelectWithSchedule(tEl, sch, '', noteEl);
             kcRenderAcctSeq();
+            kcApplyAcctDoctorAvailability();
         } catch (err) { console.error(err); }
+    }
+
+    function kcApplyAcctDoctorAvailability() {
+        const tEl = document.getElementById('prof-book-time');
+        const btn = document.getElementById('prof-btn-toggle-doctors');
+        const panel = document.getElementById('prof-book-doctors-wrap');
+        const timeVal = tEl?.value || '';
+        const validTime = !!timeVal && !KcBookingFlow.isLockedOptionValue(timeVal);
+        KcBookingFlow.setDoctorPickerEnabled(btn, validTime);
+        if (!validTime) {
+            panel?.classList.add('hidden');
+            KcBookingFlow.applyDoctorAvailability('.prof-book-doc', null, '');
+            kcRefreshProfBookingSummary();
+            return;
+        }
+        const unchecked = KcBookingFlow.applyDoctorAvailability('.prof-book-doc', _profAcctBaseSchedule, timeVal);
+        kcRefreshProfBookingSummary();
+        if (unchecked) kcSyncAcctSlots();
     }
 
     function kcRenderAcctSeq() {
@@ -757,7 +839,7 @@ $bookableDoctors = $doctors ?? [];
     function profOpenAddChildModal(fromBooking = false) {
         _profAddChildFromBooking = Boolean(fromBooking);
         const btn = document.getElementById('prof-quick-child-submit-btn');
-        if (btn) btn.textContent = fromBooking ? 'Lưu hồ sơ bé & Chọn đặt ngay' : 'Lưu hồ sơ bé mới';
+        if (btn) btn.textContent = fromBooking ? 'Lưu hồ sơ bé' : 'Lưu hồ sơ bé mới';
         openModal('prof-quick-child-modal');
     }
 
@@ -804,7 +886,7 @@ $bookableDoctors = $doctors ?? [];
         e.preventDefault();
         try {
             await kcPost('index.php?page=customer&action=update_account', new FormData(e.target));
-            showToast('Đã lưu!', 'Thông tin tài khoản phụ huynh đã được cập nhật vào SQL.', 'success');
+            showToast('Đã lưu!', 'Thông tin tài khoản phụ huynh đã được cập nhật.', 'success');
         } catch (err) { showToast('Lỗi', err.message, 'error'); }
     });
 
@@ -921,7 +1003,7 @@ $bookableDoctors = $doctors ?? [];
         document.getElementById('pr-summary').innerHTML = `
             <div><strong>Bệnh nhi:</strong> ${escapeHtml(a.patient)} · <span class="text-secondary font-semibold">${escapeHtml(a.appointment_type)}</span></div>
             <div><strong>Bác sĩ:</strong> ${escapeHtml(a.doctor)}</div>
-            <div><strong>Lịch cũ [Khóa]:</strong> ${escapeHtml(a.time_range)} ngày ${escapeHtml(a.date)}</div>`;
+            <div><strong>Lịch hiện tại:</strong> ${escapeHtml(a.time_range)} ngày ${escapeHtml(a.date)}</div>`;
         openModal('prof-resched-modal');
         profLoadReschedSlots(a.time);
     }
@@ -1038,13 +1120,85 @@ $bookableDoctors = $doctors ?? [];
         openModal('prof-invoice-detail-modal');
     }
 
+    function kcOpenMedicalRecordDetail(rec) {
+        if (!rec) return;
+        document.getElementById('prof-rec-det-code').textContent = rec.id || '';
+        document.getElementById('prof-rec-det-meta').textContent = `${rec.child_name || ''} · Ngày khám: ${rec.date || ''} · Buồng: ${rec.room || '—'}`;
+
+        const vitals = rec.vitals || {};
+        const tests = Array.isArray(rec.tests) ? rec.tests : [];
+        const meds = Array.isArray(rec.medications) ? rec.medications : [];
+
+        const testRows = tests.length ? tests.map((t, idx) => `
+            <tr class="border-b border-dominant-border">
+                <td class="py-2 px-3">${idx + 1}</td>
+                <td class="py-2 px-3 font-medium text-slate-800">${escapeHtml(t.name || '')}</td>
+                <td class="py-2 px-3">${escapeHtml(t.result || '')}</td>
+                <td class="py-2 px-3">
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${t.status === 'positive' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
+                        ${t.status === 'positive' ? 'Bất thường' : 'Bình thường'}
+                    </span>
+                </td>
+            </tr>`).join('') : '<tr><td colspan="4" class="py-3 px-3 text-center text-slate-400">Không có dịch vụ / CLS nào trong lượt khám này.</td></tr>';
+
+        const medRows = meds.length ? meds.map((m, idx) => `
+            <tr class="border-b border-dominant-border">
+                <td class="py-2 px-3">${idx + 1}</td>
+                <td class="py-2 px-3 font-medium text-slate-800">${escapeHtml(m.name || '')}</td>
+                <td class="py-2 px-3">${escapeHtml(m.dosage || '')}</td>
+                <td class="py-2 px-3">${escapeHtml(m.usage || '')}</td>
+                <td class="py-2 px-3 text-right tabular-nums">${escapeHtml(m.qty || '')}</td>
+            </tr>`).join('') : '<tr><td colspan="5" class="py-3 px-3 text-center text-slate-400">Không kê đơn thuốc trong lượt khám này.</td></tr>';
+
+        document.getElementById('prof-rec-det-body').innerHTML = `
+            <div class="grid sm:grid-cols-2 gap-2.5 p-3.5 rounded-2xl bg-dominant-bg border border-dominant-border text-slate-700">
+                <div><strong>Bệnh nhi:</strong> ${escapeHtml(rec.child_name || '')}</div>
+                <div><strong>Bác sĩ khám:</strong> ${escapeHtml(rec.doctor || '—')}</div>
+                <div><strong>Chuyên khoa:</strong> ${escapeHtml(rec.specialty || '—')}</div>
+                <div><strong>Buồng khám:</strong> ${escapeHtml(rec.room || '—')}</div>
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-sky-50 border border-sky-200">
+                <div class="font-bold text-secondary mb-1.5">Sinh hiệu lúc khám</div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                    <div class="bg-white rounded-xl p-2 border border-dominant-border"><div class="text-[10px] text-slate-500">Cân nặng</div><div class="font-bold text-slate-800">${Number(vitals.weight || 0).toLocaleString('vi-VN')} kg</div></div>
+                    <div class="bg-white rounded-xl p-2 border border-dominant-border"><div class="text-[10px] text-slate-500">Chiều cao</div><div class="font-bold text-slate-800">${Number(vitals.height || 0).toLocaleString('vi-VN')} cm</div></div>
+                    <div class="bg-white rounded-xl p-2 border border-dominant-border"><div class="text-[10px] text-slate-500">Thân nhiệt</div><div class="font-bold text-slate-800">${Number(vitals.temp || 0).toLocaleString('vi-VN')} °C</div></div>
+                    <div class="bg-white rounded-xl p-2 border border-dominant-border"><div class="text-[10px] text-slate-500">SpO2</div><div class="font-bold text-slate-800">${Number(vitals.spo2 || 0)}%</div></div>
+                </div>
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-dominant-bg border border-dominant-border space-y-2">
+                <div><strong class="text-secondary">Triệu chứng:</strong> ${escapeHtml(rec.symptoms || '—')}</div>
+                <div><strong class="text-secondary">Chẩn đoán của Bác sĩ:</strong> <span class="font-bold text-slate-900">${escapeHtml(rec.diagnosis || 'Chưa có kết luận')}</span></div>
+            </div>
+
+            <div class="border border-dominant-border rounded-2xl overflow-hidden">
+                <div class="px-4 py-2.5 bg-secondary text-white font-bold">Dịch vụ / Cận lâm sàng đã sử dụng</div>
+                <table class="w-full"><thead class="bg-dominant-bg text-slate-500"><tr><th class="py-2 px-3 text-left w-8">#</th><th class="py-2 px-3 text-left">Tên dịch vụ</th><th class="py-2 px-3 text-left">Kết quả</th><th class="py-2 px-3 text-left">Đánh giá</th></tr></thead>
+                <tbody>${testRows}</tbody></table>
+            </div>
+
+            <div class="border border-dominant-border rounded-2xl overflow-hidden">
+                <div class="px-4 py-2.5 bg-accent text-white font-bold">Đơn thuốc được kê</div>
+                <table class="w-full"><thead class="bg-dominant-bg text-slate-500"><tr><th class="py-2 px-3 text-left w-8">#</th><th class="py-2 px-3 text-left">Tên thuốc</th><th class="py-2 px-3 text-left">Liều dùng</th><th class="py-2 px-3 text-left">Cách dùng</th><th class="py-2 px-3 text-right">SL</th></tr></thead>
+                <tbody>${medRows}</tbody></table>
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-1.5">
+                <div><strong class="text-emerald-900">Lời dặn của Bác sĩ:</strong> ${escapeHtml(rec.advice || 'Không có lời dặn thêm.')}</div>
+                <div><strong class="text-emerald-900">Hẹn tái khám:</strong> ${escapeHtml(rec.re_visit || 'Không hẹn tái khám')}</div>
+            </div>`;
+        openModal('prof-medrecord-detail-modal');
+    }
+
     async function profPayInvoice(id) {
         try {
             const fd = new FormData();
             fd.append('id', id);
             fd.append('method', 'vietqr');
             await kcPost('index.php?page=customer&action=pay_invoice', fd);
-            showToast('Thanh toán thành công!', 'Hóa đơn ' + id + ' đã được gạch nợ.', 'success');
+            showToast('Thanh toán thành công!', 'Hóa đơn ' + id + ' đã được thanh toán.', 'success');
             setTimeout(() => { window.location.href = 'index.php?page=customer&action=account&tab=invoices'; }, 600);
         } catch (err) { showToast('Lỗi', err.message, 'error'); }
     }

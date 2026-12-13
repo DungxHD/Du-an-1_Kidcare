@@ -16,7 +16,7 @@
         <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
                 <h1 class="font-display font-extrabold text-2xl text-secondary">Lịch Sử Hóa Đơn</h1>
-                <p class="text-xs sm:text-sm text-slate-500 mt-1">Bóc tách minh bạch Tiền khám + Dịch vụ đã dùng + Đơn thuốc &amp; Giá thuốc chi tiết.</p>
+                <p class="text-xs sm:text-sm text-slate-500 mt-1">Chi tiết chi phí khám, dịch vụ cận lâm sàng và đơn thuốc.</p>
             </div>
             <div class="flex gap-3 text-xs">
                 <div class="px-4 py-2.5 rounded-2xl bg-white border border-dominant-border shadow-sm">
@@ -71,7 +71,7 @@
 
                     <?php if ($isPend): ?>
                         <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
-                            <span class="text-xs text-slate-500">Sau khi thanh toán VietQR, đơn thuốc sẽ được kích hoạt ngay sang Quầy Dược.</span>
+                            <span class="text-xs text-slate-500">Sau khi thanh toán, bạn có thể nhận thuốc trực tiếp tại Quầy Dược.</span>
                             <div class="flex flex-wrap gap-2">
                                 <button type="button" onclick="kcOpenPaymentsDetailModal(<?= json_attr($inv) ?>)" class="px-4 py-2 rounded-2xl border border-dominant-border text-xs font-bold text-secondary hover:bg-secondary-light cursor-pointer">Xem chi tiết</button>
                                 <button type="button" onclick="kcOpenVietQRPay(<?= json_attr($inv) ?>)"
@@ -199,7 +199,7 @@
         if (!activePayId) return;
         try {
             await kcPost('index.php?page=customer&action=pay_invoice', { id: activePayId, method: 'vietqr' });
-            showToast('Thanh toán thành công!', 'Đơn thuốc đã được kích hoạt sang Quầy Dược.', 'success');
+            showToast('Thanh toán thành công!', 'Bạn có thể nhận thuốc tại Quầy Dược.', 'success');
             setTimeout(() => location.reload(), 800);
         } catch (err) {
             showToast('Lỗi thanh toán', err.message, 'error');

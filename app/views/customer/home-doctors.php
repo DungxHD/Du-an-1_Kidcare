@@ -11,7 +11,7 @@
         <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
                 <h1 class="font-display font-extrabold text-2xl text-secondary">Đội Ngũ Bác Sĩ Chuyên Khoa Nhi</h1>
-                <p class="text-xs sm:text-sm text-slate-500 mt-1">Lọc theo tên hoặc chuyên khoa và đặt lịch trực tiếp chỉ với 1 chạm.</p>
+                <p class="text-xs sm:text-sm text-slate-500 mt-1">Tìm kiếm bác sĩ theo tên hoặc chuyên khoa và đặt lịch khám nhanh chóng.</p>
             </div>
             <input type="search" oninput="kcFilterDocs(this.value)" placeholder="Tìm bác sĩ, chuyên khoa..." class="px-4 py-2.5 rounded-xl border border-dominant-border bg-white text-sm w-full sm:w-72 focus:outline-none focus:border-secondary">
         </div>

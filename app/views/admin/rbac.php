@@ -16,13 +16,13 @@ foreach ($staffList ?? [] as $stItem) {
     <!-- Header RBAC Toggle -->
     <div class="bg-white rounded-3xl p-5 sm:p-6 border border-dominant-border shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div>
-            <h2 class="font-display font-bold text-lg text-secondary">Kiểm Soát Phân Quyền Hệ Thống (RBAC)</h2>
-            <p class="text-xs text-slate-500 mt-1">Phân quyền trực tiếp theo từng tài khoản và theo 3 nhóm chức năng (Nhân viên · Bác sĩ · Admin). Mọi thay đổi được áp dụng tức thì và ghi vào nhật ký.</p>
+            <h2 class="font-display font-bold text-lg text-secondary">Quản Lý Phân Quyền Nhân Sự</h2>
+            <p class="text-xs text-slate-500 mt-1">Phân quyền trực tiếp theo từng tài khoản và theo nhóm chức năng. Mọi thay đổi được áp dụng ngay và lưu nhật ký.</p>
         </div>
         <form method="POST" action="index.php?page=admin&action=rbac">
             <input type="hidden" name="rbac_action" value="toggle_enforce">
             <button type="submit" class="px-5 py-2.5 rounded-2xl text-xs font-bold text-white shadow-sm cursor-pointer <?= !empty($enforceRbac) ? 'bg-secondary hover:bg-secondary-dark' : 'bg-amber-600 hover:bg-amber-700' ?>">
-                <?= !empty($enforceRbac) ? '✓ Đang BẬT kiểm tra RBAC (Nhấn để Tắt)' : '⚠ Đang TẮT kiểm tra RBAC (Nhấn để Bật)' ?>
+                <?= !empty($enforceRbac) ? '✓ Đang bật kiểm soát phân quyền' : '⚠ Đang tắt kiểm soát phân quyền' ?>
             </button>
         </form>
     </div>
@@ -36,7 +36,7 @@ foreach ($staffList ?? [] as $stItem) {
                     <h3 class="font-display font-bold text-base text-secondary">Danh Sách Tài Khoản (<?= count($staffList ?? []) ?>)</h3>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    <input type="search" id="rbac-staff-search" oninput="kcFilterRbacAccounts()" placeholder="Tìm tên, username, vai trò..." class="flex-1 min-w-[160px] px-3.5 py-2 rounded-xl border border-dominant-border text-xs">
+                    <input type="search" id="rbac-staff-search" oninput="kcFilterRbacAccounts()" placeholder="Tìm tên, tài khoản, vai trò..." class="flex-1 min-w-[160px] px-3.5 py-2 rounded-xl border border-dominant-border text-xs">
                     <select id="rbac-role-filter" onchange="kcFilterRbacAccounts()" class="px-3 py-2 rounded-xl border border-dominant-border text-xs bg-white">
                         <option value="">Tất cả nhóm</option>
                         <option value="staff">Nhân viên</option>
@@ -100,7 +100,7 @@ foreach ($staffList ?? [] as $stItem) {
                     </div>
                     <label class="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-bold cursor-pointer hover:bg-emerald-100 transition">
                         <input type="checkbox" id="rbac-master-all" onchange="kcToggleAllPerms(this.checked)" class="w-4 h-4 accent-emerald-600 cursor-pointer">
-                        <span>Tích ALL tất cả các nhóm</span>
+                        <span>Chọn tất cả quyền</span>
                     </label>
                 </div>
 
@@ -126,7 +126,7 @@ foreach ($staffList ?? [] as $stItem) {
                                 <span class="font-display font-bold text-sm <?= $hdrCls ?>"><?= htmlspecialchars($grp['label']) ?></span>
                                 <label class="inline-flex items-center gap-1.5 text-xs font-bold <?= $hdrCls ?> cursor-pointer">
                                     <input type="checkbox" class="rbac-group-all w-4 h-4 accent-emerald-600 cursor-pointer" data-group="<?= htmlspecialchars($grpKey) ?>" onchange="kcToggleGroupPerms('<?= htmlspecialchars($grpKey) ?>', this.checked)">
-                                    <span>Tích ALL nhóm này</span>
+                                    <span>Chọn cả nhóm</span>
                                 </label>
                             </div>
                             <div class="grid sm:grid-cols-2 gap-2.5">
@@ -162,7 +162,7 @@ foreach ($staffList ?? [] as $stItem) {
 
     <!-- Danh sách Vai trò trong Database (vai_tro) -->
     <div class="bg-white rounded-3xl border border-dominant-border shadow-sm overflow-hidden">
-        <div class="px-6 py-4 border-b border-dominant-border font-display font-bold text-base text-secondary">Danh Sách Vai Trò Trong Database (`vai_tro`)</div>
+        <div class="px-6 py-4 border-b border-dominant-border font-display font-bold text-base text-secondary">Danh Sách Vai Trò</div>
         <div class="overflow-x-auto">
             <table class="w-full text-sm">
                 <thead class="bg-dominant-bg text-xs uppercase text-slate-600 border-b border-dominant-border">
@@ -194,7 +194,7 @@ foreach ($staffList ?? [] as $stItem) {
 
     <!-- Nhật ký thay đổi phân quyền -->
     <div class="bg-white rounded-3xl border border-dominant-border shadow-sm overflow-hidden">
-        <div class="px-6 py-4 border-b border-dominant-border font-display font-bold text-base text-secondary">Nhật Ký Thay Đổi Phân Quyền (`nhat_ky_phan_quyen`)</div>
+        <div class="px-6 py-4 border-b border-dominant-border font-display font-bold text-base text-secondary">Nhật Ký Thay Đổi Phân Quyền</div>
         <div class="overflow-x-auto">
             <table class="w-full text-sm">
                 <thead class="bg-dominant-bg text-xs uppercase text-slate-600 border-b border-dominant-border">

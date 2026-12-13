@@ -10,13 +10,13 @@
     <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         <div>
             <a href="index.php?page=customer&action=account&tab=children" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-dominant-border hover:border-secondary text-secondary text-xs font-bold shadow-sm transition">
-                <i data-lucide="arrow-left" class="w-4 h-4"></i> Quay lại Cổng Phụ huynh
+                <i data-lucide="arrow-left" class="w-4 h-4"></i> Quay lại tài khoản
             </a>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
                 <h1 class="font-display font-extrabold text-2xl text-secondary">Hồ Sơ Bệnh Nhi</h1>
-                <p class="text-xs sm:text-sm text-slate-500 mt-1">Thông tin y tế cố định (tên, ngày sinh, giới tính, dị ứng, bệnh nền). Chỉ số cân nặng/chiều cao tự đồng bộ sau mỗi lần khám thực tế tại quầy.</p>
+                <p class="text-xs sm:text-sm text-slate-500 mt-1">Quản lý thông tin các bé. Chỉ số cân nặng và chiều cao được cập nhật sau mỗi lần khám.</p>
             </div>
             <button type="button" onclick="openModal('modal-add-child')" class="px-5 py-2.5 rounded-2xl bg-accent hover:bg-accent-hover text-white text-xs sm:text-sm font-bold shadow-md transition flex items-center gap-2">
                 <i data-lucide="plus" class="w-4 h-4"></i> Thêm hồ sơ bé
@@ -65,7 +65,7 @@
 
                     <?php $ghiChuHoSo = trim((string)($c['ghi_chu_ho_so'] ?? ($c['fixed_notes'] ?? ''))); ?>
                     <div class="p-3.5 rounded-2xl text-xs <?= $ghiChuHoSo === '' ? 'bg-emerald-50 border border-emerald-200 text-emerald-800' : 'bg-red-50 border border-red-200 text-red-800' ?>">
-                        <strong>Ghi chú hồ sơ bé (Dị ứng / Bệnh nền / Đặc thù):</strong>
+                        <strong>Lưu ý sức khỏe (Dị ứng, bệnh nền):</strong>
                         <span><?= $ghiChuHoSo !== '' ? htmlspecialchars($ghiChuHoSo) : 'Không ghi nhận lưu ý đặc biệt' ?></span>
                     </div>
                 </div>
@@ -101,7 +101,7 @@
                     <div><label class="font-bold block mb-1">Giới tính *</label><select name="gender" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select></div>
                 </div>
                 <div><label class="font-bold block mb-1">Mã định danh / Giấy khai sinh (tùy chọn)</label><input type="text" name="national_id" placeholder="Tùy chọn" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Ghi chú hồ sơ bé (Dị ứng / Bệnh nền / Đặc thù — tùy chọn)</label><textarea name="ghi_chu_ho_so" rows="3" placeholder="VD: Dị ứng Penicillin, hen phế quản nhẹ, bé sợ kim tiêm..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></textarea></div>
+                <div><label class="font-bold block mb-1">Lưu ý sức khỏe (Dị ứng, bệnh nền — tùy chọn)</label><textarea name="ghi_chu_ho_so" rows="3" placeholder="VD: Dị ứng Penicillin, hen phế quản nhẹ, bé sợ kim tiêm..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></textarea></div>
                 <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-[11px] text-sky-800">
                     Cân nặng &amp; Chiều cao sẽ được đo và cập nhật thực tế tại mỗi lần khám.
                 </div>
@@ -114,20 +114,20 @@
     <div id="modal-edit-child" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
         <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-dominant-border">
             <div class="flex items-center justify-between">
-                <h3 class="font-display font-bold text-lg text-secondary">Cập Nhật Hồ Sơ Cố Định Bé</h3>
+                <h3 class="font-display font-bold text-lg text-secondary">Cập Nhật Hồ Sơ Bé</h3>
                 <button type="button" data-modal-close="modal-edit-child" class="p-1 rounded-xl hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
             <form id="form-edit-child" class="space-y-3 text-xs">
                 <input type="hidden" name="id" id="edit-child-id">
                 <div class="p-3 rounded-2xl bg-dominant-bg border border-dominant-border space-y-1">
                     <div class="flex items-center justify-between gap-2">
-                        <span class="font-bold text-secondary">Người giám hộ [Khóa theo tài khoản]</span>
+                        <span class="font-bold text-secondary">Thông tin người giám hộ</span>
                         <a href="index.php?page=customer&action=account&tab=info" class="text-[11px] font-bold text-accent hover:underline">Sửa ở Hồ sơ cá nhân →</a>
                     </div>
                     <div class="text-slate-700"><strong><?= htmlspecialchars($parent['name'] ?? '') ?></strong> · <?= htmlspecialchars($parent['phone'] ?? '') ?><?= !empty($parent['relation']) ? ' (' . htmlspecialchars($parent['relation']) . ')' : '' ?></div>
                 </div>
                 <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-[11px] text-slate-600">
-                    <span>Chỉ số lần khám gần nhất (chỉ đọc):</span>
+                    <span>Chỉ số lần khám gần nhất:</span>
                     <strong id="edit-child-vitals-readonly" class="text-secondary">Chưa đo</strong>
                 </div>
                 <div><label class="font-bold block mb-1">Họ tên bé *</label><input type="text" name="name" id="edit-child-name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
@@ -136,7 +136,7 @@
                     <div><label class="font-bold block mb-1">Giới tính</label><select name="gender" id="edit-child-gender" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select></div>
                 </div>
                 <div><label class="font-bold block mb-1">Mã định danh / Giấy khai sinh</label><input type="text" name="national_id" id="edit-child-nid" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Ghi chú hồ sơ bé (Dị ứng / Bệnh nền / Đặc thù)</label><textarea name="ghi_chu_ho_so" id="edit-child-notes" rows="3" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></textarea></div>
+                <div><label class="font-bold block mb-1">Lưu ý sức khỏe (Dị ứng, bệnh nền)</label><textarea name="ghi_chu_ho_so" id="edit-child-notes" rows="3" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></textarea></div>
                 <button type="submit" class="w-full py-3 rounded-2xl bg-secondary text-white font-bold text-sm">Cập nhật thông tin</button>
             </form>
         </div>
@@ -171,7 +171,7 @@
         e.preventDefault();
         try {
             await kcPost('index.php?page=customer&action=update_child', new FormData(e.target));
-            showToast('Thành công', 'Đã cập nhật thông tin cố định của bé.', 'success');
+            showToast('Thành công', 'Đã cập nhật hồ sơ của bé.', 'success');
             setTimeout(() => location.reload(), 600);
         } catch (err) { showToast('Lỗi', err.message, 'error'); }
     });

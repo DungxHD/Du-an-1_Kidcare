@@ -37,6 +37,36 @@ class AttendanceModel
     }
 
     /**
+     * Trích danh sách ca từ POST của Form LT-11.
+     * Hỗ trợ shifts[]/shift/selected_shifts (mảng, JSON hoặc chuỗi phẩy),
+     * đồng thời chấp nhận checkbox ca_sang/ca_chieu/ca_toi hoặc morning/afternoon/evening.
+     */
+    public static function extractShiftInput(array $post): array
+    {
+        $raw = $post['shifts'] ?? $post['selected_shifts'] ?? $post['shift'] ?? [];
+        if (is_string($raw)) {
+            $decoded = json_decode($raw, true);
+            $raw = is_array($decoded) ? $decoded : array_filter(array_map('trim', explode(',', $raw)));
+        }
+        $raw = is_array($raw) ? array_values($raw) : [$raw];
+
+        $flags = [
+            'ca_sang' => 'morning',
+            'morning' => 'morning',
+            'ca_chieu' => 'afternoon',
+            'afternoon' => 'afternoon',
+            'ca_toi' => 'evening',
+            'evening' => 'evening',
+        ];
+        foreach ($flags as $field => $shift) {
+            if (array_key_exists($field, $post) && filter_var($post[$field], FILTER_VALIDATE_BOOLEAN)) {
+                $raw[] = $shift;
+            }
+        }
+        return self::normalizeShiftInput($raw);
+    }
+
+    /**
      * Định dạng bản ghi điểm danh kèm nhãn khung giờ động theo Admin
      */
     private static function formatRow(array $row, ?array $shiftCfg = null): array

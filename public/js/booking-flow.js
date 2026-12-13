@@ -47,6 +47,79 @@
         return typeof val === 'string' && val.startsWith('__LOCKED__');
     }
 
+    /**
+     * Tìm slot (theo giờ bắt đầu) trong 1 schedule (kết quả fetchSchedule) để lấy free_doctors.
+     */
+    function findSlotInSchedule(schedule, timeStart) {
+        if (!schedule || !Array.isArray(schedule.shifts) || !timeStart) return null;
+        for (const sh of schedule.shifts) {
+            const hit = (sh.slots || []).find(s => s.time_start === timeStart);
+            if (hit) return hit;
+        }
+        return null;
+    }
+
+    /**
+     * Tô mờ / vô hiệu hoá các bác sĩ KHÔNG trống lịch tại khung giờ đã chọn.
+     * `schedule` PHẢI là schedule lấy KHÔNG lọc theo bác sĩ (doctors: []) để free_doctors được tính cho từng BS.
+     * Trả về true nếu có checkbox bị bỏ chọn tự động (do BS vừa chọn hoá ra bận giờ mới).
+     */
+    function applyDoctorAvailability(checkboxSelector, schedule, timeStart) {
+        const checkboxes = document.querySelectorAll(checkboxSelector);
+        const slotObj = timeStart ? findSlotInSchedule(schedule, timeStart) : null;
+        const freeIds = slotObj ? new Set((slotObj.free_doctors || []).map(d => Number(d.id))) : null;
+        let unchecked = false;
+        checkboxes.forEach(cb => {
+            if (cb.dataset.hardDisabled === '1') return; // BS tạm nghỉ/off cố định — không ghi đè
+            const label = cb.closest('label');
+            const docId = Number(cb.value);
+            const isFree = !freeIds || freeIds.has(docId);
+            cb.disabled = !isFree;
+            if (!isFree && cb.checked) {
+                cb.checked = false;
+                unchecked = true;
+            }
+            if (label) {
+                label.classList.toggle('opacity-40', !isFree);
+                label.classList.toggle('grayscale', !isFree);
+                label.classList.toggle('cursor-not-allowed', !isFree);
+                label.classList.toggle('cursor-pointer', isFree);
+                let tag = label.querySelector('.kc-doc-busy-tag');
+                if (!isFree) {
+                    if (!tag) {
+                        tag = document.createElement('span');
+                        tag.className = 'kc-doc-busy-tag block text-[10px] font-bold text-rose-500 mt-0.5';
+                        tag.textContent = 'Bận lịch khung giờ này';
+                        (label.querySelector('.min-w-0') || label).appendChild(tag);
+                    }
+                } else if (tag) {
+                    tag.remove();
+                }
+            }
+        });
+        return unchecked;
+    }
+
+    /**
+     * Bật/tắt nút mở bảng chọn bác sĩ tuỳ theo đã chọn được 1 khung giờ hợp lệ hay chưa.
+     */
+    function setDoctorPickerEnabled(buttonEl, enabled, hintWhenDisabled = 'Chọn ngày & giờ khám trước') {
+        if (!buttonEl) return;
+        buttonEl.disabled = !enabled;
+        buttonEl.classList.toggle('opacity-50', !enabled);
+        buttonEl.classList.toggle('cursor-not-allowed', !enabled);
+        buttonEl.classList.toggle('cursor-pointer', enabled);
+        const lbl = buttonEl.querySelector('span');
+        if (lbl) {
+            if (!lbl.dataset.origText) lbl.dataset.origText = lbl.textContent;
+            if (enabled) {
+                if (lbl.textContent === hintWhenDisabled) lbl.textContent = lbl.dataset.origText || 'Chọn bác sĩ';
+            } else {
+                lbl.textContent = hintWhenDisabled;
+            }
+        }
+    }
+
     function showLockNoticeBanner(noteEl, msg) {
         if (!noteEl) return;
         const cleanMsg = String(msg || '').replace(/^\s*(⚠️\s*)?Lưu ý(\s*khi đặt lịch[^:]*)?:\s*/i, '').trim();
@@ -368,6 +441,9 @@
         isLockedOptionValue,
         bindSelectLockHandler,
         syncSelectWithSchedule,
+        findSlotInSchedule,
+        applyDoctorAvailability,
+        setDoctorPickerEnabled,
         renderShiftGrid,
         showConflictModal,
         showConfirmationModal,

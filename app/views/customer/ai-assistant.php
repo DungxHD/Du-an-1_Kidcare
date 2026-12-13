@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
     <?php include VIEW_PATH . '/partials/kidcare_head.php'; ?>
-    <title>Trợ lý Nhi khoa KidBot AI — KidCare</title>
+    <title>Trợ lý sức khỏe KidCare — KidCare</title>
 </head>
 <body class="bg-dominant-bg text-slate-900 min-h-screen flex flex-col">
     <?php include VIEW_PATH . '/partials/customer_navbar.php'; ?>
@@ -14,8 +14,8 @@
                 <div class="flex items-center gap-3">
                     <div class="w-10 h-10 rounded-2xl bg-accent flex items-center justify-center"><i data-lucide="bot" class="w-5 h-5"></i></div>
                     <div>
-                        <h1 class="font-display font-bold text-base">KidBot AI — Trợ Lý Sức Khỏe Nhi Khoa</h1>
-                        <div class="text-xs text-sky-200">Hội thoại được lưu đồng bộ vào CSDL &amp; hỗ trợ Đặt lịch thông minh</div>
+                        <h1 class="font-display font-bold text-base">Trợ Lý Sức Khỏe KidCare</h1>
+                        <div class="text-xs text-sky-200">Hỗ trợ tư vấn triệu chứng và đặt lịch khám cho bé</div>
                     </div>
                 </div>
                 <button type="button" onclick="kcClearFullAi()" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-semibold transition">Xóa hội thoại</button>
@@ -24,7 +24,7 @@
             <div id="full-ai-messages" class="flex-1 p-5 space-y-3 overflow-y-auto bg-dominant-bg/50">
                 <div class="bg-white border border-dominant-border rounded-2xl rounded-tl-none p-4 text-xs sm:text-sm text-slate-700 leading-relaxed shadow-sm max-w-[85%]">
                     <div class="font-bold text-secondary mb-1">Chào ba mẹ <?= htmlspecialchars($parent['name'] ?? '') ?>!</div>
-                    Em là Trợ lý AI của KidCare. Ba mẹ có thể hỏi về triệu chứng của bé, giờ khám, hoặc nhấn nút <strong>"Để AI đặt lịch giúp"</strong> để em hướng dẫn đặt lịch từng bước nhé.
+                    Em là Trợ lý KidCare. Ba mẹ có thể hỏi về triệu chứng của bé, giờ khám, hoặc nhấn nút <strong>"Hỗ trợ đặt lịch nhanh"</strong> để được hướng dẫn đặt lịch nhé.
                 </div>
                 <?php foreach ($chatHistory ?? [] as $h): ?>
                     <?php if (($h['role'] ?? '') === 'user'): ?>
@@ -37,7 +37,7 @@
 
             <div class="px-4 py-2.5 border-t border-dominant-border bg-white flex flex-wrap gap-2">
                 <button type="button" onclick="kcStartAiBooking()" class="px-3.5 py-1.5 rounded-full bg-accent text-white text-xs font-bold hover:bg-accent-hover transition flex items-center gap-1.5">
-                    <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i> Để AI đặt lịch giúp
+                    <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i> Hỗ trợ đặt lịch nhanh
                 </button>
                 <button type="button" onclick="kcFullAiQuick('Bé bị sốt 38.8 độ thì chăm sóc tại nhà thế nào?')" class="px-3 py-1.5 rounded-full bg-secondary-light text-secondary text-xs font-semibold hover:bg-secondary hover:text-white transition">Bé sốt 38.8°C</button>
                 <button type="button" onclick="kcFullAiQuick('Bé ho nhiều và khò khè khám ai?')" class="px-3 py-1.5 rounded-full bg-secondary-light text-secondary text-xs font-semibold hover:bg-secondary hover:text-white transition">Bé ho khò khè</button>

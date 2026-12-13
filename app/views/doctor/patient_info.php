@@ -34,7 +34,7 @@ $pastVisits = $pastVisits ?? [];
     <?php if (($msg ?? '') === 'profile_saved'): ?>
         <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-semibold flex items-center gap-2">
             <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i>
-            <span>Đã lưu cập nhật Sinh hiệu thực tế &amp; Ghi chú Bước 1!</span>
+            <span>Đã lưu sinh hiệu và ghi chú khám tổng quát.</span>
         </div>
     <?php endif; ?>
 
@@ -65,9 +65,6 @@ $pastVisits = $pastVisits ?? [];
                         </div>
                     </div>
                 </div>
-                <span class="px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold flex items-center gap-1 whitespace-nowrap">
-                    <i data-lucide="lock" class="w-3 h-3"></i> Hồ sơ · Tự động · Khóa
-                </span>
             </div>
 
             <!-- Thông tin hành chính -->
@@ -228,7 +225,7 @@ $pastVisits = $pastVisits ?? [];
                 <?php if (!empty($patient['vitals_borrowed_from'])): ?>
                     <div class="px-3.5 py-2 rounded-xl bg-sky-50 border border-sky-200 text-sky-800 text-[11px] font-semibold flex items-center gap-1.5">
                         <i data-lucide="info" class="w-3.5 h-3.5 shrink-0"></i>
-                        Đã tự động điền sinh hiệu &amp; triệu chứng từ BS <?= htmlspecialchars($patient['vitals_borrowed_from']) ?> (cùng nhóm khám) — kiểm tra lại trước khi lưu.
+                        Đã lấy sinh hiệu và triệu chứng từ BS <?= htmlspecialchars($patient['vitals_borrowed_from']) ?> — vui lòng kiểm tra lại trước khi lưu.
                     </div>
                 <?php endif; ?>
 

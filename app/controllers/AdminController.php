@@ -331,10 +331,13 @@ class AdminController
             }
         }
 
+        if ($tab === 'permissions') {
+            $tab = 'list';
+        }
         $pageTitle = match ($roleFilter) {
             'doctor' => 'Quản lý Bác sĩ & Chuyên khoa',
             'staff' => 'Quản lý Nhân viên Quầy & Dược',
-            default => 'Quản trị Nhân sự, Phân quyền động 4 nhóm & Ca trực',
+            default => 'Quản trị Nhân sự & Phân ca trực',
         };
         renderDashboard('admin', 'staff', [
             'pageTitle' => $pageTitle,
@@ -391,11 +394,19 @@ class AdminController
 
     public function invoices()
     {
+        $allInvoices = InvoiceModel::all();
+        $pendingInvoices = array_values(array_filter($allInvoices, fn($i) => ($i['status'] ?? '') === 'pending'));
+        $paidInvoices = array_values(array_filter($allInvoices, fn($i) => ($i['status'] ?? '') === 'paid'));
+        $totalPaidAmount = array_sum(array_map(fn($i) => max(0.0, (float)($i['total'] ?? 0) - (float)($i['refund_amount'] ?? 0)), $paidInvoices));
+
         renderDashboard('admin', 'invoices', [
             'contentView' => 'staff/billing',
-            'pageTitle' => 'Quản lý Hóa đơn & Thu ngân',
-            'invoices' => InvoiceModel::all(),
-            'pendingInvoices' => InvoiceModel::all(['status' => 'pending']),
+            'pageTitle' => 'Quản lý Hóa đơn & Doanh thu',
+            'isAdminInvoiceView' => true,
+            'invoices' => $allInvoices,
+            'pendingInvoices' => $pendingInvoices,
+            'paidInvoices' => $paidInvoices,
+            'totalPaidAmount' => $totalPaidAmount,
             'settings' => ClinicService::getSettings(),
             'servicesCatalog' => ClinicService::getServices(true),
         ]);
@@ -578,17 +589,41 @@ class AdminController
 
     public function schedules()
     {
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            $act = $_POST['schedule_action'] ?? '';
-            $id = trim((string)($_POST['id'] ?? ''));
-            if ($act === 'cancel_appt' && $id !== '') {
-                AppointmentModel::cancel($id, [
-                    'actor' => 'admin',
-                    'reason' => trim((string)($_POST['reason'] ?? 'Admin hủy lịch hẹn')),
-                ]);
-                $this->redirect('schedules', ['tab' => 'appt', 'msg' => 'appt_cancelled']);
+        // Tab Lịch hẹn: chỉ hiển thị Vắng mặt / Đã đặt lịch / Đã hủy / Chưa đến
+        $allAppointments = AppointmentModel::all();
+        $filteredAppointments = array_values(array_filter($allAppointments, static function ($a) {
+            return in_array((string)($a['workflow_status'] ?? ''), ['khach_vang_mat', 'da_dat_lich', 'da_huy', 'da_huy_luot', 'chua_den'], true);
+        }));
+
+        // Tab Lịch khám hôm nay: chỉ hiển thị Chờ khám / Đang khám / Chờ thanh toán
+        $allInvoices = InvoiceModel::all();
+        $queueAll = QueueModel::all();
+        foreach ($queueAll as &$q) {
+            if (($q['status'] ?? '') !== 'waiting') {
+                $matched = null;
+                $emrId = (int)($q['emr_id'] ?? 0);
+                $visitGroup = trim((string)($q['visit_group'] ?? ($q['number'] ?? '')));
+                foreach ($allInvoices as $inv) {
+                    if (($inv['status'] ?? '') === 'cancelled') continue;
+                    if (($emrId > 0 && (int)($inv['emr_id'] ?? 0) === $emrId) || ($visitGroup !== '' && trim((string)($inv['visit_group'] ?? '')) === $visitGroup)) {
+                        $matched = $inv;
+                        break;
+                    }
+                }
+                $invStatus = $matched['status'] ?? 'none';
+                if (($q['status'] ?? '') === 'done' && $invStatus === 'pending') {
+                    $q['workflow_status'] = 'cho_thanh_toan';
+                    $q['status_text'] = 'Chờ thanh toán';
+                } elseif (($q['status'] ?? '') === 'done' && $invStatus === 'paid') {
+                    $q['workflow_status'] = 'da_thanh_toan';
+                    $q['status_text'] = 'Đã thanh toán';
+                }
             }
         }
+        unset($q);
+        $filteredQueues = array_values(array_filter($queueAll, static function ($q) {
+            return in_array((string)($q['workflow_status'] ?? ''), ['cho_kham', 'dang_kham', 'cho_thanh_toan'], true);
+        }));
 
         $reexams = Database::fetchAll(
             "SELECT e.ma_dinh_danh_dot_kham AS code, e.ngay_hen_tai_kham AS re_date, e.ket_luan_chan_doan AS diagnosis,
@@ -603,8 +638,8 @@ class AdminController
 
         renderDashboard('admin', 'schedules', [
             'pageTitle' => 'Quản lý Lịch khám',
-            'appointments' => AppointmentModel::all(),
-            'queueList' => QueueModel::all(),
+            'appointments' => $filteredAppointments,
+            'queueList' => $filteredQueues,
             'reexams' => $reexams,
             'doctors' => DoctorModel::all(),
             'msg' => $_GET['msg'] ?? null,
@@ -613,65 +648,7 @@ class AdminController
 
     public function rbac()
     {
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            $act = $_POST['rbac_action'] ?? '';
-            if ($act === 'toggle_enforce') {
-                // Theo chính sách bảo mật chuẩn, RBAC luôn ở trạng thái BẬT (1)
-                $next = '1';
-                $exists = (int)Database::fetchValue("SELECT COUNT(*) FROM cau_hinh_he_thong WHERE khoa_cau_hinh='enforce_rbac'", [], 0);
-                if ($exists > 0) {
-                    Database::execute("UPDATE cau_hinh_he_thong SET gia_tri=? WHERE khoa_cau_hinh='enforce_rbac'", [$next]);
-                } else {
-                    Database::insert("INSERT INTO cau_hinh_he_thong (khoa_cau_hinh, gia_tri) VALUES ('enforce_rbac', ?)", [$next]);
-                }
-                $actor = ClinicService::getActiveActor();
-                Database::insert(
-                    "INSERT INTO nhat_ky_phan_quyen (nguoi_thuc_hien, doi_tuong_nhan_su, hanh_dong, thoi_gian) VALUES (?, 'Hệ thống', ?, ?)",
-                    [$actor['full_name'] ?? 'Admin', 'Duy trì kiểm tra phân quyền RBAC nghiêm ngặt (Bắt buộc)', date('Y-m-d H:i:s')]
-                );
-                $this->redirect('rbac', ['msg' => 'rbac_updated']);
-            } elseif ($act === 'save_staff_perms') {
-                $res = ClinicService::updateStaffPermissions($_POST);
-                $sid = (int)($_POST['id'] ?? 0);
-                $this->redirect('rbac', ['staff_id' => $sid, 'msg' => $res['msg'] ?? 'perm_saved']);
-            }
-        }
-
-        $staffList = ClinicService::getStaff();
-        $selectedId = (int)($_GET['staff_id'] ?? 0);
-        $selectedStaff = $selectedId > 0 ? ClinicService::getStaffById($selectedId) : ($staffList[0] ?? null);
-        if (!$selectedStaff && !empty($staffList)) {
-            $selectedStaff = $staffList[0];
-        }
-
-        $catalogAll = ClinicService::getPermissionCatalog();
-        $permGroups = [
-            'staff' => [
-                'label' => 'Nhóm Nhân viên (Quầy, Lịch hẹn, Hóa đơn & Kho Dược)',
-                'items' => $catalogAll['staff']['items'] ?? [],
-            ],
-            'doctor' => [
-                'label' => 'Nhóm Bác sĩ (Khám bệnh 3 bước, CLS & Kê đơn)',
-                'items' => $catalogAll['doctor']['items'] ?? [],
-            ],
-            'admin' => [
-                'label' => 'Nhóm Admin (Quản trị Hệ thống, Thuốc & Báo cáo)',
-                'items' => $catalogAll['admin']['items'] ?? [],
-            ],
-        ];
-
-        $roles = Database::fetchAll("SELECT * FROM vai_tro ORDER BY ma_vai_tro_id ASC");
-        $logs = Database::fetchAll("SELECT * FROM nhat_ky_phan_quyen ORDER BY ma_log_id DESC LIMIT 30");
-        renderDashboard('admin', 'rbac', [
-            'pageTitle' => 'Phân quyền Hệ thống',
-            'roles' => $roles,
-            'logs' => $logs,
-            'staffList' => $staffList,
-            'selectedStaff' => $selectedStaff,
-            'permGroups' => $permGroups,
-            'enforceRbac' => ClinicService::shouldEnforceRbac(),
-            'msg' => $_GET['msg'] ?? null,
-        ]);
+        $this->redirect('staff', ['tab' => 'list']);
     }
 
     public function resetDemo()

@@ -466,6 +466,7 @@ class InvoiceModel
             [$dbMethod, $cashierId, date('Y-m-d H:i:s'), $inv['db_id']]
         );
         DispensingModel::activateByInvoice($inv['id']);
+        ClinicService::materializeFollowUpAppointmentsForInvoice((int)$inv['db_id']);
         NotificationModel::create([
             'title' => 'Thanh toán hóa đơn ' . $inv['id'] . ' thành công',
             'content' => 'Đã ghi nhận thanh toán ' . formatMoney($inv['total']) . ' cho bé ' . $inv['patient'] . '.',
@@ -519,10 +520,17 @@ class InvoiceModel
         if ($inv['status'] !== 'paid') return ['error' => 'Chỉ yêu cầu hoàn tiền cho hóa đơn đã thanh toán.'];
         if ($inv['refund_status'] === 'refund_pending') return ['error' => 'Hóa đơn đang chờ duyệt hoàn tiền.'];
 
-        $remain = max(0.0, $inv['total'] - $inv['refund_amount']);
+        $medMax = (float)($inv['med_fee'] ?? 0);
+        if ($medMax <= 0) {
+            return ['error' => 'Hóa đơn này không có tiền thuốc. Quy định chỉ cho phép hoàn tiền thuốc, không hoàn phí khám/dịch vụ.'];
+        }
+        $remain = max(0.0, $medMax - (float)$inv['refund_amount']);
         $amt = (float)$amount;
+        if ($remain <= 0) {
+            return ['error' => 'Tiền thuốc của hóa đơn này đã được hoàn hết trước đó.'];
+        }
         if ($amt <= 0 || $amt > $remain) {
-            return ['error' => 'Số tiền hoàn trả không hợp lệ (tối đa ' . formatMoney($remain) . ').'];
+            return ['error' => 'Số tiền hoàn trả không hợp lệ (chỉ hoàn tiền thuốc, tối đa ' . formatMoney($remain) . ').'];
         }
         $staff = ClinicService::getCurrentStaff();
         $rawRow = Database::fetchOne("SELECT chi_tiet_json FROM hoa_don_vien_phi WHERE ma_hoa_don_id=?", [$inv['db_id']]);
@@ -553,20 +561,22 @@ class InvoiceModel
         if (!$inv) return ['error' => 'Không tìm thấy hóa đơn.'];
         if ($inv['status'] !== 'paid') return ['error' => 'Chỉ hoàn tiền cho hóa đơn đã thanh toán.'];
 
+        $medMax = (float)($inv['med_fee'] ?? 0);
         $amt = (float)$amount;
-        $newTotalRefund = $inv['refund_amount'] + $amt;
-        if ($amt <= 0 || $newTotalRefund > $inv['total']) {
-            return ['error' => 'Số tiền hoàn trả không hợp lệ.'];
+        $newTotalRefund = (float)$inv['refund_amount'] + $amt;
+        if ($medMax <= 0 || $amt <= 0 || $newTotalRefund > $medMax) {
+            return ['error' => 'Số tiền hoàn trả vượt quá tiền thuốc trong hóa đơn (chỉ hoàn tiền thuốc).'];
         }
-        $isFull = $newTotalRefund >= $inv['total'];
+        $isFullInvoice = $newTotalRefund >= (float)$inv['total'];
+        $isFullMed = $newTotalRefund >= $medMax;
         $rawRow = Database::fetchOne("SELECT chi_tiet_json FROM hoa_don_vien_phi WHERE ma_hoa_don_id=?", [$inv['db_id']]);
         $meta = json_decode((string)($rawRow['chi_tiet_json'] ?? ''), true) ?: [];
         $meta['refund_status'] = 'approved';
-        $meta['refund_status_text'] = $isFull ? 'Admin đã duyệt hoàn toàn bộ' : 'Admin đã duyệt hoàn một phần';
+        $meta['refund_status_text'] = $isFullMed ? 'Admin đã duyệt hoàn toàn bộ tiền thuốc' : 'Admin đã duyệt hoàn một phần tiền thuốc';
 
         Database::execute(
             "UPDATE hoa_don_vien_phi SET tien_hoan_tra=?, trang_thai_thanh_toan=?, ly_do_huy_hoan=?, chi_tiet_json=? WHERE ma_hoa_don_id=?",
-            [$newTotalRefund, $isFull ? 'DA_HOAN_TIEN' : 'DA_THANH_TOAN', $reason ?: 'Hoàn tiền viện phí', json_encode($meta, JSON_UNESCAPED_UNICODE), $inv['db_id']]
+            [$newTotalRefund, $isFullInvoice ? 'DA_HOAN_TIEN' : 'DA_THANH_TOAN', $reason ?: 'Hoàn tiền thuốc', json_encode($meta, JSON_UNESCAPED_UNICODE), $inv['db_id']]
         );
         WorkflowStore::bumpSyncTick('invoice_refunded');
         return self::find($inv['id']) ?? $inv;

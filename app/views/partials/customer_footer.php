@@ -4,12 +4,12 @@
         <div class="grid md:grid-cols-4 gap-8 pb-10 border-b border-slate-800">
             <div class="md:col-span-2">
                 <div class="flex items-center gap-3 mb-4">
-                    <div class="w-10 h-10 bg-accent rounded-2xl flex items-center justify-center text-white">
-                        <i data-lucide="heart-pulse" class="w-5 h-5"></i>
+                    <div class="w-10 h-10">
+                        <img src="public/images/logo-mark.png" alt="KidCare" class="w-full h-full object-contain">
                     </div>
                     <div>
                         <div class="font-display font-extrabold text-xl text-white">KidCare</div>
-                        <div class="text-xs text-slate-400">Hệ thống Quản trị Phòng khám Chuyên khoa Nhi Thông minh</div>
+                        <div class="text-xs text-slate-400">Phòng khám Chuyên khoa Nhi KidCare</div>
                     </div>
                 </div>
                 <p class="text-sm text-slate-400 leading-relaxed max-w-md mb-4">
@@ -17,7 +17,7 @@
                 </p>
                 <div class="text-xs text-slate-400 space-y-1">
                     <div>Giấy phép HĐYT: <span class="text-slate-200 font-medium"><?= htmlspecialchars($settings['license_no'] ?? '08686/HCM-GPHĐ') ?></span></div>
-                    <div>Địa chỉ: <span class="text-slate-200 font-medium"><?= htmlspecialchars($settings['address'] ?? '86 Hoa Lan, Phú Nhuận, TP.HCM') ?></span></div>
+                    <div>Địa chỉ: <span class="text-slate-200 font-medium"><?= htmlspecialchars($settings['address'] ?? 'Phan Đình Phùng, Thái Nguyên') ?></span></div>
                 </div>
             </div>
 
@@ -43,8 +43,8 @@
             </div>
         </div>
         <div class="pt-6 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-slate-500">
-            <div>&copy; <?= date('Y') ?> KidCare Smart Pediatric Clinic. Nền tảng SQL PDO thực tế.</div>
-            <div>Cổng thanh toán VietQR · Sổ tiêm chủng · Trợ lý Y tế AI</div>
+            <div>&copy; <?= date('Y') ?> Phòng khám Chuyên khoa Nhi KidCare.</div>
+            <div>Thanh toán VietQR · Sổ sức khỏe · Tư vấn trực tuyến</div>
         </div>
     </div>
 </footer>

@@ -29,7 +29,7 @@
                 <!-- Children List -->
                 <div class="space-y-2 pt-3 border-t border-dominant-border text-xs">
                     <div class="flex items-center justify-between font-bold text-slate-500">
-                        <span>BỆNH NHI LIÊN KẾT (<?= count($cu['children']) ?>)</span>
+                        <span>HỒ SƠ BỆNH NHI (<?= count($cu['children']) ?>)</span>
                         <button type="button" onclick="kcOpenAddChildAdmin(<?= (int)$cu['id'] ?>, '<?= htmlspecialchars($cu['full_name']) ?>')" class="text-accent hover:underline">+ Thêm bé</button>
                     </div>
                     <?php foreach ($cu['children'] as $ch): ?>

@@ -101,7 +101,7 @@ $medCatalog = array_map(fn($m) => [
                     <div>• <strong><?= htmlspecialchars($al['doctor_name']) ?></strong> còn <?= (int)$al['appointment_count'] ?> lịch hẹn và <?= (int)$al['queue_count'] ?> lượt khám chưa điều phối.</div>
                 <?php endforeach; ?>
             </div>
-            <a href="index.php?page=staff&action=appointments" class="px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold">Mở Tab Lịch hẹn điều phối →</a>
+            <a href="index.php?page=staff&action=appointments" class="px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold">Mở danh sách Lịch hẹn →</a>
         </div>
     <?php endif; ?>
 
@@ -236,6 +236,13 @@ $medCatalog = array_map(fn($m) => [
                                     </td>
                                     <td class="px-4 py-3.5">
                                         <span class="px-2.5 py-1 rounded-full text-xs font-bold border whitespace-nowrap <?= $stBadge ?>"><?= htmlspecialchars($wfLabel) ?></span>
+                                        <?php if ($wfKey === 'dang_kham' && !empty($q['group_progress']) && ($q['group_progress']['total_count'] ?? 0) >= 2):
+                                            $gp = $q['group_progress'];
+                                        ?>
+                                            <div class="text-[11px] text-indigo-700 font-semibold mt-1">
+                                                Đã xong <?= (int)$gp['done_count'] ?>/<?= (int)$gp['total_count'] ?> BS<?= !empty($gp['pending_doctors']) ? ' · Chờ ' . htmlspecialchars(implode(', ', $gp['pending_doctors'])) : '' ?>
+                                            </div>
+                                        <?php endif; ?>
                                     </td>
                                     <td class="px-4 py-3.5 text-right">
                                         <div class="flex flex-wrap justify-end gap-1.5">
@@ -243,7 +250,7 @@ $medCatalog = array_map(fn($m) => [
                                                 <button type="button" onclick="kcOpenRecSwap(<?= json_attr($q) ?>)" class="px-2.5 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold hover:bg-secondary-light cursor-pointer">Đổi BS</button>
                                                 <button type="button" onclick="kcOpenCancelTurnModal(<?= json_attr($q) ?>)" class="px-2.5 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold cursor-pointer">Hủy lượt</button>
                                             <?php elseif ($st === 'in-progress'): ?>
-                                                <span class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-400 text-[11px] font-semibold border border-slate-200" title="Bác sĩ đang khám trực tiếp — khóa Đổi BS &amp; Hủy lượt">🔒 Đang khám</span>
+                                                <span class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-400 text-[11px] font-semibold border border-slate-200" title="Bác sĩ đang khám">🔒 Đang khám</span>
                                             <?php endif; ?>
 
                                             <?php if ($st !== 'cancelled' && ($wfKey === 'cho_thanh_toan' || $invSt === 'pending')): ?>
@@ -347,7 +354,7 @@ $medCatalog = array_map(fn($m) => [
             <input type="hidden" name="scope" value="single">
             <div class="p-3 rounded-2xl bg-dominant-bg border border-dominant-border text-slate-700">
                 <div><strong>Bệnh nhi:</strong> <span id="rec-swap-patient-ro"></span></div>
-                <div><strong>Bác sĩ hiện tại [Khóa]:</strong> <span id="rec-swap-doc-ro"></span></div>
+                <div><strong>Bác sĩ hiện tại:</strong> <span id="rec-swap-doc-ro"></span></div>
             </div>
             <div>
                 <label class="font-bold block mb-1">Tìm kiếm bác sĩ</label>
@@ -399,7 +406,7 @@ $medCatalog = array_map(fn($m) => [
             <input type="hidden" name="number" id="ct-number">
             <div id="ct-summary" class="p-3 rounded-2xl bg-dominant-bg border border-dominant-border space-y-1 text-slate-700"></div>
             <div class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-[11px] font-semibold leading-relaxed">
-                ⚠️ Cảnh báo: Hủy lượt sẽ chuyển ca sang trạng thái <strong>[Đã hủy lượt]</strong>, <strong>khóa và ẩn hoàn toàn khỏi danh sách ca khám của Bác sĩ</strong>, đồng thời cập nhật trạng thái lên Cổng Phụ huynh.
+                ⚠️ Lưu ý: Hủy lượt sẽ chuyển ca sang trạng thái <strong>Đã hủy lượt</strong> và bỏ khỏi danh sách chờ khám của Bác sĩ.
             </div>
             <div>
                 <label class="font-bold block mb-1">Lý do hủy lượt *</label>
@@ -566,7 +573,7 @@ function kcOpenCancelTurnModal(q) {
     document.getElementById('ct-reason').value = '';
     document.getElementById('ct-notes').value = '';
     document.getElementById('ct-summary').innerHTML = `
-        <div><strong>Bệnh nhi [Khóa]:</strong> ${escapeHtml(q.patient_name || '')} · SĐT: ${escapeHtml(q.phone || '')}</div>
+        <div><strong>Bệnh nhi:</strong> ${escapeHtml(q.patient_name || '')} · SĐT: ${escapeHtml(q.phone || '')}</div>
         <div><strong>Bác sĩ:</strong> ${escapeHtml((q.doctors_list || [q.doctor]).join(', '))}</div>
         <div><strong>Thời gian chờ:</strong> ${escapeHtml(q.wait_time || '—')}</div>`;
     openModal('modal-cancel-turn');
@@ -942,7 +949,7 @@ if (window.KcSyncWatcher) {
         endpoint: 'index.php?page=staff&action=sync_tick',
         initialTick: _staffRecSyncTick,
         intervalMs: 6000,
-        label: 'Danh sách khám vừa có cập nhật mới từ Bác sĩ / Quầy',
+        label: 'Danh sách khám vừa có cập nhật mới',
     });
 }
 </script>

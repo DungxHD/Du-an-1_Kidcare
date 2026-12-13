@@ -4,12 +4,29 @@
             <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i>
             <span>
                 <?= match ($msg) {
-                    'finished' => 'Đã hoàn tất ca khám, lưu Sổ Y Bạ Điện Tử & đẩy Hóa đơn/Đơn thuốc khớp 100% sang Thu Ngân — Dược!',
+                    'finished' => 'Đã hoàn tất ca khám và chuyển hóa đơn, đơn thuốc sang quầy Thu ngân — Dược.',
                     'room_updated' => 'Đã cập nhật kết quả Cận lâm sàng về buồng khám.',
                     'room_released' => 'Đã giải phóng buồng khám — Bác sĩ sẵn sàng đón ca tiếp theo.',
-                    'cancelled_turn' => 'Ca khám này đã bị Tiếp nhận hủy lượt (ĐÃ HỦY LƯỢT), thao tác khám đã được khóa.',
-                    'reset' => 'Đã khôi phục dữ liệu hệ thống SQL.',
+                    'cancelled_turn' => 'Ca khám này đã bị hủy lượt tại quầy Tiếp nhận.',
+                    'cls_exam_done' => 'Đã kết thúc khám CLS và trả Chẩn đoán + Ghi chú về bác sĩ chỉ định.',
+                    'case_transferred' => 'Đã chuyển bệnh nhi sang bác sĩ khác. Tiền khám được tính cho bác sĩ tiếp nhận.',
+                    'reset' => 'Đã khôi phục dữ liệu.',
                     default => 'Cập nhật trạng thái thành công.',
+                } ?>
+            </span>
+        </div>
+    <?php endif; ?>
+
+    <?php if (!empty($err)): ?>
+        <div class="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
+            <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+            <span>
+                <?= match ($err) {
+                    'cls_assignment_missing' => 'Phiếu CLS không còn tồn tại hoặc không được giao cho bạn (bác sĩ chỉ định có thể đã hủy phiếu).',
+                    'cls_already_done' => 'Phiếu CLS này đã được trả kết quả trước đó.',
+                    'emr_locked' => 'Bệnh án của bé đã hoàn tất và khóa, không thể cập nhật thêm.',
+                    'case_cancelled' => 'Ca khám này đã bị hủy lượt tại quầy Tiếp nhận.',
+                    default => 'Thao tác chưa thực hiện được, vui lòng thử lại.',
                 } ?>
             </span>
         </div>
@@ -47,7 +64,7 @@
                             </span>
                         <?php endif; ?>
                     </div>
-                    <div class="text-[11px] text-slate-500">Danh sách ca khám đồng bộ thời gian thực từ Tiếp nhận</div>
+                    <div class="text-[11px] text-slate-500">Danh sách ca khám trong ngày</div>
                 </div>
             </div>
 
@@ -63,60 +80,139 @@
             </div>
         </div>
 
-        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-            <div class="flex flex-wrap gap-1.5">
-                <a href="index.php?page=doctor&action=dashboard&tab=waiting<?= $querySuffix ?>"
-                   class="px-3 py-1.5 rounded-xl text-xs font-bold transition <?= $currentTab === 'waiting' ? 'bg-secondary text-white shadow-sm' : 'bg-dominant-bg text-slate-600 hover:bg-secondary-light' ?>">
-                    Chờ khám / Chờ CLS (<?= (int)$waitingCount ?>)
+        <!-- Hàng 2: Tabs trạng thái (1 dòng, cuộn ngang khi hẹp) -->
+        <div class="flex items-center gap-1 overflow-x-auto pb-0.5 -mx-1 px-1">
+            <?php
+            $docTabs = [
+                ['key' => 'waiting', 'label' => 'Chờ khám / Chờ CLS', 'count' => (int)$waitingCount, 'active' => 'bg-secondary text-white shadow-sm', 'hover' => 'hover:bg-secondary-light'],
+                ['key' => 'completed', 'label' => 'Đã hoàn tất', 'count' => (int)$completedCount, 'active' => 'bg-emerald-600 text-white shadow-sm', 'hover' => 'hover:bg-emerald-50'],
+                ['key' => 'cancelled', 'label' => 'Đã hủy lượt', 'count' => (int)($cancelledCount ?? 0), 'active' => 'bg-rose-600 text-white shadow-sm', 'hover' => 'hover:bg-rose-50'],
+                ['key' => 'cls', 'label' => 'Khám CLS', 'count' => (int)($clsAssignmentCount ?? 0), 'active' => 'bg-indigo-600 text-white shadow-sm', 'hover' => 'hover:bg-indigo-50', 'title' => 'Dịch vụ CLS mà bác sĩ khác nhờ bạn trực tiếp khám cho bé'],
+                ['key' => 'all', 'label' => 'Tất cả hôm nay', 'count' => (int)$totalCount, 'active' => 'bg-accent text-white shadow-sm', 'hover' => 'hover:bg-orange-50'],
+            ];
+            foreach ($docTabs as $t):
+                $isOn = $currentTab === $t['key'];
+            ?>
+                <a href="index.php?page=doctor&action=dashboard&tab=<?= $t['key'] . $querySuffix ?>"
+                   <?= !empty($t['title']) ? 'title="' . htmlspecialchars($t['title']) . '"' : '' ?>
+                   class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5 <?= $isOn ? $t['active'] : 'bg-dominant-bg text-slate-600 ' . $t['hover'] ?>">
+                    <?= $t['label'] ?>
+                    <span class="px-1.5 py-px rounded-md text-[10px] font-extrabold <?= $isOn ? 'bg-white/25' : 'bg-white text-slate-500 border border-dominant-border' ?>"><?= $t['count'] ?></span>
                 </a>
-                <a href="index.php?page=doctor&action=dashboard&tab=completed<?= $querySuffix ?>"
-                   class="px-3 py-1.5 rounded-xl text-xs font-bold transition <?= $currentTab === 'completed' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-dominant-bg text-slate-600 hover:bg-emerald-50' ?>">
-                    Đã hoàn tất (<?= (int)$completedCount ?>)
-                </a>
-                <a href="index.php?page=doctor&action=dashboard&tab=cancelled<?= $querySuffix ?>"
-                   class="px-3 py-1.5 rounded-xl text-xs font-bold transition <?= $currentTab === 'cancelled' ? 'bg-rose-600 text-white shadow-sm' : 'bg-dominant-bg text-slate-600 hover:bg-rose-50' ?>">
-                    Đã hủy lượt (<?= (int)($cancelledCount ?? 0) ?>)
-                </a>
-                <a href="index.php?page=doctor&action=dashboard&tab=all<?= $querySuffix ?>"
-                   class="px-3 py-1.5 rounded-xl text-xs font-bold transition <?= $currentTab === 'all' ? 'bg-accent text-white shadow-sm' : 'bg-dominant-bg text-slate-600 hover:bg-orange-50' ?>">
-                    Tất cả hôm nay (<?= (int)$totalCount ?>)
-                </a>
+            <?php endforeach; ?>
+        </div>
+
+        <!-- Hàng 3: Bộ lọc tìm kiếm -->
+        <form method="GET" action="index.php" class="flex items-center gap-2 pt-2.5 border-t border-dominant-border">
+            <input type="hidden" name="page" value="doctor">
+            <input type="hidden" name="action" value="dashboard">
+            <input type="hidden" name="tab" value="<?= htmlspecialchars($currentTab) ?>">
+
+            <div class="relative flex-1 min-w-0">
+                <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input type="text" name="search" value="<?= htmlspecialchars($searchQuery ?? '') ?>"
+                       placeholder="Tìm tên bé, phụ huynh, SĐT..."
+                       class="w-full pl-9 pr-3 py-2 rounded-xl border border-dominant-border text-xs font-medium bg-white focus:outline-none focus:border-secondary">
             </div>
 
-            <form method="GET" action="index.php" class="flex flex-wrap items-center gap-2">
-                <input type="hidden" name="page" value="doctor">
-                <input type="hidden" name="action" value="dashboard">
-                <input type="hidden" name="tab" value="<?= htmlspecialchars($currentTab) ?>">
+            <select name="room" onchange="this.form.submit()" class="shrink-0 w-44 px-3 py-2 rounded-xl border border-dominant-border text-xs font-semibold bg-white focus:outline-none focus:border-secondary">
+                <option value="">Tất cả Buồng</option>
+                <?php foreach (($rooms ?? []) as $rm): ?>
+                    <option value="<?= htmlspecialchars($rm['code']) ?>" <?= ($roomFilter ?? '') === $rm['code'] ? 'selected' : '' ?>>
+                        <?= htmlspecialchars($rm['code']) ?> · <?= htmlspecialchars($rm['name']) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
 
-                <div class="relative flex-1 min-w-[180px]">
-                    <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                    <input type="text" name="search" value="<?= htmlspecialchars($searchQuery ?? '') ?>"
-                           placeholder="Tìm tên bé, phụ huynh, SĐT..."
-                           class="w-full pl-8 pr-3 py-1.5 rounded-xl border border-dominant-border text-xs font-medium bg-white focus:outline-none focus:border-secondary">
-                </div>
-
-                <select name="room" onchange="this.form.submit()" class="px-2.5 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold bg-white">
-                    <option value="">Tất cả Buồng</option>
-                    <?php foreach (($rooms ?? []) as $rm): ?>
-                        <option value="<?= htmlspecialchars($rm['code']) ?>" <?= ($roomFilter ?? '') === $rm['code'] ? 'selected' : '' ?>>
-                            <?= htmlspecialchars($rm['code']) ?> · <?= htmlspecialchars($rm['name']) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-
-                <button type="submit" class="px-3 py-1.5 rounded-xl bg-secondary hover:bg-secondary-dark text-white text-xs font-bold transition cursor-pointer">
-                    Lọc
-                </button>
-                <?php if (!empty($searchQuery) || !empty($roomFilter)): ?>
-                    <a href="index.php?page=doctor&action=dashboard&tab=<?= urlencode($currentTab) ?>"
-                       class="px-2.5 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold text-slate-600 hover:bg-dominant-bg transition">
-                        Xóa lọc
-                    </a>
-                <?php endif; ?>
-            </form>
-        </div>
+            <button type="submit" class="shrink-0 px-4 py-2 rounded-xl bg-secondary hover:bg-secondary-dark text-white text-xs font-bold transition cursor-pointer">
+                Lọc
+            </button>
+            <?php if (!empty($searchQuery) || !empty($roomFilter)): ?>
+                <a href="index.php?page=doctor&action=dashboard&tab=<?= urlencode($currentTab) ?>"
+                   class="shrink-0 px-3 py-2 rounded-xl border border-dominant-border text-xs font-semibold text-slate-600 hover:bg-dominant-bg transition">
+                    Xóa lọc
+                </a>
+            <?php endif; ?>
+        </form>
     </div>
 
+    <?php if ($currentTab === 'cls'): ?>
+        <!-- Danh sách dịch vụ CLS được bác sĩ khác nhờ khám -->
+        <div class="bg-white rounded-3xl border border-dominant-border shadow-sm overflow-hidden">
+            <div class="px-4 py-3 bg-indigo-50/60 border-b border-indigo-100 flex flex-wrap items-center gap-2 text-xs">
+                <i data-lucide="microscope" class="w-4 h-4 text-indigo-600"></i>
+                <span class="font-bold text-indigo-800">Dịch vụ CLS bác sĩ khác nhờ bạn khám</span>
+                <span class="text-indigo-700/70">Chỉ cần ghi Chẩn đoán &amp; Ghi chú rồi kết thúc — tiền dịch vụ vẫn tính cho bác sĩ chỉ định.</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-xs">
+                    <thead class="bg-dominant-bg text-slate-600 text-[11px] uppercase border-b border-dominant-border">
+                        <tr>
+                            <th class="px-3.5 py-2.5 text-left">Bệnh nhi</th>
+                            <th class="px-3.5 py-2.5 text-left">Dịch vụ CLS cần thực hiện</th>
+                            <th class="px-3.5 py-2.5 text-left">Bác sĩ chỉ định</th>
+                            <th class="px-3.5 py-2.5 text-left whitespace-nowrap">Trạng thái</th>
+                            <th class="px-3.5 py-2.5 text-right whitespace-nowrap">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-dominant-border">
+                        <?php if (empty($clsAssignments)): ?>
+                            <tr>
+                                <td colspan="5" class="px-4 py-10 text-center text-sm text-slate-500">
+                                    Hiện không có dịch vụ CLS nào được bác sĩ khác nhờ bạn thực hiện.
+                                </td>
+                            </tr>
+                        <?php else: foreach ($clsAssignments as $as):
+                            $asDone = !empty($as['is_done']);
+                            $asAllergy = trim((string)($as['allergy'] ?? ''));
+                            $hasAsAllergy = $asAllergy !== '' && !in_array(mb_strtolower($asAllergy, 'UTF-8'), ['không ghi nhận', 'khong ghi nhan', 'chưa ghi nhận', 'không có'], true);
+                        ?>
+                            <tr class="hover:bg-dominant-bg/40 transition">
+                                <td class="px-3.5 py-2.5 align-top min-w-[170px]">
+                                    <div class="font-bold text-slate-900 text-xs"><?= htmlspecialchars($as['patient_name']) ?></div>
+                                    <div class="text-[11px] text-slate-500 mt-0.5">
+                                        <?= htmlspecialchars($as['gender']) ?> · <?= htmlspecialchars($as['age_text']) ?> · <?= htmlspecialchars($as['weight']) ?> kg
+                                    </div>
+                                    <div class="text-[11px] text-slate-500">PH: <?= htmlspecialchars($as['parent_name']) ?></div>
+                                    <?php if ($hasAsAllergy): ?>
+                                        <div class="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-bold">
+                                            <i data-lucide="alert-triangle" class="w-3 h-3 shrink-0"></i> Dị ứng: <?= htmlspecialchars($asAllergy) ?>
+                                        </div>
+                                    <?php endif; ?>
+                                </td>
+                                <td class="px-3.5 py-2.5 align-top max-w-[280px]">
+                                    <div class="font-bold text-slate-800"><?= htmlspecialchars($as['service_name']) ?></div>
+                                    <div class="text-[11px] text-slate-500 mt-0.5">
+                                        <?= htmlspecialchars($as['service_category']) ?> · Buồng: <?= htmlspecialchars($as['room']) ?>
+                                    </div>
+                                    <?php if ($as['symptoms'] !== ''): ?>
+                                        <div class="text-[11px] text-slate-600 mt-1 truncate" title="<?= htmlspecialchars($as['symptoms']) ?>">
+                                            Triệu chứng: <?= htmlspecialchars($as['symptoms']) ?>
+                                        </div>
+                                    <?php endif; ?>
+                                </td>
+                                <td class="px-3.5 py-2.5 align-top whitespace-nowrap">
+                                    <div class="font-semibold text-slate-800"><?= htmlspecialchars($as['ordering_doctor']) ?></div>
+                                    <div class="text-[11px] text-slate-500"><?= htmlspecialchars($as['ordering_room']) ?></div>
+                                </td>
+                                <td class="px-3.5 py-2.5 align-top whitespace-nowrap">
+                                    <span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-bold border <?= $asDone ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-indigo-100 text-indigo-700 border-indigo-200' ?>">
+                                        <?= $asDone ? 'Đã khám xong' : 'Chờ bạn khám' ?>
+                                    </span>
+                                </td>
+                                <td class="px-3.5 py-2.5 align-top text-right whitespace-nowrap">
+                                    <a href="index.php?page=doctor&action=clsExam&order_id=<?= (int)$as['order_id'] ?>"
+                                       class="px-3 py-1.5 rounded-xl <?= $asDone ? 'bg-dominant-bg text-slate-600 border border-dominant-border hover:bg-slate-100' : 'bg-indigo-600 hover:bg-indigo-700 text-white' ?> text-[11px] font-bold transition inline-flex items-center gap-1">
+                                        <i data-lucide="<?= $asDone ? 'file-text' : 'stethoscope' ?>" class="w-3 h-3"></i> <?= $asDone ? 'Xem lại' : 'Khám' ?>
+                                    </a>
+                                </td>
+                            </tr>
+                        <?php endforeach; endif; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    <?php else: ?>
     <!-- Compact Table List (8 ca / 1 trang) -->
     <div class="bg-white rounded-3xl border border-dominant-border shadow-sm overflow-hidden">
         <div class="overflow-x-auto">
@@ -230,7 +326,7 @@
                                 <div class="inline-flex items-center justify-end gap-1.5">
                                     <?php if ($isCancelled): ?>
                                         <button type="button" disabled
-                                                title="Tiếp nhận (TV2) đã hủy lượt khám này — thao tác bắt đầu khám bị khóa"
+                                                title="Lượt khám này đã bị hủy tại quầy Tiếp nhận"
                                                 class="px-2.5 py-1.5 rounded-xl bg-slate-200 text-slate-500 text-[11px] font-bold cursor-not-allowed inline-flex items-center gap-1">
                                             <i data-lucide="lock" class="w-3 h-3"></i> Đã khóa
                                         </button>
@@ -248,7 +344,7 @@
                                         };
                                         $startIcon = $st === 'completed' ? 'file-text' : 'play';
                                     ?>
-                                        <a href="index.php?page=doctor&action=patientInfo&patient_id=<?= (int)$app['patient_id'] ?>&emr_id=<?= (int)($app['emr_id'] ?? 0) ?>"
+                                        <a href="index.php?page=doctor&action=<?= htmlspecialchars($app['resume_action'] ?? 'patientInfo') ?>&patient_id=<?= (int)$app['patient_id'] ?>&emr_id=<?= (int)($app['emr_id'] ?? 0) ?>"
                                            class="px-3 py-1.5 rounded-xl bg-secondary hover:bg-secondary-dark text-white text-[11px] font-bold transition inline-flex items-center gap-1">
                                             <i data-lucide="<?= $startIcon ?>" class="w-3 h-3"></i> <?= $startLabel ?>
                                         </a>
@@ -299,4 +395,5 @@
             <?php endif; ?>
         </div>
     </div>
+    <?php endif; ?>
 </div>

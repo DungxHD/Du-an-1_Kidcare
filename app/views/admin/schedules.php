@@ -33,12 +33,11 @@ $reexams = $reexams ?? [];
                         <th class="px-4 py-3 text-left">Bác sĩ / Buồng</th>
                         <th class="px-4 py-3 text-left">Ngày giờ</th>
                         <th class="px-4 py-3 text-left">Trạng thái</th>
-                        <th class="px-4 py-3 text-right">Thao tác</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-dominant-border">
                     <?php if (empty($appointments)): ?>
-                        <tr><td colspan="6" class="px-4 py-8 text-center text-slate-400 text-xs">Chưa có lịch hẹn nào.</td></tr>
+                        <tr><td colspan="5" class="px-4 py-8 text-center text-slate-400 text-xs">Chưa có lịch hẹn nào.</td></tr>
                     <?php else: foreach ($appointments as $a): ?>
                         <tr class="hover:bg-dominant-bg/40">
                             <td class="px-4 py-3 font-bold text-secondary"><?= htmlspecialchars($a['id']) ?></td>
@@ -48,18 +47,7 @@ $reexams = $reexams ?? [];
                             </td>
                             <td class="px-4 py-3 text-xs"><strong><?= htmlspecialchars($a['doctor']) ?></strong> · <?= htmlspecialchars($a['room']) ?></td>
                             <td class="px-4 py-3 text-xs font-semibold"><?= htmlspecialchars($a['time']) ?> · <?= htmlspecialchars($a['date']) ?></td>
-                            <td class="px-4 py-3"><span class="px-2.5 py-1 rounded-full bg-secondary-light text-secondary text-xs font-bold"><?= htmlspecialchars($a['status_text'] ?? $a['status']) ?></span></td>
-                            <td class="px-4 py-3 text-right">
-                                <?php if (!in_array($a['status'] ?? '', ['cancelled', 'completed'], true)): ?>
-                                    <form method="POST" action="index.php?page=admin&action=schedules" class="inline-flex gap-1.5">
-                                        <input type="hidden" name="id" value="<?= htmlspecialchars($a['id']) ?>">
-                                        <?php if (($a['status'] ?? '') !== 'confirmed'): ?>
-                                            <button type="submit" name="schedule_action" value="confirm_appt" class="px-3 py-1.5 rounded-xl bg-secondary text-white text-xs font-bold cursor-pointer">Xác nhận</button>
-                                        <?php endif; ?>
-                                        <button type="submit" name="schedule_action" value="cancel_appt" class="px-3 py-1.5 rounded-xl border border-red-200 text-red-600 text-xs font-bold cursor-pointer">Hủy</button>
-                                    </form>
-                                <?php endif; ?>
-                            </td>
+                            <td class="px-4 py-3"><span class="px-2.5 py-1 rounded-full text-xs font-bold border <?= htmlspecialchars($a['workflow_badge_class'] ?? 'bg-secondary-light text-secondary border-transparent') ?>"><?= htmlspecialchars($a['workflow_status_label'] ?? ($a['status_text'] ?? $a['status'])) ?></span></td>
                         </tr>
                     <?php endforeach; endif; ?>
                 </tbody>
@@ -92,7 +80,16 @@ $reexams = $reexams ?? [];
                             </td>
                             <td class="px-4 py-3 text-xs"><strong><?= htmlspecialchars($q['doctor']) ?></strong> · <?= htmlspecialchars($q['room']) ?></td>
                             <td class="px-4 py-3 text-xs"><?= htmlspecialchars($q['time'] ?? '') ?></td>
-                            <td class="px-4 py-3"><span class="px-2.5 py-1 rounded-full bg-secondary-light text-secondary text-xs font-bold"><?= htmlspecialchars($q['status_text']) ?></span></td>
+                            <td class="px-4 py-3">
+                                <span class="px-2.5 py-1 rounded-full bg-secondary-light text-secondary text-xs font-bold"><?= htmlspecialchars($q['status_text']) ?></span>
+                                <?php if (($q['workflow_status'] ?? '') === 'dang_kham' && !empty($q['group_progress']) && ($q['group_progress']['total_count'] ?? 0) >= 2):
+                                    $gp = $q['group_progress'];
+                                ?>
+                                    <div class="text-[11px] text-indigo-700 font-semibold mt-1">
+                                        Đã xong <?= (int)$gp['done_count'] ?>/<?= (int)$gp['total_count'] ?> BS<?= !empty($gp['pending_doctors']) ? ' · Chờ ' . htmlspecialchars(implode(', ', $gp['pending_doctors'])) : '' ?>
+                                    </div>
+                                <?php endif; ?>
+                            </td>
                         </tr>
                     <?php endforeach; endif; ?>
                 </tbody>

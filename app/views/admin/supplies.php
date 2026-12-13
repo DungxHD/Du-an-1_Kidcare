@@ -3,7 +3,7 @@
     <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div>
             <h2 class="font-display font-bold text-lg text-secondary">Quản Trị Vật Tư Y Tế Tiêu Hao</h2>
-            <p class="text-xs text-slate-500 mt-0.5">Đồng bộ trực tiếp bảng vật tư vào quy trình chỉ định Bác sĩ &amp; bóc tách hóa đơn Nguồn 2b.</p>
+            <p class="text-xs text-slate-500 mt-0.5">Quản lý danh mục, đơn giá và tồn kho vật tư y tế tiêu hao.</p>
         </div>
         <button type="button" onclick="openModal('modal-add-sup')" class="px-4 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-md">+ Thêm Vật Tư Mới</button>
     </div>

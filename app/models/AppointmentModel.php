@@ -577,17 +577,58 @@ class AppointmentModel
             return ['error' => $planRes['error'] ?? 'Khung giờ đặt lịch không hợp lệ hoặc đã khóa.', 'code' => 'KHUNG_GIO_KHONG_KHA_DUNG'];
         }
 
+        $isGuest = !empty($data['is_guest']);
+        $parentUserId = (int)($data['parent_user_id'] ?? 0);
+        if ($parentUserId <= 0 && !$isGuest) {
+            $parentUserId = (int)Database::fetchValue("SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE so_dien_thoai=? AND ma_vai_tro_id=5 LIMIT 1", [$phone], 0);
+        }
+
+        $childDobInput = trim((string)($data['dob'] ?? ''));
+        $childDobIso = $childDobInput !== '' ? (ClinicService::toIsoDate($childDobInput) ?: '') : '';
+        $childGenderInput = trim((string)($data['gender'] ?? ''));
+        $childGenderNorm = $childGenderInput !== ''
+            ? (str_contains(mb_strtolower($childGenderInput, 'UTF-8'), 'nữ') || strcasecmp($childGenderInput, 'NU') === 0 ? 'Nữ' : 'Nam')
+            : '';
+        $childNationalIdInput = trim((string)($data['national_id'] ?? ''));
+
         $pid = !empty($data['patient_id']) ? (int)$data['patient_id'] : 0;
         $childNameInput = trim((string)($data['patient'] ?? ''));
         $isPlaceholderOrigin = false;
         if ($pid <= 0) {
-            if ($childNameInput !== '' && !str_contains(mb_strtolower($childNameInput), 'chưa có thông tin bé')) {
+            $hasRealChildName = ($childNameInput !== '' && !str_contains(mb_strtolower($childNameInput), 'chưa có thông tin bé'));
+            if ($hasRealChildName) {
                 $childKd = BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau($childNameInput);
                 foreach (PatientModel::childrenOf($phone) as $c) {
                     if (BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau((string)$c['name']) === $childKd) {
                         $pid = (int)$c['id'];
                         break;
                     }
+                }
+            }
+            // Đủ Tên + Ngày sinh hợp lệ nhưng chưa khớp hồ sơ nào -> tạo luôn hồ sơ bệnh nhi thật
+            // (thay vì chỉ lưu tạm vào ghi chú lịch hẹn rồi làm mất dữ liệu bé đã nhập).
+            if ($pid <= 0 && $hasRealChildName && $childDobIso !== '') {
+                $createChildRes = PatientModel::create([
+                    'name' => $childNameInput,
+                    'dob' => $childDobIso,
+                    'gender' => $childGenderNorm ?: 'Nam',
+                    'national_id' => $childNationalIdInput,
+                    'ghi_chu_ho_so' => trim((string)($data['ghi_chu_ho_so'] ?? '')),
+                    'guardian' => $parentName,
+                    'guardian_phone' => $phone,
+                    'parent_relation' => trim((string)($data['parent_relation'] ?? 'Cha/Mẹ')),
+                    'secondary_phone' => trim((string)($data['secondary_phone'] ?? '')),
+                    'email' => trim((string)($data['email'] ?? '')),
+                    'address' => trim((string)($data['address'] ?? '')),
+                    'parent_cccd' => trim((string)($data['parent_cccd'] ?? '')),
+                    'parent_user_id' => $parentUserId,
+                    'skip_duplicate_check' => true,
+                ], false);
+                if (empty($createChildRes['error'])) {
+                    $pid = (int)($createChildRes['id'] ?? 0);
+                } elseif (($createChildRes['code'] ?? '') === 'TRUNG_HO_SO_BE' && !empty($createChildRes['duplicates'][0]['id'])) {
+                    // Gia đình này đã có đúng bé (trùng tên + ngày sinh) -> dùng lại hồ sơ có sẵn thay vì tạo trùng.
+                    $pid = (int)$createChildRes['duplicates'][0]['id'];
                 }
             }
             if ($pid <= 0) {
@@ -619,13 +660,8 @@ class AppointmentModel
         $dateIso = $planRes['date_iso'];
         $custNote = trim((string)($data['notes'] ?? ($data['customer_note'] ?? '')));
         $reason = trim((string)($data['reason'] ?? ''));
-        $isGuest = !empty($data['is_guest']);
         $createdByStaff = !empty($data['booked_by_staff']);
         $staffActor = trim((string)($data['staff_actor'] ?? ''));
-        $parentUserId = (int)($data['parent_user_id'] ?? 0);
-        if ($parentUserId <= 0 && !$isGuest) {
-            $parentUserId = (int)Database::fetchValue("SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE so_dien_thoai=? AND ma_vai_tro_id=5 LIMIT 1", [$phone], 0);
-        }
         $prevVisitId = !empty($data['ma_luot_kham_truoc']) ? (int)$data['ma_luot_kham_truoc'] : null;
 
         $legs = !empty($selectedDocs) ? $planRes['plan'] : [null];
@@ -633,14 +669,6 @@ class AppointmentModel
         if (count($legs) >= 2 && $bookingGroup === '') {
             $bookingGroup = 'GRP-' . date('YmdHis') . '-' . random_int(100, 999);
         }
-
-        $childDobInput = trim((string)($data['dob'] ?? ''));
-        $childDobIso = $childDobInput !== '' ? (ClinicService::toIsoDate($childDobInput) ?: '') : '';
-        $childGenderInput = trim((string)($data['gender'] ?? ''));
-        $childGenderNorm = $childGenderInput !== ''
-            ? (str_contains(mb_strtolower($childGenderInput, 'UTF-8'), 'nữ') || strcasecmp($childGenderInput, 'NU') === 0 ? 'Nữ' : 'Nam')
-            : '';
-        $childNationalIdInput = trim((string)($data['national_id'] ?? ''));
 
         $nowStr = date('Y-m-d H:i:s');
         $createdIds = [];

@@ -112,7 +112,7 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
             <button type="button" id="tab-btn-cancelled" onclick="kcSwitchApptTab('cancelled')"
                 class="px-4 py-2.5 rounded-2xl text-xs font-bold transition-all bg-white border border-dominant-border text-slate-600 hover:bg-rose-50 hover:text-rose-800 flex items-center gap-2 cursor-pointer">
                 <i data-lucide="archive-x" class="w-4 h-4"></i>
-                Lịch đã hủy (Có hoàn tác)
+                Lịch đã hủy
                 <span id="tab-count-cancelled" class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[11px]"><?= $cancelledCount ?></span>
             </button>
         </div>
@@ -232,7 +232,7 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
 <div id="modal-new-appt" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-2xl w-full p-6 space-y-4 shadow-2xl border border-dominant-border max-h-[92vh] overflow-y-auto">
         <div class="flex items-center justify-between">
-            <h2 class="font-display font-bold text-lg text-secondary">Tạo Lịch Hẹn Hộ (Tại Quầy / Điện Thoại)</h2>
+            <h2 class="font-display font-bold text-lg text-secondary">Tạo Lịch Hẹn Mới</h2>
             <button type="button" data-modal-close="modal-new-appt" class="p-1 rounded-xl hover:bg-slate-100 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
         <form id="new-appt-form" class="space-y-3.5 text-xs">
@@ -250,29 +250,36 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
 
             <input type="hidden" name="type" value="Tại quầy">
             <div class="grid sm:grid-cols-2 gap-3">
-                <div><label class="font-bold block mb-1">Họ tên Phụ huynh *</label><input type="text" name="parent_name" id="na-parent" required placeholder="Anh/Chị..." class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">SĐT liên hệ * (10 số)</label><input type="tel" name="phone" id="na-phone" required placeholder="09xxxxxxxx" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-            </div>
-
-            <div class="grid sm:grid-cols-2 gap-3">
-                <div><label class="font-bold block mb-1">Tên Bé (tùy chọn với đặt nhanh)</label><input type="text" name="patient" id="na-patient" placeholder="Để trống = Chưa có TT bé" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Tên Bé (tùy chọn)</label><input type="text" name="patient" id="na-patient" placeholder="Nhập họ tên bé (nếu có)" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
                 <div><label class="font-bold block mb-1">Ngày sinh bé</label><input type="date" name="dob" id="na-dob" max="<?= date('Y-m-d') ?>" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
                 <div><label class="font-bold block mb-1">Giới tính bé</label><select name="gender" id="na-gender" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select></div>
                 <div><label class="font-bold block mb-1">Mã số định danh <span class="text-slate-400 font-normal">(tùy chọn)</span></label><input type="text" name="national_id" id="na-nid" placeholder="Nếu có" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             </div>
 
+            <div class="grid sm:grid-cols-2 gap-3">
+                <div><label class="font-bold block mb-1">Họ tên Phụ huynh *</label><input type="text" name="parent_name" id="na-parent" required placeholder="Anh/Chị..." class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">SĐT liên hệ * (10 số)</label><input type="tel" name="phone" id="na-phone" required placeholder="09xxxxxxxx" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+            </div>
+
+            <div class="grid sm:grid-cols-2 gap-3">
+                <div><label class="font-bold block mb-1">Ngày hẹn *</label><input type="date" name="date" id="na-date" required min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d') ?>" onchange="kcSyncStaffSlots('na')" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Khung giờ dự kiến *</label><select name="time" id="na-time" required onchange="kcApplyStaffDoctorAvailability('na')" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"></select></div>
+            </div>
+            <div id="na-shift-note" class="hidden p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs"></div>
+
             <div id="na-doctors-wrap">
                 <div class="flex items-center justify-between gap-2 mb-1">
-                    <label class="font-bold block">Bác sĩ phụ trách <span class="text-slate-400 font-normal">(Bỏ trống = Khám thường · Chọn &ge; 2 xếp nối tiếp)</span></label>
+                    <label class="font-bold block">Bác sĩ phụ trách <span class="text-slate-400 font-normal">(Bỏ trống để tự sắp xếp · Có thể chọn nhiều BS)</span></label>
                     <button type="button" onclick="kcClearNewApptDoctors()" class="text-[11px] font-bold text-slate-500 hover:text-rose-600 cursor-pointer">Bỏ chọn BS</button>
                 </div>
+                <p class="text-[11px] text-slate-400 mb-1">Chỉ hiển thị rõ bác sĩ còn trống đúng khung giờ đã chọn ở trên; bác sĩ bận/tạm nghỉ sẽ bị mờ đi.</p>
                 <div class="grid sm:grid-cols-2 gap-2 max-h-32 overflow-y-auto pr-1">
                     <?php foreach ($doctors as $d):
                         $off = ($d['status'] ?? '') === 'off';
                         $wCnt = (int)($doctorWaitCounts[$d['name']] ?? 0);
                     ?>
                         <label class="flex items-center gap-2 p-2 rounded-xl border border-dominant-border <?= $off ? 'opacity-50 cursor-not-allowed bg-slate-50' : 'bg-white hover:border-secondary cursor-pointer' ?>">
-                            <input type="checkbox" name="doctor_ids[]" value="<?= (int)$d['id'] ?>" <?= $off ? 'disabled' : '' ?> onchange="kcSyncStaffSlots('na')" class="na-doc-cb w-4 h-4 accent-emerald-600">
+                            <input type="checkbox" name="doctor_ids[]" value="<?= (int)$d['id'] ?>" <?= $off ? 'disabled data-hard-disabled="1"' : '' ?> onchange="kcSyncStaffSlots('na')" class="na-doc-cb w-4 h-4 accent-emerald-600">
                             <span class="min-w-0 truncate">
                                 <strong><?= htmlspecialchars($d['name']) ?></strong> · <span class="text-slate-500"><?= htmlspecialchars($d['specialty']) ?></span>
                                 <span class="block text-[10px] <?= $wCnt > 0 ? 'text-amber-700 font-semibold' : 'text-emerald-700' ?>">Đang chờ tại phòng: <?= $wCnt ?> ca</span>
@@ -281,12 +288,6 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
                     <?php endforeach; ?>
                 </div>
             </div>
-
-            <div class="grid sm:grid-cols-2 gap-3">
-                <div><label class="font-bold block mb-1">Ngày hẹn *</label><input type="date" name="date" id="na-date" required min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d') ?>" onchange="kcSyncStaffSlots('na')" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Khung giờ dự kiến *</label><select name="time" id="na-time" required class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"></select></div>
-            </div>
-            <div id="na-shift-note" class="hidden p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs"></div>
 
             <div>
                 <label class="font-bold block mb-1">Ghi chú</label>
@@ -325,7 +326,7 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
             </div>
             <div id="ea-placeholder-hint" class="hidden"></div>
             <div id="ea-doctor-wrap">
-                <label class="font-bold block mb-1">Bác sĩ phụ trách <span class="text-slate-400 font-normal">(Bỏ trống = Khám thường)</span></label>
+                <label class="font-bold block mb-1">Bác sĩ phụ trách <span class="text-slate-400 font-normal">(Tùy chọn)</span></label>
                 <select name="doctor" id="ea-doctor" onchange="kcSyncEditApptSlots()" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
                     <option value="any">-- Nhân viên tự sắp xếp (Khám thường) --</option>
                     <?php foreach ($doctors as $d): ?>
@@ -356,7 +357,7 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
             <input type="hidden" name="id" id="rs-id">
             <input type="hidden" id="rs-doc-id" value="">
             <div id="rs-info" class="p-3 rounded-xl bg-dominant-bg border border-dominant-border text-slate-700 font-semibold"></div>
-            <div><label class="font-bold block mb-1">Chọn Ngày khám (nếu giữ nguyên mà ca đã qua -> chọn ngày mới) *</label><input type="date" name="date" id="rs-date" min="<?= date('Y-m-d') ?>" onchange="kcSyncRestoreSlots()" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+            <div><label class="font-bold block mb-1">Ngày khám *</label><input type="date" name="date" id="rs-date" min="<?= date('Y-m-d') ?>" onchange="kcSyncRestoreSlots()" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <div><label class="font-bold block mb-1">Khung giờ dự kiến còn mở *</label><select name="time" id="rs-time" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"></select></div>
             <div><label class="font-bold block mb-1">Ghi chú cập nhật</label><input type="text" name="notes" id="rs-notes" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <button type="submit" class="w-full py-3 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm cursor-pointer">Hoàn Tác Về Lịch Hiệu Lực</button>
@@ -434,16 +435,16 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
             </div>
             <div id="ra-resched-wrap" class="hidden grid sm:grid-cols-2 gap-3">
                 <div><label class="font-bold block mb-1">Dời sang ngày mới *</label><input type="date" name="new_date" id="ra-new-date" min="<?= $todayIso ?>" value="<?= $todayIso ?>" onchange="kcSyncReassignSlots()" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Khung giờ dự kiến mới (theo 3 ca) *</label><select name="new_time" id="ra-new-time" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm bg-white"></select></div>
+                <div><label class="font-bold block mb-1">Khung giờ mới *</label><select name="new_time" id="ra-new-time" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm bg-white"></select></div>
             </div>
             <div>
                 <div class="flex items-center justify-between mb-1">
-                    <span class="font-bold text-secondary">Danh sách lịch bị ảnh hưởng (hiện rõ SĐT để gọi báo khách):</span>
+                    <span class="font-bold text-secondary">Danh sách lịch bị ảnh hưởng:</span>
                     <span id="ra-affected-count" class="text-[11px] font-bold text-amber-700"></span>
                 </div>
                 <div id="ra-affected-list" class="max-h-44 overflow-y-auto rounded-2xl border border-dominant-border bg-dominant-bg p-2.5 space-y-1.5"></div>
             </div>
-            <button type="submit" class="w-full py-3 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm cursor-pointer">Thực hiện điều phối &amp; Đồng bộ lên Cổng Phụ huynh</button>
+            <button type="submit" class="w-full py-3 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm cursor-pointer">Xác nhận điều phối lịch hẹn</button>
         </form>
     </div>
 </div>
@@ -677,6 +678,7 @@ function kcClearNewApptDoctors() {
     kcSyncStaffSlots('na');
 }
 
+let _kcStaffBaseSchedules = {};
 async function kcSyncStaffSlots(prefix, preferred = '') {
     const dEl = document.getElementById(prefix + '-date');
     const tEl = document.getElementById(prefix + '-time');
@@ -689,8 +691,25 @@ async function kcSyncStaffSlots(prefix, preferred = '') {
             date: dEl.value,
             doctors: docs,
         });
+        _kcStaffBaseSchedules[prefix] = docs.length === 0 ? sch : await KcBookingFlow.fetchSchedule({
+            endpoint: 'index.php?page=staff&action=slots_schedule',
+            date: dEl.value,
+            doctors: [],
+        });
         KcBookingFlow.syncSelectWithSchedule(tEl, sch, preferred, nEl);
+        kcApplyStaffDoctorAvailability(prefix);
     } catch (e) {}
+}
+function kcApplyStaffDoctorAvailability(prefix) {
+    const tEl = document.getElementById(prefix + '-time');
+    const timeVal = tEl?.value || '';
+    const validTime = !!timeVal && !KcBookingFlow.isLockedOptionValue(timeVal);
+    if (!validTime) {
+        KcBookingFlow.applyDoctorAvailability('.' + prefix + '-doc-cb', null, '');
+        return;
+    }
+    const unchecked = KcBookingFlow.applyDoctorAvailability('.' + prefix + '-doc-cb', _kcStaffBaseSchedules[prefix], timeVal);
+    if (unchecked) kcSyncStaffSlots(prefix);
 }
 
 function kcResetNewApptCustomer(clearPhoneName = true) {
@@ -823,10 +842,10 @@ function kcOpenEditAppt(a) {
     document.getElementById('ea-modal-title').textContent = 'Chỉnh Sửa Lịch Hẹn';
     document.getElementById('ea-id').value = a.db_id;
     document.getElementById('ea-locked-meta').innerHTML = `
-        <div><strong>Kênh đặt [Khóa]:</strong> ${escapeHtml(a.channel_label || a.type || '')}</div>
-        <div><strong>Lịch sử khám [Khóa]:</strong> ${a.history_group === 'has_history' ? 'Đã từng khám' : 'Chưa có LS khám'}</div>
-        <div><strong>Lịch cũ [Khóa]:</strong> ${escapeHtml(a.time_range)} · ${escapeHtml(a.date)}</div>
-        <div><strong>Thời điểm đặt [Khóa]:</strong> ${escapeHtml(a.created_at || '—')}</div>`;
+        <div><strong>Kênh đặt:</strong> ${escapeHtml(a.channel_label || a.type || '')}</div>
+        <div><strong>Lịch sử khám:</strong> ${a.history_group === 'has_history' ? 'Đã từng khám' : 'Chưa có LS khám'}</div>
+        <div><strong>Lịch hiện tại:</strong> ${escapeHtml(a.time_range)} · ${escapeHtml(a.date)}</div>
+        <div><strong>Thời điểm đặt:</strong> ${escapeHtml(a.created_at || '—')}</div>`;
     document.getElementById('ea-parent').value = a.parent_name || '';
     document.getElementById('ea-phone').value = a.phone || '';
     document.getElementById('ea-patient').value = (a.patient && a.patient !== 'Chưa có thông tin bé') ? a.patient : '';
@@ -1000,7 +1019,7 @@ if (window.KcSyncWatcher) {
         endpoint: 'index.php?page=staff&action=sync_tick',
         initialTick: _staffApptSyncTick,
         intervalMs: 6000,
-        label: 'Danh sách Lịch hẹn vừa có cập nhật mới từ Cổng Phụ huynh / Quầy',
+        label: 'Danh sách lịch hẹn vừa có cập nhật mới',
     });
 }
 </script>

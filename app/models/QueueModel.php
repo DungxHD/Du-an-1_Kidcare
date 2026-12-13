@@ -18,6 +18,12 @@ class QueueModel
             'cancelled' => 'cancelled',
             default => 'waiting',
         };
+        $visitGroup = trim((string)($r['emr_visit_group'] ?? ($r['ma_nhom_kham'] ?? '')));
+        if ($st === 'in-progress' && ($r['emr_trang_thai_ca'] ?? '') === 'HOAN_TAT') {
+            if ($visitGroup === '' || ClinicService::isVisitGroupComplete($visitGroup)) {
+                $st = 'done';
+            }
+        }
         $invStatus = (string)($invoiceRow['trang_thai_thanh_toan'] ?? '');
         $wfKey = match ($st) {
             'in-progress' => 'dang_kham',
@@ -59,9 +65,32 @@ class QueueModel
         $mocVao = strtotime(($r['ngay_hang_doi'] ?: date('Y-m-d')) . ' ' . ($r['gio_tiep_nhan'] ?: date('H:i:s')));
         $soPhutCho = ($st === 'waiting' && $mocVao) ? max(0, (int)floor((time() - $mocVao) / 60)) : 0;
 
+        $groupProgress = null;
+        if ($visitGroup !== '' && ($st === 'in-progress' || count($qMeta['doctors_list'] ?? []) >= 2)) {
+            $progRows = ClinicService::getVisitGroupProgress($visitGroup);
+            if (count($progRows) >= 2) {
+                $doneDocs = [];
+                $pendingDocs = [];
+                foreach ($progRows as $pr) {
+                    if (($pr['status'] ?? '') === 'done') {
+                        $doneDocs[] = (string)$pr['doctor'];
+                    } else {
+                        $pendingDocs[] = (string)$pr['doctor'];
+                    }
+                }
+                $groupProgress = [
+                    'done_count' => count($doneDocs),
+                    'total_count' => count($progRows),
+                    'done_doctors' => $doneDocs,
+                    'pending_doctors' => $pendingDocs,
+                ];
+            }
+        }
+
         return [
             'id' => (int)$r['ma_hang_doi_id'],
             'emr_id' => !empty($r['ma_benh_an_id']) ? (int)$r['ma_benh_an_id'] : null,
+            'visit_group' => $visitGroup,
             'number' => $number,
             'date' => $r['ngay_hang_doi'],
             'appointment_id' => !empty($r['ma_phieu_hen_id']) ? (int)$r['ma_phieu_hen_id'] : null,
@@ -79,6 +108,7 @@ class QueueModel
             'doctor_id' => (int)($r['ma_bac_si_id'] ?? 0),
             'doctor' => $r['doctor_name'] ?? 'Bác sĩ Nhi khoa',
             'doctors_list' => $qMeta['doctors_list'] ?? [$r['doctor_name'] ?? 'Bác sĩ Nhi khoa'],
+            'group_progress' => $groupProgress,
             'status' => $st,
             'status_text' => $stText,
             'workflow_status' => $wfKey,
@@ -129,7 +159,7 @@ class QueueModel
                     ph.khung_gio_hen, ph.hinh_thuc_kham, ph.trieu_chung_ban_dau,
                     emr.can_nang_thuc_te_kg, emr.chieu_cao_cm, emr.than_nhiet_do_c,
                     emr.trieu_chung_lam_sang, emr.chi_so_mo_rong_json AS emr_chi_so_mo_rong_json,
-                    emr.ma_nhom_kham AS emr_visit_group
+                    emr.ma_nhom_kham AS emr_visit_group, emr.trang_thai_ca AS emr_trang_thai_ca
              FROM hang_doi_kham_benh h
              JOIN ho_so_benh_nhi b ON b.ma_benh_nhi_id = h.ma_benh_nhi_id
              LEFT JOIN ho_so_bac_si bs ON bs.ma_bac_si_id = h.ma_bac_si_id
@@ -204,7 +234,7 @@ class QueueModel
                     ph.khung_gio_hen, ph.hinh_thuc_kham, ph.trieu_chung_ban_dau,
                     emr.can_nang_thuc_te_kg, emr.chieu_cao_cm, emr.than_nhiet_do_c,
                     emr.trieu_chung_lam_sang, emr.chi_so_mo_rong_json AS emr_chi_so_mo_rong_json,
-                    emr.ma_nhom_kham AS emr_visit_group
+                    emr.ma_nhom_kham AS emr_visit_group, emr.trang_thai_ca AS emr_trang_thai_ca
              FROM hang_doi_kham_benh h
              JOIN ho_so_benh_nhi b ON b.ma_benh_nhi_id = h.ma_benh_nhi_id
              LEFT JOIN ho_so_bac_si bs ON bs.ma_bac_si_id = h.ma_bac_si_id
@@ -489,6 +519,76 @@ class QueueModel
 
         WorkflowStore::bumpSyncTick('queue_checkin');
         return self::find($dailyNum) ?? ['number' => $dailyNum];
+    }
+
+    /**
+     * Xác nhận bệnh nhi đã có mặt tại quầy (chỉ áp dụng khi đang [Chờ khám]).
+     * StaffController::queue_confirm() gọi method này — trước đây chưa tồn tại gây Fatal error.
+     */
+    public static function confirm($number): array
+    {
+        $row = self::find($number);
+        if (!$row) {
+            return ['error' => 'Không tìm thấy lượt trong Danh sách khám.'];
+        }
+        if ($row['status'] !== 'waiting') {
+            return ['error' => 'Chỉ có thể xác nhận bệnh nhi đang ở trạng thái [Chờ khám].'];
+        }
+        Database::execute("UPDATE hang_doi_kham_benh SET da_xac_nhan=1 WHERE ma_hang_doi_id=?", [$row['id']]);
+        WorkflowStore::patchMeta('wf_q_' . $row['number'], ['confirmed_at' => date('H:i:s')]);
+        WorkflowStore::bumpSyncTick('queue_confirmed');
+        return self::find($row['id']) ?? $row;
+    }
+
+    /**
+     * Điều chuyển lượt đang [Chờ khám] sang buồng khám khác.
+     * StaffController::queue_assign_room() gọi method này (doctor tùy chọn):
+     * nếu đổi bác sĩ thì chuyển qua reassignDoctors() sẵn có để đồng bộ EMR/nhóm khám,
+     * sau đó áp dụng buồng được chỉ định lên hàng đợi/EMR/lịch hẹn gốc.
+     */
+    public static function assignRoom($number, string $room, ?string $doctor = null): array
+    {
+        $row = self::find($number);
+        if (!$row) {
+            return ['error' => 'Không tìm thấy lượt trong Danh sách khám.'];
+        }
+        if ($row['status'] !== 'waiting') {
+            return ['error' => 'Chỉ có thể điều chuyển buồng khi bệnh nhi đang [Chờ khám].'];
+        }
+
+        $roomLabel = trim($room);
+        $matchedRoom = null;
+        foreach (ClinicService::getRooms() as $r) {
+            $code = (string)($r['code'] ?? '');
+            $name = (string)($r['name'] ?? '');
+            if ($roomLabel === $code || $roomLabel === $name || ($code !== '' && stripos($roomLabel, $code) !== false)) {
+                $matchedRoom = $r;
+                break;
+            }
+        }
+        if (!$matchedRoom) {
+            return ['error' => 'Buồng khám "' . $roomLabel . '" không tồn tại.'];
+        }
+
+        $targetDoctor = trim((string)$doctor);
+        if ($targetDoctor !== '' && !ClinicService::isSameDoctor($targetDoctor, (string)($row['doctor'] ?? ''))) {
+            $res = self::reassignDoctors($number, [$targetDoctor]);
+            if (isset($res['error'])) {
+                return $res;
+            }
+            $row = self::find($number) ?? $row;
+        }
+
+        $roomId = (int)$matchedRoom['id'];
+        Database::execute("UPDATE hang_doi_kham_benh SET ma_buong_kham_id=? WHERE ma_hang_doi_id=?", [$roomId, $row['id']]);
+        if (!empty($row['emr_id'])) {
+            Database::execute("UPDATE benh_an_dien_tu_emr SET ma_buong_kham_id=? WHERE ma_benh_an_id=? AND trang_thai_ca='CHO_KHAM'", [$roomId, (int)$row['emr_id']]);
+        }
+        if (!empty($row['appointment_id'])) {
+            Database::execute("UPDATE phieu_hen_kham SET ma_buong_kham_id=?, thoi_diem_cap_nhat=? WHERE ma_phieu_hen_id=?", [$roomId, date('Y-m-d H:i:s'), (int)$row['appointment_id']]);
+        }
+        WorkflowStore::bumpSyncTick('queue_room_assigned');
+        return self::find($row['id']) ?? $row;
     }
 
     /**

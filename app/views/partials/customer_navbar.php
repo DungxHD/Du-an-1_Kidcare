@@ -37,12 +37,8 @@ $profileNav = [
             </span>
             <span class="hidden lg:flex items-center gap-1.5 opacity-85">
                 <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
-                <?= htmlspecialchars($settings['address'] ?? '86 Hoa Lan, Q. Phú Nhuận, TP.HCM') ?>
+                <?= htmlspecialchars($settings['address'] ?? 'Phan Đình Phùng, Thái Nguyên') ?>
             </span>
-        </div>
-        <div class="flex items-center gap-3">
-            <span class="px-2.5 py-0.5 rounded-full bg-white/15 font-medium text-[11px]">Không dùng mã QR Check-in — Tra cứu SĐT</span>
-            <span class="px-2.5 py-0.5 rounded-full bg-accent text-white font-semibold text-[11px]">Thanh toán VietQR 0đ phí</span>
         </div>
     </div>
 </div>
@@ -51,12 +47,12 @@ $profileNav = [
 <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-dominant-border">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between gap-2 sm:gap-4">
         <a href="index.php" class="flex items-center gap-2.5 group shrink-0">
-            <div class="w-9 h-9 sm:w-10 sm:h-10 bg-secondary rounded-2xl flex items-center justify-center text-white shadow-md shadow-secondary/20 group-hover:scale-105 transition duration-200">
-                <i data-lucide="heart-pulse" class="w-5 h-5"></i>
+            <div class="w-9 h-9 sm:w-10 sm:h-10 group-hover:scale-105 transition duration-200">
+                <img src="public/images/logo-mark.png" alt="KidCare" class="w-full h-full object-contain">
             </div>
             <div>
                 <div class="font-display font-extrabold text-lg sm:text-xl text-secondary leading-none tracking-tight">KidCare</div>
-                <div class="text-[10px] sm:text-[11px] font-medium text-slate-500 mt-0.5">Nhi khoa Thông minh</div>
+                <div class="text-[10px] sm:text-[11px] font-medium text-slate-500 mt-0.5">Chuyên khoa Nhi</div>
             </div>
         </a>
 
