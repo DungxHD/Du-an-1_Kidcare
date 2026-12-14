@@ -320,6 +320,14 @@ $medCatalog = array_map(fn($m) => [
                                                 </button>
                                             <?php elseif ($wfKey === 'khach_vang_mat'): ?>
                                                 <button type="button" <?= ClinicService::permLockAttr('stf_reception_checkin', 'Tiếp nhận lại') ?> onclick="kcReopenNoShow(<?= (int)$ap['db_id'] ?>)" class="px-3 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold cursor-pointer">Tiếp nhận lại</button>
+                                            <?php elseif ($wfKey === 'cho_thanh_toan' || ($ap['invoice_status'] ?? '') === 'pending'):
+                                                $apPayPayload = ['patient_name' => $ap['patient'] ?? '', 'phone' => $ap['phone'] ?? '', 'doctor' => $ap['doctor'] ?? '', 'invoice_id' => $ap['invoice_id'] ?? '', 'emr_id' => (int)($ap['emr_id'] ?? 0)];
+                                            ?>
+                                                <button type="button" <?= ClinicService::permLockAttr('stf_cashier_pay', 'Thu tiền thanh toán') ?> onclick="kcOpenPaymentPopup(<?= json_attr($apPayPayload) ?>)" class="px-3.5 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-sm cursor-pointer">Thanh toán</button>
+                                            <?php elseif ($wfKey === 'da_thanh_toan' || ($ap['invoice_status'] ?? '') === 'paid'):
+                                                $apPayPayload = ['patient_name' => $ap['patient'] ?? '', 'phone' => $ap['phone'] ?? '', 'doctor' => $ap['doctor'] ?? '', 'invoice_id' => $ap['invoice_id'] ?? '', 'emr_id' => (int)($ap['emr_id'] ?? 0)];
+                                            ?>
+                                                <button type="button" <?= ClinicService::permLockAttr('stf_cashier_view', 'Xem hóa đơn') ?> onclick="kcOpenPaymentPopup(<?= json_attr($apPayPayload) ?>)" class="px-3.5 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold transition cursor-pointer">Xem hóa đơn</button>
                                             <?php else: ?>
                                                 <span class="text-xs text-slate-400 italic"><?= htmlspecialchars($apWfLbl) ?></span>
                                             <?php endif; ?>

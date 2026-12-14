@@ -44,6 +44,9 @@
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <h2 class="font-display font-bold text-base text-secondary">Danh Mục Thuốc &amp; Lô Nhập</h2>
                 <div class="flex flex-wrap items-center gap-2">
+                    <?php if (ClinicService::hasPermission('stf_dispense')): ?>
+                        <a href="index.php?page=staff&action=dispensing" class="px-3.5 py-2 rounded-xl bg-accent-teal hover:bg-teal-700 text-white text-xs font-bold cursor-pointer">Đơn chờ cấp phát</a>
+                    <?php endif; ?>
                     <button type="button" <?= ClinicService::permLockAttr('adm_pharmacy_add', 'Thêm thuốc mới') ?> onclick="openModal('modal-add-med')" class="px-3.5 py-2 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold cursor-pointer">+ Thêm thuốc mới</button>
                     <button type="button" <?= ClinicService::permLockAttr('adm_pharmacy_import', 'Nhập lô thuốc') ?> onclick="kcOpenImportModalDefault()" class="px-4 py-2 rounded-xl bg-secondary hover:bg-secondary-dark text-white text-xs font-bold cursor-pointer">+ Nhập Lô Mới</button>
                 </div>

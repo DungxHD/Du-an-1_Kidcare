@@ -52,8 +52,8 @@ $staffGroups = [
         ['url' => 'index.php?page=staff&action=dashboard', 'portal' => 'staff', 'key' => 'dashboard', 'perm' => 'stf_dashboard', 'icon' => 'layout-dashboard', 'text' => 'Trang Tổng quan'],
         ['url' => 'index.php?page=staff&action=reception', 'portal' => 'staff', 'key' => 'reception', 'perm' => ['stf_reception', 'stf_appointments'], 'icon' => 'calendar-check-2', 'text' => 'Quản lý Lịch khám', 'badge' => $pendingQueueCount],
         ['url' => 'index.php?page=staff&action=billing', 'portal' => 'staff', 'key' => 'billing', 'perm' => 'stf_cashier', 'icon' => 'receipt', 'text' => 'Quản lý Hóa đơn', 'badge' => $pendingBillingCount],
-        ['url' => 'index.php?page=staff&action=pharmacy', 'portal' => 'staff', 'key' => 'pharmacy', 'perm' => 'stf_dispense', 'icon' => 'pill', 'text' => 'Quản lý Thuốc', 'badge' => $medAlertsCount],
-        ['url' => 'index.php?page=staff&action=services_supplies', 'portal' => 'staff', 'key' => 'services_supplies', 'perm' => 'stf_services_supplies', 'icon' => 'flask-conical', 'text' => 'Dịch vụ & Vật tư'],
+        ['url' => 'index.php?page=staff&action=dispensing', 'portal' => 'staff', 'key' => 'dispensing', 'perm' => 'stf_dispense', 'exclude_if_perm' => 'adm_pharmacy', 'icon' => 'pill', 'text' => 'Quản lý Thuốc', 'badge' => $medAlertsCount],
+        ['url' => 'index.php?page=staff&action=services_supplies', 'portal' => 'staff', 'key' => 'services_supplies', 'perm' => 'stf_services_supplies', 'exclude_if_perm' => ['adm_services', 'adm_supplies'], 'icon' => 'flask-conical', 'text' => 'Dịch vụ & Vật tư'],
     ]],
 ];
 $menuGroups = match ($actorRole) {
@@ -65,6 +65,9 @@ $menuGroups = match ($actorRole) {
 $isMenuActive = function (array $item) use ($currentAct, $currentPage, $roleFilterCur, $tabCur, $role): bool {
     $k = $item['key'];
     $portal = $item['portal'] ?? ($role ?? 'staff');
+    if ($portal === 'admin' && $k === 'pharmacy' && strtolower((string)$currentPage) === 'staff' && strtolower((string)$currentAct) === 'dispensing') {
+        return ClinicService::hasPermission('adm_pharmacy');
+    }
     if (strtolower((string)$currentPage) !== strtolower($portal)) {
         return false;
     }
@@ -121,6 +124,12 @@ $innerViewPath = !empty($contentView)
         <nav class="flex-1 overflow-y-auto px-3.5 py-4 space-y-5">
             <?php foreach ($menuGroups as $grp):
                 $visibleItems = array_values(array_filter($grp['items'], function ($it) {
+                    if (!empty($it['exclude_if_perm'])) {
+                        $excl = is_array($it['exclude_if_perm']) ? $it['exclude_if_perm'] : [(string)$it['exclude_if_perm']];
+                        if (ClinicService::hasAnyPermission($excl)) {
+                            return false;
+                        }
+                    }
                     if (empty($it['perm'])) {
                         return true;
                     }

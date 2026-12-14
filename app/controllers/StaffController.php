@@ -61,7 +61,7 @@ class StaffController
             'invoice_cancel' => ['stf_cashier_cancel_refund', true],
             'invoice_request_cancel' => ['stf_cashier_cancel_refund', true],
             'invoice_refund' => ['stf_cashier_cancel_refund', true],
-            'pharmacy' => ['stf_dispense', false],
+            'pharmacy' => [null, false],
             'dispensing' => ['stf_dispense', false],
             'dispense_order' => ['stf_dispense_order', true],
             'restock_medication' => ['stf_dispense_stock', true],
@@ -567,41 +567,15 @@ class StaffController
 
     public function pharmacy()
     {
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            $act = $_POST['med_action'] ?? '';
-            $msg = '';
-            if ($act === 'add_med') {
-                ClinicService::addMedication($_POST);
-                $msg = 'med_added';
-            } elseif ($act === 'update_med') {
-                ClinicService::updateMedication($_POST);
-                $msg = 'med_updated';
-            } elseif ($act === 'import_lot') {
-                ClinicService::importMedicationLot($_POST);
-                $msg = 'lot_imported';
-            } elseif ($act === 'update_lot') {
-                $ok = ClinicService::updateMedicationLot($_POST);
-                $msg = $ok ? 'lot_updated' : 'lot_action_failed';
-            } elseif ($act === 'delete_lot') {
-                $ok = ClinicService::deleteMedicationLot($_POST);
-                $msg = $ok ? 'lot_deleted' : 'lot_action_failed';
-            } elseif ($act === 'dispose_lot') {
-                $ok = ClinicService::disposeMedicationLot($_POST);
-                $msg = $ok ? 'lot_disposed' : 'dispose_failed';
-            }
-            header('Location: index.php?page=staff&action=pharmacy' . ($msg !== '' ? '&msg=' . urlencode($msg) : ''));
+        if (ClinicService::hasPermission('adm_pharmacy')) {
+            header('Location: index.php?page=admin&action=pharmacy');
             exit;
         }
-
-        renderDashboard('staff', 'pharmacy', [
-            'contentView' => 'admin/pharmacy',
-            'currentPortal' => 'staff',
-            'pageTitle' => $this->getPageTitle('pharmacy'),
-            'medications' => ClinicService::getMedications(),
-            'summary' => ClinicService::getMedicationSummary(),
-            'disposalLogs' => ClinicService::getDisposalLogs(),
-            'msg' => $_GET['msg'] ?? null,
-        ]);
+        if (ClinicService::hasPermission('stf_dispense')) {
+            header('Location: index.php?page=staff&action=dispensing');
+            exit;
+        }
+        $this->requirePerm('stf_dispense', false);
     }
 
     public function dispensing()

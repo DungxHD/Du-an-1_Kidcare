@@ -218,6 +218,15 @@ class AppointmentModel
             'arrived_at' => (string)($apptMeta['arrived_at'] ?? ''),
             'vitals_completed' => !empty($apptMeta['vitals_completed']),
             'queue_number' => (string)($queueRow['so_thu_tu'] ?? ($apptMeta['queue_number'] ?? '')),
+            'emr_id' => (int)($invoiceRow['ma_benh_an_id'] ?? ($queueRow['ma_benh_an_id'] ?? 0)),
+            'invoice_id' => $invoiceRow['ma_dinh_danh_hoa_don'] ?? null,
+            'invoice_status' => match ((string)($invoiceRow['trang_thai_thanh_toan'] ?? '')) {
+                'DA_THANH_TOAN' => 'paid',
+                'DA_HUY' => 'cancelled',
+                'DA_HOAN_TIEN' => 'refunded',
+                'CHO_THANH_TOAN', 'CHO_DUYET_HUY', 'CHO_DUYET_HOAN' => 'pending',
+                default => 'none',
+            },
         ];
     }
 

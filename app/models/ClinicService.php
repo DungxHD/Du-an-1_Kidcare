@@ -1066,7 +1066,7 @@ class ClinicService
                 'stf_reception' => 'index.php?page=staff&action=reception',
                 'stf_appointments' => 'index.php?page=staff&action=appointments',
                 'stf_cashier' => 'index.php?page=staff&action=billing',
-                'stf_dispense' => 'index.php?page=staff&action=pharmacy',
+                'stf_dispense' => 'index.php?page=staff&action=dispensing',
                 'stf_services_supplies' => 'index.php?page=staff&action=services_supplies',
             ],
             'customer' => [

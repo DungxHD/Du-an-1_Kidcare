@@ -641,7 +641,8 @@ INSERT INTO `hoa_don_vien_phi` (`ma_hoa_don_id`, `ma_dinh_danh_hoa_don`, `ma_ben
 (2, 'INV-2026-003', 3, 6, 200000.00, 0.00, 0.00, 90000.00, 290000.00, 'VIETQR_CHUYEN_KHOAN', 'DA_THANH_TOAN', CURRENT_TIMESTAMP);
 
 INSERT INTO `hang_doi_kham_benh` (`so_thu_tu`, `ma_benh_nhi_id`, `ma_phieu_hen_id`, `ma_benh_an_id`, `ma_bac_si_id`, `ma_buong_kham_id`, `loai_tiep_nhan`, `gio_hen_goc`, `gio_tiep_nhan`, `muc_do_uu_tien`, `ly_do_uu_tien`, `da_xac_nhan`, `trang_thai`, `hien_thi_ben_bac_si`, `ngay_hang_doi`) VALUES
-('Q-01', 1, 1, 1, 1, 1, 'Cổng Phụ huynh', '09:00', '08:55:00', 1, 'Sốt cao 38.6°C', 1, 'waiting', 1, CURRENT_DATE);
+('Q-01', 1, 1, 1, 1, 1, 'Cổng Phụ huynh', '09:00', '08:55:00', 1, 'Sốt cao 38.6°C', 1, 'waiting', 1, CURRENT_DATE),
+('Q-02', 4, 3, 2, 2, 2, 'Cổng Phụ huynh', '08:00', '07:55:00', 0, NULL, 1, 'completed', 1, CURRENT_DATE);
 
 INSERT INTO `danh_gia_va_phan_hoi` (`ma_benh_an_id`, `ma_phu_huynh_nguoi_dung_id`, `ma_bac_si_id`, `loai_phan_hoi`, `so_sao_danh_gia`, `tieu_chi_danh_gia`, `noi_dung_nhan_xet`, `phan_hoi_quan_tri`, `trang_thai_kiem_duyet`) VALUES
 (3, 8, 1, 'DANH_GIA_SAO_CONG_KHAI', 5, '{"bac_si":5,"tiep_don":5,"cho_kham":5,"co_so":5}', 'Bác sĩ Hà khám rất nhẹ nhàng, giải thích rõ nguyên nhân bé sốt siêu vi nên không cần dùng kháng sinh.', 'KidCare chân thành cảm ơn gia đình đã tin tưởng!', 'DA_DUYET'),
