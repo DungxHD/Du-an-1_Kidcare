@@ -91,6 +91,16 @@ a[class*="rounded-2xl"]:active {
     transform: translateY(0) scale(0.985);
 }
 
+/* Hero slider nav arrows are vertically centered via -translate-y-1/2;
+   the generic hover/active transform above would overwrite that offset, so override it here. */
+#kc-hero-slider .kc-hero-nav-btn:not(:disabled):hover {
+    transform: translateY(calc(-50% - 1px));
+}
+
+#kc-hero-slider .kc-hero-nav-btn:not(:disabled):active {
+    transform: translateY(-50%) scale(0.985);
+}
+
 .kc-smooth-card,
 .bg-white.rounded-3xl.shadow-sm {
     transition: opacity 0.24s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.26s ease, border-color 0.26s ease;

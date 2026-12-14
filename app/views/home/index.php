@@ -14,13 +14,13 @@
                 <div id="kc-hero-track" class="absolute inset-0 flex h-full w-[300%] cursor-grab active:cursor-grabbing" style="transition: transform .6s cubic-bezier(.4,0,.2,1);">
                     <img src="public/images/hero-banner.png" alt="KidCare" class="w-[33.3333%] h-full object-cover shrink-0 pointer-events-none" draggable="false">
                     <img src="public/images/hero-banner-2.png" alt="KidCare" class="w-[33.3333%] h-full object-cover shrink-0 pointer-events-none" draggable="false">
-                    <img src="public/images/hero-banner-3.webp" alt="Đội ngũ bác sĩ KidCare" class="w-[33.3333%] h-full object-cover shrink-0 pointer-events-none" style="object-position: center 70%; transform: scale(1.06);" draggable="false">
+                    <img src="public/images/hero-banner-3.png" alt="Đội ngũ bác sĩ KidCare" class="w-[33.3333%] h-full object-cover shrink-0 pointer-events-none" style="object-position: center 20%;" draggable="false">
                 </div>
 
-                <button type="button" onclick="kcHeroGo(-1)" aria-label="Ảnh trước" class="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/80 hover:bg-white text-secondary shadow-md flex items-center justify-center transition">
+                <button type="button" onclick="kcHeroGo(-1)" aria-label="Ảnh trước" class="kc-hero-nav-btn absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/80 hover:bg-white text-secondary shadow-md flex items-center justify-center transition">
                     <i data-lucide="chevron-left" class="w-5 h-5"></i>
                 </button>
-                <button type="button" onclick="kcHeroGo(1)" aria-label="Ảnh kế tiếp" class="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/80 hover:bg-white text-secondary shadow-md flex items-center justify-center transition">
+                <button type="button" onclick="kcHeroGo(1)" aria-label="Ảnh kế tiếp" class="kc-hero-nav-btn absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/80 hover:bg-white text-secondary shadow-md flex items-center justify-center transition">
                     <i data-lucide="chevron-right" class="w-5 h-5"></i>
                 </button>
 
@@ -654,22 +654,71 @@
         const slider = document.getElementById('kc-hero-slider');
         const dots = Array.from(document.querySelectorAll('.kc-hero-dot'));
         const slideCount = track.children.length;
-        let current = 0;
+
+        // Clone the first/last slide so the track can keep sliding in one direction
+        // past the ends, then snap back invisibly — avoids the "reverse through all
+        // slides" look when wrapping from the last slide back to the first.
+        const firstClone = track.children[0].cloneNode(true);
+        const lastClone = track.children[slideCount - 1].cloneNode(true);
+        firstClone.setAttribute('aria-hidden', 'true');
+        lastClone.setAttribute('aria-hidden', 'true');
+        track.insertBefore(lastClone, track.firstChild);
+        track.appendChild(firstClone);
+
+        const totalSlides = track.children.length;
+        Array.from(track.children).forEach((el) => { el.style.width = (100 / totalSlides) + '%'; });
+        track.style.width = (totalSlides * 100) + '%';
+
+        let position = 1; // index into track children; 1 maps to real slide 0
+        let current = 0;  // logical slide index (0-based) used for the dots
         let autoTimer = null;
         let dragging = false;
         let dragStartX = 0;
         let dragDeltaX = 0;
 
         function render(withTransition = true) {
-            const pct = 100 / slideCount;
+            const pct = 100 / totalSlides;
             track.style.transition = withTransition ? 'transform .6s cubic-bezier(.4,0,.2,1)' : 'none';
-            track.style.transform = `translateX(${(-current * pct) + (dragDeltaX / slider.offsetWidth * pct)}%)`;
+            track.style.transform = `translateX(${(-position * pct) + (dragDeltaX / slider.offsetWidth * pct)}%)`;
             dots.forEach((d, i) => d.classList.toggle('bg-white', i === current));
             dots.forEach((d, i) => d.classList.toggle('bg-white/60', i !== current));
         }
 
+        function snapIfNeeded() {
+            if (position === totalSlides - 1) {
+                track.addEventListener('transitionend', function handler(e) {
+                    if (e.target !== track) return;
+                    track.removeEventListener('transitionend', handler);
+                    position = 1;
+                    render(false);
+                });
+            } else if (position === 0) {
+                track.addEventListener('transitionend', function handler(e) {
+                    if (e.target !== track) return;
+                    track.removeEventListener('transitionend', handler);
+                    position = slideCount;
+                    render(false);
+                });
+            }
+        }
+
+        function goNext() {
+            position += 1;
+            current = (current + 1) % slideCount;
+            render();
+            snapIfNeeded();
+        }
+
+        function goPrev() {
+            position -= 1;
+            current = (current - 1 + slideCount) % slideCount;
+            render();
+            snapIfNeeded();
+        }
+
         function goTo(index) {
             current = (index + slideCount) % slideCount;
+            position = current + 1;
             render();
         }
 
@@ -678,12 +727,12 @@
             restartAuto();
         };
         window.kcHeroGo = function (delta) {
-            goTo(current + delta);
+            if (delta > 0) goNext(); else goPrev();
             restartAuto();
         };
 
         function startAuto() {
-            autoTimer = setInterval(() => goTo(current + 1), 3000);
+            autoTimer = setInterval(goNext, 3000);
         }
         function restartAuto() {
             clearInterval(autoTimer);
@@ -705,10 +754,11 @@
             if (!dragging) return;
             dragging = false;
             const threshold = slider.offsetWidth * 0.12;
-            if (dragDeltaX < -threshold) current = (current + 1) % slideCount;
-            else if (dragDeltaX > threshold) current = (current - 1 + slideCount) % slideCount;
+            const delta = dragDeltaX;
             dragDeltaX = 0;
-            render();
+            if (delta < -threshold) goNext();
+            else if (delta > threshold) goPrev();
+            else render();
             restartAuto();
         }
 
