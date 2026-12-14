@@ -1,7 +1,7 @@
 -- ===================================================================================
 -- HE THONG QUAN LY PHONG KHAM CHUYEN KHOA NHI THONG MINH (KIDCARE AI)
--- DATABASE SCHEMA: database.sql (Chuan hoa 1NF - 2NF - 3NF, MySQL 8.0)
--- Giu nguyen 17 bang goc & bo sung day du bang dong bo 100% nghiep vu 4 vai tro
+-- DATABASE SCHEMA TOI UU (28 BANG CHUAN - DA LOAI BO BANG & COT THUA)
+-- Phien ban chuan 28 bang da dong bo toan he thong
 -- ===================================================================================
 
 SET FOREIGN_KEY_CHECKS = 0;
@@ -10,7 +10,7 @@ CREATE DATABASE `kidcare_ai_db` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci
 USE `kidcare_ai_db`;
 
 -- ===================================================================================
--- NHOM 1: NGUOI DUNG & PHAN QUYEN DONG (ADMIN, BAC SI, NHAN VIEN, PHU HUYNH)
+-- NHOM 1: NGUOI DUNG & PHAN QUYEN CHI TIET (49 QUYEN CON + 4 QUYEN DOC QUYEN ADMIN)
 -- ===================================================================================
 
 -- Bang 1: Vai tro he thong (RBAC)
@@ -38,8 +38,7 @@ CREATE TABLE `nguoi_dung` (
     `ma_vai_tro_id` INT NOT NULL,
     `chuc_danh_hien_thi` VARCHAR(100) NULL,
     `phong_mac_dinh` VARCHAR(50) NULL,
-    `quyen_han_json` TEXT NULL COMMENT 'JSON phan quyen dong 4 nhom',
-    `tuy_chon_thong_bao_json` TEXT NULL COMMENT 'Tuy chon Zalo ZNS / SMS / Email',
+    `quyen_han` TEXT NULL COMMENT 'Phan quyen chi tiet 13 nhom (49 quyen con)',
     `trang_thai_hoat_dong` BOOLEAN DEFAULT TRUE COMMENT '1: Hoat dong, 0: Tam khoa/Nghi dot xuat',
     `ly_do_khoa` VARCHAR(255) NULL,
     `ngay_tao_tai_khoan` DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -47,15 +46,14 @@ CREATE TABLE `nguoi_dung` (
 ) ENGINE=InnoDB;
 
 -- ===================================================================================
--- NHOM 2: CHUYEN MON BAC SI & LICH LAM VIEC
+-- NHOM 2: CHUYEN MON BAC SI, BUONG KHAM & PHAN CA TRUC
 -- ===================================================================================
 
--- Bang 3: Chuyen khoa nhi
+-- Bang 3: Chuyen khoa nhi (Da loai bo cot thua: trang_thai_khoa)
 CREATE TABLE `chuyen_khoa` (
     `ma_chuyen_khoa_id` INT AUTO_INCREMENT PRIMARY KEY,
     `ten_chuyen_khoa` VARCHAR(100) NOT NULL,
-    `mo_ta_chuyen_khoa` VARCHAR(255) NULL,
-    `trang_thai_khoa` BOOLEAN DEFAULT TRUE
+    `mo_ta_chuyen_khoa` VARCHAR(255) NULL
 ) ENGINE=InnoDB;
 
 -- Bang 4: Ho so chuyen mon Bac si
@@ -77,7 +75,7 @@ CREATE TABLE `ho_so_bac_si` (
     CONSTRAINT `fk_bacsi_chuyenkhoa` FOREIGN KEY (`ma_chuyen_khoa_id`) REFERENCES `chuyen_khoa` (`ma_chuyen_khoa_id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
--- Bang 5: Buong kham vat ly (Tai nguyen phong)
+-- Bang 5: Buong kham vat ly
 CREATE TABLE `buong_kham` (
     `ma_buong_kham_id` INT AUTO_INCREMENT PRIMARY KEY,
     `ma_dinh_danh_buong` VARCHAR(20) NOT NULL UNIQUE,
@@ -90,29 +88,28 @@ CREATE TABLE `buong_kham` (
     `trang_thai_buong` BOOLEAN DEFAULT TRUE
 ) ENGINE=InnoDB;
 
--- Bang 6: Khung gio lam viec cua Bac si
-CREATE TABLE `lich_lam_viec_bac_si` (
-    `ma_lich_lam_viec_id` BIGINT AUTO_INCREMENT PRIMARY KEY,
-    `ma_bac_si_id` BIGINT NOT NULL,
+-- [DA LOAI BO] Bang lich_lam_viec_bac_si (0 truy van trong du an; dung ca_truc_tuan_mau + cau_hinh_ca_kham)
+
+-- Bang 6: Phan ca truc tuan mau (Thu 2 -> Chu nhat, ca Sang & ca Chieu theo UI hien tai)
+-- Da loai bo cot thua: ca_toi_bac_si_id
+CREATE TABLE `ca_truc_tuan_mau` ( -- bảng phân công lịch cố định hàng tuần
+    `ma_ca_id` INT AUTO_INCREMENT PRIMARY KEY,
     `ma_buong_kham_id` INT NOT NULL,
-    `ngay_lam_viec` DATE NOT NULL,
-    `gio_bat_dau` TIME NOT NULL,
-    `gio_ket_thuc` TIME NOT NULL,
-    `co_khoa_huy_ca` BOOLEAN DEFAULT FALSE,
-    `trang_thai_ca` ENUM('DANG_MO', 'DA_HUY') DEFAULT 'DANG_MO',
-    UNIQUE KEY `uk_buong_gio_truc` (`ma_buong_kham_id`, `ngay_lam_viec`, `gio_bat_dau`),
-    CONSTRAINT `fk_lich_bacsi` FOREIGN KEY (`ma_bac_si_id`) REFERENCES `ho_so_bac_si` (`ma_bac_si_id`) ON DELETE CASCADE,
-    CONSTRAINT `fk_lich_buong` FOREIGN KEY (`ma_buong_kham_id`) REFERENCES `buong_kham` (`ma_buong_kham_id`) ON DELETE RESTRICT
+    `thu_trong_tuan` TINYINT NOT NULL COMMENT '2=T2 ... 8=CN',
+    `ca_sang_bac_si_id` BIGINT NULL,
+    `ca_chieu_bac_si_id` BIGINT NULL,
+    UNIQUE KEY `uk_buong_thu` (`ma_buong_kham_id`, `thu_trong_tuan`),
+    CONSTRAINT `fk_catruc_buong` FOREIGN KEY (`ma_buong_kham_id`) REFERENCES `buong_kham` (`ma_buong_kham_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- ===================================================================================
--- NHOM 3: BENH NHI, TIEM CHUNG & DAT LICH KHONG DUNG MA QR
+-- NHOM 3: BENH NHI, DAT LICH & HANG DOI KHAM BENH
 -- ===================================================================================
 
--- Bang 7: Ho so Benh nhi (Thong tin co dinh - dong bo 1-1 Form KH-04 & LT-08)
+-- Bang 7: Ho so Benh nhi (Da bo phan so tiem chung)
 CREATE TABLE `ho_so_benh_nhi` (
     `ma_benh_nhi_id` BIGINT AUTO_INCREMENT PRIMARY KEY,
-    `ma_dinh_danh_y_te_pid` VARCHAR(30) NOT NULL UNIQUE COMMENT 'Ma noi bo, KHONG hien thi ra UI theo Quy uoc 4',
+    `ma_dinh_danh_y_te_pid` VARCHAR(30) NOT NULL UNIQUE COMMENT 'Ma noi bo, KHONG hien thi ra UI',
     `ma_phu_huynh_nguoi_dung_id` BIGINT NULL,
     `ho_ten_nguoi_giam_ho` VARCHAR(100) NOT NULL,
     `so_dien_thoai_tra_cuu` VARCHAR(15) NOT NULL,
@@ -125,13 +122,13 @@ CREATE TABLE `ho_so_benh_nhi` (
     `ho_ten_be_khong_dau` VARCHAR(100) NULL,
     `ngay_thang_nam_sinh` DATE NOT NULL,
     `gioi_tinh_cua_be` ENUM('NAM', 'NU') NOT NULL,
-    `can_nang_kg` DECIMAL(5, 2) NULL COMMENT 'Chi doc tu lan kham gan nhat (Form LT-09)',
-    `chieu_cao_cm` DECIMAL(5, 1) NULL COMMENT 'Chi doc tu lan kham gan nhat (Form LT-09)',
+    `can_nang_kg` DECIMAL(5, 2) NULL COMMENT 'Cap nhat tu lan kham gan nhat',
+    `chieu_cao_cm` DECIMAL(5, 1) NULL COMMENT 'Cap nhat tu lan kham gan nhat',
     `nhom_mau` VARCHAR(10) NULL,
     `co_do_tien_su_di_ung` TEXT NULL COMMENT 'Dong bo tu ghi_chu_ho_so cho canh bao CDSS Bac si',
     `benh_nen` VARCHAR(255) NULL,
     `so_dinh_danh_ca_nhan` VARCHAR(30) NULL,
-    `ghi_chu_ho_so` TEXT NULL COMMENT 'Gop chung di ung, benh nen va luu y suc khoe co dinh cua be',
+    `ghi_chu_ho_so` TEXT NULL COMMENT 'Di ung, benh nen va luu y suc khoe co dinh cua be',
     `so_lan_kham` INT DEFAULT 0,
     `lan_kham_cuoi` DATE NULL,
     `ngay_tao_ho_so` DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -140,7 +137,10 @@ CREATE TABLE `ho_so_benh_nhi` (
     CONSTRAINT `fk_benhnhi_phuhuynh` FOREIGN KEY (`ma_phu_huynh_nguoi_dung_id`) REFERENCES `nguoi_dung` (`ma_nguoi_dung_id`) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
--- Bang 8: Phieu hen kham benh (ma_benh_nhi_id cho phep NULL de KHONG tao ho so gia)
+-- [DA LOAI BO] Bang so_tiem_chung (Da bo tinh nang So tiem chung khoi UI)
+
+-- Bang 8: Phieu hen kham benh
+-- Da loai bo cot & FK thua: ma_lich_lam_viec_id
 CREATE TABLE `phieu_hen_kham` (
     `ma_phieu_hen_id` BIGINT AUTO_INCREMENT PRIMARY KEY,
     `ma_dat_lich_checkin` VARCHAR(20) NOT NULL UNIQUE,
@@ -152,7 +152,6 @@ CREATE TABLE `phieu_hen_kham` (
     `ma_chuyen_khoa_id` INT NULL,
     `ma_bac_si_id` BIGINT NULL,
     `ma_buong_kham_id` INT NULL,
-    `ma_lich_lam_viec_id` BIGINT NULL,
     `ma_luot_kham_truoc` BIGINT NULL,
     `kenh_dat_lich` ENUM('WEB_ONLINE', 'TRO_LY_AI', 'TAI_QUAY_OFFLINE', 'KHACH_VANG_LAI') NOT NULL DEFAULT 'WEB_ONLINE',
     `hinh_thuc_kham` ENUM('DICH_DANH_BAC_SI', 'KHAM_THUONG', 'TAI_KHAM') NOT NULL DEFAULT 'DICH_DANH_BAC_SI',
@@ -175,15 +174,44 @@ CREATE TABLE `phieu_hen_kham` (
     `thoi_diem_cap_nhat` DATETIME NULL,
     CONSTRAINT `fk_phieuhen_benhnhi` FOREIGN KEY (`ma_benh_nhi_id`) REFERENCES `ho_so_benh_nhi` (`ma_benh_nhi_id`) ON DELETE SET NULL,
     CONSTRAINT `fk_phieuhen_bacsi` FOREIGN KEY (`ma_bac_si_id`) REFERENCES `ho_so_bac_si` (`ma_bac_si_id`) ON DELETE SET NULL,
-    CONSTRAINT `fk_phieuhen_buong` FOREIGN KEY (`ma_buong_kham_id`) REFERENCES `buong_kham` (`ma_buong_kham_id`) ON DELETE SET NULL,
-    CONSTRAINT `fk_phieuhen_lich` FOREIGN KEY (`ma_lich_lam_viec_id`) REFERENCES `lich_lam_viec_bac_si` (`ma_lich_lam_viec_id`) ON DELETE SET NULL
+    CONSTRAINT `fk_phieuhen_buong` FOREIGN KEY (`ma_buong_kham_id`) REFERENCES `buong_kham` (`ma_buong_kham_id`) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- Bang 9: Hang doi kham benh trong ngay
+CREATE TABLE `hang_doi_kham_benh` (
+    `ma_hang_doi_id` BIGINT AUTO_INCREMENT PRIMARY KEY,
+    `so_thu_tu` VARCHAR(20) NOT NULL,
+    `ma_nhom_kham` VARCHAR(30) NULL,
+    `ma_benh_nhi_id` BIGINT NOT NULL,
+    `ma_phieu_hen_id` BIGINT NULL,
+    `ma_benh_an_id` BIGINT NULL,
+    `ma_bac_si_id` BIGINT NULL,
+    `ma_buong_kham_id` INT NULL,
+    `loai_tiep_nhan` VARCHAR(60) DEFAULT 'Dat lich online',
+    `gio_hen_goc` VARCHAR(5) NULL,
+    `gio_tiep_nhan` TIME NOT NULL,
+    `chi_so_mo_rong` TEXT NULL COMMENT 'Chi so sinh hieu bo sung khi do tai quay',
+    `nguoi_dua_di_ten` VARCHAR(100) NULL,
+    `nguoi_dua_di_sdt` VARCHAR(15) NULL,
+    `ghi_chu_gui_bac_si` TEXT NULL,
+    `muc_do_uu_tien` BOOLEAN DEFAULT FALSE,
+    `ly_do_uu_tien` VARCHAR(120) NULL,
+    `da_xac_nhan` BOOLEAN DEFAULT TRUE,
+    `trang_thai` ENUM('waiting', 'in-progress', 'completed', 'cancelled') DEFAULT 'waiting',
+    `hien_thi_ben_bac_si` BOOLEAN NOT NULL DEFAULT TRUE,
+    `ly_do_huy_luot` VARCHAR(255) NULL,
+    `ma_nhan_vien_tiep_nhan` BIGINT NULL,
+    `ngay_hang_doi` DATE NOT NULL,
+    UNIQUE KEY `uk_ngay_stt` (`ngay_hang_doi`, `so_thu_tu`),
+    CONSTRAINT `fk_hd_benhnhi` FOREIGN KEY (`ma_benh_nhi_id`) REFERENCES `ho_so_benh_nhi` (`ma_benh_nhi_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- ===================================================================================
--- NHOM 4: BENH AN DIEN TU & DICH VU TAI BUONG (EMR CORE)
+-- NHOM 4: BENH AN DIEN TU & DICH VU CAN LAM SANG (EMR CORE)
 -- ===================================================================================
 
--- Bang 9: Benh an dien tu EMR
+-- Bang 10: Benh an dien tu EMR
+-- Da loai bo cot thua: ma_benh_quoc_te_icd10 (ICD-10 luu trong ket_luan_chan_doan / du_thao_kham_benh)
 CREATE TABLE `benh_an_dien_tu_emr` (
     `ma_benh_an_id` BIGINT AUTO_INCREMENT PRIMARY KEY,
     `ma_dinh_danh_dot_kham` VARCHAR(30) NOT NULL UNIQUE,
@@ -197,8 +225,7 @@ CREATE TABLE `benh_an_dien_tu_emr` (
     `than_nhiet_do_c` DECIMAL(3, 1) NOT NULL DEFAULT 37.0,
     `nhip_tho` INT NULL,
     `spo2` INT NULL,
-    `chi_so_mo_rong_json` TEXT NULL COMMENT 'Chi so do mo rong cau hinh dong theo Admin (Form LT-09)',
-    `ma_benh_quoc_te_icd10` VARCHAR(50) NULL,
+    `chi_so_mo_rong` TEXT NULL COMMENT 'Chi so sinh hieu bo sung dong bo tu hang doi',
     `ket_luan_chan_doan` VARCHAR(255) NOT NULL,
     `trieu_chung_lam_sang` TEXT NULL,
     `ghi_chu_tiep_don` TEXT NULL,
@@ -208,12 +235,12 @@ CREATE TABLE `benh_an_dien_tu_emr` (
     `ngay_hen_tai_kham` DATE NULL,
     `buoi_tai_kham` ENUM('SANG', 'CHIEU', 'TOI', 'KHONG') DEFAULT 'SANG',
     `trang_thai_ca` ENUM('CHO_KHAM', 'DANG_KHAM', 'CHO_CLS', 'DA_CO_KQ_CLS', 'HOAN_TAT', 'DA_HUY') DEFAULT 'CHO_KHAM',
-    `hien_thi_ben_bac_si` BOOLEAN NOT NULL DEFAULT TRUE COMMENT '0 khi bi Le tan huy luot -> KHOA & AN ben Bac si',
+    `hien_thi_ben_bac_si` BOOLEAN NOT NULL DEFAULT TRUE COMMENT '0 khi bi Le tan huy luot',
     `chi_phi_kham_bac_si` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
-    `chi_tiet_thanh_toan_json` LONGTEXT NULL,
+    `chi_tiet_thanh_toan` LONGTEXT NULL,
     `co_khoa_benh_an` BOOLEAN DEFAULT FALSE,
     `la_du_thao_nhap` BOOLEAN DEFAULT FALSE,
-    `du_thao_json` LONGTEXT NULL,
+    `du_thao_kham_benh` LONGTEXT NULL,
     `thoi_diem_kham` DATETIME DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT `fk_emr_phieuhen` FOREIGN KEY (`ma_phieu_hen_id`) REFERENCES `phieu_hen_kham` (`ma_phieu_hen_id`) ON DELETE SET NULL,
     CONSTRAINT `fk_emr_benhnhi` FOREIGN KEY (`ma_benh_nhi_id`) REFERENCES `ho_so_benh_nhi` (`ma_benh_nhi_id`) ON DELETE RESTRICT,
@@ -221,7 +248,7 @@ CREATE TABLE `benh_an_dien_tu_emr` (
     CONSTRAINT `fk_emr_buong` FOREIGN KEY (`ma_buong_kham_id`) REFERENCES `buong_kham` (`ma_buong_kham_id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
--- Bang 10: Danh muc Dich vu Ky thuat & Can lam sang
+-- Bang 11: Danh muc Dich vu Ky thuat & Can lam sang
 CREATE TABLE `danh_muc_dich_vu` (
     `ma_dich_vu_id` INT AUTO_INCREMENT PRIMARY KEY,
     `ma_ky_hieu_dich_vu` VARCHAR(20) NOT NULL UNIQUE,
@@ -232,7 +259,7 @@ CREATE TABLE `danh_muc_dich_vu` (
     `trang_thai_ap_dung` BOOLEAN DEFAULT TRUE
 ) ENGINE=InnoDB;
 
--- Bang 11: Chi dinh Dich vu tai buong kham (Ho tro phan luong lien phong)
+-- Bang 12: Chi dinh Dich vu CLS & Thu thuat
 CREATE TABLE `chi_dinh_dich_vu` (
     `ma_chi_dinh_id` BIGINT AUTO_INCREMENT PRIMARY KEY,
     `ma_benh_an_id` BIGINT NOT NULL,
@@ -244,7 +271,7 @@ CREATE TABLE `chi_dinh_dich_vu` (
     `don_gia_tai_thoi_diem_kham` DECIMAL(12, 2) NOT NULL,
     `thanh_tien_dich_vu` DECIMAL(12, 2) NOT NULL,
     `ket_qua_xet_nghiem_test` VARCHAR(255) NULL,
-    `ghi_chu_cls` TEXT NULL COMMENT 'Ghi chu / tep dinh kem ket qua CLS (Form BS-04)',
+    `ghi_chu_cls` TEXT NULL,
     `nguoi_cap_nhat` VARCHAR(100) NULL,
     `thoi_gian_cap_nhat` DATETIME NULL,
     `trang_thai_thuc_hien` ENUM('DA_CHI_DINH', 'DANG_THUC_HIEN', 'HOAN_TAT', 'DA_HUY') DEFAULT 'DA_CHI_DINH',
@@ -253,10 +280,10 @@ CREATE TABLE `chi_dinh_dich_vu` (
 ) ENGINE=InnoDB;
 
 -- ===================================================================================
--- NHOM 5: NHA THUOC, SMART DOSING & KHO DUOC FEFO
+-- NHOM 5: NHA THUOC, DON THUOC & KHO DUOC FEFO
 -- ===================================================================================
 
--- Bang 12: Danh muc Thuoc nhi khoa
+-- Bang 13: Danh muc Thuoc nhi khoa
 CREATE TABLE `danh_muc_thuoc` (
     `ma_thuoc_id` BIGINT AUTO_INCREMENT PRIMARY KEY,
     `ma_dinh_danh_thuoc` VARCHAR(30) NOT NULL UNIQUE,
@@ -272,7 +299,7 @@ CREATE TABLE `danh_muc_thuoc` (
     `trang_thai_luu_hanh` BOOLEAN DEFAULT TRUE
 ) ENGINE=InnoDB;
 
--- Bang 13: Kho Duoc quan ly theo So Lo & Han dung (FEFO)
+-- Bang 14: Kho Duoc quan ly theo So Lo & Han dung (FEFO)
 CREATE TABLE `kho_duoc_so_lo_han_dung` (
     `ma_lo_kho_id` BIGINT AUTO_INCREMENT PRIMARY KEY,
     `ma_thuoc_id` BIGINT NOT NULL,
@@ -284,7 +311,7 @@ CREATE TABLE `kho_duoc_so_lo_han_dung` (
     CONSTRAINT `fk_kholo_thuoc` FOREIGN KEY (`ma_thuoc_id`) REFERENCES `danh_muc_thuoc` (`ma_thuoc_id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
--- Bang 14: Don thuoc Dien tu & Cap phat quay Duoc
+-- Bang 15: Don thuoc Dien tu & Cap phat quay Duoc
 CREATE TABLE `don_thuoc_dien_tu` (
     `ma_don_thuoc_id` BIGINT AUTO_INCREMENT PRIMARY KEY,
     `ma_dinh_danh_don_thuoc` VARCHAR(30) NOT NULL UNIQUE,
@@ -298,7 +325,7 @@ CREATE TABLE `don_thuoc_dien_tu` (
     CONSTRAINT `fk_donthuoc_emr` FOREIGN KEY (`ma_benh_an_id`) REFERENCES `benh_an_dien_tu_emr` (`ma_benh_an_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
--- Bang 15: Chi tiet Thuoc trong Don (Smart Dosing)
+-- Bang 16: Chi tiet Thuoc trong Don
 CREATE TABLE `chi_tiet_don_thuoc` (
     `ma_chi_tiet_don_id` BIGINT AUTO_INCREMENT PRIMARY KEY,
     `ma_don_thuoc_id` BIGINT NOT NULL,
@@ -316,58 +343,32 @@ CREATE TABLE `chi_tiet_don_thuoc` (
     CONSTRAINT `fk_ctdon_kholo` FOREIGN KEY (`ma_lo_kho_id`) REFERENCES `kho_duoc_so_lo_han_dung` (`ma_lo_kho_id`) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
--- ===================================================================================
--- NHOM 6: THU NGAN, VIEN PHI & DANH GIA PHAN HOI
--- ===================================================================================
-
--- Bang 16: Hoa don vien phi boc tach 3 nguon + Duyet huy/hoan
-CREATE TABLE `hoa_don_vien_phi` (
-    `ma_hoa_don_id` BIGINT AUTO_INCREMENT PRIMARY KEY,
-    `ma_dinh_danh_hoa_don` VARCHAR(30) NOT NULL UNIQUE,
-    `ma_nhom_kham` VARCHAR(30) NULL,
-    `ma_benh_an_id` BIGINT NOT NULL,
-    `ma_thu_ngan_nguoi_dung_id` BIGINT NULL,
-    `tien_kham_bac_si` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
-    `tien_dich_vu_ky_thuat` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
-    `tien_vat_tu_tieu_hao` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
-    `tien_thuoc_phong_kham` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
-    `tong_tien_phai_thanh_toan` DECIMAL(12, 2) NOT NULL,
-    `tien_hoan_tra` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
-    `hinh_thuc_thanh_toan` ENUM('VIETQR_CHUYEN_KHOAN', 'TIEN_MAT_TAI_QUAY', 'THE_NGAN_HANG') DEFAULT 'VIETQR_CHUYEN_KHOAN',
-    `trang_thai_thanh_toan` ENUM('CHO_THANH_TOAN', 'DA_THANH_TOAN', 'CHO_DUYET_HUY', 'DA_HUY', 'CHO_DUYET_HOAN', 'DA_HOAN_TIEN') DEFAULT 'CHO_THANH_TOAN',
-    `ly_do_huy_hoan` VARCHAR(255) NULL,
-    `ghi_chu_quan_tri` VARCHAR(255) NULL,
-    `chi_tiet_json` LONGTEXT NULL,
-    `thoi_diem_xac_nhan_thu_tien` DATETIME NULL,
-    CONSTRAINT `fk_hoadon_emr` FOREIGN KEY (`ma_benh_an_id`) REFERENCES `benh_an_dien_tu_emr` (`ma_benh_an_id`) ON DELETE RESTRICT,
-    CONSTRAINT `fk_hoadon_thungan` FOREIGN KEY (`ma_thu_ngan_nguoi_dung_id`) REFERENCES `nguoi_dung` (`ma_nguoi_dung_id`) ON DELETE SET NULL
+-- Bang 17: Don thuoc mau chuan y khoa
+CREATE TABLE `don_thuoc_mau` (
+    `ma_mau_id` INT AUTO_INCREMENT PRIMARY KEY,
+    `ten_phac_do` VARCHAR(150) NOT NULL,
+    `nhom_benh` VARCHAR(100) NOT NULL,
+    `danh_sach_thuoc` TEXT NOT NULL,
+    `loi_dan_mau` TEXT NULL
 ) ENGINE=InnoDB;
 
--- Bang 17: Danh gia & Phan hoi sau kham
-CREATE TABLE `danh_gia_va_phan_hoi` (
-    `ma_phan_hoi_id` BIGINT AUTO_INCREMENT PRIMARY KEY,
-    `ma_benh_an_id` BIGINT NULL,
-    `ma_phu_huynh_nguoi_dung_id` BIGINT NOT NULL,
-    `ma_bac_si_id` BIGINT NULL,
-    `loai_phan_hoi` ENUM('DANH_GIA_SAO_CONG_KHAI', 'KHIEU_NAI_BAO_MAT') NOT NULL DEFAULT 'DANH_GIA_SAO_CONG_KHAI',
-    `chu_de_khieu_nai` VARCHAR(100) NULL,
-    `so_sao_danh_gia` TINYINT NULL,
-    `tieu_chi_json` TEXT NULL,
-    `noi_dung_nhan_xet` TEXT NOT NULL,
-    `phan_hoi_quan_tri` TEXT NULL,
-    `ghi_chu_json` LONGTEXT NULL,
-    `trang_thai_kiem_duyet` ENUM('CHO_DUYET', 'DA_DUYET', 'TU_CHOI_AN', 'DANG_XU_LY', 'DA_GIAI_QUYET') DEFAULT 'CHO_DUYET',
-    `thoi_diem_gui_phan_hoi` DATETIME DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT `fk_phanhoi_emr` FOREIGN KEY (`ma_benh_an_id`) REFERENCES `benh_an_dien_tu_emr` (`ma_benh_an_id`) ON DELETE SET NULL,
-    CONSTRAINT `fk_phanhoi_phuhuynh` FOREIGN KEY (`ma_phu_huynh_nguoi_dung_id`) REFERENCES `nguoi_dung` (`ma_nguoi_dung_id`) ON DELETE CASCADE,
-    CONSTRAINT `fk_phanhoi_bacsi` FOREIGN KEY (`ma_bac_si_id`) REFERENCES `ho_so_bac_si` (`ma_bac_si_id`) ON DELETE SET NULL
+-- Bang 18: Nhat ky xuat huy kho FEFO
+CREATE TABLE `nhat_ky_xuat_huy_kho` (
+    `ma_huy_id` BIGINT AUTO_INCREMENT PRIMARY KEY,
+    `ma_lo_kho_id` BIGINT NULL,
+    `ten_thuoc` VARCHAR(150) NOT NULL,
+    `so_lo` VARCHAR(50) NOT NULL,
+    `so_luong_huy` INT NOT NULL,
+    `ly_do_huy` VARCHAR(255) NOT NULL,
+    `nguoi_thuc_hien` VARCHAR(100) NOT NULL,
+    `thoi_gian_huy` DATETIME DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
 -- ===================================================================================
--- NHOM 7: BANG MO RONG DONG BO 100% NGHIEP VU THUC TE
+-- NHOM 6: VAT TU TIEU HAO (THEO DOI KHO), HOA DON VIEN PHI & PHAN HOI
 -- ===================================================================================
 
--- Bang 18: Vat tu y te tieu hao
+-- Bang 19: Vat tu y te tieu hao
 CREATE TABLE `vat_tu_y_te` (
     `ma_vat_tu_id` INT AUTO_INCREMENT PRIMARY KEY,
     `ma_ky_hieu_vat_tu` VARCHAR(20) NOT NULL UNIQUE,
@@ -380,7 +381,7 @@ CREATE TABLE `vat_tu_y_te` (
     `trang_thai_ap_dung` BOOLEAN DEFAULT TRUE
 ) ENGINE=InnoDB;
 
--- Bang 18b: Dinh muc Vat tu tieu hao gan lien voi tung Dich vu (bat buoc / goi y)
+-- Bang 20: Dinh muc Vat tu gan voi Dich vu
 CREATE TABLE `dich_vu_vat_tu` (
     `ma_lien_ket_id` BIGINT AUTO_INCREMENT PRIMARY KEY,
     `ma_dich_vu_id` INT NOT NULL,
@@ -392,7 +393,7 @@ CREATE TABLE `dich_vu_vat_tu` (
     CONSTRAINT `fk_dvvt_vattu` FOREIGN KEY (`ma_vat_tu_id`) REFERENCES `vat_tu_y_te` (`ma_vat_tu_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
--- Bang 19: Chi tiet vat tu su dung trong ca kham
+-- Bang 21: Chi tiet vat tu su dung trong ca kham (phuc vu tru ton kho vat tu)
 CREATE TABLE `chi_tiet_vat_tu_emr` (
     `ma_ct_vat_tu_id` BIGINT AUTO_INCREMENT PRIMARY KEY,
     `ma_benh_an_id` BIGINT NOT NULL,
@@ -404,40 +405,54 @@ CREATE TABLE `chi_tiet_vat_tu_emr` (
     CONSTRAINT `fk_ctvt_vt` FOREIGN KEY (`ma_vat_tu_id`) REFERENCES `vat_tu_y_te` (`ma_vat_tu_id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
--- Bang 20: So tiem chung cua be
-CREATE TABLE `so_tiem_chung` (
-    `ma_tiem_id` BIGINT AUTO_INCREMENT PRIMARY KEY,
-    `ma_benh_nhi_id` BIGINT NOT NULL,
-    `ten_vac_xin` VARCHAR(150) NOT NULL,
-    `mui_thu` VARCHAR(50) DEFAULT 'Mui 1',
-    `ngay_tiem` DATE NOT NULL,
-    `noi_tiem` VARCHAR(120) DEFAULT 'Phong kham KidCare',
-    `trang_thai` ENUM('DA_TIEM', 'SAP_DEN_HAN') DEFAULT 'DA_TIEM',
-    CONSTRAINT `fk_tiem_benhnhi` FOREIGN KEY (`ma_benh_nhi_id`) REFERENCES `ho_so_benh_nhi` (`ma_benh_nhi_id`) ON DELETE CASCADE
+-- Bang 22: Hoa don vien phi (Chi tinh Kham + CLS + Thuoc; vat tu tieu hao khong tinh len hoa don)
+CREATE TABLE `hoa_don_vien_phi` (
+    `ma_hoa_don_id` BIGINT AUTO_INCREMENT PRIMARY KEY,
+    `ma_dinh_danh_hoa_don` VARCHAR(30) NOT NULL UNIQUE,
+    `ma_nhom_kham` VARCHAR(30) NULL,
+    `ma_benh_an_id` BIGINT NOT NULL,
+    `ma_thu_ngan_nguoi_dung_id` BIGINT NULL,
+    `tien_kham_bac_si` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+    `tien_dich_vu_ky_thuat` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+    `tien_vat_tu_tieu_hao` DECIMAL(12, 2) NOT NULL DEFAULT 0.00 COMMENT 'Mac dinh 0 (vat tu di kem khong tinh phi hoa don)',
+    `tien_thuoc_phong_kham` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+    `tong_tien_phai_thanh_toan` DECIMAL(12, 2) NOT NULL,
+    `tien_hoan_tra` DECIMAL(12, 2) NOT NULL DEFAULT 0.00 COMMENT 'Chi hoan tien thuoc',
+    `hinh_thuc_thanh_toan` ENUM('VIETQR_CHUYEN_KHOAN', 'TIEN_MAT_TAI_QUAY', 'THE_NGAN_HANG') DEFAULT 'VIETQR_CHUYEN_KHOAN',
+    `trang_thai_thanh_toan` ENUM('CHO_THANH_TOAN', 'DA_THANH_TOAN', 'CHO_DUYET_HUY', 'DA_HUY', 'CHO_DUYET_HOAN', 'DA_HOAN_TIEN') DEFAULT 'CHO_THANH_TOAN',
+    `ly_do_huy_hoan` VARCHAR(255) NULL,
+    `ghi_chu_quan_tri` VARCHAR(255) NULL,
+    `chi_tiet_hoa_don` LONGTEXT NULL,
+    `thoi_diem_xac_nhan_thu_tien` DATETIME NULL,
+    CONSTRAINT `fk_hoadon_emr` FOREIGN KEY (`ma_benh_an_id`) REFERENCES `benh_an_dien_tu_emr` (`ma_benh_an_id`) ON DELETE RESTRICT,
+    CONSTRAINT `fk_hoadon_thungan` FOREIGN KEY (`ma_thu_ngan_nguoi_dung_id`) REFERENCES `nguoi_dung` (`ma_nguoi_dung_id`) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
--- Bang 21: Don thuoc mau chuan y khoa
-CREATE TABLE `don_thuoc_mau` (
-    `ma_mau_id` INT AUTO_INCREMENT PRIMARY KEY,
-    `ten_phac_do` VARCHAR(150) NOT NULL,
-    `nhom_benh` VARCHAR(100) NOT NULL,
-    `danh_sach_thuoc_json` TEXT NOT NULL,
-    `loi_dan_mau` TEXT NULL
+-- Bang 23: Danh gia & Phan hoi sau kham
+CREATE TABLE `danh_gia_va_phan_hoi` (
+    `ma_phan_hoi_id` BIGINT AUTO_INCREMENT PRIMARY KEY,
+    `ma_benh_an_id` BIGINT NULL,
+    `ma_phu_huynh_nguoi_dung_id` BIGINT NOT NULL,
+    `ma_bac_si_id` BIGINT NULL,
+    `loai_phan_hoi` ENUM('DANH_GIA_SAO_CONG_KHAI', 'KHIEU_NAI_BAO_MAT') NOT NULL DEFAULT 'DANH_GIA_SAO_CONG_KHAI',
+    `chu_de_khieu_nai` VARCHAR(100) NULL,
+    `so_sao_danh_gia` TINYINT NULL,
+    `tieu_chi_danh_gia` TEXT NULL,
+    `noi_dung_nhan_xet` TEXT NOT NULL,
+    `phan_hoi_quan_tri` TEXT NULL,
+    `thong_tin_bo_sung` LONGTEXT NULL,
+    `trang_thai_kiem_duyet` ENUM('CHO_DUYET', 'DA_DUYET', 'TU_CHOI_AN', 'DANG_XU_LY', 'DA_GIAI_QUYET') DEFAULT 'CHO_DUYET',
+    `thoi_diem_gui_phan_hoi` DATETIME DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT `fk_phanhoi_emr` FOREIGN KEY (`ma_benh_an_id`) REFERENCES `benh_an_dien_tu_emr` (`ma_benh_an_id`) ON DELETE SET NULL,
+    CONSTRAINT `fk_phanhoi_phuhuynh` FOREIGN KEY (`ma_phu_huynh_nguoi_dung_id`) REFERENCES `nguoi_dung` (`ma_nguoi_dung_id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_phanhoi_bacsi` FOREIGN KEY (`ma_bac_si_id`) REFERENCES `ho_so_bac_si` (`ma_bac_si_id`) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
--- Bang 22: Nhat ky xuat huy kho FEFO
-CREATE TABLE `nhat_ky_xuat_huy_kho` (
-    `ma_huy_id` BIGINT AUTO_INCREMENT PRIMARY KEY,
-    `ma_lo_kho_id` BIGINT NULL,
-    `ten_thuoc` VARCHAR(150) NOT NULL,
-    `so_lo` VARCHAR(50) NOT NULL,
-    `so_luong_huy` INT NOT NULL,
-    `ly_do_huy` VARCHAR(255) NOT NULL,
-    `nguoi_thuc_hien` VARCHAR(100) NOT NULL,
-    `thoi_gian_huy` DATETIME DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB;
+-- ===================================================================================
+-- NHOM 7: HE THONG, THONG BAO, CAU HINH & TRO LY AI
+-- ===================================================================================
 
--- Bang 23: Nhat ky phan quyen nhan su
+-- Bang 24: Nhat ky phan quyen nhan su
 CREATE TABLE `nhat_ky_phan_quyen` (
     `ma_log_id` BIGINT AUTO_INCREMENT PRIMARY KEY,
     `nguoi_thuc_hien` VARCHAR(100) NOT NULL,
@@ -446,7 +461,7 @@ CREATE TABLE `nhat_ky_phan_quyen` (
     `thoi_gian` DATETIME DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
--- Bang 24: Thong bao lien thong da vai tro
+-- Bang 25: Thong bao lien thong da vai tro
 CREATE TABLE `thong_bao` (
     `ma_thong_bao_id` BIGINT AUTO_INCREMENT PRIMARY KEY,
     `ma_tai_khoan_nhan` BIGINT NULL,
@@ -459,13 +474,13 @@ CREATE TABLE `thong_bao` (
     `thoi_gian` DATETIME DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
--- Bang 25: Cau hinh he thong
+-- Bang 26: Cau hinh he thong & metadata WorkflowStore
 CREATE TABLE `cau_hinh_he_thong` (
     `khoa_cau_hinh` VARCHAR(80) PRIMARY KEY,
     `gia_tri` LONGTEXT NOT NULL
 ) ENGINE=InnoDB;
 
--- Bang 25b: Cau hinh 3 ca kham dong do Admin quan tri (Quy uoc 1)
+-- Bang 27: Cau hinh 3 ca kham dong
 CREATE TABLE `cau_hinh_ca_kham` (
     `ma_ca` VARCHAR(20) PRIMARY KEY,
     `ten_ca` VARCHAR(60) NOT NULL,
@@ -475,49 +490,9 @@ CREATE TABLE `cau_hinh_ca_kham` (
     `dang_ap_dung` BOOLEAN NOT NULL DEFAULT TRUE
 ) ENGINE=InnoDB;
 
--- Bang 25c: Cau hinh chi so do sinh hieu mo rong dong do Admin quan tri (Quy uoc 5 & Form LT-09)
-CREATE TABLE `cau_hinh_chi_so_do` (
-    `ma_chi_so` VARCHAR(40) PRIMARY KEY,
-    `ten_hien_thi` VARCHAR(100) NOT NULL,
-    `don_vi` VARCHAR(30) NULL,
-    `kieu_du_lieu` VARCHAR(20) NOT NULL DEFAULT 'SO_THUC',
-    `gia_tri_toi_thieu` DECIMAL(10, 2) NULL,
-    `gia_tri_toi_da` DECIMAL(10, 2) NULL,
-    `bat_buoc` BOOLEAN NOT NULL DEFAULT FALSE,
-    `dang_bat` BOOLEAN NOT NULL DEFAULT TRUE,
-    `thu_tu_hien_thi` INT NOT NULL DEFAULT 1
-) ENGINE=InnoDB;
+-- [DA LOAI BO] Bang cau_hinh_chi_so_do (0 dong du lieu, khong co UI Admin quan ly)
 
--- Bang 26: Hang doi kham benh trong ngay (Khong phat phieu STT ra giao dien theo Quy uoc 4)
-CREATE TABLE `hang_doi_kham_benh` (
-    `ma_hang_doi_id` BIGINT AUTO_INCREMENT PRIMARY KEY,
-    `so_thu_tu` VARCHAR(20) NOT NULL,
-    `ma_nhom_kham` VARCHAR(30) NULL,
-    `ma_benh_nhi_id` BIGINT NOT NULL,
-    `ma_phieu_hen_id` BIGINT NULL,
-    `ma_benh_an_id` BIGINT NULL,
-    `ma_bac_si_id` BIGINT NULL,
-    `ma_buong_kham_id` INT NULL,
-    `loai_tiep_nhan` VARCHAR(60) DEFAULT 'Dat lich online',
-    `gio_hen_goc` VARCHAR(5) NULL,
-    `gio_tiep_nhan` TIME NOT NULL,
-    `chi_so_mo_rong_json` TEXT NULL,
-    `nguoi_dua_di_ten` VARCHAR(100) NULL,
-    `nguoi_dua_di_sdt` VARCHAR(15) NULL,
-    `ghi_chu_gui_bac_si` TEXT NULL,
-    `muc_do_uu_tien` BOOLEAN DEFAULT FALSE,
-    `ly_do_uu_tien` VARCHAR(120) NULL,
-    `da_xac_nhan` BOOLEAN DEFAULT TRUE,
-    `trang_thai` ENUM('waiting', 'in-progress', 'completed', 'cancelled') DEFAULT 'waiting',
-    `hien_thi_ben_bac_si` BOOLEAN NOT NULL DEFAULT TRUE,
-    `ly_do_huy_luot` VARCHAR(255) NULL,
-    `ma_nhan_vien_tiep_nhan` BIGINT NULL,
-    `ngay_hang_doi` DATE NOT NULL,
-    UNIQUE KEY `uk_ngay_stt` (`ngay_hang_doi`, `so_thu_tu`),
-    CONSTRAINT `fk_hd_benhnhi` FOREIGN KEY (`ma_benh_nhi_id`) REFERENCES `ho_so_benh_nhi` (`ma_benh_nhi_id`) ON DELETE CASCADE
-) ENGINE=InnoDB;
-
--- Bang 27: Lich su hoi thoai Tro ly AI
+-- Bang 28: Lich su hoi thoai Tro ly AI KidBot
 CREATE TABLE `lich_su_chat_ai` (
     `ma_chat_id` BIGINT AUTO_INCREMENT PRIMARY KEY,
     `session_key` VARCHAR(100) NOT NULL,
@@ -526,36 +501,10 @@ CREATE TABLE `lich_su_chat_ai` (
     `thoi_gian` DATETIME DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
--- Bang 28: Ma tran ca truc buong kham mau (Thu 2 -> Chu nhat, du 3 ca Sang/Chieu/Toi)
-CREATE TABLE `ca_truc_tuan_mau` (
-    `ma_ca_id` INT AUTO_INCREMENT PRIMARY KEY,
-    `ma_buong_kham_id` INT NOT NULL,
-    `thu_trong_tuan` TINYINT NOT NULL COMMENT '2=T2 ... 8=CN',
-    `ca_sang_bac_si_id` BIGINT NULL,
-    `ca_chieu_bac_si_id` BIGINT NULL,
-    `ca_toi_bac_si_id` BIGINT NULL,
-    UNIQUE KEY `uk_buong_thu` (`ma_buong_kham_id`, `thu_trong_tuan`),
-    CONSTRAINT `fk_catruc_buong` FOREIGN KEY (`ma_buong_kham_id`) REFERENCES `buong_kham` (`ma_buong_kham_id`) ON DELETE CASCADE
-) ENGINE=InnoDB;
-
--- Bang 29 (tong 32 bang): Diem danh & Chon ca lam viec trong ngay (Quy uoc 9, Luong LT-0, Form LT-11)
-CREATE TABLE `diem_danh_ca_lam` (
-    `ma_diem_danh_id` BIGINT AUTO_INCREMENT PRIMARY KEY,
-    `ma_nguoi_dung_id` BIGINT NOT NULL,
-    `vai_tro` VARCHAR(30) NOT NULL COMMENT 'NHAN_VIEN / BAC_SI',
-    `ngay_lam_viec` DATE NOT NULL,
-    `ca_sang` BOOLEAN NOT NULL DEFAULT FALSE,
-    `ca_chieu` BOOLEAN NOT NULL DEFAULT FALSE,
-    `ca_toi` BOOLEAN NOT NULL DEFAULT FALSE,
-    `ghi_chu` VARCHAR(255) NULL,
-    `thoi_diem_diem_danh` DATETIME DEFAULT CURRENT_TIMESTAMP,
-    `thoi_diem_cap_nhat` DATETIME NULL,
-    UNIQUE KEY `uk_diemdanh_user_ngay` (`ma_nguoi_dung_id`, `ngay_lam_viec`),
-    CONSTRAINT `fk_diemdanh_nguoidung` FOREIGN KEY (`ma_nguoi_dung_id`) REFERENCES `nguoi_dung` (`ma_nguoi_dung_id`) ON DELETE CASCADE
-) ENGINE=InnoDB;
+-- [DA LOAI BO] Bang diem_danh_ca_lam (0 giao dien su dung trong views/js)
 
 -- ===================================================================================
--- DU LIEU KHOI TAO CHUAN CHO HE THONG CHAY THUC TE
+-- DU LIEU KHOI TAO DONG BO 100% VOI PHIEN BAN CODE MOI NHAT
 -- ===================================================================================
 
 INSERT INTO `vai_tro` (`ma_vai_tro_id`, `ten_ma_vai_tro`, `ten_hien_thi`, `mo_ta_quyen_han`) VALUES
@@ -563,7 +512,7 @@ INSERT INTO `vai_tro` (`ma_vai_tro_id`, `ten_ma_vai_tro`, `ten_hien_thi`, `mo_ta
 (2, 'BAC_SI', 'Bác sĩ Nhi khoa', 'Khám lâm sàng, chỉ định CLS, kê đơn Smart Dosing'),
 (3, 'LE_TAN', 'Nhân viên Lễ tân & Thu ngân', 'Tiếp đón, hàng đợi, xếp ca, thu ngân VietQR'),
 (4, 'DUOC_SI', 'Dược sĩ Quầy thuốc', 'Cấp phát thuốc FEFO & kiểm kê lô thuốc'),
-(5, 'PHU_HUYNH', 'Phụ huynh / Khách hàng', 'Đặt lịch khám, sổ tiêm chủng, bệnh án điện tử');
+(5, 'PHU_HUYNH', 'Phụ huynh / Khách hàng', 'Đặt lịch khám, bệnh án điện tử, thanh toán viện phí');
 
 INSERT INTO `chuyen_khoa` (`ma_chuyen_khoa_id`, `ten_chuyen_khoa`, `mo_ta_chuyen_khoa`) VALUES
 (1, 'Nhi Tổng Quát', 'Khám và điều trị bệnh lý nhi thông thường, sốt cấp tính, hạn chế kháng sinh'),
@@ -571,17 +520,17 @@ INSERT INTO `chuyen_khoa` (`ma_chuyen_khoa_id`, `ten_chuyen_khoa`, `mo_ta_chuyen
 (3, 'Tiêu Hóa & Dinh Dưỡng', 'Rối loạn tiêu hóa, đánh giá Z-Score WHO, tư vấn vi chất dinh dưỡng'),
 (4, 'Cận Lâm Sàng & Thủ Thuật', 'Test nhanh Cúm A/B, RSV, khí dung và hút đờm mũi trẻ em');
 
-INSERT INTO `nguoi_dung` (`ma_nguoi_dung_id`, `ten_dang_nhap`, `so_dien_thoai`, `mat_khau_ma_hoa`, `ho_va_ten`, `email_lien_he`, `dia_chi`, `gioi_tinh`, `ma_vai_tro_id`, `chuc_danh_hien_thi`, `phong_mac_dinh`, `quyen_han_json`, `trang_thai_hoat_dong`) VALUES
-(1, 'admin', '0909999000', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'Trần Hoàng Phúc (Admin)', 'admin@KidCare.vn', '86 Hoa Lan, Q. Phú Nhuận, TP.HCM', 'NAM', 1, 'Quản trị viên Hệ thống', 'Ban Điều Hành', '{"adm_dashboard":true,"adm_staff":true,"adm_doctors":true,"adm_shifts":true,"adm_pharmacy":true,"adm_services":true,"adm_supplies":true,"adm_customers":true,"adm_settings":true,"adm_feedback":true,"doc_queue":true,"doc_patient_info":true,"doc_exam":true,"doc_prescribe":true,"stf_dashboard":true,"stf_reception":true,"stf_appointments":true,"stf_cashier":true,"stf_dispense":true,"stf_services_supplies":true,"cus_booking":true,"cus_records":true,"cus_payments":true,"cus_ai":true}', 1),
-(2, 'maihuong', '0909111222', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'PGS.TS.BS Nguyễn Thị Thanh Hà', 'thanhha.bs@KidCare.vn', 'TP.HCM', 'NU', 2, 'Giám đốc Chuyên môn - Nhi Tổng Quát', 'PK101', '{"doc_queue":true,"doc_patient_info":true,"doc_exam":true,"doc_prescribe":true}', 1),
-(3, 'quocbao', '0909555666', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'ThS.BS Trần Quốc Bảo', 'quocbao.bs@KidCare.vn', 'TP.HCM', 'NAM', 2, 'Bác sĩ Hô hấp & Dinh dưỡng', 'PK102', '{"doc_queue":true,"doc_patient_info":true,"doc_exam":true,"doc_prescribe":true}', 1),
-(4, 'maianh', '0909333444', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'BS.CKII Phạm Minh Thư', 'minhthu.bs@KidCare.vn', 'TP.HCM', 'NU', 2, 'Bác sĩ Tai Mũi Họng & CLS', 'PK202', '{"doc_queue":true,"doc_patient_info":true,"doc_exam":true,"doc_prescribe":true}', 1),
-(5, 'thutrang', '0909444555', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'ThS.BS Lê Thu Trang', 'thutrang.bs@KidCare.vn', 'TP.HCM', 'NU', 2, 'Bác sĩ Dị ứng & Miễn dịch Nhi', 'PK103', '{"doc_queue":true,"doc_patient_info":true,"doc_exam":true,"doc_prescribe":true}', 1),
-(6, 'lannguyen', '0909777888', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'ĐD. Lê Thị Mai Hương', 'maihuong.dd@KidCare.vn', 'TP.HCM', 'NU', 3, 'Điều dưỡng Tiếp đón & Thu ngân', 'Quầy Lễ Tân', '{"stf_dashboard":true,"stf_reception":true,"stf_appointments":true,"stf_cashier":true,"stf_dispense":true,"stf_services_supplies":true}', 1),
-(7, 'hoale', '0909888999', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'DS. Lê Thị Hoa', 'hoale.ds@KidCare.vn', 'TP.HCM', 'NU', 4, 'Dược sĩ Quầy thuốc FEFO', 'Quầy Dược', '{"stf_dashboard":true,"stf_dispense":true}', 1),
-(8, 'phuhuynh1', '0987654001', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'Chị Trần Lan Anh', 'lananh.tran@gmail.com', '245 Lê Văn Sỹ, Q.3, TP.HCM', 'NU', 5, 'Phụ huynh', NULL, '{"cus_booking":true,"cus_records":true,"cus_payments":true,"cus_ai":true}', 1),
-(9, 'phuhuynh2', '0912345678', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'Anh Lê Hoàng Tuấn', 'hoangtuan.le@gmail.com', '18 Phan Xích Long, Phú Nhuận, TP.HCM', 'NAM', 5, 'Phụ huynh', NULL, '{"cus_booking":true,"cus_records":true,"cus_payments":true,"cus_ai":true}', 1),
-(10, 'phuhuynh3', '0988777666', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'Chị Phạm Thu Thảo', 'thuthao.pham@gmail.com', '52 Nguyễn Văn Trỗi, Phú Nhuận, TP.HCM', 'NU', 5, 'Phụ huynh', NULL, '{"cus_booking":true,"cus_records":true,"cus_payments":true,"cus_ai":true}', 1);
+INSERT INTO `nguoi_dung` (`ma_nguoi_dung_id`, `ten_dang_nhap`, `so_dien_thoai`, `mat_khau_ma_hoa`, `ho_va_ten`, `email_lien_he`, `dia_chi`, `gioi_tinh`, `ma_vai_tro_id`, `chuc_danh_hien_thi`, `phong_mac_dinh`, `quyen_han`, `trang_thai_hoat_dong`) VALUES
+(1, 'admin', '0909999000', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'Trần Hoàng Phúc (Admin)', 'admin@KidCare.vn', '86 Hoa Lan, Q. Phú Nhuận, TP.HCM', 'NAM', 1, 'Quản trị viên Hệ thống', '', '{"adm_dashboard":true,"adm_settings":true,"adm_rbac":true,"adm_impersonate":true,"adm_pharmacy_view":true,"adm_pharmacy_add":true,"adm_pharmacy_import":true,"adm_pharmacy_edit":true,"adm_pharmacy_dispose":true,"adm_services_view":true,"adm_services_add":true,"adm_services_edit":true,"adm_services_delete":true,"adm_supplies_view":true,"adm_supplies_add":true,"adm_supplies_edit":true,"adm_supplies_delete":true,"adm_staff_view":true,"adm_staff_add":true,"adm_staff_edit":true,"adm_staff_lock":true,"adm_shifts":true,"adm_customers_view":true,"adm_customers_account_add":true,"adm_customers_account_edit":true,"adm_customers_account_lock":true,"adm_customers_profile_manage":true,"adm_feedback_view":true,"adm_feedback_reply":true,"adm_feedback_approve_cancel":true,"adm_feedback_approve_refund":true,"stf_dashboard":false,"stf_reception_view":false,"stf_reception_checkin":false,"stf_reception_queue_ops":false,"stf_appointments_view":false,"stf_appointments_create":false,"stf_appointments_edit":false,"stf_appointments_cancel":false,"stf_cashier_view":false,"stf_cashier_create":false,"stf_cashier_pay":false,"stf_cashier_cancel_refund":false,"stf_dispense_view":false,"stf_dispense_order":false,"stf_dispense_stock":false,"stf_services_supplies_view":false,"stf_services_supplies_restock":false,"doc_queue":false,"doc_patient_info":false,"doc_exam":false,"doc_cls_execute":false,"doc_prescribe":false,"cus_booking":false,"cus_records":false,"cus_payments":false,"cus_ai":false}', 1),
+(2, 'maihuong', '0909111222', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'PGS.TS.BS Nguyễn Thị Thanh Hà', 'thanhha.bs@KidCare.vn', 'TP.HCM', 'NU', 2, 'Giám đốc Chuyên môn - Nhi Tổng Quát', 'PK101', '{"adm_dashboard":false,"adm_settings":false,"adm_rbac":false,"adm_impersonate":false,"adm_pharmacy_view":false,"adm_pharmacy_add":false,"adm_pharmacy_import":false,"adm_pharmacy_edit":false,"adm_pharmacy_dispose":false,"adm_services_view":false,"adm_services_add":false,"adm_services_edit":false,"adm_services_delete":false,"adm_supplies_view":false,"adm_supplies_add":false,"adm_supplies_edit":false,"adm_supplies_delete":false,"adm_staff_view":false,"adm_staff_add":false,"adm_staff_edit":false,"adm_staff_lock":false,"adm_shifts":false,"adm_customers_view":false,"adm_customers_account_add":false,"adm_customers_account_edit":false,"adm_customers_account_lock":false,"adm_customers_profile_manage":false,"adm_feedback_view":false,"adm_feedback_reply":false,"adm_feedback_approve_cancel":false,"adm_feedback_approve_refund":false,"stf_dashboard":false,"stf_reception_view":false,"stf_reception_checkin":false,"stf_reception_queue_ops":false,"stf_appointments_view":false,"stf_appointments_create":false,"stf_appointments_edit":false,"stf_appointments_cancel":false,"stf_cashier_view":false,"stf_cashier_create":false,"stf_cashier_pay":false,"stf_cashier_cancel_refund":false,"stf_dispense_view":false,"stf_dispense_order":false,"stf_dispense_stock":false,"stf_services_supplies_view":false,"stf_services_supplies_restock":false,"doc_queue":true,"doc_patient_info":true,"doc_exam":true,"doc_cls_execute":true,"doc_prescribe":true,"cus_booking":false,"cus_records":false,"cus_payments":false,"cus_ai":false}', 1),
+(3, 'quocbao', '0909555666', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'ThS.BS Trần Quốc Bảo', 'quocbao.bs@KidCare.vn', 'TP.HCM', 'NAM', 2, 'Bác sĩ Hô hấp & Dinh dưỡng', 'PK102', '{"adm_dashboard":false,"adm_settings":false,"adm_rbac":false,"adm_impersonate":false,"adm_pharmacy_view":false,"adm_pharmacy_add":false,"adm_pharmacy_import":false,"adm_pharmacy_edit":false,"adm_pharmacy_dispose":false,"adm_services_view":false,"adm_services_add":false,"adm_services_edit":false,"adm_services_delete":false,"adm_supplies_view":false,"adm_supplies_add":false,"adm_supplies_edit":false,"adm_supplies_delete":false,"adm_staff_view":false,"adm_staff_add":false,"adm_staff_edit":false,"adm_staff_lock":false,"adm_shifts":false,"adm_customers_view":false,"adm_customers_account_add":false,"adm_customers_account_edit":false,"adm_customers_account_lock":false,"adm_customers_profile_manage":false,"adm_feedback_view":false,"adm_feedback_reply":false,"adm_feedback_approve_cancel":false,"adm_feedback_approve_refund":false,"stf_dashboard":false,"stf_reception_view":false,"stf_reception_checkin":false,"stf_reception_queue_ops":false,"stf_appointments_view":false,"stf_appointments_create":false,"stf_appointments_edit":false,"stf_appointments_cancel":false,"stf_cashier_view":false,"stf_cashier_create":false,"stf_cashier_pay":false,"stf_cashier_cancel_refund":false,"stf_dispense_view":false,"stf_dispense_order":false,"stf_dispense_stock":false,"stf_services_supplies_view":false,"stf_services_supplies_restock":false,"doc_queue":true,"doc_patient_info":true,"doc_exam":true,"doc_cls_execute":true,"doc_prescribe":true,"cus_booking":false,"cus_records":false,"cus_payments":false,"cus_ai":false}', 1),
+(4, 'maianh', '0909333444', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'BS.CKII Phạm Minh Thư', 'minhthu.bs@KidCare.vn', 'TP.HCM', 'NU', 2, 'Bác sĩ Tai Mũi Họng & CLS', 'PK202', '{"adm_dashboard":false,"adm_settings":false,"adm_rbac":false,"adm_impersonate":false,"adm_pharmacy_view":false,"adm_pharmacy_add":false,"adm_pharmacy_import":false,"adm_pharmacy_edit":false,"adm_pharmacy_dispose":false,"adm_services_view":false,"adm_services_add":false,"adm_services_edit":false,"adm_services_delete":false,"adm_supplies_view":false,"adm_supplies_add":false,"adm_supplies_edit":false,"adm_supplies_delete":false,"adm_staff_view":false,"adm_staff_add":false,"adm_staff_edit":false,"adm_staff_lock":false,"adm_shifts":false,"adm_customers_view":false,"adm_customers_account_add":false,"adm_customers_account_edit":false,"adm_customers_account_lock":false,"adm_customers_profile_manage":false,"adm_feedback_view":false,"adm_feedback_reply":false,"adm_feedback_approve_cancel":false,"adm_feedback_approve_refund":false,"stf_dashboard":false,"stf_reception_view":false,"stf_reception_checkin":false,"stf_reception_queue_ops":false,"stf_appointments_view":false,"stf_appointments_create":false,"stf_appointments_edit":false,"stf_appointments_cancel":false,"stf_cashier_view":false,"stf_cashier_create":false,"stf_cashier_pay":false,"stf_cashier_cancel_refund":false,"stf_dispense_view":false,"stf_dispense_order":false,"stf_dispense_stock":false,"stf_services_supplies_view":false,"stf_services_supplies_restock":false,"doc_queue":true,"doc_patient_info":true,"doc_exam":true,"doc_cls_execute":true,"doc_prescribe":true,"cus_booking":false,"cus_records":false,"cus_payments":false,"cus_ai":false}', 1),
+(5, 'thutrang', '0909444555', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'ThS.BS Lê Thu Trang', 'thutrang.bs@KidCare.vn', 'TP.HCM', 'NU', 2, 'Bác sĩ Dị ứng & Miễn dịch Nhi', 'PK103', '{"adm_dashboard":false,"adm_settings":false,"adm_rbac":false,"adm_impersonate":false,"adm_pharmacy_view":false,"adm_pharmacy_add":false,"adm_pharmacy_import":false,"adm_pharmacy_edit":false,"adm_pharmacy_dispose":false,"adm_services_view":false,"adm_services_add":false,"adm_services_edit":false,"adm_services_delete":false,"adm_supplies_view":false,"adm_supplies_add":false,"adm_supplies_edit":false,"adm_supplies_delete":false,"adm_staff_view":false,"adm_staff_add":false,"adm_staff_edit":false,"adm_staff_lock":false,"adm_shifts":false,"adm_customers_view":false,"adm_customers_account_add":false,"adm_customers_account_edit":false,"adm_customers_account_lock":false,"adm_customers_profile_manage":false,"adm_feedback_view":false,"adm_feedback_reply":false,"adm_feedback_approve_cancel":false,"adm_feedback_approve_refund":false,"stf_dashboard":false,"stf_reception_view":false,"stf_reception_checkin":false,"stf_reception_queue_ops":false,"stf_appointments_view":false,"stf_appointments_create":false,"stf_appointments_edit":false,"stf_appointments_cancel":false,"stf_cashier_view":false,"stf_cashier_create":false,"stf_cashier_pay":false,"stf_cashier_cancel_refund":false,"stf_dispense_view":false,"stf_dispense_order":false,"stf_dispense_stock":false,"stf_services_supplies_view":false,"stf_services_supplies_restock":false,"doc_queue":true,"doc_patient_info":true,"doc_exam":true,"doc_cls_execute":true,"doc_prescribe":true,"cus_booking":false,"cus_records":false,"cus_payments":false,"cus_ai":false}', 1),
+(6, 'lannguyen', '0909777888', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'ĐD. Lê Thị Mai Hương', 'maihuong.dd@KidCare.vn', 'TP.HCM', 'NU', 3, 'Điều dưỡng Tiếp đón & Thu ngân', '', '{"adm_dashboard":false,"adm_settings":false,"adm_rbac":false,"adm_impersonate":false,"adm_pharmacy_view":false,"adm_pharmacy_add":false,"adm_pharmacy_import":false,"adm_pharmacy_edit":false,"adm_pharmacy_dispose":false,"adm_services_view":false,"adm_services_add":false,"adm_services_edit":false,"adm_services_delete":false,"adm_supplies_view":false,"adm_supplies_add":false,"adm_supplies_edit":false,"adm_supplies_delete":false,"adm_staff_view":false,"adm_staff_add":false,"adm_staff_edit":false,"adm_staff_lock":false,"adm_shifts":false,"adm_customers_view":false,"adm_customers_account_add":false,"adm_customers_account_edit":false,"adm_customers_account_lock":false,"adm_customers_profile_manage":false,"adm_feedback_view":false,"adm_feedback_reply":false,"adm_feedback_approve_cancel":false,"adm_feedback_approve_refund":false,"stf_dashboard":true,"stf_reception_view":true,"stf_reception_checkin":true,"stf_reception_queue_ops":true,"stf_appointments_view":true,"stf_appointments_create":true,"stf_appointments_edit":true,"stf_appointments_cancel":true,"stf_cashier_view":true,"stf_cashier_create":true,"stf_cashier_pay":true,"stf_cashier_cancel_refund":true,"stf_dispense_view":true,"stf_dispense_order":true,"stf_dispense_stock":true,"stf_services_supplies_view":true,"stf_services_supplies_restock":true,"doc_queue":false,"doc_patient_info":false,"doc_exam":false,"doc_cls_execute":false,"doc_prescribe":false,"cus_booking":false,"cus_records":false,"cus_payments":false,"cus_ai":false}', 1),
+(7, 'hoale', '0909888999', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'DS. Lê Thị Hoa', 'hoale.ds@KidCare.vn', 'TP.HCM', 'NU', 4, 'Dược sĩ Quầy thuốc FEFO', '', '{"adm_dashboard":false,"adm_settings":false,"adm_rbac":false,"adm_impersonate":false,"adm_pharmacy_view":false,"adm_pharmacy_add":false,"adm_pharmacy_import":false,"adm_pharmacy_edit":false,"adm_pharmacy_dispose":false,"adm_services_view":false,"adm_services_add":false,"adm_services_edit":false,"adm_services_delete":false,"adm_supplies_view":false,"adm_supplies_add":false,"adm_supplies_edit":false,"adm_supplies_delete":false,"adm_staff_view":false,"adm_staff_add":false,"adm_staff_edit":false,"adm_staff_lock":false,"adm_shifts":false,"adm_customers_view":false,"adm_customers_account_add":false,"adm_customers_account_edit":false,"adm_customers_account_lock":false,"adm_customers_profile_manage":false,"adm_feedback_view":false,"adm_feedback_reply":false,"adm_feedback_approve_cancel":false,"adm_feedback_approve_refund":false,"stf_dashboard":true,"stf_reception_view":false,"stf_reception_checkin":false,"stf_reception_queue_ops":false,"stf_appointments_view":false,"stf_appointments_create":false,"stf_appointments_edit":false,"stf_appointments_cancel":false,"stf_cashier_view":false,"stf_cashier_create":false,"stf_cashier_pay":false,"stf_cashier_cancel_refund":false,"stf_dispense_view":true,"stf_dispense_order":true,"stf_dispense_stock":true,"stf_services_supplies_view":false,"stf_services_supplies_restock":false,"doc_queue":false,"doc_patient_info":false,"doc_exam":false,"doc_cls_execute":false,"doc_prescribe":false,"cus_booking":false,"cus_records":false,"cus_payments":false,"cus_ai":false}', 1),
+(8, 'phuhuynh1', '0987654001', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'Chị Trần Lan Anh', 'lananh.tran@gmail.com', '245 Lê Văn Sỹ, Q.3, TP.HCM', 'NU', 5, 'Phụ huynh', NULL, '{"adm_dashboard":false,"adm_settings":false,"adm_rbac":false,"adm_impersonate":false,"adm_pharmacy_view":false,"adm_pharmacy_add":false,"adm_pharmacy_import":false,"adm_pharmacy_edit":false,"adm_pharmacy_dispose":false,"adm_services_view":false,"adm_services_add":false,"adm_services_edit":false,"adm_services_delete":false,"adm_supplies_view":false,"adm_supplies_add":false,"adm_supplies_edit":false,"adm_supplies_delete":false,"adm_staff_view":false,"adm_staff_add":false,"adm_staff_edit":false,"adm_staff_lock":false,"adm_shifts":false,"adm_customers_view":false,"adm_customers_account_add":false,"adm_customers_account_edit":false,"adm_customers_account_lock":false,"adm_customers_profile_manage":false,"adm_feedback_view":false,"adm_feedback_reply":false,"adm_feedback_approve_cancel":false,"adm_feedback_approve_refund":false,"stf_dashboard":false,"stf_reception_view":false,"stf_reception_checkin":false,"stf_reception_queue_ops":false,"stf_appointments_view":false,"stf_appointments_create":false,"stf_appointments_edit":false,"stf_appointments_cancel":false,"stf_cashier_view":false,"stf_cashier_create":false,"stf_cashier_pay":false,"stf_cashier_cancel_refund":false,"stf_dispense_view":false,"stf_dispense_order":false,"stf_dispense_stock":false,"stf_services_supplies_view":false,"stf_services_supplies_restock":false,"doc_queue":false,"doc_patient_info":false,"doc_exam":false,"doc_cls_execute":false,"doc_prescribe":false,"cus_booking":true,"cus_records":true,"cus_payments":true,"cus_ai":true}', 1),
+(9, 'phuhuynh2', '0912345678', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'Anh Lê Hoàng Tuấn', 'hoangtuan.le@gmail.com', '18 Phan Xích Long, Phú Nhuận, TP.HCM', 'NAM', 5, 'Phụ huynh', NULL, '{"adm_dashboard":false,"adm_settings":false,"adm_rbac":false,"adm_impersonate":false,"adm_pharmacy_view":false,"adm_pharmacy_add":false,"adm_pharmacy_import":false,"adm_pharmacy_edit":false,"adm_pharmacy_dispose":false,"adm_services_view":false,"adm_services_add":false,"adm_services_edit":false,"adm_services_delete":false,"adm_supplies_view":false,"adm_supplies_add":false,"adm_supplies_edit":false,"adm_supplies_delete":false,"adm_staff_view":false,"adm_staff_add":false,"adm_staff_edit":false,"adm_staff_lock":false,"adm_shifts":false,"adm_customers_view":false,"adm_customers_account_add":false,"adm_customers_account_edit":false,"adm_customers_account_lock":false,"adm_customers_profile_manage":false,"adm_feedback_view":false,"adm_feedback_reply":false,"adm_feedback_approve_cancel":false,"adm_feedback_approve_refund":false,"stf_dashboard":false,"stf_reception_view":false,"stf_reception_checkin":false,"stf_reception_queue_ops":false,"stf_appointments_view":false,"stf_appointments_create":false,"stf_appointments_edit":false,"stf_appointments_cancel":false,"stf_cashier_view":false,"stf_cashier_create":false,"stf_cashier_pay":false,"stf_cashier_cancel_refund":false,"stf_dispense_view":false,"stf_dispense_order":false,"stf_dispense_stock":false,"stf_services_supplies_view":false,"stf_services_supplies_restock":false,"doc_queue":false,"doc_patient_info":false,"doc_exam":false,"doc_cls_execute":false,"doc_prescribe":false,"cus_booking":true,"cus_records":true,"cus_payments":true,"cus_ai":true}', 1),
+(10, 'phuhuynh3', '0988777666', '$2y$10$9U3TotNaycFDEjZW3SHhpOZWArb/3936yXyw8qAUuu5cKexdfsGam', 'Chị Phạm Thu Thảo', 'thuthao.pham@gmail.com', '52 Nguyễn Văn Trỗi, Phú Nhuận, TP.HCM', 'NU', 5, 'Phụ huynh', NULL, '{"adm_dashboard":false,"adm_settings":false,"adm_rbac":false,"adm_impersonate":false,"adm_pharmacy_view":false,"adm_pharmacy_add":false,"adm_pharmacy_import":false,"adm_pharmacy_edit":false,"adm_pharmacy_dispose":false,"adm_services_view":false,"adm_services_add":false,"adm_services_edit":false,"adm_services_delete":false,"adm_supplies_view":false,"adm_supplies_add":false,"adm_supplies_edit":false,"adm_supplies_delete":false,"adm_staff_view":false,"adm_staff_add":false,"adm_staff_edit":false,"adm_staff_lock":false,"adm_shifts":false,"adm_customers_view":false,"adm_customers_account_add":false,"adm_customers_account_edit":false,"adm_customers_account_lock":false,"adm_customers_profile_manage":false,"adm_feedback_view":false,"adm_feedback_reply":false,"adm_feedback_approve_cancel":false,"adm_feedback_approve_refund":false,"stf_dashboard":false,"stf_reception_view":false,"stf_reception_checkin":false,"stf_reception_queue_ops":false,"stf_appointments_view":false,"stf_appointments_create":false,"stf_appointments_edit":false,"stf_appointments_cancel":false,"stf_cashier_view":false,"stf_cashier_create":false,"stf_cashier_pay":false,"stf_cashier_cancel_refund":false,"stf_dispense_view":false,"stf_dispense_order":false,"stf_dispense_stock":false,"stf_services_supplies_view":false,"stf_services_supplies_restock":false,"doc_queue":false,"doc_patient_info":false,"doc_exam":false,"doc_cls_execute":false,"doc_prescribe":false,"cus_booking":true,"cus_records":true,"cus_payments":true,"cus_ai":true}', 1);
 
 INSERT INTO `ho_so_bac_si` (`ma_bac_si_id`, `ma_nguoi_dung_id`, `ma_chuyen_khoa_id`, `so_chung_chi_hanh_nghe`, `hoc_ham_hoc_vi`, `gia_kham_niem_yet`, `trang_thai_realtime`, `diem_danh_gia_sao`, `buong_kham_mac_dinh`, `lich_kham_tuan`) VALUES
 (1, 2, 1, 'CCHN-NHI-00128', 'PGS.TS.BS', 200000.00, 'SAN_SANG', 4.95, 'PK101', 'Thứ 2, 4, 6 & Sáng Thứ 7 (08:00 - 17:00)'),
@@ -605,12 +554,6 @@ INSERT INTO `ho_so_benh_nhi` (`ma_benh_nhi_id`, `ma_dinh_danh_y_te_pid`, `ma_phu
 (2, 'PID-2026-002', 8, 'Chị Trần Lan Anh', '0987654001', 'Bé Nguyễn Minh Châu', 'be nguyen minh chau', '2022-08-20', 'NU', 16.20, 103.0, NULL, NULL, NULL, 3, '2026-11-22'),
 (3, 'PID-2026-003', 9, 'Anh Lê Hoàng Tuấn', '0912345678', 'Bé Lê Bảo Hân', 'be le bao han', '2023-10-12', 'NU', 14.50, 96.0, 'Dị ứng kháng sinh nhóm Penicillin', 'Viêm tai giữa tái phát', 'Dị ứng kháng sinh nhóm Penicillin; Viêm tai giữa tái phát', 2, '2026-10-18'),
 (4, 'PID-2026-004', 10, 'Chị Phạm Thu Thảo', '0988777666', 'Bé Phạm Gia Huy', 'be pham gia huy', '2026-02-10', 'NAM', 9.10, 72.0, NULL, NULL, NULL, 1, '2026-11-29');
-
-INSERT INTO `so_tiem_chung` (`ma_benh_nhi_id`, `ten_vac_xin`, `mui_thu`, `ngay_tiem`, `noi_tiem`, `trang_thai`) VALUES
-(1, '6 trong 1 (Hexaxim)', 'Mũi 3', '2026-03-15', 'Phòng khám KidCare', 'DA_TIEM'),
-(1, 'Phế cầu Synflorix', 'Mũi 2', '2026-06-20', 'Phòng khám KidCare', 'DA_TIEM'),
-(1, 'Cúm mùa tứ giá Vaxigrip', 'Mũi nhắc 2026', '2026-12-10', 'Phòng khám KidCare', 'SAP_DEN_HAN'),
-(2, 'Sởi - Quai bị - Rubella (MMR)', 'Mũi 2', '2026-08-25', 'Phòng khám KidCare', 'DA_TIEM');
 
 INSERT INTO `danh_muc_dich_vu` (`ma_dich_vu_id`, `ma_ky_hieu_dich_vu`, `ten_dich_vu_ky_thuat`, `nhom_dich_vu`, `buong_mac_dinh`, `don_gia_niem_yet`, `trang_thai_ap_dung`) VALUES
 (1, 'DV_KHAMNHI', 'Khám Chuyên khoa Nhi Tiêu chuẩn', 'Khám lâm sàng', 'Tại chỗ', 200000.00, 1),
@@ -655,7 +598,7 @@ INSERT INTO `kho_duoc_so_lo_han_dung` (`ma_lo_kho_id`, `ma_thuoc_id`, `so_lo_san
 (5, 5, 'LO-FY-2028E', '2028-03-01', 120, 'KHA_DUNG'),
 (6, 6, 'LO-PS-2027F', '2027-09-12', 8, 'KHA_DUNG');
 
-INSERT INTO `don_thuoc_mau` (`ten_phac_do`, `nhom_benh`, `danh_sach_thuoc_json`, `loi_dan_mau`) VALUES
+INSERT INTO `don_thuoc_mau` (`ten_phac_do`, `nhom_benh`, `danh_sach_thuoc`, `loi_dan_mau`) VALUES
 ('Viêm mũi họng cấp / Sốt siêu vi', 'Hô hấp trên', '[{"med_id":1,"qty":8,"usage":"Uống khi sốt >= 38.5 độ C"},{"med_id":5,"qty":1,"usage":"Rửa mũi trước ăn"}]', 'Bù đủ nước, theo dõi nhiệt độ mỗi 4 giờ.'),
 ('Viêm phế quản co thắt nhẹ', 'Hô hấp dưới', '[{"med_id":6,"qty":1,"usage":"Uống 2.5ml x 3 lần/ngày"},{"med_id":2,"qty":1,"usage":"Hạ sốt theo cân nặng"}]', 'Tái khám ngay nếu thở nhanh, rút lõm lồng ngực.'),
 ('Rối loạn tiêu hóa cấp', 'Tiêu hóa', '[{"med_id":4,"qty":10,"usage":"Uống 1 ống x 2 lần/ngày"}]', 'Ăn thức ăn mềm dễ tiêu, bù Oresol.');
@@ -666,11 +609,11 @@ INSERT INTO `phieu_hen_kham` (`ma_phieu_hen_id`, `ma_dat_lich_checkin`, `ma_tai_
 (3, 'BOOK-9008', 10, 4, 'Chị Phạm Thu Thảo', '0988777666', 2, 2, 'WEB_ONLINE', 'DICH_DANH_BAC_SI', CURRENT_DATE, '08:00:00', 'Khò khè nhẹ, sổ mũi 2 ngày', NULL, 0, NULL, 2, 'HOAN_TAT'),
 (4, 'BOOK-8995', 8, 2, 'Chị Trần Lan Anh', '0987654001', 1, 1, 'WEB_ONLINE', 'DICH_DANH_BAC_SI', DATE_SUB(CURRENT_DATE, INTERVAL 7 DAY), '09:00:00', 'Rối loạn tiêu hóa nhẹ sau ăn', NULL, 0, NULL, 1, 'HOAN_TAT');
 
-INSERT INTO `benh_an_dien_tu_emr` (`ma_benh_an_id`, `ma_dinh_danh_dot_kham`, `ma_phieu_hen_id`, `ma_benh_nhi_id`, `ma_bac_si_id`, `ma_buong_kham_id`, `can_nang_thuc_te_kg`, `chieu_cao_cm`, `than_nhiet_do_c`, `nhip_tho`, `spo2`, `ma_benh_quoc_te_icd10`, `ket_luan_chan_doan`, `trieu_chung_lam_sang`, `ghi_chu_tiep_don`, `ghi_chu_khach_hang`, `ghi_chu_kham`, `loi_dan_do_bac_si`, `ngay_hen_tai_kham`, `buoi_tai_kham`, `trang_thai_ca`, `co_khoa_benh_an`, `la_du_thao_nhap`, `thoi_diem_kham`) VALUES
-(1, 'EMR-2026-001', 1, 1, 1, 1, 11.40, 82.5, 38.6, 32, 98, 'J00 - Viêm mũi họng cấp', 'Viêm mũi họng cấp / Theo dõi Cúm A', 'Sốt 38.6°C, ho khan về đêm, họng xung huyết đỏ nhẹ', 'Triage ưu tiên sốt >= 38.5°C tại quầy lúc 08:55', 'Bé hay nôn trớ khi uống thuốc gói, nhờ bác sĩ ưu tiên tư vấn siro.', 'Họng đỏ nhẹ, phổi chưa có ran ẩm, đã test nhanh Cúm A', 'Theo dõi sốt mỗi 4 giờ, cho uống đủ nước ấm.', DATE_ADD(CURRENT_DATE, INTERVAL 3 DAY), 'SANG', 'DA_CO_KQ_CLS', 0, 1, CURRENT_TIMESTAMP),
-(2, 'EMR-2026-002', 3, 4, 2, 2, 9.10, 72.0, 37.2, 36, 98, 'J21 - Viêm tiểu phế quản cấp', 'Viêm tiểu phế quản cấp mức độ nhẹ', 'Khò khè nhẹ, sổ mũi 2 ngày', 'Tiếp đón đặt lịch online', NULL, 'Phổi ran rít rải rác nhẹ', 'Rửa mũi nước muối sinh lý trước khi bú.', DATE_ADD(CURRENT_DATE, INTERVAL 5 DAY), 'SANG', 'HOAN_TAT', 1, 0, CURRENT_TIMESTAMP),
-(3, 'EMR-2026-003', 4, 2, 1, 1, 16.20, 103.0, 36.9, 24, 99, 'A09 - Rối loạn tiêu hóa', 'Rối loạn tiêu hóa cấp ở trẻ em', 'Đi ngoài phân lỏng 3 lần sau ăn', NULL, NULL, 'Bụng mềm, không chướng', 'Bù nước Oresol từng ngụm nhỏ, ăn cháo loãng.', NULL, 'KHONG', 'HOAN_TAT', 1, 0, DATE_SUB(CURRENT_DATE, INTERVAL 7 DAY)),
-(4, 'EMR-2026-000', NULL, 1, 1, 1, 11.10, 81.5, 37.4, 28, 99, 'J06 - Nhiễm khuẩn hô hấp trên cấp', 'Viêm mũi họng xuất tiết nhẹ', 'Sổ mũi trong 3 ngày, ho nhẹ buổi sáng', 'Khám tái kiểm định kỳ', 'Phụ huynh xin kiểm tra thêm cân nặng & lịch tiêm Cúm.', 'Amidan không sưng mủ, phổi thông khí đều hai bên.', 'Rửa mũi bằng Fysoline trước khi ngủ, uống đủ nước.', NULL, 'KHONG', 'HOAN_TAT', 1, 0, DATE_SUB(CURRENT_DATE, INTERVAL 14 DAY));
+INSERT INTO `benh_an_dien_tu_emr` (`ma_benh_an_id`, `ma_dinh_danh_dot_kham`, `ma_phieu_hen_id`, `ma_benh_nhi_id`, `ma_bac_si_id`, `ma_buong_kham_id`, `can_nang_thuc_te_kg`, `chieu_cao_cm`, `than_nhiet_do_c`, `nhip_tho`, `spo2`, `ket_luan_chan_doan`, `trieu_chung_lam_sang`, `ghi_chu_tiep_don`, `ghi_chu_khach_hang`, `ghi_chu_kham`, `loi_dan_do_bac_si`, `ngay_hen_tai_kham`, `buoi_tai_kham`, `trang_thai_ca`, `co_khoa_benh_an`, `la_du_thao_nhap`, `thoi_diem_kham`) VALUES
+(1, 'EMR-2026-001', 1, 1, 1, 1, 11.40, 82.5, 38.6, 32, 98, 'J00 - Viêm mũi họng cấp / Theo dõi Cúm A', 'Sốt 38.6°C, ho khan về đêm, họng xung huyết đỏ nhẹ', 'Triage ưu tiên sốt >= 38.5°C tại quầy lúc 08:55', 'Bé hay nôn trớ khi uống thuốc gói, nhờ bác sĩ ưu tiên tư vấn siro.', 'Họng đỏ nhẹ, phổi chưa có ran ẩm, đã test nhanh Cúm A', 'Theo dõi sốt mỗi 4 giờ, cho uống đủ nước ấm.', DATE_ADD(CURRENT_DATE, INTERVAL 3 DAY), 'SANG', 'DA_CO_KQ_CLS', 0, 1, CURRENT_TIMESTAMP),
+(2, 'EMR-2026-002', 3, 4, 2, 2, 9.10, 72.0, 37.2, 36, 98, 'J21 - Viêm tiểu phế quản cấp mức độ nhẹ', 'Khò khè nhẹ, sổ mũi 2 ngày', 'Tiếp đón đặt lịch online', NULL, 'Phổi ran rít rải rác nhẹ', 'Rửa mũi nước muối sinh lý trước khi bú.', DATE_ADD(CURRENT_DATE, INTERVAL 5 DAY), 'SANG', 'HOAN_TAT', 1, 0, CURRENT_TIMESTAMP),
+(3, 'EMR-2026-003', 4, 2, 1, 1, 16.20, 103.0, 36.9, 24, 99, 'A09 - Rối loạn tiêu hóa cấp ở trẻ em', 'Đi ngoài phân lỏng 3 lần sau ăn', NULL, NULL, 'Bụng mềm, không chướng', 'Bù nước Oresol từng ngụm nhỏ, ăn cháo loãng.', NULL, 'KHONG', 'HOAN_TAT', 1, 0, DATE_SUB(CURRENT_DATE, INTERVAL 7 DAY)),
+(4, 'EMR-2026-000', NULL, 1, 1, 1, 11.10, 81.5, 37.4, 28, 99, 'J06 - Viêm mũi họng xuất tiết nhẹ', 'Sổ mũi trong 3 ngày, ho nhẹ buổi sáng', 'Khám tái kiểm định kỳ', 'Phụ huynh xin kiểm tra thêm cân nặng.', 'Amidan không sưng mủ, phổi thông khí đều hai bên.', 'Rửa mũi bằng Fysoline trước khi ngủ, uống đủ nước.', NULL, 'KHONG', 'HOAN_TAT', 1, 0, DATE_SUB(CURRENT_DATE, INTERVAL 14 DAY));
 
 INSERT INTO `chi_dinh_dich_vu` (`ma_benh_an_id`, `ma_dich_vu_id`, `ma_buong_thuc_hien`, `bac_si_thuc_hien`, `so_luong_thuc_hien`, `don_gia_tai_thoi_diem_kham`, `thanh_tien_dich_vu`, `ket_qua_xet_nghiem_test`, `nguoi_cap_nhat`, `trang_thai_thuc_hien`) VALUES
 (1, 3, 'PK202', 'BS.CKII Phạm Minh Thư', 1, 150000.00, 150000.00, 'Dương tính Cúm A (+) · Ct: 21.4', 'BS.CKII Phạm Minh Thư', 'HOAN_TAT'),
@@ -678,8 +621,8 @@ INSERT INTO `chi_dinh_dich_vu` (`ma_benh_an_id`, `ma_dich_vu_id`, `ma_buong_thuc
 (4, 2, 'PK202', 'BS.CKII Phạm Minh Thư', 1, 250000.00, 250000.00, 'Niêm mạc mũi phù nề nhẹ, tai sạch', 'BS.CKII Phạm Minh Thư', 'HOAN_TAT');
 
 INSERT INTO `chi_tiet_vat_tu_emr` (`ma_benh_an_id`, `ma_vat_tu_id`, `so_luong`, `don_gia`, `thanh_tien`) VALUES
-(2, 1, 1, 35000.00, 35000.00),
-(4, 3, 1, 15000.00, 15000.00);
+(2, 1, 1, 0.00, 0.00),
+(4, 3, 1, 0.00, 0.00);
 
 INSERT INTO `don_thuoc_dien_tu` (`ma_don_thuoc_id`, `ma_dinh_danh_don_thuoc`, `ma_benh_an_id`, `tong_tien_thuoc_trong_don`, `trang_thai_cap_phat`, `nguoi_cap_thuoc`) VALUES
 (1, 'PRES-2026-002', 2, 315000.00, 'CHO_CAP_PHAT', NULL),
@@ -694,19 +637,18 @@ INSERT INTO `chi_tiet_don_thuoc` (`ma_don_thuoc_id`, `ma_thuoc_id`, `ma_lo_kho_i
 (3, 6, 6, 1, 185000.00, '2.5 ml/lần', 'Uống sau ăn sáng - tối', 5, 1, 185000.00);
 
 INSERT INTO `hoa_don_vien_phi` (`ma_hoa_don_id`, `ma_dinh_danh_hoa_don`, `ma_benh_an_id`, `ma_thu_ngan_nguoi_dung_id`, `tien_kham_bac_si`, `tien_dich_vu_ky_thuat`, `tien_vat_tu_tieu_hao`, `tien_thuoc_phong_kham`, `tong_tien_phai_thanh_toan`, `hinh_thuc_thanh_toan`, `trang_thai_thanh_toan`, `thoi_diem_xac_nhan_thu_tien`) VALUES
-(1, 'INV-2026-002', 2, NULL, 220000.00, 120000.00, 35000.00, 315000.00, 690000.00, 'VIETQR_CHUYEN_KHOAN', 'CHO_THANH_TOAN', NULL),
+(1, 'INV-2026-002', 2, NULL, 220000.00, 120000.00, 0.00, 315000.00, 655000.00, 'VIETQR_CHUYEN_KHOAN', 'CHO_THANH_TOAN', NULL),
 (2, 'INV-2026-003', 3, 6, 200000.00, 0.00, 0.00, 90000.00, 290000.00, 'VIETQR_CHUYEN_KHOAN', 'DA_THANH_TOAN', CURRENT_TIMESTAMP);
 
 INSERT INTO `hang_doi_kham_benh` (`so_thu_tu`, `ma_benh_nhi_id`, `ma_phieu_hen_id`, `ma_benh_an_id`, `ma_bac_si_id`, `ma_buong_kham_id`, `loai_tiep_nhan`, `gio_hen_goc`, `gio_tiep_nhan`, `muc_do_uu_tien`, `ly_do_uu_tien`, `da_xac_nhan`, `trang_thai`, `hien_thi_ben_bac_si`, `ngay_hang_doi`) VALUES
 ('Q-01', 1, 1, 1, 1, 1, 'Cổng Phụ huynh', '09:00', '08:55:00', 1, 'Sốt cao 38.6°C', 1, 'waiting', 1, CURRENT_DATE);
 
-INSERT INTO `danh_gia_va_phan_hoi` (`ma_benh_an_id`, `ma_phu_huynh_nguoi_dung_id`, `ma_bac_si_id`, `loai_phan_hoi`, `so_sao_danh_gia`, `tieu_chi_json`, `noi_dung_nhan_xet`, `phan_hoi_quan_tri`, `trang_thai_kiem_duyet`) VALUES
+INSERT INTO `danh_gia_va_phan_hoi` (`ma_benh_an_id`, `ma_phu_huynh_nguoi_dung_id`, `ma_bac_si_id`, `loai_phan_hoi`, `so_sao_danh_gia`, `tieu_chi_danh_gia`, `noi_dung_nhan_xet`, `phan_hoi_quan_tri`, `trang_thai_kiem_duyet`) VALUES
 (3, 8, 1, 'DANH_GIA_SAO_CONG_KHAI', 5, '{"bac_si":5,"tiep_don":5,"cho_kham":5,"co_so":5}', 'Bác sĩ Hà khám rất nhẹ nhàng, giải thích rõ nguyên nhân bé sốt siêu vi nên không cần dùng kháng sinh.', 'KidCare chân thành cảm ơn gia đình đã tin tưởng!', 'DA_DUYET'),
 (2, 10, 2, 'DANH_GIA_SAO_CONG_KHAI', 5, '{"bac_si":5,"tiep_don":4,"cho_kham":5,"co_so":5}', 'Đặt lịch trước nên tới quầy cân đo xong là vào khám ngay.', NULL, 'CHO_DUYET');
 
 INSERT INTO `thong_bao` (`so_dien_thoai_nhan`, `vai_tro_nhan`, `tieu_de`, `noi_dung`, `kenh_gui`, `da_doc`) VALUES
 ('0987654001', 'PHU_HUYNH', 'Đã có kết quả Test nhanh Cúm A/B', 'Kết quả CLS cho bé Nguyễn Minh Khôi tại PK202 đã được chuyển về bác sĩ Thanh Hà.', 'Zalo ZNS', 0),
-('0987654001', 'PHU_HUYNH', 'Nhắc lịch tiêm chủng Cúm mùa 2026', 'Bé Nguyễn Minh Khôi sắp đến hạn mũi nhắc Cúm mùa ngày 10/12/2026.', 'Hệ thống', 0),
 (NULL, 'ADMIN', 'Cảnh báo lô thuốc cận date FEFO', 'Hapacol 150mg (LO-HP-2026A) sắp hết hạn ngày 28/12/2026.', 'Kho Dược FEFO', 0);
 
 INSERT INTO `cau_hinh_ca_kham` (`ma_ca`, `ten_ca`, `gio_bat_dau`, `gio_ket_thuc`, `do_dai_khung_phut`, `dang_ap_dung`) VALUES

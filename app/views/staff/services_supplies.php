@@ -123,7 +123,7 @@ $tab = ($_GET['tab'] ?? 'services') === 'supplies' ? 'supplies' : 'services';
                                         <input type="hidden" name="ss_action" value="restock_supply">
                                         <input type="hidden" name="supply_id" value="<?= (int)($sp['id'] ?? 0) ?>">
                                         <input type="number" name="add_qty" min="1" max="5000" value="20" class="w-16 px-2 py-1 rounded-lg border border-dominant-border text-xs text-center font-bold">
-                                        <button type="submit" class="px-3 py-1.5 rounded-lg bg-secondary hover:bg-secondary-dark text-white font-bold text-[11px] cursor-pointer">+ Nhập</button>
+                                        <button type="submit" <?= ClinicService::permLockAttr('stf_services_supplies_restock', 'Nhập bổ sung vật tư y tế') ?> class="px-3 py-1.5 rounded-lg bg-secondary hover:bg-secondary-dark text-white font-bold text-[11px] cursor-pointer">+ Nhập</button>
                                     </form>
                                 </td>
                             </tr>

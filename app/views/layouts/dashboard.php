@@ -11,7 +11,8 @@ $pendingQueueCount = count(QueueModel::all(['status' => 'waiting']));
 $roleFilterCur = $_GET['role'] ?? '';
 $tabCur = $_GET['tab'] ?? '';
 
-$portalRoleLabel = match ($role ?? 'staff') {
+$actorRole = $actor['role'] ?? ($role ?? 'staff');
+$portalRoleLabel = match ($actorRole) {
     'admin' => 'Quản trị phòng khám',
     'doctor' => 'Bác sĩ khám bệnh',
     'customer' => 'Tài khoản phụ huynh',
@@ -27,7 +28,7 @@ $adminGroups = [
     ]],
     ['label' => 'Nhân sự & Bệnh nhi', 'items' => [
         ['url' => 'index.php?page=admin&action=staff&tab=list', 'portal' => 'admin', 'key' => 'staff_list', 'perm' => 'adm_staff', 'icon' => 'users', 'text' => 'Quản lý Nhân viên'],
-        ['url' => 'index.php?page=admin&action=customers', 'portal' => 'admin', 'key' => 'customers', 'perm' => 'adm_customers', 'icon' => 'baby', 'text' => 'Quản lý Bệnh nhi'],
+        ['url' => 'index.php?page=admin&action=customers', 'portal' => 'admin', 'key' => 'customers', 'perm' => 'adm_customers', 'icon' => 'baby', 'text' => 'Quản lý Khách hàng'],
     ]],
     ['label' => 'Thuốc, Dịch vụ & Vật tư', 'items' => [
         ['url' => 'index.php?page=admin&action=pharmacy', 'portal' => 'admin', 'key' => 'pharmacy', 'perm' => 'adm_pharmacy', 'icon' => 'pill', 'text' => 'Quản lý Thuốc', 'badge' => $medAlertsCount],
@@ -36,13 +37,14 @@ $adminGroups = [
     ]],
     ['label' => 'Hệ thống & Giám sát', 'items' => [
         ['url' => 'index.php?page=admin&action=feedback', 'portal' => 'admin', 'key' => 'feedback', 'perm' => 'adm_feedback', 'icon' => 'message-square-warning', 'text' => 'Phản hồi & Duyệt hủy', 'badge' => $pendingFeedbackBadge],
+        ['url' => 'index.php?page=admin&action=rbac', 'portal' => 'admin', 'key' => 'rbac', 'perm' => 'adm_rbac', 'icon' => 'shield-check', 'text' => 'Phân quyền nhân sự'],
         ['url' => 'index.php?page=admin&action=settings', 'portal' => 'admin', 'key' => 'settings', 'perm' => 'adm_settings', 'icon' => 'settings', 'text' => 'Cấu hình phòng khám'],
     ]],
 ];
 $doctorGroups = [
     ['label' => 'Khám bệnh nhi', 'items' => [
-        ['url' => 'index.php?page=doctor&action=dashboard', 'portal' => 'doctor', 'key' => 'dashboard', 'perm' => 'doc_queue', 'icon' => 'clipboard-list', 'text' => 'Danh sách Ca khám', 'badge' => $pendingQueueCount],
-        ['url' => 'index.php?page=doctor&action=patientInfo&patient_id=' . $pidCur, 'portal' => 'doctor', 'key' => 'exam', 'perm' => 'doc_patient_info', 'icon' => 'stethoscope', 'text' => 'Khám'],
+        ['url' => 'index.php?page=doctor&action=dashboard', 'portal' => 'doctor', 'key' => 'dashboard', 'perm' => ['doc_queue', 'doc_patient_info', 'doc_exam', 'doc_cls_execute', 'doc_prescribe'], 'icon' => 'clipboard-list', 'text' => 'Danh sách Ca khám', 'badge' => $pendingQueueCount],
+        ['url' => 'index.php?page=doctor&action=patientInfo&patient_id=' . $pidCur, 'portal' => 'doctor', 'key' => 'exam', 'perm' => ['doc_patient_info', 'doc_exam', 'doc_prescribe'], 'icon' => 'stethoscope', 'text' => 'Khám'],
     ]],
 ];
 $staffGroups = [
@@ -51,9 +53,10 @@ $staffGroups = [
         ['url' => 'index.php?page=staff&action=reception', 'portal' => 'staff', 'key' => 'reception', 'perm' => ['stf_reception', 'stf_appointments'], 'icon' => 'calendar-check-2', 'text' => 'Quản lý Lịch khám', 'badge' => $pendingQueueCount],
         ['url' => 'index.php?page=staff&action=billing', 'portal' => 'staff', 'key' => 'billing', 'perm' => 'stf_cashier', 'icon' => 'receipt', 'text' => 'Quản lý Hóa đơn', 'badge' => $pendingBillingCount],
         ['url' => 'index.php?page=staff&action=pharmacy', 'portal' => 'staff', 'key' => 'pharmacy', 'perm' => 'stf_dispense', 'icon' => 'pill', 'text' => 'Quản lý Thuốc', 'badge' => $medAlertsCount],
+        ['url' => 'index.php?page=staff&action=services_supplies', 'portal' => 'staff', 'key' => 'services_supplies', 'perm' => 'stf_services_supplies', 'icon' => 'flask-conical', 'text' => 'Dịch vụ & Vật tư'],
     ]],
 ];
-$menuGroups = match ($role ?? 'staff') {
+$menuGroups = match ($actorRole) {
     'admin' => array_merge($adminGroups, $staffGroups, $doctorGroups),
     'doctor' => array_merge($doctorGroups, $staffGroups, $adminGroups),
     default => array_merge($staffGroups, $doctorGroups, $adminGroups),
@@ -165,15 +168,36 @@ $innerViewPath = !empty($contentView)
         </nav>
 
         <!-- Actor Footer Card -->
+        <?php
+            $isAdminProfileEntry = $actor && ClinicService::isAdminAccount($actor) && !$isImpersonating;
+            $curFromUrl = (!empty($_GET) && (($currentAct ?? '') !== 'profile'))
+                ? ('index.php?' . http_build_query($_GET))
+                : 'index.php?page=admin&action=dashboard';
+            $adminProfileHref = 'index.php?page=admin&action=profile&from=' . urlencode($curFromUrl);
+        ?>
         <div class="p-4 border-t border-white/10 bg-secondary-dark/60">
             <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center font-bold text-sm">
-                    <?= htmlspecialchars($actor['avatar'] ?? 'KC') ?>
-                </div>
-                <div class="min-w-0 flex-1">
-                    <div class="text-xs font-bold text-white truncate"><?= htmlspecialchars($actor['full_name'] ?? 'Nhân sự KidCare') ?></div>
-                    <div class="text-[11px] text-sky-200 truncate"><?= htmlspecialchars($actor['role_label'] ?? '') ?></div>
-                </div>
+                <?php if ($isAdminProfileEntry): ?>
+                    <a href="<?= htmlspecialchars($adminProfileHref) ?>" title="Mở hồ sơ Admin" class="flex items-center gap-3 min-w-0 flex-1 rounded-2xl p-1 -m-1 hover:bg-white/10 transition cursor-pointer group">
+                        <div class="w-10 h-10 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center font-bold text-sm shrink-0 group-hover:border-white/40">
+                            <?= htmlspecialchars($actor['avatar'] ?? 'KC') ?>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-xs font-bold text-white truncate flex items-center gap-1">
+                                <span class="truncate"><?= htmlspecialchars($actor['full_name'] ?? 'Nhân sự KidCare') ?></span>
+                            </div>
+                            <div class="text-[11px] text-sky-200 truncate"><?= htmlspecialchars($actor['role_label'] ?? '') ?> · Xem hồ sơ</div>
+                        </div>
+                    </a>
+                <?php else: ?>
+                    <div class="w-10 h-10 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center font-bold text-sm">
+                        <?= htmlspecialchars($actor['avatar'] ?? 'KC') ?>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="text-xs font-bold text-white truncate"><?= htmlspecialchars($actor['full_name'] ?? 'Nhân sự KidCare') ?></div>
+                        <div class="text-[11px] text-sky-200 truncate"><?= htmlspecialchars($actor['role_label'] ?? '') ?></div>
+                    </div>
+                <?php endif; ?>
                 <a href="index.php?page=auth&action=logout" title="Đăng xuất" class="p-2 rounded-xl hover:bg-red-500/20 text-sky-200 hover:text-red-200 transition">
                     <i data-lucide="log-out" class="w-4 h-4"></i>
                 </a>
@@ -206,6 +230,11 @@ $innerViewPath = !empty($contentView)
             </div>
 
             <div class="flex items-center gap-2.5 shrink-0">
+                <?php if ($isAdminProfileEntry): ?>
+                    <a href="<?= htmlspecialchars($adminProfileHref) ?>" class="px-3 py-1.5 rounded-xl border border-secondary/30 bg-secondary-light/60 text-xs font-bold text-secondary hover:bg-secondary hover:text-white transition flex items-center gap-1.5">
+                        <i data-lucide="user-cog" class="w-3.5 h-3.5"></i> Hồ sơ Admin
+                    </a>
+                <?php endif; ?>
                 <a href="index.php?page=auth&action=login" class="px-3 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold text-slate-700 hover:border-secondary hover:text-secondary transition hidden sm:flex items-center gap-1.5">
                     <i data-lucide="users" class="w-3.5 h-3.5"></i> Chuyển tài khoản
                 </a>
@@ -239,5 +268,81 @@ $innerViewPath = !empty($contentView)
 
     <!-- Toast Stack Container -->
     <div id="toast-container" class="fixed top-5 right-5 z-[110] space-y-2.5 pointer-events-none max-w-sm w-full"></div>
+
+    <!-- Modal Cảnh báo Không Đủ Quyền Hạn -->
+    <div id="modal-perm-denied" class="kc-modal hidden fixed inset-0 z-[130] bg-slate-900/55 backdrop-blur-sm items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-rose-200 overflow-hidden">
+            <div class="px-6 py-4 border-b border-rose-100 bg-rose-50/70 flex items-center justify-between">
+                <div class="flex items-center gap-2.5 text-rose-700 font-display font-bold text-base">
+                    <i data-lucide="lock" class="w-5 h-5 shrink-0"></i>
+                    <span>Bạn không đủ quyền hạn</span>
+                </div>
+                <button type="button" onclick="closeModal('modal-perm-denied')" class="p-1.5 rounded-xl hover:bg-rose-100 text-rose-500 transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-3 text-sm text-slate-700">
+                <p>Tài khoản hiện tại chưa được cấp quyền thực hiện chức năng này.</p>
+                <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
+                    Chức năng yêu cầu: <strong id="perm-denied-label" class="text-slate-900">—</strong>
+                </div>
+                <p class="text-xs text-slate-500">Vui lòng liên hệ Quản trị viên (Admin) để được cấp quyền trong mục <strong>Phân quyền nhân sự</strong>.</p>
+            </div>
+            <div class="px-6 py-3.5 bg-slate-50 border-t border-dominant-border flex justify-end">
+                <button type="button" onclick="closeModal('modal-perm-denied')" class="px-5 py-2 rounded-xl bg-secondary text-white font-bold text-xs cursor-pointer hover:bg-secondary-dark transition">Đã hiểu</button>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        [data-kc-locked-perm] {
+            opacity: 0.48 !important;
+            cursor: not-allowed !important;
+            filter: grayscale(0.35);
+            position: relative;
+        }
+        [data-kc-locked-perm]:hover {
+            opacity: 0.62 !important;
+        }
+    </style>
+    <script>
+        window.KC_ACTOR_PERMS = <?= json_encode($actor ? ClinicService::normalizeStaffPermissions($actor) : [], JSON_UNESCAPED_UNICODE) ?>;
+        window.kcHasPerm = function (key) {
+            return Boolean(window.KC_ACTOR_PERMS && window.KC_ACTOR_PERMS[key]);
+        };
+        window.kcShowPermDenied = function (label) {
+            const el = document.getElementById('perm-denied-label');
+            if (el) el.textContent = label || 'Chức năng bị giới hạn';
+            if (typeof openModal === 'function') {
+                openModal('modal-perm-denied');
+            } else {
+                const m = document.getElementById('modal-perm-denied');
+                if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
+            }
+        };
+        window.kcPermLockAttr = function (permKey, label) {
+            if (window.kcHasPerm(permKey)) return '';
+            const safeLabel = String(label || permKey).replace(/"/g, '&quot;');
+            return ` data-kc-locked-perm="${permKey}" data-kc-locked-label="${safeLabel}" title="Bạn không đủ quyền hạn: ${safeLabel}" `;
+        };
+        document.addEventListener('click', function (e) {
+            const locked = e.target && e.target.closest ? e.target.closest('[data-kc-locked-perm]') : null;
+            if (!locked) return;
+            e.preventDefault();
+            e.stopPropagation();
+            if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+            window.kcShowPermDenied(locked.getAttribute('data-kc-locked-label') || locked.getAttribute('data-kc-locked-perm'));
+        }, true);
+        document.addEventListener('submit', function (e) {
+            const form = e.target;
+            if (!form || !form.closest) return;
+            const locked = form.hasAttribute('data-kc-locked-perm') ? form : (e.submitter && e.submitter.closest ? e.submitter.closest('[data-kc-locked-perm]') : null);
+            if (!locked) return;
+            e.preventDefault();
+            e.stopPropagation();
+            if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+            window.kcShowPermDenied(locked.getAttribute('data-kc-locked-label') || locked.getAttribute('data-kc-locked-perm'));
+        }, true);
+    </script>
 </body>
 </html>

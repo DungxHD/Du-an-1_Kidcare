@@ -141,6 +141,7 @@ $hasAllergy = $allergy !== '' && !in_array(mb_strtolower($allergy, 'UTF-8'), ['k
                     </div>
 
                     <button type="submit"
+                            <?= ClinicService::permLockAttr('doc_cls_execute', 'Hoàn tất kết quả CLS') ?>
                             class="w-full py-3.5 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm shadow-lg shadow-orange-500/20 transition cursor-pointer flex items-center justify-center gap-2">
                         <i data-lucide="check-circle-2" class="w-4 h-4"></i> Kết thúc khám
                     </button>

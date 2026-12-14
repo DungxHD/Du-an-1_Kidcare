@@ -128,7 +128,7 @@ $medCatalog = array_map(fn($m) => [
                     </button>
                 </div>
 
-                <a href="index.php?page=staff&action=new_visit" id="rec-btn-new-visit" class="px-5 py-3 rounded-2xl bg-accent hover:bg-accent-hover text-white text-sm sm:text-base font-bold shadow-md flex items-center gap-2 transition cursor-pointer shrink-0">
+                <a href="index.php?page=staff&action=new_visit" <?= ClinicService::permLockAttr('stf_reception_checkin', 'Tiếp nhận & đo sinh hiệu') ?> id="rec-btn-new-visit" class="px-5 py-3 rounded-2xl bg-accent hover:bg-accent-hover text-white text-sm sm:text-base font-bold shadow-md flex items-center gap-2 transition cursor-pointer shrink-0">
                     <i data-lucide="plus-circle" class="w-5 h-5"></i>
                     <span>Thêm ca khám mới</span>
                 </a>
@@ -234,16 +234,16 @@ $medCatalog = array_map(fn($m) => [
                                     <td class="px-4 py-3.5 text-right">
                                         <div class="flex flex-wrap justify-end gap-1.5">
                                             <?php if ($st === 'waiting'): ?>
-                                                <button type="button" onclick="kcOpenRecSwap(<?= json_attr($q) ?>)" class="px-2.5 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold hover:bg-secondary-light cursor-pointer">Đổi BS</button>
-                                                <button type="button" onclick="kcOpenCancelTurnModal(<?= json_attr($q) ?>)" class="px-2.5 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold cursor-pointer">Hủy lượt</button>
+                                                <button type="button" <?= ClinicService::permLockAttr('stf_reception_queue_ops', 'Điều phối lượt chờ') ?> onclick="kcOpenRecSwap(<?= json_attr($q) ?>)" class="px-2.5 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold hover:bg-secondary-light cursor-pointer">Đổi BS</button>
+                                                <button type="button" <?= ClinicService::permLockAttr('stf_reception_queue_ops', 'Điều phối lượt chờ') ?> onclick="kcOpenCancelTurnModal(<?= json_attr($q) ?>)" class="px-2.5 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold cursor-pointer">Hủy lượt</button>
                                             <?php elseif ($st === 'in-progress'): ?>
                                                 <span class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-400 text-[11px] font-semibold border border-slate-200" title="Bác sĩ đang khám">🔒 Đang khám</span>
                                             <?php endif; ?>
 
                                             <?php if ($st !== 'cancelled' && ($wfKey === 'cho_thanh_toan' || $invSt === 'pending')): ?>
-                                                <button type="button" onclick="kcOpenPaymentPopup(<?= json_attr($q) ?>)" class="px-3.5 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-sm cursor-pointer">Thanh toán</button>
+                                                <button type="button" <?= ClinicService::permLockAttr('stf_cashier_pay', 'Thu tiền thanh toán') ?> onclick="kcOpenPaymentPopup(<?= json_attr($q) ?>)" class="px-3.5 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-sm cursor-pointer">Thanh toán</button>
                                             <?php elseif ($st !== 'cancelled' && ($wfKey === 'da_thanh_toan' || $invSt === 'paid')): ?>
-                                                <button type="button" onclick="kcOpenPaymentPopup(<?= json_attr($q) ?>)" class="px-3.5 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold transition cursor-pointer">Xem hóa đơn</button>
+                                                <button type="button" <?= ClinicService::permLockAttr('stf_cashier_view', 'Xem hóa đơn') ?> onclick="kcOpenPaymentPopup(<?= json_attr($q) ?>)" class="px-3.5 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold transition cursor-pointer">Xem hóa đơn</button>
                                             <?php endif; ?>
                                         </div>
                                     </td>
@@ -294,14 +294,14 @@ $medCatalog = array_map(fn($m) => [
                                     <td class="px-4 py-3.5 text-right">
                                         <div class="flex flex-wrap justify-end gap-1.5">
                                             <?php if ($wfKey === 'chua_den' || $wfKey === 'da_dat_lich'): ?>
-                                                <button type="button" onclick="kcMarkArrivedAndContinue(<?= json_attr($ap) ?>)" class="px-3 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-sm cursor-pointer">Tiếp nhận</button>
-                                                <button type="button" onclick="kcMarkNoShow(<?= (int)$ap['db_id'] ?>)" class="px-3 py-1.5 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-100 text-xs font-semibold cursor-pointer">Vắng mặt</button>
+                                                <button type="button" <?= ClinicService::permLockAttr('stf_reception_checkin', 'Tiếp nhận & đo sinh hiệu') ?> onclick="kcMarkArrivedAndContinue(<?= json_attr($ap) ?>)" class="px-3 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-sm cursor-pointer">Tiếp nhận</button>
+                                                <button type="button" <?= ClinicService::permLockAttr('stf_reception_queue_ops', 'Điều phối lượt chờ') ?> onclick="kcMarkNoShow(<?= (int)$ap['db_id'] ?>)" class="px-3 py-1.5 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-100 text-xs font-semibold cursor-pointer">Vắng mặt</button>
                                             <?php elseif ($wfKey === 'cho_kham' && ($missLt08 || $missLt09)): ?>
-                                                <button type="button" onclick="kcContinueIncompleteAppt(<?= json_attr($ap) ?>)" class="px-3 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-sm cursor-pointer">
+                                                <button type="button" <?= ClinicService::permLockAttr('stf_reception_checkin', 'Tiếp nhận & đo sinh hiệu') ?> onclick="kcContinueIncompleteAppt(<?= json_attr($ap) ?>)" class="px-3 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-sm cursor-pointer">
                                                     <?= $missLt08 ? 'Bổ sung hồ sơ bé' : 'Đo chỉ số khám' ?>
                                                 </button>
                                             <?php elseif ($wfKey === 'khach_vang_mat'): ?>
-                                                <button type="button" onclick="kcReopenNoShow(<?= (int)$ap['db_id'] ?>)" class="px-3 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold cursor-pointer">Tiếp nhận lại</button>
+                                                <button type="button" <?= ClinicService::permLockAttr('stf_reception_checkin', 'Tiếp nhận lại') ?> onclick="kcReopenNoShow(<?= (int)$ap['db_id'] ?>)" class="px-3 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold cursor-pointer">Tiếp nhận lại</button>
                                             <?php else: ?>
                                                 <span class="text-xs text-slate-400 italic"><?= htmlspecialchars($apWfLbl) ?></span>
                                             <?php endif; ?>
@@ -770,13 +770,13 @@ async function kcOpenPaymentPopup(q) {
 
                             <div class="space-y-2 pt-1">
                                 ${editable ? `
-                                <button type="button" onclick="kcPayToggleMethodBox()" class="w-full py-3 rounded-xl bg-accent hover:bg-accent-hover text-white font-bold cursor-pointer">💳 Thanh toán</button>
+                                <button type="button" ${window.kcPermLockAttr('stf_cashier_pay', 'Thanh toán')} onclick="kcPayToggleMethodBox()" class="w-full py-3 rounded-xl bg-accent hover:bg-accent-hover text-white font-bold cursor-pointer">💳 Thanh toán</button>
                                 <div id="kc-pay-method-box" class="hidden space-y-2 pt-1">
-                                    <button type="button" onclick="kcPayFromRec('${inv.id}','cash')" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">💵 Tiền mặt</button>
-                                    <button type="button" onclick="kcPayFromRec('${inv.id}','vietqr')" class="w-full py-2.5 rounded-xl bg-secondary hover:bg-secondary-dark text-white font-bold cursor-pointer">📱 Chuyển khoản (VietQR)</button>
+                                    <button type="button" ${window.kcPermLockAttr('stf_cashier_pay', 'Thu tiền Tiền mặt')} onclick="kcPayFromRec('${inv.id}','cash')" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">💵 Tiền mặt</button>
+                                    <button type="button" ${window.kcPermLockAttr('stf_cashier_pay', 'Thu tiền VietQR')} onclick="kcPayFromRec('${inv.id}','vietqr')" class="w-full py-2.5 rounded-xl bg-secondary hover:bg-secondary-dark text-white font-bold cursor-pointer">📱 Chuyển khoản (VietQR)</button>
                                 </div>
                                 ` : `<div class="p-3 rounded-xl bg-emerald-100 text-emerald-800 font-bold text-center">Đã thanh toán</div>`}
-                                <button type="button" onclick="kcPrintInvoiceAndPrescription()" class="w-full py-2.5 rounded-xl border border-dominant-border bg-white hover:bg-secondary-light text-secondary font-bold cursor-pointer">🧾 In hóa đơn</button>
+                                <button type="button" ${window.kcPermLockAttr('stf_cashier_pay', 'In hóa đơn')} onclick="kcPrintInvoiceAndPrescription()" class="w-full py-2.5 rounded-xl border border-dominant-border bg-white hover:bg-secondary-light text-secondary font-bold cursor-pointer">🧾 In hóa đơn</button>
                             </div>
                         </div>
                     </aside>

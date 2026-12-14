@@ -78,7 +78,7 @@
                             <input type="text" name="cls_note" placeholder="VD: Mô tả hình ảnh siêu âm/X-quang, tên tệp ảnh XQ_01.jpg hoặc nhận xét kỹ thuật viên..." class="w-full px-3.5 py-2 rounded-xl border border-dominant-border text-xs">
                         </div>
                         <div class="flex flex-wrap gap-2">
-                            <button type="submit" class="flex-1 py-2.5 px-4 rounded-xl bg-accent-teal hover:bg-teal-700 text-white font-bold text-xs transition cursor-pointer flex items-center justify-center gap-1.5">
+                            <button type="submit" <?= ClinicService::permLockAttr('doc_cls_execute', 'Trả kết quả CLS') ?> class="flex-1 py-2.5 px-4 rounded-xl bg-accent-teal hover:bg-teal-700 text-white font-bold text-xs transition cursor-pointer flex items-center justify-center gap-1.5">
                                 <i data-lucide="send" class="w-3.5 h-3.5"></i> Trả kết quả
                             </button>
                             <a href="index.php?page=doctor&action=examinationRecord&patient_id=<?= (int)$ord['patient_id'] ?>" class="px-3.5 py-2.5 rounded-xl border border-dominant-border text-slate-600 font-semibold hover:bg-dominant-bg">Mở Ca Khám</a>

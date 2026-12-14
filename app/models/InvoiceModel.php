@@ -17,7 +17,7 @@ class InvoiceModel
 
     private static function formatRow(array $r): array
     {
-        $meta = json_decode((string)($r['chi_tiet_json'] ?? ''), true) ?: [];
+        $meta = json_decode((string)($r['chi_tiet_hoa_don'] ?? ''), true) ?: [];
         $emrId = (int)$r['ma_benh_an_id'];
         $dbSt = (string)($r['trang_thai_thanh_toan'] ?? 'CHO_THANH_TOAN');
         $mapped = self::mapDbStatus($dbSt);
@@ -248,7 +248,7 @@ class InvoiceModel
         $metaJson = json_encode($meta, JSON_UNESCAPED_UNICODE);
 
         Database::insert(
-            "INSERT INTO hoa_don_vien_phi (ma_dinh_danh_hoa_don, ma_benh_an_id, ma_nhom_kham, tien_kham_bac_si, tien_dich_vu_ky_thuat, tien_vat_tu_tieu_hao, tien_thuoc_phong_kham, tong_tien_phai_thanh_toan, trang_thai_thanh_toan, chi_tiet_json)
+            "INSERT INTO hoa_don_vien_phi (ma_dinh_danh_hoa_don, ma_benh_an_id, ma_nhom_kham, tien_kham_bac_si, tien_dich_vu_ky_thuat, tien_vat_tu_tieu_hao, tien_thuoc_phong_kham, tong_tien_phai_thanh_toan, trang_thai_thanh_toan, chi_tiet_hoa_don)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'CHO_THANH_TOAN', ?)",
             [$code, $emrId, trim((string)($data['visit_group'] ?? '')) ?: null, $examFee, $serviceFee, $supplyFee, $medFee, $total, $metaJson]
         );
@@ -309,13 +309,13 @@ class InvoiceModel
         }
         $meds = self::normalizeMedications($medications);
         $medFee = self::sumSelected($meds);
-        $rawRow = Database::fetchOne("SELECT chi_tiet_json FROM hoa_don_vien_phi WHERE ma_hoa_don_id=?", [$inv['db_id']]);
-        $meta = json_decode((string)($rawRow['chi_tiet_json'] ?? ''), true) ?: [];
+        $rawRow = Database::fetchOne("SELECT chi_tiet_hoa_don FROM hoa_don_vien_phi WHERE ma_hoa_don_id=?", [$inv['db_id']]);
+        $meta = json_decode((string)($rawRow['chi_tiet_hoa_don'] ?? ''), true) ?: [];
         $meta['medications'] = $meds;
         $meta['med_choice'] = self::deriveMedChoice($meds);
         $total = $inv['exam_fee'] + $inv['service_fee'] + $medFee;
         Database::execute(
-            "UPDATE hoa_don_vien_phi SET tien_thuoc_phong_kham=?, tong_tien_phai_thanh_toan=?, chi_tiet_json=? WHERE ma_hoa_don_id=?",
+            "UPDATE hoa_don_vien_phi SET tien_thuoc_phong_kham=?, tong_tien_phai_thanh_toan=?, chi_tiet_hoa_don=? WHERE ma_hoa_don_id=?",
             [$medFee, $total, json_encode($meta, JSON_UNESCAPED_UNICODE), $inv['db_id']]
         );
         DispensingModel::syncSelectedByInvoice($inv['id'], $meds);
@@ -356,7 +356,7 @@ class InvoiceModel
         // Gắn/sửa mã nhóm khám nếu hóa đơn này chưa thuộc nhóm (vd: hóa đơn được tạo rời rạc trước khi
         // đủ bác sĩ hoàn tất ca khám), để lần đồng bộ kế tiếp tìm đúng hóa đơn gộp của cả nhóm.
         $visitGroup = trim((string)($data['visit_group'] ?? ''));
-        $sql = "UPDATE hoa_don_vien_phi SET tien_kham_bac_si=?, tien_dich_vu_ky_thuat=?, tien_vat_tu_tieu_hao=?, tien_thuoc_phong_kham=?, tong_tien_phai_thanh_toan=?, chi_tiet_json=?";
+        $sql = "UPDATE hoa_don_vien_phi SET tien_kham_bac_si=?, tien_dich_vu_ky_thuat=?, tien_vat_tu_tieu_hao=?, tien_thuoc_phong_kham=?, tong_tien_phai_thanh_toan=?, chi_tiet_hoa_don=?";
         $params = [$examFee, $serviceFee, $supplyFee, $medFee, $total, $metaJson];
         if ($visitGroup !== '') {
             $sql .= ", ma_nhom_kham=?";
@@ -382,8 +382,8 @@ class InvoiceModel
         $medFee = self::sumSelected($meds);
         // Lưu ý: $inv['service_fee'] đã bằng service_only_fee + supply_fee (tránh cộng trùng supply_fee)
         $newTotal = $inv['exam_fee'] + $inv['service_fee'] + $medFee;
-        $rawRow = Database::fetchOne("SELECT chi_tiet_json FROM hoa_don_vien_phi WHERE ma_hoa_don_id=?", [$inv['db_id']]);
-        $meta = json_decode((string)($rawRow['chi_tiet_json'] ?? ''), true) ?: [];
+        $rawRow = Database::fetchOne("SELECT chi_tiet_hoa_don FROM hoa_don_vien_phi WHERE ma_hoa_don_id=?", [$inv['db_id']]);
+        $meta = json_decode((string)($rawRow['chi_tiet_hoa_don'] ?? ''), true) ?: [];
         $meta['medications'] = $meds;
         $meta['med_choice'] = self::deriveMedChoice($meds);
         $meta['edit_history'][] = [
@@ -394,7 +394,7 @@ class InvoiceModel
             'reason' => $reason ?: 'Điều chỉnh / đổi trả thuốc tại quầy',
         ];
         Database::execute(
-            "UPDATE hoa_don_vien_phi SET tien_thuoc_phong_kham=?, tong_tien_phai_thanh_toan=?, chi_tiet_json=? WHERE ma_hoa_don_id=?",
+            "UPDATE hoa_don_vien_phi SET tien_thuoc_phong_kham=?, tong_tien_phai_thanh_toan=?, chi_tiet_hoa_don=? WHERE ma_hoa_don_id=?",
             [$medFee, $newTotal, json_encode($meta, JSON_UNESCAPED_UNICODE), $inv['db_id']]
         );
         DispensingModel::syncSelectedByInvoice($inv['id'], $meds);
@@ -418,15 +418,15 @@ class InvoiceModel
         if (in_array($inv['status'], ['paid', 'cancelled', 'cancel_pending', 'refunded'], true)) {
             return ['error' => 'Hóa đơn đã khóa, không thể thêm dịch vụ.'];
         }
-        $rawRow = Database::fetchOne("SELECT chi_tiet_json FROM hoa_don_vien_phi WHERE ma_hoa_don_id=?", [$inv['db_id']]);
-        $meta = json_decode((string)($rawRow['chi_tiet_json'] ?? ''), true) ?: [];
+        $rawRow = Database::fetchOne("SELECT chi_tiet_hoa_don FROM hoa_don_vien_phi WHERE ma_hoa_don_id=?", [$inv['db_id']]);
+        $meta = json_decode((string)($rawRow['chi_tiet_hoa_don'] ?? ''), true) ?: [];
         $services = $inv['services'];
         $services[] = ['name' => $service['name'], 'price' => (float)$service['price'], 'result' => $service['result'] ?? 'Đã thực hiện'];
         $meta['services'] = $services;
         $srvFee = $inv['service_only_fee'] + (float)$service['price'];
         $total = $inv['exam_fee'] + $srvFee + $inv['med_fee'];
         Database::execute(
-            "UPDATE hoa_don_vien_phi SET tien_dich_vu_ky_thuat=?, tong_tien_phai_thanh_toan=?, chi_tiet_json=? WHERE ma_hoa_don_id=?",
+            "UPDATE hoa_don_vien_phi SET tien_dich_vu_ky_thuat=?, tong_tien_phai_thanh_toan=?, chi_tiet_hoa_don=? WHERE ma_hoa_don_id=?",
             [$srvFee, $total, json_encode($meta, JSON_UNESCAPED_UNICODE), $inv['db_id']]
         );
         return self::find($inv['id']) ?? $inv;
@@ -443,12 +443,12 @@ class InvoiceModel
         if ($choice === 'none') {
             DispensingModel::cancelByInvoice($inv['id']);
         }
-        $rawRow = Database::fetchOne("SELECT chi_tiet_json FROM hoa_don_vien_phi WHERE ma_hoa_don_id=?", [$inv['db_id']]);
-        $meta = json_decode((string)($rawRow['chi_tiet_json'] ?? ''), true) ?: [];
+        $rawRow = Database::fetchOne("SELECT chi_tiet_hoa_don FROM hoa_don_vien_phi WHERE ma_hoa_don_id=?", [$inv['db_id']]);
+        $meta = json_decode((string)($rawRow['chi_tiet_hoa_don'] ?? ''), true) ?: [];
         $meta['med_choice'] = $choice;
         $total = $inv['exam_fee'] + $inv['service_fee'] + $medFee;
         Database::execute(
-            "UPDATE hoa_don_vien_phi SET tien_thuoc_phong_kham=?, tong_tien_phai_thanh_toan=?, chi_tiet_json=? WHERE ma_hoa_don_id=?",
+            "UPDATE hoa_don_vien_phi SET tien_thuoc_phong_kham=?, tong_tien_phai_thanh_toan=?, chi_tiet_hoa_don=? WHERE ma_hoa_don_id=?",
             [$medFee, $total, json_encode($meta, JSON_UNESCAPED_UNICODE), $inv['db_id']]
         );
         return self::find($inv['id']) ?? $inv;
@@ -509,8 +509,8 @@ class InvoiceModel
         }
         $staff = ClinicService::getCurrentStaff();
         $reasonText = $reason ?: 'Thu ngân đề nghị hủy hóa đơn';
-        $rawRow = Database::fetchOne("SELECT chi_tiet_json FROM hoa_don_vien_phi WHERE ma_hoa_don_id=?", [$inv['db_id']]);
-        $meta = json_decode((string)($rawRow['chi_tiet_json'] ?? ''), true) ?: [];
+        $rawRow = Database::fetchOne("SELECT chi_tiet_hoa_don FROM hoa_don_vien_phi WHERE ma_hoa_don_id=?", [$inv['db_id']]);
+        $meta = json_decode((string)($rawRow['chi_tiet_hoa_don'] ?? ''), true) ?: [];
         $meta['cancel_request'] = [
             'requested_by' => $staff['full_name'] ?? 'Thu ngân',
             'reason' => $reasonText,
@@ -518,7 +518,7 @@ class InvoiceModel
             'status' => 'pending',
         ];
         Database::execute(
-            "UPDATE hoa_don_vien_phi SET trang_thai_thanh_toan='CHO_DUYET_HUY', ly_do_huy_hoan=?, chi_tiet_json=? WHERE ma_hoa_don_id=?",
+            "UPDATE hoa_don_vien_phi SET trang_thai_thanh_toan='CHO_DUYET_HUY', ly_do_huy_hoan=?, chi_tiet_hoa_don=? WHERE ma_hoa_don_id=?",
             [$reasonText, json_encode($meta, JSON_UNESCAPED_UNICODE), $inv['db_id']]
         );
         WorkflowStore::bumpSyncTick('invoice_cancel_requested');
@@ -545,8 +545,8 @@ class InvoiceModel
             return ['error' => 'Số tiền hoàn trả không hợp lệ (chỉ hoàn tiền thuốc, tối đa ' . formatMoney($remain) . ').'];
         }
         $staff = ClinicService::getCurrentStaff();
-        $rawRow = Database::fetchOne("SELECT chi_tiet_json FROM hoa_don_vien_phi WHERE ma_hoa_don_id=?", [$inv['db_id']]);
-        $meta = json_decode((string)($rawRow['chi_tiet_json'] ?? ''), true) ?: [];
+        $rawRow = Database::fetchOne("SELECT chi_tiet_hoa_don FROM hoa_don_vien_phi WHERE ma_hoa_don_id=?", [$inv['db_id']]);
+        $meta = json_decode((string)($rawRow['chi_tiet_hoa_don'] ?? ''), true) ?: [];
         $methodKey = ($method === 'bank') ? 'bank' : 'cash';
         $meta['refund_status'] = 'refund_pending';
         $meta['refund_status_text'] = 'Chờ Admin duyệt hoàn ' . formatMoney($amt);
@@ -560,7 +560,7 @@ class InvoiceModel
             'status' => 'pending',
         ];
         Database::execute(
-            "UPDATE hoa_don_vien_phi SET trang_thai_thanh_toan='CHO_DUYET_HOAN', ly_do_huy_hoan=?, chi_tiet_json=? WHERE ma_hoa_don_id=?",
+            "UPDATE hoa_don_vien_phi SET trang_thai_thanh_toan='CHO_DUYET_HOAN', ly_do_huy_hoan=?, chi_tiet_hoa_don=? WHERE ma_hoa_don_id=?",
             [$meta['refund_request']['reason'], json_encode($meta, JSON_UNESCAPED_UNICODE), $inv['db_id']]
         );
         WorkflowStore::bumpSyncTick('invoice_refund_requested');
@@ -581,13 +581,13 @@ class InvoiceModel
         }
         $isFullInvoice = $newTotalRefund >= (float)$inv['total'];
         $isFullMed = $newTotalRefund >= $medMax;
-        $rawRow = Database::fetchOne("SELECT chi_tiet_json FROM hoa_don_vien_phi WHERE ma_hoa_don_id=?", [$inv['db_id']]);
-        $meta = json_decode((string)($rawRow['chi_tiet_json'] ?? ''), true) ?: [];
+        $rawRow = Database::fetchOne("SELECT chi_tiet_hoa_don FROM hoa_don_vien_phi WHERE ma_hoa_don_id=?", [$inv['db_id']]);
+        $meta = json_decode((string)($rawRow['chi_tiet_hoa_don'] ?? ''), true) ?: [];
         $meta['refund_status'] = 'approved';
         $meta['refund_status_text'] = $isFullMed ? 'Admin đã duyệt hoàn toàn bộ tiền thuốc' : 'Admin đã duyệt hoàn một phần tiền thuốc';
 
         Database::execute(
-            "UPDATE hoa_don_vien_phi SET tien_hoan_tra=?, trang_thai_thanh_toan=?, ly_do_huy_hoan=?, chi_tiet_json=? WHERE ma_hoa_don_id=?",
+            "UPDATE hoa_don_vien_phi SET tien_hoan_tra=?, trang_thai_thanh_toan=?, ly_do_huy_hoan=?, chi_tiet_hoa_don=? WHERE ma_hoa_don_id=?",
             [$newTotalRefund, $isFullInvoice ? 'DA_HOAN_TIEN' : 'DA_THANH_TOAN', $reason ?: 'Hoàn tiền thuốc', json_encode($meta, JSON_UNESCAPED_UNICODE), $inv['db_id']]
         );
         WorkflowStore::bumpSyncTick('invoice_refunded');

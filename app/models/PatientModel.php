@@ -123,25 +123,13 @@ class PatientModel
 
     private static function loadVaccinesMap(): array
     {
-        $map = [];
-        foreach (Database::fetchAll("SELECT * FROM so_tiem_chung ORDER BY ngay_tiem DESC, ma_tiem_id DESC") as $v) {
-            $map[(int)$v['ma_benh_nhi_id']][] = [
-                'id' => (int)$v['ma_tiem_id'],
-                'name' => $v['ten_vac_xin'],
-                'dose' => $v['mui_thu'],
-                'date' => ClinicService::toVnDate($v['ngay_tiem']),
-                'location' => $v['noi_tiem'],
-                'status' => ($v['trang_thai'] ?? 'DA_TIEM') === 'SAP_DEN_HAN' ? 'Sắp đến hạn' : 'Đã tiêm',
-            ];
-        }
-        return $map;
+        return [];
     }
 
     public static function all(): array
     {
         $rows = self::filterRealRows(Database::fetchAll("SELECT * FROM ho_so_benh_nhi ORDER BY ma_benh_nhi_id DESC"));
-        $vMap = self::loadVaccinesMap();
-        return array_map(fn($r) => self::formatRow($r, $vMap[(int)$r['ma_benh_nhi_id']] ?? [], $r['_meta']), $rows);
+        return array_map(fn($r) => self::formatRow($r, [], $r['_meta']), $rows);
     }
 
     public static function find($id): ?array
@@ -156,8 +144,7 @@ class PatientModel
         if (!$row) {
             return null;
         }
-        $vMap = self::loadVaccinesMap();
-        return self::formatRow($row, $vMap[(int)$row['ma_benh_nhi_id']] ?? []);
+        return self::formatRow($row, []);
     }
 
     public static function findByCode($code): ?array
@@ -185,8 +172,7 @@ class PatientModel
             "SELECT * FROM ho_so_benh_nhi WHERE (" . implode(' OR ', $cond) . ") ORDER BY ma_benh_nhi_id ASC",
             $params
         ));
-        $vMap = self::loadVaccinesMap();
-        return array_map(fn($r) => self::formatRow($r, $vMap[(int)$r['ma_benh_nhi_id']] ?? [], $r['_meta']), $rows);
+        return array_map(fn($r) => self::formatRow($r, [], $r['_meta']), $rows);
     }
 
     /**
@@ -200,8 +186,7 @@ class PatientModel
         int $perPage = BoKiemTraDuLieu::SO_DONG_MOI_TRANG_MAC_DINH
     ): array {
         $rows = self::filterRealRows(Database::fetchAll("SELECT * FROM ho_so_benh_nhi ORDER BY ma_benh_nhi_id DESC"));
-        $vMap = self::loadVaccinesMap();
-        $formatted = array_map(fn($r) => self::formatRow($r, $vMap[(int)$r['ma_benh_nhi_id']] ?? [], $r['_meta']), $rows);
+        $formatted = array_map(fn($r) => self::formatRow($r, [], $r['_meta']), $rows);
 
         $q = trim($keyword);
         if ($q !== '') {
@@ -271,7 +256,6 @@ class PatientModel
             "SELECT * FROM ho_so_benh_nhi WHERE ngay_thang_nam_sinh = ?",
             [$dobIso]
         ));
-        $vMap = self::loadVaccinesMap();
         $matches = [];
         foreach ($rows as $r) {
             $pid = (int)$r['ma_benh_nhi_id'];
@@ -280,7 +264,7 @@ class PatientModel
             }
             $rowKd = trim((string)($r['ho_ten_be_khong_dau'] ?? '')) ?: BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau((string)$r['ho_va_ten_cua_be']);
             if ($rowKd === $nameKd) {
-                $matches[] = self::formatRow($r, $vMap[$pid] ?? [], $r['_meta']);
+                $matches[] = self::formatRow($r, [], $r['_meta']);
             }
         }
         return $matches;
@@ -613,20 +597,7 @@ class PatientModel
 
     public static function addVaccine($id, array $vaccine): array
     {
-        $pat = self::find($id);
-        if (!$pat) {
-            return ['error' => 'Không tìm thấy hồ sơ bệnh nhi.'];
-        }
-        $name = trim((string)($vaccine['name'] ?? ''));
-        $dateIso = ClinicService::toIsoDate($vaccine['date'] ?? '');
-        if ($name === '' || !$dateIso) {
-            return ['error' => 'Vui lòng nhập Tên vắc-xin và Ngày tiêm.'];
-        }
-        Database::insert(
-            "INSERT INTO so_tiem_chung (ma_benh_nhi_id, ten_vac_xin, mui_thu, ngay_tiem, noi_tiem, trang_thai) VALUES (?, ?, ?, ?, 'Phòng khám KidCare', 'DA_TIEM')",
-            [$pat['id'], $name, trim((string)($vaccine['dose'] ?? 'Mũi 1')), $dateIso]
-        );
-        return self::find($pat['id']) ?? $pat;
+        return ['error' => 'Tính năng Sổ tiêm chủng đã ngừng áp dụng trên hệ thống.'];
     }
 
     public static function recordVisit($id, $date = null): ?array

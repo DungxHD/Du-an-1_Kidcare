@@ -49,7 +49,7 @@
                                 <?php endforeach; ?>
                             </div>
                         </div>
-                        <button type="button" onclick="kcDispenseOrder('<?= htmlspecialchars($ord['id']) ?>')" class="w-full py-2.5 rounded-2xl bg-accent-teal hover:bg-teal-700 text-white text-xs font-bold shadow-md transition">
+                        <button type="button" <?= ClinicService::permLockAttr('stf_dispense_order', 'Xác nhận cấp phát thuốc') ?> onclick="kcDispenseOrder('<?= htmlspecialchars($ord['id']) ?>')" class="w-full py-2.5 rounded-2xl bg-accent-teal hover:bg-teal-700 text-white text-xs font-bold shadow-md transition">
                             Xác Nhận Cấp Phát Thuốc
                         </button>
                     </div>
@@ -87,8 +87,8 @@
                                 </span>
                             </td>
                             <td class="px-4 py-3 text-right space-x-1 whitespace-nowrap">
-                                <button type="button" onclick="kcQuickRestock(<?= (int)$m['id'] ?>)" class="px-2.5 py-1 rounded-xl bg-secondary text-white font-bold">+20 nhập nhanh</button>
-                                <button type="button" onclick="kcReportShortage(<?= (int)$m['id'] ?>)" class="px-2.5 py-1 rounded-xl border border-red-200 text-red-600 font-semibold">Báo thiếu thuốc</button>
+                                <button type="button" <?= ClinicService::permLockAttr('stf_dispense_stock', 'Nhập bổ sung tồn kho thuốc') ?> onclick="kcQuickRestock(<?= (int)$m['id'] ?>)" class="px-2.5 py-1 rounded-xl bg-secondary text-white font-bold">+20 nhập nhanh</button>
+                                <button type="button" <?= ClinicService::permLockAttr('stf_dispense_stock', 'Báo thiếu thuốc') ?> onclick="kcReportShortage(<?= (int)$m['id'] ?>)" class="px-2.5 py-1 rounded-xl border border-red-200 text-red-600 font-semibold">Báo thiếu thuốc</button>
                             </td>
                         </tr>
                     <?php endforeach; ?>

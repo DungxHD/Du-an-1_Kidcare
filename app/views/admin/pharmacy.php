@@ -19,7 +19,7 @@
                 <div class="text-xs font-semibold text-slate-500">Giá trị tồn kho ước tính</div>
                 <div class="font-display font-extrabold text-xl text-accent-teal mt-1 whitespace-nowrap"><?= formatMoney($summary['total_value']) ?></div>
             </div>
-            <button type="button" onclick="openModal('modal-add-med')" class="self-start px-3.5 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold whitespace-nowrap cursor-pointer">+ Thêm thuốc mới</button>
+            <button type="button" <?= ClinicService::permLockAttr('adm_pharmacy_add', 'Thêm thuốc mới') ?> onclick="openModal('modal-add-med')" class="self-start px-3.5 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold whitespace-nowrap cursor-pointer">+ Thêm thuốc mới</button>
         </div>
     </div>
 
@@ -44,8 +44,8 @@
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <h2 class="font-display font-bold text-base text-secondary">Danh Mục Thuốc &amp; Lô Nhập</h2>
                 <div class="flex flex-wrap items-center gap-2">
-                    <button type="button" onclick="openModal('modal-add-med')" class="px-3.5 py-2 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold cursor-pointer">+ Thêm thuốc mới</button>
-                    <button type="button" onclick="kcOpenImportModalDefault()" class="px-4 py-2 rounded-xl bg-secondary hover:bg-secondary-dark text-white text-xs font-bold cursor-pointer">+ Nhập Lô Mới</button>
+                    <button type="button" <?= ClinicService::permLockAttr('adm_pharmacy_add', 'Thêm thuốc mới') ?> onclick="openModal('modal-add-med')" class="px-3.5 py-2 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold cursor-pointer">+ Thêm thuốc mới</button>
+                    <button type="button" <?= ClinicService::permLockAttr('adm_pharmacy_import', 'Nhập lô thuốc') ?> onclick="kcOpenImportModalDefault()" class="px-4 py-2 rounded-xl bg-secondary hover:bg-secondary-dark text-white text-xs font-bold cursor-pointer">+ Nhập Lô Mới</button>
                 </div>
             </div>
 
@@ -98,7 +98,7 @@
                             <span class="px-3 py-1 rounded-full font-bold <?= $m['status'] === 'available' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700' ?>">
                                 Tổng tồn: <?= (int)$m['stock_qty'] ?> <?= htmlspecialchars($m['default_unit']) ?>
                             </span>
-                            <button type="button" onclick="kcOpenImportForMed(<?= (int)$m['id'] ?>, '<?= htmlspecialchars($m['code'], ENT_QUOTES) ?>')" class="px-3 py-1.5 rounded-xl bg-secondary-light hover:bg-secondary text-secondary hover:text-white font-bold transition cursor-pointer">+ Nhập lô</button>
+                            <button type="button" <?= ClinicService::permLockAttr('adm_pharmacy_import', 'Nhập lô thuốc') ?> onclick="kcOpenImportForMed(<?= (int)$m['id'] ?>, '<?= htmlspecialchars($m['code'], ENT_QUOTES) ?>')" class="px-3 py-1.5 rounded-xl bg-secondary-light hover:bg-secondary text-secondary hover:text-white font-bold transition cursor-pointer">+ Nhập lô</button>
                         </div>
                     </div>
 
@@ -134,8 +134,8 @@
                                         <div class="text-slate-600">Tồn lô này: <strong class="text-secondary"><?= (int)$l['qty'] ?> <?= htmlspecialchars($m['default_unit']) ?></strong></div>
                                     </div>
                                     <div class="flex gap-1.5 shrink-0">
-                                        <button type="button" onclick='kcOpenEditLot(<?= $medId ?>, <?= json_encode($l, JSON_UNESCAPED_UNICODE) ?>)' class="px-3 py-1.5 rounded-xl bg-white border border-dominant-border hover:border-secondary font-semibold cursor-pointer">Sửa</button>
-                                        <button type="button" onclick="kcOpenDisposeLot(<?= $medId ?>, <?= (int)($l['id'] ?? 0) ?>, '<?= htmlspecialchars($l['lot_no'], ENT_QUOTES) ?>', <?= (int)$l['qty'] ?>)" class="px-3 py-1.5 rounded-xl bg-red-50 border border-red-200 text-red-600 hover:bg-red-100 font-bold cursor-pointer">Hủy</button>
+                                        <button type="button" <?= ClinicService::permLockAttr('adm_pharmacy_edit', 'Sửa thuốc & lô') ?> onclick='kcOpenEditLot(<?= $medId ?>, <?= json_encode($l, JSON_UNESCAPED_UNICODE) ?>)' class="px-3 py-1.5 rounded-xl bg-white border border-dominant-border hover:border-secondary font-semibold cursor-pointer">Sửa</button>
+                                        <button type="button" <?= ClinicService::permLockAttr('adm_pharmacy_dispose', 'Xuất hủy / Xóa lô') ?> onclick="kcOpenDisposeLot(<?= $medId ?>, <?= (int)($l['id'] ?? 0) ?>, '<?= htmlspecialchars($l['lot_no'], ENT_QUOTES) ?>', <?= (int)$l['qty'] ?>)" class="px-3 py-1.5 rounded-xl bg-red-50 border border-red-200 text-red-600 hover:bg-red-100 font-bold cursor-pointer">Hủy</button>
                                     </div>
                                 </div>
                             <?php endforeach; ?>

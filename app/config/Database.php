@@ -323,8 +323,7 @@ class Database
             $addColIfMissing('ho_so_bac_si', 'nghi_den', 'DATETIME NULL', 'TEXT NULL');
             $addColIfMissing('ho_so_bac_si', 'ly_do_nghi', 'VARCHAR(255) NULL', 'TEXT NULL');
 
-            // Nâng cấp ca_truc_tuan_mau (Ca tối)
-            $addColIfMissing('ca_truc_tuan_mau', 'ca_toi_bac_si_id', 'BIGINT NULL', 'INTEGER NULL');
+            // Đã loại bỏ cột thừa ca_toi_bac_si_id khỏi ca_truc_tuan_mau
 
             // Nâng cấp ho_so_benh_nhi (gộp ghi_chu_ho_so, 4 trường mở rộng, tên không dấu)
             $addColIfMissing('ho_so_benh_nhi', 'so_dien_thoai_phu', 'VARCHAR(15) NULL', 'TEXT NULL');
@@ -355,7 +354,7 @@ class Database
             // Nâng cấp hang_doi_kham_benh
             $addColIfMissing('hang_doi_kham_benh', 'ma_nhom_kham', 'VARCHAR(30) NULL', 'TEXT NULL');
             $addColIfMissing('hang_doi_kham_benh', 'gio_hen_goc', 'VARCHAR(5) NULL', 'TEXT NULL');
-            $addColIfMissing('hang_doi_kham_benh', 'chi_so_mo_rong_json', 'TEXT NULL', 'TEXT NULL');
+            $addColIfMissing('hang_doi_kham_benh', 'chi_so_mo_rong', 'TEXT NULL', 'TEXT NULL');
             $addColIfMissing('hang_doi_kham_benh', 'nguoi_dua_di_ten', 'VARCHAR(100) NULL', 'TEXT NULL');
             $addColIfMissing('hang_doi_kham_benh', 'nguoi_dua_di_sdt', 'VARCHAR(15) NULL', 'TEXT NULL');
             $addColIfMissing('hang_doi_kham_benh', 'ghi_chu_gui_bac_si', 'TEXT NULL', 'TEXT NULL');
@@ -369,8 +368,8 @@ class Database
             $addColIfMissing('benh_an_dien_tu_emr', 'ghi_chu_khach_hang', 'TEXT NULL', 'TEXT NULL');
             $addColIfMissing('benh_an_dien_tu_emr', 'ma_nhom_kham', 'VARCHAR(30) NULL', 'TEXT NULL');
             $addColIfMissing('benh_an_dien_tu_emr', 'chi_phi_kham_bac_si', 'DECIMAL(12,2) NOT NULL DEFAULT 0', 'REAL NOT NULL DEFAULT 0');
-            $addColIfMissing('benh_an_dien_tu_emr', 'chi_tiet_thanh_toan_json', 'LONGTEXT NULL', 'TEXT NULL');
-            $addColIfMissing('benh_an_dien_tu_emr', 'chi_so_mo_rong_json', 'TEXT NULL', 'TEXT NULL');
+            $addColIfMissing('benh_an_dien_tu_emr', 'chi_tiet_thanh_toan', 'LONGTEXT NULL', 'TEXT NULL');
+            $addColIfMissing('benh_an_dien_tu_emr', 'chi_so_mo_rong', 'TEXT NULL', 'TEXT NULL');
             $addColIfMissing('benh_an_dien_tu_emr', 'hien_thi_ben_bac_si', 'TINYINT NOT NULL DEFAULT 1', 'INTEGER NOT NULL DEFAULT 1');
 
             // Nâng cấp chi_dinh_dich_vu (Form BS-04 ghi chú / tệp đính kèm CLS)
@@ -380,7 +379,7 @@ class Database
             $addColIfMissing('hoa_don_vien_phi', 'ma_nhom_kham', 'VARCHAR(30) NULL', 'TEXT NULL');
             $addColIfMissing('thong_bao', 'ma_tai_khoan_nhan', 'BIGINT NULL', 'INTEGER NULL');
 
-            // Đảm bảo 2 bảng cấu hình động của Admin tồn tại (cau_hinh_ca_kham & cau_hinh_chi_so_do)
+            // Đảm bảo bảng cấu hình ca khám động của Admin tồn tại (cau_hinh_ca_kham)
             $hasTable = function (string $t) use ($pdo, $driver): bool {
                 return $driver === 'mysql'
                     ? (bool)$pdo->query("SHOW TABLES LIKE '{$t}'")->fetchColumn()
@@ -396,18 +395,7 @@ class Database
                     try { $stmtCa->execute($r); } catch (Throwable $e) {}
                 }
             }
-            if (!$hasTable('cau_hinh_chi_so_do')) {
-                $ddlCs = $driver === 'mysql'
-                    ? "CREATE TABLE IF NOT EXISTS cau_hinh_chi_so_do (ma_chi_so VARCHAR(40) PRIMARY KEY, ten_hien_thi VARCHAR(100) NOT NULL, don_vi VARCHAR(30) NULL, kieu_du_lieu VARCHAR(20) NOT NULL DEFAULT 'SO_THUC', gia_tri_toi_thieu DECIMAL(10,2) NULL, gia_tri_toi_da DECIMAL(10,2) NULL, bat_buoc TINYINT NOT NULL DEFAULT 0, dang_bat TINYINT NOT NULL DEFAULT 1, thu_tu_hien_thi INT NOT NULL DEFAULT 1) ENGINE=InnoDB"
-                    : "CREATE TABLE IF NOT EXISTS cau_hinh_chi_so_do (ma_chi_so TEXT PRIMARY KEY, ten_hien_thi TEXT NOT NULL, don_vi TEXT NULL, kieu_du_lieu TEXT NOT NULL DEFAULT 'SO_THUC', gia_tri_toi_thieu REAL NULL, gia_tri_toi_da REAL NULL, bat_buoc INTEGER NOT NULL DEFAULT 0, dang_bat INTEGER NOT NULL DEFAULT 1, thu_tu_hien_thi INTEGER NOT NULL DEFAULT 1)";
-                $pdo->exec($ddlCs);
-            }
-            if (!$hasTable('diem_danh_ca_lam')) {
-                $ddlDd = $driver === 'mysql'
-                    ? "CREATE TABLE IF NOT EXISTS diem_danh_ca_lam (ma_diem_danh_id BIGINT AUTO_INCREMENT PRIMARY KEY, ma_nguoi_dung_id BIGINT NOT NULL, vai_tro VARCHAR(30) NOT NULL, ngay_lam_viec DATE NOT NULL, ca_sang TINYINT NOT NULL DEFAULT 0, ca_chieu TINYINT NOT NULL DEFAULT 0, ca_toi TINYINT NOT NULL DEFAULT 0, ghi_chu VARCHAR(255) NULL, thoi_diem_diem_danh DATETIME DEFAULT CURRENT_TIMESTAMP, thoi_diem_cap_nhat DATETIME NULL, UNIQUE KEY uk_diemdanh_user_ngay (ma_nguoi_dung_id, ngay_lam_viec)) ENGINE=InnoDB"
-                    : "CREATE TABLE IF NOT EXISTS diem_danh_ca_lam (ma_diem_danh_id INTEGER PRIMARY KEY AUTOINCREMENT, ma_nguoi_dung_id INTEGER NOT NULL, vai_tro TEXT NOT NULL, ngay_lam_viec TEXT NOT NULL, ca_sang INTEGER NOT NULL DEFAULT 0, ca_chieu INTEGER NOT NULL DEFAULT 0, ca_toi INTEGER NOT NULL DEFAULT 0, ghi_chu TEXT NULL, thoi_diem_diem_danh TEXT DEFAULT CURRENT_TIMESTAMP, thoi_diem_cap_nhat TEXT NULL, UNIQUE(ma_nguoi_dung_id, ngay_lam_viec))";
-                $pdo->exec($ddlDd);
-            }
+            // Bảng cau_hinh_chi_so_do & diem_danh_ca_lam đã được lược bỏ khỏi schema chuẩn 28 bảng
             $hasLinkTable = $hasTable('dich_vu_vat_tu');
             if (!$hasLinkTable) {
                 $ddl = $driver === 'mysql'

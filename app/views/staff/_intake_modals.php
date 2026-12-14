@@ -3,7 +3,7 @@ $doctors = $doctors ?? [];
 $doctorWaitCounts = $doctorWaitCounts ?? [];
 $todayIso = $todayIso ?? date('Y-m-d');
 $afterIntakeRedirect = $afterIntakeRedirect ?? '';
-$dynamicVitals = $dynamicVitals ?? BoKiemTraDuLieu::lay_cau_hinh_chi_so_do(Database::pdo());
+$dynamicVitals = $dynamicVitals ?? [];
 ?>
 <!-- Modal Hoàn thiện / Sửa / Thêm Hồ Sơ Bé (LT-08 — Không chứa Cân nặng/Chiều cao, 1 ô ghi_chu_ho_so duy nhất) -->
 <div id="modal-lt08" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">

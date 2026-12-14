@@ -42,7 +42,7 @@ class FeedbackModel
         }
         $criteria = json_encode(['bac_si' => $rating, 'tiep_don' => $rating, 'cho_kham' => $rating, 'co_so' => $rating]);
         $newId = Database::insert(
-            "INSERT INTO danh_gia_va_phan_hoi (ma_phu_huynh_nguoi_dung_id, ma_bac_si_id, loai_phan_hoi, so_sao_danh_gia, tieu_chi_json, noi_dung_nhan_xet, trang_thai_kiem_duyet, thoi_diem_gui_phan_hoi)
+            "INSERT INTO danh_gia_va_phan_hoi (ma_phu_huynh_nguoi_dung_id, ma_bac_si_id, loai_phan_hoi, so_sao_danh_gia, tieu_chi_danh_gia, noi_dung_nhan_xet, trang_thai_kiem_duyet, thoi_diem_gui_phan_hoi)
              VALUES (?, ?, 'DANH_GIA_SAO_CONG_KHAI', ?, ?, ?, 'CHO_DUYET', ?)",
             [$userId, $docId, $rating, $criteria, $comment, date('Y-m-d H:i:s')]
         );

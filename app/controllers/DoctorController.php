@@ -19,22 +19,29 @@ class DoctorController
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             require_csrf_for_post($isJson);
         }
-        $examActions = ['examinationRecord', 'orderServices', 'transferToLab', 'resetClsOrder', 'cancelClsItem', 'simulateRoomAction', 'saveClsResult', 'releaseRoom', 'simulateLabResult', 'clsQueue', 'completeClsOrder', 'clsExam', 'finishClsExam', 'assignClsDoctor'];
+        $clsExecActions = ['clsQueue', 'completeClsOrder', 'clsExam', 'finishClsExam'];
+        $examActions = ['orderServices', 'transferToLab', 'resetClsOrder', 'cancelClsItem', 'simulateRoomAction', 'saveClsResult', 'simulateLabResult', 'assignClsDoctor', 'transferToDoctor'];
+        $anyDoctorPerms = ['doc_queue', 'doc_patient_info', 'doc_exam', 'doc_cls_execute', 'doc_prescribe'];
+        $stepViewPerms = ['doc_patient_info', 'doc_exam', 'doc_prescribe'];
         $permKey = 'doc_queue';
         if ($action === 'save_attendance') {
             $permKey = null;
-        } elseif (in_array($action, ['index', 'dashboard', 'setDutyStatus', 'sync_tick'], true)) {
+        } elseif (in_array($action, ['index', 'dashboard', 'sync_tick'], true)) {
+            $permKey = $anyDoctorPerms;
+        } elseif (in_array($action, ['setDutyStatus', 'releaseRoom'], true)) {
             $permKey = 'doc_queue';
-        } elseif (in_array($action, ['patientInfo', 'examination', 'savePatientProfile'], true)) {
+        } elseif (in_array($action, ['patientInfo', 'examination', 'examinationRecord', 'prescription'], true)) {
+            $permKey = $stepViewPerms;
+        } elseif ($action === 'savePatientProfile') {
             $permKey = 'doc_patient_info';
         } elseif (in_array($action, $examActions, true)) {
             $permKey = 'doc_exam';
-        } elseif (in_array($action, ['prescription', 'finishExamination'], true)) {
+        } elseif (in_array($action, $clsExecActions, true)) {
+            $permKey = 'doc_cls_execute';
+        } elseif ($action === 'finishExamination') {
             $permKey = 'doc_prescribe';
-        } elseif ($action === 'transferToDoctor') {
-            $permKey = 'doc_exam';
         } elseif ($action === 'resetDemo') {
-            $permKey = 'adm_staff';
+            $permKey = 'adm_settings';
         } elseif ($action === 'saveExamStep') {
             $isPrescribeSave = isset($_POST['has_medications_flag']) || (isset($_POST['medications']) && !isset($_POST['services']) && !isset($_POST['has_services_flag']));
             $permKey = $isPrescribeSave ? 'doc_prescribe' : 'doc_exam';
@@ -52,17 +59,21 @@ class DoctorController
         }
     }
 
-    private function requirePerm(string $permKey, bool $isJson = false): void
+    private function requirePerm($permKey, bool $isJson = false): void
     {
-        if (ClinicService::shouldEnforceRbac() && !ClinicService::hasPermission($permKey)) {
+        $allowed = is_array($permKey)
+            ? ClinicService::hasAnyPermission($permKey)
+            : ClinicService::hasPermission((string)$permKey);
+        $labelKey = is_array($permKey) ? ($permKey[0] ?? 'doc_queue') : (string)$permKey;
+        if (ClinicService::shouldEnforceRbac() && !$allowed) {
             if ($isJson) {
-                jsonResponse(['success' => false, 'message' => 'Tài khoản hiện tại không có quyền thực hiện nghiệp vụ: ' . $permKey], 403);
+                jsonResponse(['success' => false, 'message' => 'Tài khoản hiện tại không có quyền thực hiện nghiệp vụ: ' . $labelKey], 403);
             }
             http_response_code(403);
             renderDashboard('doctor', 'forbidden', [
                 'contentView' => 'admin/forbidden',
                 'pageTitle' => 'Không có quyền truy cập',
-                'permKey' => $permKey,
+                'permKey' => $labelKey,
                 'actor' => ClinicService::getCurrentStaff(),
             ]);
             exit;
@@ -312,8 +323,8 @@ class DoctorController
             'totalPages' => $totalPages,
             'totalFiltered' => $totalFiltered,
             'sttStart' => $sttStart,
-            'todayAttendance' => AttendanceModel::getForUser((int)($currentStaff['id'] ?? 0)),
-            'needsAttendanceCheckIn' => AttendanceModel::needsCheckInToday((int)($currentStaff['id'] ?? 0), 'doctor'),
+            'todayAttendance' => null,
+            'needsAttendanceCheckIn' => false,
             'syncTick' => WorkflowStore::getSyncTick(),
             'msg' => $_GET['msg'] ?? null,
             'err' => $_GET['err'] ?? null,
@@ -327,7 +338,7 @@ class DoctorController
     private function resumeActionForEmr(int $emrId, string $status): string
     {
         $map = [1 => 'patientInfo', 2 => 'examinationRecord', 3 => 'prescription'];
-        $raw = Database::fetchValue("SELECT du_thao_json FROM benh_an_dien_tu_emr WHERE ma_benh_an_id = ?", [$emrId]);
+        $raw = Database::fetchValue("SELECT du_thao_kham_benh FROM benh_an_dien_tu_emr WHERE ma_benh_an_id = ?", [$emrId]);
         $draft = json_decode((string)$raw, true);
         if (is_array($draft)) {
             $lastStep = (int)($draft['last_step'] ?? 0);
@@ -497,7 +508,7 @@ class DoctorController
             'patient' => $patient,
             'patientFull' => PatientModel::find($patientId),
             'pastVisits' => ClinicService::getPatientPastVisits($patientId),
-            'dynamicVitals' => BoKiemTraDuLieu::lay_cau_hinh_chi_so_do(Database::pdo(), true),
+            'dynamicVitals' => [],
             'isLocked' => ClinicService::isEmrLocked($emrId),
             'savedRecord' => ClinicService::getExaminationRecord($patientId),
             'services' => ClinicService::getServices(true),

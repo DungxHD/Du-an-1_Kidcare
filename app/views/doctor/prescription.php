@@ -181,11 +181,16 @@ $draftFollowUpSlot = (string)($draft['follow_up_slot'] ?? '');
             </div>
 
             <!-- Step 3 Bottom Actions: [Kết thúc ca & Chốt bệnh án] (Locked if pending CLS or incomplete Step 2, hidden if case already finished) -->
-            <?php if (empty($isLocked)): ?>
+            <?php if (empty($isLocked)):
+                $hasPrescribePerm = ClinicService::can('doc_prescribe');
+                $finishPermAttr = ClinicService::permLockAttr('doc_prescribe', 'Bước 3 — Kê đơn & Kết thúc ca');
+            ?>
                 <div class="flex flex-wrap items-center gap-3 pt-2 border-t border-dominant-border">
-                    <button type="submit" <?= !$canFinishCase ? 'disabled title="Vui lòng hoàn tất Bước 2 và chờ kết quả CLS trước khi kết thúc ca"' : '' ?>
-                            class="flex-1 py-3.5 px-4 rounded-2xl font-bold text-xs sm:text-sm transition flex items-center justify-center gap-2 <?= !$canFinishCase ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'bg-accent hover:bg-accent-hover text-white shadow-xl shadow-orange-500/25 cursor-pointer' ?>">
-                        <i data-lucide="<?= !$canFinishCase ? 'lock' : 'check-circle-2' ?>" class="w-4 h-4"></i>
+                    <button type="submit"
+                            <?= $finishPermAttr ?>
+                            <?= ($hasPrescribePerm && !$canFinishCase) ? 'disabled title="Vui lòng hoàn tất Bước 2 và chờ kết quả CLS trước khi kết thúc ca"' : '' ?>
+                            class="flex-1 py-3.5 px-4 rounded-2xl font-bold text-xs sm:text-sm transition flex items-center justify-center gap-2 <?= (!$canFinishCase || !$hasPrescribePerm) ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'bg-accent hover:bg-accent-hover text-white shadow-xl shadow-orange-500/25 cursor-pointer' ?>">
+                        <i data-lucide="<?= (!$canFinishCase || !$hasPrescribePerm) ? 'lock' : 'check-circle-2' ?>" class="w-4 h-4"></i>
                         Kết thúc ca &amp; Chốt bệnh án<?= $hasPendingCls ? ' (Chờ KQ CLS)' : (!$hasStep2Completed ? ' (Chưa hoàn tất Bước 2)' : '') ?>
                     </button>
                 </div>
