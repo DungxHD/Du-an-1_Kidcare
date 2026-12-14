@@ -377,7 +377,22 @@ class Database
 
             // Nâng cấp hoa_don_vien_phi & thong_bao
             $addColIfMissing('hoa_don_vien_phi', 'ma_nhom_kham', 'VARCHAR(30) NULL', 'TEXT NULL');
+            $addColIfMissing('hoa_don_vien_phi', 'chi_tiet_hoa_don', 'LONGTEXT NULL', 'TEXT NULL');
             $addColIfMissing('thong_bao', 'ma_tai_khoan_nhan', 'BIGINT NULL', 'INTEGER NULL');
+
+            // Di trú dữ liệu từ các cột cũ đã đổi tên sang cột mới (chỉ copy các dòng cột mới còn rỗng,
+            // tránh mất dữ liệu hóa đơn/chia sẻ chi phí bác sĩ đã lưu trước khi đổi tên cột).
+            $migrateRenamedCol = function (string $tbl, string $oldCol, string $newCol) use ($pdo, $hasCol): void {
+                if (!$hasCol($tbl, $oldCol) || !$hasCol($tbl, $newCol)) {
+                    return;
+                }
+                $pdo->exec(
+                    "UPDATE {$tbl} SET {$newCol} = {$oldCol} " .
+                    "WHERE ({$newCol} IS NULL OR {$newCol} = '') AND {$oldCol} IS NOT NULL AND {$oldCol} != ''"
+                );
+            };
+            $migrateRenamedCol('hoa_don_vien_phi', 'chi_tiet_json', 'chi_tiet_hoa_don');
+            $migrateRenamedCol('benh_an_dien_tu_emr', 'chi_tiet_thanh_toan_json', 'chi_tiet_thanh_toan');
 
             // Đảm bảo bảng cấu hình ca khám động của Admin tồn tại (cau_hinh_ca_kham)
             $hasTable = function (string $t) use ($pdo, $driver): bool {
