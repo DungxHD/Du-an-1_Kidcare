@@ -52,7 +52,6 @@ $staffGroups = [
         ['url' => 'index.php?page=staff&action=dashboard', 'portal' => 'staff', 'key' => 'dashboard', 'perm' => 'stf_dashboard', 'icon' => 'layout-dashboard', 'text' => 'Trang Tổng quan'],
         ['url' => 'index.php?page=staff&action=reception', 'portal' => 'staff', 'key' => 'reception', 'perm' => ['stf_reception', 'stf_appointments'], 'icon' => 'calendar-check-2', 'text' => 'Quản lý Lịch khám', 'badge' => $pendingQueueCount],
         ['url' => 'index.php?page=staff&action=billing', 'portal' => 'staff', 'key' => 'billing', 'perm' => 'stf_cashier', 'icon' => 'receipt', 'text' => 'Quản lý Hóa đơn', 'badge' => $pendingBillingCount],
-        ['url' => 'index.php?page=staff&action=dispensing', 'portal' => 'staff', 'key' => 'dispensing', 'perm' => 'stf_dispense', 'exclude_if_perm' => 'adm_pharmacy', 'icon' => 'pill', 'text' => 'Quản lý Thuốc', 'badge' => $medAlertsCount],
         ['url' => 'index.php?page=staff&action=services_supplies', 'portal' => 'staff', 'key' => 'services_supplies', 'perm' => 'stf_services_supplies', 'exclude_if_perm' => ['adm_services', 'adm_supplies'], 'icon' => 'flask-conical', 'text' => 'Dịch vụ & Vật tư'],
     ]],
 ];

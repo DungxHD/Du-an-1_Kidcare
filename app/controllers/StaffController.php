@@ -61,11 +61,11 @@ class StaffController
             'invoice_cancel' => ['stf_cashier_cancel_refund', true],
             'invoice_request_cancel' => ['stf_cashier_cancel_refund', true],
             'invoice_refund' => ['stf_cashier_cancel_refund', true],
-            'pharmacy' => [null, false],
-            'dispensing' => ['stf_dispense', false],
-            'dispense_order' => ['stf_dispense_order', true],
-            'restock_medication' => ['stf_dispense_stock', true],
-            'medication_shortage' => ['stf_dispense_stock', true],
+            'pharmacy' => ['adm_pharmacy', false],
+            'dispensing' => ['adm_pharmacy', false],
+            'dispense_order' => ['adm_pharmacy_dispense', true],
+            'restock_medication' => ['adm_pharmacy_import', true],
+            'medication_shortage' => ['adm_pharmacy_edit', true],
             'services_supplies' => ['stf_services_supplies', false],
         ];
         [$permKey, $isJson] = $map[$action] ?? ['stf_dashboard', false];
@@ -567,26 +567,14 @@ class StaffController
 
     public function pharmacy()
     {
-        if (ClinicService::hasPermission('adm_pharmacy')) {
-            header('Location: index.php?page=admin&action=pharmacy');
-            exit;
-        }
-        if (ClinicService::hasPermission('stf_dispense')) {
-            header('Location: index.php?page=staff&action=dispensing');
-            exit;
-        }
-        $this->requirePerm('stf_dispense', false);
+        header('Location: index.php?page=admin&action=pharmacy');
+        exit;
     }
 
     public function dispensing()
     {
-        renderDashboard('staff', 'dispensing', [
-            'pageTitle' => $this->getPageTitle('dispensing'),
-            'lowStock' => MedicationModel::lowStockList(),
-            'dispensingQueue' => DispensingModel::all(['status' => 'pending']),
-            'medications' => ClinicService::getMedications(),
-            'msg' => $_GET['msg'] ?? null,
-        ]);
+        header('Location: index.php?page=admin&action=pharmacy#dispensing-queue');
+        exit;
     }
 
     /**

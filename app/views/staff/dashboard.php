@@ -24,7 +24,11 @@
         <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm col-span-2 lg:col-span-1">
             <div class="text-xs font-semibold text-slate-500">Đơn chờ cấp thuốc</div>
             <div class="font-display font-extrabold text-3xl text-accent-teal mt-2"><?= (int)$stats['pending_dispensing'] ?></div>
-            <a href="index.php?page=staff&action=dispensing" class="text-[11px] font-bold text-accent-teal hover:underline mt-1 inline-block">Mở Cấp phát thuốc →</a>
+            <?php if (ClinicService::hasPermission('adm_pharmacy')): ?>
+                <a href="index.php?page=admin&action=pharmacy#dispensing-queue" class="text-[11px] font-bold text-accent-teal hover:underline mt-1 inline-block">Mở Quản lý Thuốc →</a>
+            <?php else: ?>
+                <div class="text-[11px] text-slate-400 mt-1">Theo dõi đơn tại quầy Dược</div>
+            <?php endif; ?>
         </div>
     </div>
 
@@ -146,7 +150,9 @@
         <div class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-3">
             <div class="flex items-center justify-between">
                 <h2 class="font-display font-bold text-base text-secondary">Cảnh Báo Thuốc &amp; Vật Tư</h2>
-                <a href="<?= ClinicService::hasPermission('adm_pharmacy') ? 'index.php?page=admin&action=pharmacy' : 'index.php?page=staff&action=dispensing' ?>" class="text-xs font-bold text-accent hover:underline">Kho Dược →</a>
+                <?php if (ClinicService::hasPermission('adm_pharmacy')): ?>
+                    <a href="index.php?page=admin&action=pharmacy" class="text-xs font-bold text-accent hover:underline">Kho Dược →</a>
+                <?php endif; ?>
             </div>
             <div class="space-y-2 text-xs">
                 <?php if (empty($lowStockMeds) && empty($lowSupplies)): ?>

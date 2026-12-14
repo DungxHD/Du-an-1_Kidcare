@@ -241,7 +241,7 @@ class ClinicService
     public static function getLegacyPermissionMap(): array
     {
         return [
-            'adm_pharmacy' => ['adm_pharmacy_view', 'adm_pharmacy_add', 'adm_pharmacy_import', 'adm_pharmacy_edit', 'adm_pharmacy_dispose'],
+            'adm_pharmacy' => ['adm_pharmacy_view', 'adm_pharmacy_add', 'adm_pharmacy_import', 'adm_pharmacy_edit', 'adm_pharmacy_dispose', 'adm_pharmacy_dispense'],
             'adm_services' => ['adm_services_view', 'adm_services_add', 'adm_services_edit', 'adm_services_delete'],
             'adm_supplies' => ['adm_supplies_view', 'adm_supplies_add', 'adm_supplies_edit', 'adm_supplies_delete'],
             'adm_staff' => ['adm_staff_view', 'adm_staff_add', 'adm_staff_edit', 'adm_staff_lock', 'adm_shifts'],
@@ -251,7 +251,6 @@ class ClinicService
             'stf_reception' => ['stf_reception_view', 'stf_reception_checkin', 'stf_reception_queue_ops'],
             'stf_appointments' => ['stf_appointments_view', 'stf_appointments_create', 'stf_appointments_edit', 'stf_appointments_cancel'],
             'stf_cashier' => ['stf_cashier_view', 'stf_cashier_create', 'stf_cashier_pay', 'stf_cashier_cancel_refund'],
-            'stf_dispense' => ['stf_dispense_view', 'stf_dispense_order', 'stf_dispense_stock'],
             'stf_services_supplies' => ['stf_services_supplies_view', 'stf_services_supplies_restock'],
         ];
     }
@@ -266,13 +265,14 @@ class ClinicService
                 'portal_label' => 'Khối Quản trị (Admin)',
                 'color' => 'purple',
                 'label' => '1. Quản lý Thuốc',
-                'desc' => 'Danh mục thuốc, lô nhập FEFO và xuất hủy cận date',
+                'desc' => 'Danh mục thuốc, lô nhập FEFO, cấp phát đơn và xuất hủy cận date',
                 'items' => [
-                    'adm_pharmacy_view' => ['label' => 'Xem danh mục thuốc & lô nhập', 'desc' => 'Xem danh sách thuốc, chọn biến thể lô, tồn kho & cảnh báo HSD'],
+                    'adm_pharmacy_view' => ['label' => 'Xem danh mục thuốc, lô nhập & đơn cấp phát', 'desc' => 'Xem danh sách thuốc, chọn biến thể lô, tồn kho, cảnh báo HSD và đơn chờ phát'],
                     'adm_pharmacy_add' => ['label' => 'Thêm thuốc mới', 'desc' => 'Sử dụng nút + Thêm thuốc mới'],
                     'adm_pharmacy_import' => ['label' => 'Nhập lô thuốc', 'desc' => 'Sử dụng nút + Nhập Lô Mới / + Nhập lô'],
                     'adm_pharmacy_edit' => ['label' => 'Sửa thuốc & lô', 'desc' => 'Sử dụng nút Sửa thông tin thuốc & lô nhập'],
                     'adm_pharmacy_dispose' => ['label' => 'Xuất hủy / Xóa lô', 'desc' => 'Sử dụng nút Hủy / xuất hủy hoặc xóa lô thuốc'],
+                    'adm_pharmacy_dispense' => ['label' => 'Cấp phát đơn thuốc', 'desc' => 'Xác nhận cấp phát đơn thuốc đã thanh toán cho phụ huynh'],
                 ],
             ],
             [
@@ -400,24 +400,11 @@ class ClinicService
                 ],
             ],
             [
-                'id' => 'mod_stf_dispense',
-                'portal' => 'staff',
-                'portal_label' => 'Khối Nhân viên (Lễ tân / Thu ngân / Dược)',
-                'color' => 'blue',
-                'label' => '11. Cấp phát & Tồn kho Thuốc quầy',
-                'desc' => 'Cấp phát đơn thuốc đã thanh toán và theo dõi tồn kho quầy dược',
-                'items' => [
-                    'stf_dispense_view' => ['label' => 'Xem đơn cấp phát & tồn kho quầy', 'desc' => 'Xem đơn chờ cấp phát và danh sách tồn kho thuốc quầy'],
-                    'stf_dispense_order' => ['label' => 'Xác nhận cấp phát thuốc', 'desc' => 'Bấm Xác Nhận Cấp Phát Thuốc cho phụ huynh'],
-                    'stf_dispense_stock' => ['label' => 'Nhập bổ sung & báo thiếu thuốc', 'desc' => 'Nhập bổ sung tồn kho lô thuốc và ghi nhận thiếu thuốc'],
-                ],
-            ],
-            [
                 'id' => 'mod_stf_services_supplies',
                 'portal' => 'staff',
                 'portal_label' => 'Khối Nhân viên (Lễ tân / Thu ngân / Dược)',
                 'color' => 'blue',
-                'label' => '12. Dịch vụ & Vật tư quầy',
+                'label' => '11. Dịch vụ & Vật tư quầy',
                 'desc' => 'Tra cứu bảng giá dịch vụ và bổ sung vật tư y tế tiêu hao',
                 'items' => [
                     'stf_services_supplies_view' => ['label' => 'Xem dịch vụ & tồn kho vật tư', 'desc' => 'Xem danh mục dịch vụ khám/CLS và tồn kho vật tư y tế'],
@@ -429,7 +416,7 @@ class ClinicService
                 'portal' => 'doctor',
                 'portal_label' => 'Khối Bác sĩ (Khám chữa bệnh)',
                 'color' => 'teal',
-                'label' => '13. Quy trình Khám bệnh & CLS',
+                'label' => '12. Quy trình Khám bệnh & CLS',
                 'desc' => 'Hàng chờ khám, 3 bước khám chữa bệnh và thực hiện CLS',
                 'items' => [
                     'doc_queue' => ['label' => 'Hàng chờ khám & chọn phòng', 'desc' => 'Xem danh sách bệnh nhi trong ngày, chọn/đổi phòng và mở ca khám'],
@@ -545,7 +532,7 @@ class ClinicService
                 $perms[$k] = true;
             }
         } elseif ($dbRoleCode === 'DUOC_SI') {
-            foreach (['stf_dashboard', 'stf_dispense_view', 'stf_dispense_order', 'stf_dispense_stock'] as $k) {
+            foreach (['stf_dashboard', 'adm_pharmacy_view', 'adm_pharmacy_add', 'adm_pharmacy_import', 'adm_pharmacy_edit', 'adm_pharmacy_dispose', 'adm_pharmacy_dispense'] as $k) {
                 $perms[$k] = true;
             }
         } else {
@@ -1066,7 +1053,6 @@ class ClinicService
                 'stf_reception' => 'index.php?page=staff&action=reception',
                 'stf_appointments' => 'index.php?page=staff&action=appointments',
                 'stf_cashier' => 'index.php?page=staff&action=billing',
-                'stf_dispense' => 'index.php?page=staff&action=dispensing',
                 'stf_services_supplies' => 'index.php?page=staff&action=services_supplies',
             ],
             'customer' => [
