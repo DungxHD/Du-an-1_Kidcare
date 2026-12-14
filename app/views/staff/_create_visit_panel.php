@@ -30,8 +30,22 @@ $panelSubtitle = $panelSubtitle ?? 'Tìm nhanh hồ sơ theo tên bé hoặc s�
             <input type="hidden" name="mode" value="new">
             <input type="hidden" name="relink_patient_id" id="ip-relink-id" value="">
 
+            <div class="p-3.5 rounded-2xl bg-sky-50/50 border border-sky-200 space-y-2.5">
+                <div class="font-bold text-secondary">I · Thông tin Hồ sơ Bé</div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+                    <div class="lg:col-span-2"><label class="font-bold block mb-1">Họ tên Bé *</label><input type="text" name="child_name" id="ip-child-name" required placeholder="VD: Bé Nguyễn Minh Khôi" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"></div>
+                    <div>
+                        <label class="font-bold block mb-1">Ngày sinh * <span id="ip-age-preview" class="text-secondary font-normal"></span></label>
+                        <input type="date" name="dob" id="ip-dob" required max="<?= $todayIso ?>" oninput="kcPreviewAgeText(this.value, 'ip-age-preview')" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm">
+                    </div>
+                    <div><label class="font-bold block mb-1">Giới tính *</label><select name="gender" id="ip-gender" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select></div>
+                    <div class="lg:col-span-2"><label class="font-bold block mb-1">Mã định danh / Giấy KS (tùy chọn)</label><input type="text" name="national_id" id="ip-nid" placeholder="Nếu có" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"></div>
+                    <div class="sm:col-span-2 lg:col-span-6"><label class="font-bold block mb-1">Lưu ý sức khỏe (Dị ứng, bệnh nền)</label><textarea name="ghi_chu_ho_so" id="ip-fixed-notes" rows="2" placeholder="VD: Dị ứng Penicillin, hen phế quản nhẹ, bé sợ kim tiêm..." class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"></textarea></div>
+                </div>
+            </div>
+
             <div class="p-3.5 rounded-2xl bg-dominant-bg/70 border border-dominant-border space-y-2.5">
-                <div class="font-bold text-secondary">I · Thông tin Phụ huynh</div>
+                <div class="font-bold text-secondary">II · Thông tin Phụ huynh</div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
                     <div class="lg:col-span-2"><label class="font-bold block mb-1">Họ tên Phụ huynh *</label><input type="text" name="parent_name" id="ip-parent-name" required placeholder="VD: Nguyễn Thị Lan" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"></div>
                     <div><label class="font-bold block mb-1">SĐT chính *</label><input type="tel" name="phone" id="ip-phone" required placeholder="09xxxxxxxx" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"></div>
@@ -45,20 +59,6 @@ $panelSubtitle = $panelSubtitle ?? 'Tìm nhanh hồ sơ theo tên bé hoặc s�
                     <input type="checkbox" name="tao_tai_khoan_phu_huynh" value="1" class="w-4 h-4 accent-secondary">
                     <span>Cấp kèm tài khoản đăng nhập cho Phụ huynh (mật khẩu mặc định 123456 nếu SĐT chưa có tài khoản)</span>
                 </label>
-            </div>
-
-            <div class="p-3.5 rounded-2xl bg-sky-50/50 border border-sky-200 space-y-2.5">
-                <div class="font-bold text-secondary">II · Thông tin Hồ sơ Bé</div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
-                    <div class="lg:col-span-2"><label class="font-bold block mb-1">Họ tên Bé *</label><input type="text" name="child_name" id="ip-child-name" required placeholder="VD: Bé Nguyễn Minh Khôi" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"></div>
-                    <div>
-                        <label class="font-bold block mb-1">Ngày sinh * <span id="ip-age-preview" class="text-secondary font-normal"></span></label>
-                        <input type="date" name="dob" id="ip-dob" required max="<?= $todayIso ?>" oninput="kcPreviewAgeText(this.value, 'ip-age-preview')" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm">
-                    </div>
-                    <div><label class="font-bold block mb-1">Giới tính *</label><select name="gender" id="ip-gender" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select></div>
-                    <div class="lg:col-span-2"><label class="font-bold block mb-1">Mã định danh / Giấy KS (tùy chọn)</label><input type="text" name="national_id" id="ip-nid" placeholder="Nếu có" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"></div>
-                    <div class="sm:col-span-2 lg:col-span-6"><label class="font-bold block mb-1">Lưu ý sức khỏe (Dị ứng, bệnh nền)</label><textarea name="ghi_chu_ho_so" id="ip-fixed-notes" rows="2" placeholder="VD: Dị ứng Penicillin, hen phế quản nhẹ, bé sợ kim tiêm..." class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"></textarea></div>
-                </div>
             </div>
 
             <div class="flex flex-wrap justify-end gap-2">

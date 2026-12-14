@@ -21,8 +21,22 @@ $dynamicVitals = $dynamicVitals ?? [];
             <input type="hidden" name="appointment_db_id" id="lt08-appt-id" value="">
             <input type="hidden" name="relink_patient_id" id="lt08-relink-id" value="">
 
+            <div class="p-3 rounded-2xl bg-sky-50/50 border border-sky-200 space-y-2.5">
+                <div class="font-bold text-secondary">I · Thông tin Hồ sơ Bé</div>
+                <div class="grid sm:grid-cols-3 gap-2.5">
+                    <div><label class="font-bold block mb-1">Họ tên Bé *</label><input type="text" name="child_name" id="lt08-child-name" required class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"></div>
+                    <div>
+                        <label class="font-bold block mb-1">Ngày sinh * <span id="lt08-age-preview" class="text-secondary font-normal"></span></label>
+                        <input type="date" name="dob" id="lt08-dob" required max="<?= $todayIso ?>" oninput="kcPreviewAgeText(this.value, 'lt08-age-preview')" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm">
+                    </div>
+                    <div><label class="font-bold block mb-1">Giới tính *</label><select name="gender" id="lt08-gender" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select></div>
+                    <div class="sm:col-span-3"><label class="font-bold block mb-1">Mã định danh / Giấy khai sinh bé (tùy chọn)</label><input type="text" name="national_id" id="lt08-nid" placeholder="Nếu có" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"></div>
+                    <div class="sm:col-span-3"><label class="font-bold block mb-1">Lưu ý sức khỏe (Dị ứng, bệnh nền)</label><textarea name="ghi_chu_ho_so" id="lt08-fixed-notes" rows="2" placeholder="VD: Dị ứng Penicillin, bệnh nền..." class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"></textarea></div>
+                </div>
+            </div>
+
             <div class="p-3 rounded-2xl bg-dominant-bg border border-dominant-border space-y-2.5">
-                <div class="font-bold text-secondary">I · Thông tin Phụ huynh</div>
+                <div class="font-bold text-secondary">II · Thông tin Phụ huynh</div>
                 <div class="grid sm:grid-cols-3 gap-2.5">
                     <div><label class="font-bold block mb-1">Họ tên Phụ huynh *</label><input type="text" name="parent_name" id="lt08-parent-name" required class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"></div>
                     <div><label class="font-bold block mb-1">SĐT chính *</label><input type="tel" name="phone" id="lt08-phone" required class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"></div>
@@ -36,20 +50,6 @@ $dynamicVitals = $dynamicVitals ?? [];
                     <input type="checkbox" name="tao_tai_khoan_phu_huynh" id="lt08-create-acc" value="1" class="w-4 h-4 accent-secondary">
                     <span>Cấp kèm tài khoản Phụ huynh (mật khẩu mặc định 123456 nếu SĐT chưa có tài khoản)</span>
                 </label>
-            </div>
-
-            <div class="p-3 rounded-2xl bg-sky-50/50 border border-sky-200 space-y-2.5">
-                <div class="font-bold text-secondary">II · Thông tin Hồ sơ Bé</div>
-                <div class="grid sm:grid-cols-3 gap-2.5">
-                    <div><label class="font-bold block mb-1">Họ tên Bé *</label><input type="text" name="child_name" id="lt08-child-name" required class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"></div>
-                    <div>
-                        <label class="font-bold block mb-1">Ngày sinh * <span id="lt08-age-preview" class="text-secondary font-normal"></span></label>
-                        <input type="date" name="dob" id="lt08-dob" required max="<?= $todayIso ?>" oninput="kcPreviewAgeText(this.value, 'lt08-age-preview')" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm">
-                    </div>
-                    <div><label class="font-bold block mb-1">Giới tính *</label><select name="gender" id="lt08-gender" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select></div>
-                    <div class="sm:col-span-3"><label class="font-bold block mb-1">Mã định danh / Giấy khai sinh bé (tùy chọn)</label><input type="text" name="national_id" id="lt08-nid" placeholder="Nếu có" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"></div>
-                    <div class="sm:col-span-3"><label class="font-bold block mb-1">Lưu ý sức khỏe (Dị ứng, bệnh nền)</label><textarea name="ghi_chu_ho_so" id="lt08-fixed-notes" rows="2" placeholder="VD: Dị ứng Penicillin, bệnh nền..." class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"></textarea></div>
-                </div>
             </div>
 
             <div class="flex flex-wrap gap-2">

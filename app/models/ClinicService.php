@@ -2689,6 +2689,7 @@ class ClinicService
              JOIN nguoi_dung u ON u.ma_nguoi_dung_id = bs.ma_nguoi_dung_id
              LEFT JOIN buong_kham pk ON pk.ma_buong_kham_id = e.ma_buong_kham_id
              WHERE e.ma_nhom_kham = ?
+               AND e.trang_thai_ca != 'DA_HUY' AND COALESCE(e.hien_thi_ben_bac_si, 1) = 1
              ORDER BY e.ma_benh_an_id ASC",
             [$groupCode]
         );
@@ -3432,13 +3433,26 @@ class ClinicService
                 $sid = (int)$cr['ma_dich_vu_id'];
                 $services[] = $sid;
                 $serviceRooms[$sid] = $cr['ma_buong_thuc_hien'];
+                $dbStatus = (string)$cr['trang_thai_thuc_hien'];
+                $isDone = $dbStatus === 'HOAN_TAT';
+                $doctorDb = trim((string)($cr['bac_si_thuc_hien'] ?? ''));
+                // Dịch vụ mới được tick để tính tiền (trang_thai_thuc_hien = DA_CHI_DINH, chưa có bác sĩ)
+                // nhưng CHƯA bấm "Xác nhận" ở thẻ CLS: không coi là đã có tiến độ CLS, để tránh hiện
+                // nhầm thành thẻ "Chờ thực hiện"/"Đang khám" dù bác sĩ chưa quyết định ai thực hiện.
+                // Đã bấm Xác nhận (trạng thái DB chuyển sang DANG_THUC_HIEN) hoặc đã có bác sĩ được
+                // giao thì mới coi là có tiến độ CLS thật sự.
+                if (!$isDone && $dbStatus !== 'DANG_THUC_HIEN' && $doctorDb === '') {
+                    continue;
+                }
+                // Tự thực hiện (chưa nhập kết quả) => "in_progress" (Đang khám); đã giao bác sĩ khác
+                // và đang chờ họ trả kết quả => "waiting" (Đang chờ BS); có kết quả rồi => "done".
                 $clsItems[$sid] = [
-                    'status' => ($cr['trang_thai_thuc_hien'] === 'HOAN_TAT') ? 'done' : 'waiting',
+                    'status' => $isDone ? 'done' : ($doctorDb !== '' ? 'waiting' : 'in_progress'),
                     'result' => $cr['ket_qua_xet_nghiem_test'] ?? '',
                     'note' => $cr['ghi_chu_cls'] ?? '',
                     'updated_by' => $cr['nguoi_cap_nhat'] ?? '',
                     'room' => $cr['ma_buong_thuc_hien'] ?? '',
-                    'doctor' => trim((string)($cr['bac_si_thuc_hien'] ?? '')),
+                    'doctor' => $doctorDb,
                 ];
             }
             $draft['services'] = $draft['services'] ?? $services;
@@ -3524,7 +3538,11 @@ class ClinicService
                 $srv = $srvPriceMap[$sid];
                 $item = $clsItems[$sid] ?? [];
                 $room = $item['room'] ?? ($srvRooms[$sid] ?? ($srv['room'] ?? 'Tại chỗ'));
-                $st = (($item['status'] ?? '') === 'done') ? 'HOAN_TAT' : 'DA_CHI_DINH';
+                // DA_CHI_DINH = mới tick để tính tiền, CHƯA xác nhận gì (không có cls_items);
+                // DANG_THUC_HIEN = đã xác nhận (tự khám hoặc giao bác sĩ khác) nhưng chưa có kết quả;
+                // HOAN_TAT = đã lưu kết quả xong.
+                $itemStatus = (string)($item['status'] ?? '');
+                $st = $itemStatus === 'done' ? 'HOAN_TAT' : ($itemStatus !== '' ? 'DANG_THUC_HIEN' : 'DA_CHI_DINH');
                 $price = (float)$srv['price'];
                 $clsNote = trim((string)($item['note'] ?? '')) ?: null;
                 $clsDoctor = trim((string)($item['doctor'] ?? '')) ?: null;

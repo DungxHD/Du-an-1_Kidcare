@@ -44,7 +44,7 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                 'room_updated' => 'Phòng CLS đã trả kết quả về màn hình Bác sĩ.',
                 'cls_item_cancelled' => 'Đã hủy mục dịch vụ CLS đang chờ.',
                 'cls_empty' => 'Vui lòng chọn ít nhất 1 dịch vụ trước khi bấm Chuyển phòng CLS.',
-                'cls_pending' => 'Chưa thể kết thúc ca vì vẫn còn dịch vụ chuyển phòng đang chờ kết quả: ' . htmlspecialchars(implode(', ', $pendingAlerts)),
+                'cls_pending' => 'Chưa thể kết thúc ca vì vẫn còn dịch vụ CLS/thủ thuật chưa khám xong (chưa xác nhận người thực hiện hoặc chưa có kết quả): ' . htmlspecialchars(implode(', ', $pendingAlerts)),
                 default => 'Đã cập nhật hồ sơ khám.',
             } ?>
         </div>
@@ -260,9 +260,11 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                     foreach ($services as $s) $srvMap[(int)$s['id']] = $s;
                     foreach ($clsItems as $sid => $item):
                         $sName = $srvMap[(int)$sid]['name'] ?? ('Dịch vụ #' . $sid);
-                        $isDone = ($item['status'] ?? '') === 'done';
+                        $itemStatus = (string)($item['status'] ?? '');
+                        $isDone = $itemStatus === 'done';
+                        $isInProgress = $itemStatus === 'in_progress';
                         $byDoctor = trim((string)($item['doctor'] ?? ''));
-                        $cardCls = $isDone ? 'bg-emerald-50/50 border-emerald-200' : ($byDoctor !== '' ? 'bg-indigo-50/50 border-indigo-200' : 'bg-amber-50/50 border-amber-200');
+                        $cardCls = $isDone ? 'bg-emerald-50/50 border-emerald-200' : ($byDoctor !== '' ? 'bg-indigo-50/50 border-indigo-200' : ($isInProgress ? 'bg-sky-50/50 border-sky-200' : 'bg-amber-50/50 border-amber-200'));
                     ?>
                         <div id="cls-card-<?= (int)$sid ?>" class="p-4 rounded-2xl border <?= $cardCls ?> space-y-2.5 flex flex-col min-w-0">
                             <div class="flex items-start justify-between gap-2">
@@ -276,8 +278,8 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                                     <?php endif; ?>
                                 </div>
                                 <div class="flex items-center gap-1.5 shrink-0">
-                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold <?= $isDone ? 'bg-emerald-100 text-emerald-700' : ($byDoctor !== '' ? 'bg-indigo-100 text-indigo-700' : 'bg-amber-100 text-amber-800') ?>">
-                                        <?= $isDone ? 'Đã khám' : ($byDoctor !== '' ? 'Đang chờ BS' : 'Chờ thực hiện') ?>
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold <?= $isDone ? 'bg-emerald-100 text-emerald-700' : ($byDoctor !== '' ? 'bg-indigo-100 text-indigo-700' : ($isInProgress ? 'bg-sky-100 text-secondary' : 'bg-amber-100 text-amber-800')) ?>">
+                                        <?= $isDone ? 'Đã khám' : ($byDoctor !== '' ? 'Đang chờ BS' : ($isInProgress ? 'Đang khám' : 'Chờ thực hiện')) ?>
                                     </span>
                                     <?php if (!$isDone): ?>
                                         <button type="button" onclick="kcCancelClsCard(<?= (int)$sid ?>)"
@@ -312,11 +314,18 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                                         </button>
                                     <?php endif; ?>
                                 <?php endif; ?>
-                            <?php else: ?>
+                            <?php elseif ($isDone || $isInProgress): ?>
                                 <div class="space-y-1.5">
-                                    <textarea name="cls_results[<?= (int)$sid ?>]" rows="1" placeholder="Kết quả xét nghiệm / thủ thuật..." class="kc-autogrow w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs resize-none overflow-hidden"><?= htmlspecialchars($item['result'] ?? '') ?></textarea>
-                                    <textarea name="cls_notes[<?= (int)$sid ?>]" rows="1" placeholder="Chẩn đoán / ghi chú kèm theo (tùy chọn)..." class="kc-autogrow w-full px-3 py-1.5 rounded-xl border border-dominant-border bg-white/80 text-[11px] text-slate-600 resize-none overflow-hidden"><?= htmlspecialchars($item['note'] ?? '') ?></textarea>
+                                    <textarea id="cls-result-<?= (int)$sid ?>" name="cls_results[<?= (int)$sid ?>]" rows="1" placeholder="Kết quả..." class="kc-autogrow w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs resize-none overflow-hidden"><?= htmlspecialchars($item['result'] ?? '') ?></textarea>
+                                    <textarea id="cls-note-<?= (int)$sid ?>" name="cls_notes[<?= (int)$sid ?>]" rows="1" placeholder="Dặn dò (tùy chọn)..." class="kc-autogrow w-full px-3 py-1.5 rounded-xl border border-dominant-border bg-white/80 text-[11px] text-slate-600 resize-none overflow-hidden"><?= htmlspecialchars($item['note'] ?? '') ?></textarea>
                                 </div>
+                                <?php if (empty($isLocked)): ?>
+                                    <button type="button" <?= ClinicService::permLockAttr('doc_exam', 'Lưu kết quả CLS') ?> onclick="kcSaveClsCard(<?= (int)$sid ?>)"
+                                            class="w-full px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition cursor-pointer flex items-center justify-center gap-1.5">
+                                        <i data-lucide="check" class="w-3.5 h-3.5"></i> Đã khám
+                                    </button>
+                                <?php endif; ?>
+                            <?php else: ?>
                                 <?php if (empty($isLocked) && !empty($availableDoctors)): ?>
                                     <div class="pt-2 border-t border-dominant-border/70 space-y-1.5">
                                         <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Người thực hiện dịch vụ</div>
@@ -661,6 +670,32 @@ async function kcAssignClsDoctor(sid, forcedDoctor = null) {
         }
     } catch (err) {
         alert('Lỗi kết nối máy chủ khi chuyển dịch vụ.');
+    }
+}
+
+async function kcSaveClsCard(sid) {
+    sid = Number(sid);
+    const resultEl = document.getElementById('cls-result-' + sid);
+    const noteEl = document.getElementById('cls-note-' + sid);
+
+    const fd = new FormData();
+    fd.append('_csrf', '<?= csrf_token() ?>');
+    fd.append('_ajax', '1');
+    fd.append('patient_id', '<?= $pid ?>');
+    fd.append('emr_id', '<?= (int)($patient['emr_id'] ?? 0) ?>');
+    fd.append('cls_results[' + sid + ']', resultEl?.value || '');
+    fd.append('cls_notes[' + sid + ']', noteEl?.value || '');
+    try {
+        const res = await fetch('index.php?page=doctor&action=saveClsResult', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (data.success) {
+            if (typeof showToast === 'function') showToast('Đã khám', data.message || '', 'success');
+            window.location.reload();
+        } else {
+            alert(data.message || 'Không lưu được kết quả CLS.');
+        }
+    } catch (err) {
+        alert('Lỗi kết nối máy chủ khi lưu kết quả CLS.');
     }
 }
 

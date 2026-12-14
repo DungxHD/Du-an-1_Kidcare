@@ -679,54 +679,27 @@ class DoctorController
                 $draft['supplies'] = ClinicService::enforceSuppliesForServices(array_map('intval', (array)($draft['services'] ?? [])), []);
             }
             if (isset($_POST['services']) || isset($_POST['has_services_flag'])) {
-                $currentStaff = ClinicService::getCurrentStaff();
-                $docRoomCode = trim((string)($currentStaff['default_room'] ?? 'PK101')) ?: 'PK101';
-                $isLocal = fn($r) => trim((string)$r) === '' || stripos((string)$r, 'Tại chỗ') !== false || stripos((string)$r, $docRoomCode) !== false;
+                // Form Bước 2 không có ô chọn phòng/bác sĩ cho CLS — việc chỉ định do thẻ
+                // "Theo Dõi Kết Quả Cận Lâm Sàng" xử lý riêng qua assignClsDoctor/saveClsResult.
+                // Autosave ở đây CHỈ được giữ nguyên các dịch vụ đã có trạng thái (đã xác nhận),
+                // tuyệt đối không tự suy đoán/khởi tạo trạng thái cho dịch vụ vừa tick nhưng
+                // chưa bấm "Xác nhận" — nếu không sẽ "tự xác nhận" nhầm các dịch vụ khác đang tick.
                 $selIds = array_map('intval', (array)($draft['services'] ?? []));
                 $prevCls = (array)($draft['cls_items'] ?? []);
-                $clsDoctors = (array)($draft['service_doctors'] ?? []);
                 $newCls = [];
-                $hasWaitingTransfer = false;
                 foreach ($selIds as $sid) {
-                    $rm = $draft['service_rooms'][$sid] ?? 'Tại chỗ (' . $docRoomCode . ')';
-                    $assignedDoc = trim((string)($clsDoctors[$sid] ?? ''));
-                    if (isset($prevCls[$sid]) && ($prevCls[$sid]['status'] ?? '') === 'done') {
+                    if (isset($prevCls[$sid])) {
                         $newCls[$sid] = $prevCls[$sid];
-                        $newCls[$sid]['room'] = $rm;
-                        $newCls[$sid]['doctor'] = $prevCls[$sid]['doctor'] ?? $assignedDoc;
-                    } elseif ($assignedDoc !== '') {
-                        // Nhờ bác sĩ khác trực tiếp khám dịch vụ này: chờ tới khi bác sĩ đó trả kết quả
-                        $hasWaitingTransfer = true;
-                        $newCls[$sid] = [
-                            'status' => 'waiting',
-                            'result' => '',
-                            'note' => $prevCls[$sid]['note'] ?? '',
-                            'updated_by' => '',
-                            'room' => $rm,
-                            'doctor' => $assignedDoc,
-                        ];
-                    } elseif ($isLocal($rm)) {
-                        $newCls[$sid] = [
-                            'status' => 'done',
-                            'result' => $prevCls[$sid]['result'] ?? ('Thực hiện tại chỗ (' . $docRoomCode . ').'),
-                            'note' => $prevCls[$sid]['note'] ?? '',
-                            'updated_by' => $currentStaff['full_name'] ?? 'Bác sĩ khám',
-                            'room' => $rm,
-                            'doctor' => '',
-                        ];
-                    } else {
-                        $hasWaitingTransfer = true;
-                        $newCls[$sid] = [
-                            'status' => 'waiting',
-                            'result' => '',
-                            'note' => $prevCls[$sid]['note'] ?? '',
-                            'updated_by' => '',
-                            'room' => $rm,
-                            'doctor' => '',
-                        ];
                     }
                 }
                 $draft['cls_items'] = $newCls;
+                $hasWaitingTransfer = false;
+                foreach ($newCls as $it) {
+                    if (($it['status'] ?? '') !== 'done') {
+                        $hasWaitingTransfer = true;
+                        break;
+                    }
+                }
                 if ($hasWaitingTransfer) {
                     ClinicService::updateAppointmentStatus($patientId, 'waiting_results', null, $emrId);
                 }
@@ -798,12 +771,17 @@ class DoctorController
 
     private function getPendingClsServices(int $patientId, array $draft, array $patient): array
     {
-        $clsItems = $draft['cls_items'] ?? [];
+        $selectedIds = array_map('intval', (array)($draft['services'] ?? []));
+        $clsItems = (array)($draft['cls_items'] ?? []);
         $pendingIds = [];
-        if (is_array($clsItems) && !empty($clsItems)) {
-            foreach ($clsItems as $sid => $st) {
-                if (($st['status'] ?? '') === 'waiting') {
-                    $pendingIds[] = (int)$sid;
+        if (!empty($selectedIds)) {
+            // Dịch vụ đã tick (tính vào tiền khám) nhưng chưa có kết quả "Đã khám" (done) — kể cả
+            // trường hợp chưa từng bấm "Xác nhận" người thực hiện — đều coi là chưa khám xong,
+            // không cho phép kết thúc ca khi còn dịch vụ nào ở trạng thái này.
+            foreach ($selectedIds as $sid) {
+                $status = (string)($clsItems[$sid]['status'] ?? '');
+                if ($status !== 'done') {
+                    $pendingIds[] = $sid;
                 }
             }
         } elseif (($patient['status'] ?? '') === 'waiting_results') {
@@ -1301,19 +1279,8 @@ class DoctorController
             $services[] = $srvId;
         }
         $draft['services'] = $services;
-        // Dịch vụ mới tick nhưng chưa có trạng thái: mặc định bác sĩ hiện tại tự thực hiện
-        foreach ($services as $otherSid) {
-            if ($otherSid !== $srvId && !isset($draft['cls_items'][$otherSid])) {
-                $draft['cls_items'][$otherSid] = [
-                    'status' => 'done',
-                    'result' => 'Thực hiện tại chỗ (' . $docRoomCode . ').',
-                    'note' => '',
-                    'updated_by' => $currentStaff['full_name'] ?? 'Bác sĩ khám',
-                    'room' => 'Tại chỗ (' . $docRoomCode . ')',
-                    'doctor' => '',
-                ];
-            }
-        }
+        // Chỉ cập nhật trạng thái cho đúng dịch vụ srvId vừa xác nhận; các dịch vụ khác đang tick
+        // nhưng chưa bấm Xác nhận riêng sẽ giữ nguyên trạng thái "chưa lưu" (client tự hiển thị lại).
         $draft['service_doctors'] = (array)($draft['service_doctors'] ?? []);
         if ($assigned !== '') {
             $draft['service_doctors'][$srvId] = $assigned;
@@ -1327,11 +1294,13 @@ class DoctorController
             ];
         } else {
             unset($draft['service_doctors'][$srvId]);
+            // Mới xác nhận "Tôi tự thực hiện": chuyển sang Đang khám, chưa có kết quả thật —
+            // bác sĩ nhập Kết quả/Dặn dò rồi bấm "Đã khám" (saveClsResult) mới chuyển sang done.
             $draft['cls_items'][$srvId] = [
-                'status' => 'done',
-                'result' => $item['result'] ?? ('Thực hiện tại chỗ (' . $docRoomCode . ').'),
+                'status' => 'in_progress',
+                'result' => $item['result'] ?? '',
                 'note' => $item['note'] ?? '',
-                'updated_by' => $currentStaff['full_name'] ?? 'Bác sĩ khám',
+                'updated_by' => '',
                 'room' => $item['room'] ?? ('Tại chỗ (' . $docRoomCode . ')'),
                 'doctor' => '',
             ];
@@ -1595,7 +1564,7 @@ class DoctorController
         } else {
             $hasWait = false;
             foreach ($draft['cls_items'] as $item) {
-                if (($item['status'] ?? '') === 'waiting') $hasWait = true;
+                if (($item['status'] ?? '') !== 'done') $hasWait = true;
             }
             if (!$hasWait) {
                 $draft['cls_status'] = ['lab' => 'done', 'procedure' => 'done'];
@@ -1670,7 +1639,11 @@ class DoctorController
         $this->guardCancelledCase($patient);
         $emrId = (int)($patient['emr_id'] ?? $emrId);
         $emrParam = $emrId > 0 ? '&emr_id=' . $emrId : '';
+        $isAjax = !empty($_POST['_ajax']);
         if (ClinicService::isEmrLocked($emrId)) {
+            if ($isAjax) {
+                jsonResponse(['success' => false, 'message' => 'Bệnh án đã khóa, không thể lưu thêm.'], 422);
+            }
             header("Location: index.php?page=doctor&action=examinationRecord&patient_id={$patientId}{$emrParam}&err=emr_locked");
             exit;
         }
@@ -1715,6 +1688,9 @@ class DoctorController
                 'channel' => 'Website',
                 'phone' => $patient['phone'] ?? getActiveCustomerPhone(),
             ]);
+        }
+        if ($isAjax) {
+            jsonResponse(['success' => true, 'message' => 'Đã lưu kết quả. Dịch vụ chuyển sang trạng thái Đã khám.']);
         }
         header("Location: index.php?page=doctor&action=examinationRecord&patient_id={$patientId}{$emrParam}&msg=cls_saved");
         exit;
