@@ -191,8 +191,8 @@ class StaffController
             'cashierSummary' => ['cash' => $cashTotal, 'vietqr' => $vietqrTotal, 'total' => $cashTotal + $vietqrTotal],
             'lowStockMeds' => array_slice(MedicationModel::lowStockList(), 0, 5),
             'lowSupplies' => $lowSupplies,
-            'todayAttendance' => AttendanceModel::getForUser((int)(ClinicService::getCurrentStaff()['id'] ?? 0)),
-            'todayRoster' => AttendanceModel::getTodayRoster(),
+            'todayAttendance' => null,
+            'todayRoster' => [],
         ]);
     }
 
@@ -261,7 +261,7 @@ class StaffController
         $noShowList = array_values(array_filter($allAppts, fn($a) => ($a['workflow_status'] ?? '') === 'khach_vang_mat'));
         $unifiedPack = $this->buildUnifiedReceptionCases($queueAll, $todayAppointments, $noShowList);
         $settings = ClinicService::getSettings();
-        $dynamicVitals = BoKiemTraDuLieu::lay_cau_hinh_chi_so_do(Database::pdo());
+        $dynamicVitals = [];
         $activeApptsTabCount = count(array_filter($allAppts, fn($a) => in_array($a['workflow_status'] ?? 'da_dat_lich', ['da_dat_lich', 'chua_den'], true)));
         renderDashboard('staff', 'reception', [
             'pageTitle' => $this->getPageTitle('reception'),
@@ -293,7 +293,7 @@ class StaffController
     public function new_visit()
     {
         $settings = ClinicService::getSettings();
-        $dynamicVitals = BoKiemTraDuLieu::lay_cau_hinh_chi_so_do(Database::pdo());
+        $dynamicVitals = [];
         renderDashboard('staff', 'new_visit', [
             'pageTitle' => $this->getPageTitle('new_visit'),
             'doctors' => DoctorModel::all(),

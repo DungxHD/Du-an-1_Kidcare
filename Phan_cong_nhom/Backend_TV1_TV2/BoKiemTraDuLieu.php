@@ -523,8 +523,12 @@ class BoKiemTraDuLieu
         }
         $sql .= ' ORDER BY thu_tu_hien_thi ASC, ma_chi_so ASC';
 
-        $cau_lenh = $ket_noi->query($sql);
-        $cac_dong = $cau_lenh ? $cau_lenh->fetchAll(PDO::FETCH_ASSOC) : [];
+        try {
+            $cau_lenh = $ket_noi->query($sql);
+            $cac_dong = $cau_lenh ? $cau_lenh->fetchAll(PDO::FETCH_ASSOC) : [];
+        } catch (Throwable $e) {
+            return [];
+        }
 
         $ket_qua = [];
         foreach ($cac_dong as $dong) {

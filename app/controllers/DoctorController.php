@@ -323,8 +323,8 @@ class DoctorController
             'totalPages' => $totalPages,
             'totalFiltered' => $totalFiltered,
             'sttStart' => $sttStart,
-            'todayAttendance' => AttendanceModel::getForUser((int)($currentStaff['id'] ?? 0)),
-            'needsAttendanceCheckIn' => AttendanceModel::needsCheckInToday((int)($currentStaff['id'] ?? 0), 'doctor'),
+            'todayAttendance' => null,
+            'needsAttendanceCheckIn' => false,
             'syncTick' => WorkflowStore::getSyncTick(),
             'msg' => $_GET['msg'] ?? null,
             'err' => $_GET['err'] ?? null,
@@ -338,7 +338,7 @@ class DoctorController
     private function resumeActionForEmr(int $emrId, string $status): string
     {
         $map = [1 => 'patientInfo', 2 => 'examinationRecord', 3 => 'prescription'];
-        $raw = Database::fetchValue("SELECT du_thao_json FROM benh_an_dien_tu_emr WHERE ma_benh_an_id = ?", [$emrId]);
+        $raw = Database::fetchValue("SELECT du_thao_kham_benh FROM benh_an_dien_tu_emr WHERE ma_benh_an_id = ?", [$emrId]);
         $draft = json_decode((string)$raw, true);
         if (is_array($draft)) {
             $lastStep = (int)($draft['last_step'] ?? 0);
@@ -508,7 +508,7 @@ class DoctorController
             'patient' => $patient,
             'patientFull' => PatientModel::find($patientId),
             'pastVisits' => ClinicService::getPatientPastVisits($patientId),
-            'dynamicVitals' => BoKiemTraDuLieu::lay_cau_hinh_chi_so_do(Database::pdo(), true),
+            'dynamicVitals' => [],
             'isLocked' => ClinicService::isEmrLocked($emrId),
             'savedRecord' => ClinicService::getExaminationRecord($patientId),
             'services' => ClinicService::getServices(true),

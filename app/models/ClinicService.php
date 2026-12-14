@@ -625,7 +625,7 @@ class ClinicService
     private static function formatStaffRow(array $row): array
     {
         $role = self::mapDbRoleToApp($row['ten_ma_vai_tro'] ?? '', (int)($row['ma_vai_tro_id'] ?? 3));
-        $perms = json_decode((string)($row['quyen_han_json'] ?? ''), true);
+        $perms = json_decode((string)($row['quyen_han'] ?? ''), true);
         $isSuper = ($row['ten_dang_nhap'] ?? '') === 'admin';
         $staffArr = [
             'id' => (int)$row['ma_nguoi_dung_id'],
@@ -846,7 +846,7 @@ class ClinicService
         $startedTx = Database::beginTransaction();
         try {
             $newId = Database::insert(
-                "INSERT INTO nguoi_dung (ten_dang_nhap, so_dien_thoai, so_dien_thoai_phu, moi_quan_he, so_cccd, mat_khau_ma_hoa, ho_va_ten, email_lien_he, dia_chi, gioi_tinh, ngay_sinh, ma_vai_tro_id, chuc_danh_hien_thi, quyen_han_json, trang_thai_hoat_dong)
+                "INSERT INTO nguoi_dung (ten_dang_nhap, so_dien_thoai, so_dien_thoai_phu, moi_quan_he, so_cccd, mat_khau_ma_hoa, ho_va_ten, email_lien_he, dia_chi, gioi_tinh, ngay_sinh, ma_vai_tro_id, chuc_danh_hien_thi, quyen_han, trang_thai_hoat_dong)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 5, 'Phụ huynh', ?, 1)",
                 [$uname, $phone, $secondaryPhone, $relation, $cccd, BoKiemTraDuLieu::ma_hoa_mat_khau($password), $name, $email, $address, $parentGenderDb, $parentDobIso, $permsJson]
             );
@@ -1155,7 +1155,7 @@ class ClinicService
         $perms = self::getDefaultPermissionsForRole($role, $roleId === 4 ? 'DUOC_SI' : '');
         $permsJson = json_encode($perms, JSON_UNESCAPED_UNICODE);
         $newUid = Database::insert(
-            "INSERT INTO nguoi_dung (ten_dang_nhap, so_dien_thoai, mat_khau_ma_hoa, ho_va_ten, email_lien_he, ma_vai_tro_id, chuc_danh_hien_thi, phong_mac_dinh, quyen_han_json, trang_thai_hoat_dong)
+            "INSERT INTO nguoi_dung (ten_dang_nhap, so_dien_thoai, mat_khau_ma_hoa, ho_va_ten, email_lien_he, ma_vai_tro_id, chuc_danh_hien_thi, phong_mac_dinh, quyen_han, trang_thai_hoat_dong)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
             [$username, $phone, password_hash($plainPw, PASSWORD_BCRYPT), $fullName, $email, $roleId, $specialty ?: self::resolveRoleLabel($role), $roomLabel, $permsJson]
         );
@@ -1275,7 +1275,7 @@ class ClinicService
             }
         }
 
-        Database::execute("UPDATE nguoi_dung SET quyen_han_json = ? WHERE ma_nguoi_dung_id = ?", [json_encode($perms, JSON_UNESCAPED_UNICODE), $id]);
+        Database::execute("UPDATE nguoi_dung SET quyen_han = ? WHERE ma_nguoi_dung_id = ?", [json_encode($perms, JSON_UNESCAPED_UNICODE), $id]);
         $summary = 'Cập nhật phân quyền' . (!empty($granted) ? (' · Cấp: ' . implode(', ', $granted)) : '') . (!empty($revoked) ? (' · Thu hồi: ' . implode(', ', $revoked)) : '');
         self::appendPermissionLog($staff['full_name'], $summary);
         $updated = self::getStaffById($id);
@@ -1606,8 +1606,8 @@ class ClinicService
     public static function deductSupplyStockForEmr(int $emrId): void
     {
         if ($emrId <= 0) return;
-        $emr = Database::fetchOne("SELECT du_thao_json FROM benh_an_dien_tu_emr WHERE ma_benh_an_id=?", [$emrId]);
-        $meta = json_decode((string)($emr['du_thao_json'] ?? ''), true);
+        $emr = Database::fetchOne("SELECT du_thao_kham_benh FROM benh_an_dien_tu_emr WHERE ma_benh_an_id=?", [$emrId]);
+        $meta = json_decode((string)($emr['du_thao_kham_benh'] ?? ''), true);
         if (!is_array($meta)) $meta = [];
         if (!empty($meta['supplies_deducted'])) {
             return;
@@ -1622,7 +1622,7 @@ class ClinicService
             Database::execute("UPDATE vat_tu_y_te SET ton_kho = CASE WHEN ton_kho > ? THEN ton_kho - ? ELSE 0 END WHERE ma_vat_tu_id=?", [$qty, $qty, $spId]);
         }
         $meta['supplies_deducted'] = true;
-        Database::execute("UPDATE benh_an_dien_tu_emr SET du_thao_json=? WHERE ma_benh_an_id=?", [json_encode($meta, JSON_UNESCAPED_UNICODE), $emrId]);
+        Database::execute("UPDATE benh_an_dien_tu_emr SET du_thao_kham_benh=? WHERE ma_benh_an_id=?", [json_encode($meta, JSON_UNESCAPED_UNICODE), $emrId]);
     }
 
     public static function getServices(bool $activeOnly = false): array
@@ -1755,7 +1755,7 @@ class ClinicService
             $medsById[(int)$m['id']] = $m;
         }
         return array_map(function ($r) use ($medsById) {
-            $items = json_decode((string)$r['danh_sach_thuoc_json'], true) ?: [];
+            $items = json_decode((string)$r['danh_sach_thuoc'], true) ?: [];
             $enriched = [];
             foreach ($items as $it) {
                 $mid = (int)($it['med_id'] ?? 0);
@@ -1805,7 +1805,7 @@ class ClinicService
             return false;
         }
         Database::insert(
-            "INSERT INTO don_thuoc_mau (ten_phac_do, nhom_benh, danh_sach_thuoc_json, loi_dan_mau) VALUES (?, ?, ?, ?)",
+            "INSERT INTO don_thuoc_mau (ten_phac_do, nhom_benh, danh_sach_thuoc, loi_dan_mau) VALUES (?, ?, ?, ?)",
             [$name, trim((string)($post['disease_group'] ?? 'Nhi tổng quát')), json_encode($items, JSON_UNESCAPED_UNICODE), trim((string)($post['advice'] ?? ''))]
         );
         return true;
@@ -2199,8 +2199,8 @@ class ClinicService
             if ($range !== '' && preg_match('/^(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})$/', $range, $m)) {
                 try {
                     Database::execute(
-                        "UPDATE cau_hinh_ca_kham SET gio_bat_dau=?, gio_ket_thuc=?, buoc_nhay_phut=? WHERE ma_ca=?",
-                        [$m[1] . ':00', $m[2] . ':00', $slotMin, $maCa]
+                        "UPDATE cau_hinh_ca_kham SET gio_bat_dau=?, gio_ket_thuc=?, do_dai_khung_phut=? WHERE ma_ca=?",
+                        [$m[1], $m[2], $slotMin, $maCa]
                     );
                 } catch (\Throwable $e) {
                     // Bỏ qua nếu bảng chưa tồn tại
@@ -2258,7 +2258,7 @@ class ClinicService
                     u.ho_va_ten AS doctor_name, pk.ten_buong_kham, pk.ma_dinh_danh_buong,
                     ph.ma_dat_lich_checkin, ph.trieu_chung_ban_dau, ph.ghi_chu_khach_hang AS ph_customer_note,
                     ph.muc_do_uu_tien, ph.ly_do_uu_tien, ph.so_thu_tu_tiep_don, ph.khung_gio_hen, ph.ngay_hen_kham,
-                    q.q_prio, q.q_reason, q.q_stt, q.q_chi_so_json
+                    q.q_prio, q.q_reason, q.q_stt, q.q_chi_so_ext
              FROM benh_an_dien_tu_emr e
              JOIN ho_so_benh_nhi b ON b.ma_benh_nhi_id = e.ma_benh_nhi_id
              JOIN ho_so_bac_si bs ON bs.ma_bac_si_id = e.ma_bac_si_id
@@ -2270,7 +2270,7 @@ class ClinicService
                         MAX(muc_do_uu_tien) AS q_prio,
                         MAX(ly_do_uu_tien) AS q_reason,
                         MAX(so_thu_tu) AS q_stt,
-                        MAX(chi_so_mo_rong_json) AS q_chi_so_json
+                        MAX(chi_so_mo_rong) AS q_chi_so_ext
                  FROM hang_doi_kham_benh
                  WHERE ngay_hang_doi = ? AND trang_thai != 'cancelled' AND COALESCE(hien_thi_ben_bac_si, 1) = 1
                  GROUP BY ma_benh_nhi_id
@@ -2327,7 +2327,7 @@ class ClinicService
                 }
                 $ghiChuHoSo = implode(' | ', $parts);
             }
-            $rawChiSoJson = (string)($r['chi_so_mo_rong_json'] ?: ($r['q_chi_so_json'] ?? ''));
+            $rawChiSoJson = (string)($r['chi_so_mo_rong'] ?: ($r['q_chi_so_ext'] ?? ''));
             $chiSoMoRong = json_decode($rawChiSoJson, true);
             if (!is_array($chiSoMoRong)) {
                 $chiSoMoRong = [];
@@ -2506,10 +2506,12 @@ class ClinicService
         $rawStaffNote = trim((string)($hint['reception_note'] ?? ($hint['staff_note'] ?? '')));
         $staffNote = $prioReason !== '' ? ('Ưu tiên Triage: ' . $prioReason . ($rawStaffNote !== '' ? ' | ' . $rawStaffNote : '')) : $rawStaffNote;
         $custNote = trim((string)($hint['customer_note'] ?? ''));
-        $chiSoJson = $hint['chi_so_mo_rong_json'] ?? (isset($hint['chi_so_mo_rong']) && is_array($hint['chi_so_mo_rong']) && !empty($hint['chi_so_mo_rong']) ? json_encode($hint['chi_so_mo_rong'], JSON_UNESCAPED_UNICODE) : null);
+        $chiSoJson = is_string($hint['chi_so_mo_rong'] ?? null)
+            ? $hint['chi_so_mo_rong']
+            : (isset($hint['chi_so_mo_rong']) && is_array($hint['chi_so_mo_rong']) && !empty($hint['chi_so_mo_rong']) ? json_encode($hint['chi_so_mo_rong'], JSON_UNESCAPED_UNICODE) : null);
 
         $emrId = Database::insert(
-            "INSERT INTO benh_an_dien_tu_emr (ma_dinh_danh_dot_kham, ma_phieu_hen_id, ma_benh_nhi_id, ma_bac_si_id, ma_buong_kham_id, can_nang_thuc_te_kg, chieu_cao_cm, than_nhiet_do_c, chi_so_mo_rong_json, ket_luan_chan_doan, trieu_chung_lam_sang, ghi_chu_tiep_don, ghi_chu_khach_hang, trang_thai_ca, hien_thi_ben_bac_si, la_du_thao_nhap, thoi_diem_kham)
+            "INSERT INTO benh_an_dien_tu_emr (ma_dinh_danh_dot_kham, ma_phieu_hen_id, ma_benh_nhi_id, ma_bac_si_id, ma_buong_kham_id, can_nang_thuc_te_kg, chieu_cao_cm, than_nhiet_do_c, chi_so_mo_rong, ket_luan_chan_doan, trieu_chung_lam_sang, ghi_chu_tiep_don, ghi_chu_khach_hang, trang_thai_ca, hien_thi_ben_bac_si, la_du_thao_nhap, thoi_diem_kham)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CHO_KHAM', 1, 1, ?)",
             [$code, $hint['phieu_hen_id'] ?? null, $patientId, $docProf['id'], $roomId, $weightVal, $heightVal, $tempVal, $chiSoJson, $symVal ?: 'Đang chờ thăm khám', $symVal ?: null, $staffNote !== '' ? $staffNote : null, $custNote !== '' ? $custNote : null, date('Y-m-d H:i:s')]
         );
@@ -2564,7 +2566,9 @@ class ClinicService
         $prioReason = trim((string)($info['priority_reason'] ?? ''));
         $rawStaffNote = trim((string)($info['reception_note'] ?? ($info['staff_note'] ?? '')));
         $staffNote = $prioReason !== '' ? ('Ưu tiên Triage: ' . $prioReason . ($rawStaffNote !== '' ? ' | ' . $rawStaffNote : '')) : $rawStaffNote;
-        $chiSoJson = $info['chi_so_mo_rong_json'] ?? (isset($info['chi_so_mo_rong']) && is_array($info['chi_so_mo_rong']) && !empty($info['chi_so_mo_rong']) ? json_encode($info['chi_so_mo_rong'], JSON_UNESCAPED_UNICODE) : null);
+        $chiSoJson = is_string($info['chi_so_mo_rong'] ?? null)
+            ? $info['chi_so_mo_rong']
+            : (isset($info['chi_so_mo_rong']) && is_array($info['chi_so_mo_rong']) && !empty($info['chi_so_mo_rong']) ? json_encode($info['chi_so_mo_rong'], JSON_UNESCAPED_UNICODE) : null);
 
         if (!$emr) {
             $newEmr = self::getOrCreateActiveEmrRow($pid, [
@@ -2575,7 +2579,7 @@ class ClinicService
                 'weight' => $info['weight'] ?? null,
                 'height' => $info['height'] ?? null,
                 'temp' => $info['temp'] ?? null,
-                'chi_so_mo_rong_json' => $chiSoJson,
+                'chi_so_mo_rong' => $chiSoJson,
                 'symptoms' => $symVal,
                 'customer_note' => $custNote,
                 'reception_note' => $rawStaffNote,
@@ -2591,7 +2595,7 @@ class ClinicService
                     can_nang_thuc_te_kg=COALESCE(?, can_nang_thuc_te_kg),
                     chieu_cao_cm=COALESCE(?, chieu_cao_cm),
                     than_nhiet_do_c=COALESCE(?, than_nhiet_do_c),
-                    chi_so_mo_rong_json=COALESCE(?, chi_so_mo_rong_json),
+                    chi_so_mo_rong=COALESCE(?, chi_so_mo_rong),
                     trieu_chung_lam_sang=COALESCE(?, trieu_chung_lam_sang),
                     ghi_chu_tiep_don=COALESCE(?, ghi_chu_tiep_don),
                     ghi_chu_khach_hang=COALESCE(?, ghi_chu_khach_hang),
@@ -2658,10 +2662,12 @@ class ClinicService
         $symVal = trim((string)($hint['symptoms'] ?? ($hint['reason'] ?? ''))) ?: 'Đang chờ thăm khám';
         $staffNote = trim((string)($hint['reception_note'] ?? ($hint['staff_note'] ?? '')));
         $custNote = trim((string)($hint['customer_note'] ?? ''));
-        $chiSoJson = $hint['chi_so_mo_rong_json'] ?? (isset($hint['chi_so_mo_rong']) && is_array($hint['chi_so_mo_rong']) && !empty($hint['chi_so_mo_rong']) ? json_encode($hint['chi_so_mo_rong'], JSON_UNESCAPED_UNICODE) : null);
+        $chiSoJson = is_string($hint['chi_so_mo_rong'] ?? null)
+            ? $hint['chi_so_mo_rong']
+            : (isset($hint['chi_so_mo_rong']) && is_array($hint['chi_so_mo_rong']) && !empty($hint['chi_so_mo_rong']) ? json_encode($hint['chi_so_mo_rong'], JSON_UNESCAPED_UNICODE) : null);
 
         return Database::insert(
-            "INSERT INTO benh_an_dien_tu_emr (ma_dinh_danh_dot_kham, ma_phieu_hen_id, ma_benh_nhi_id, ma_bac_si_id, ma_buong_kham_id, can_nang_thuc_te_kg, chieu_cao_cm, than_nhiet_do_c, chi_so_mo_rong_json, ket_luan_chan_doan, trieu_chung_lam_sang, ghi_chu_tiep_don, ghi_chu_khach_hang, trang_thai_ca, hien_thi_ben_bac_si, la_du_thao_nhap, ma_nhom_kham, chi_phi_kham_bac_si, thoi_diem_kham)
+            "INSERT INTO benh_an_dien_tu_emr (ma_dinh_danh_dot_kham, ma_phieu_hen_id, ma_benh_nhi_id, ma_bac_si_id, ma_buong_kham_id, can_nang_thuc_te_kg, chieu_cao_cm, than_nhiet_do_c, chi_so_mo_rong, ket_luan_chan_doan, trieu_chung_lam_sang, ghi_chu_tiep_don, ghi_chu_khach_hang, trang_thai_ca, hien_thi_ben_bac_si, la_du_thao_nhap, ma_nhom_kham, chi_phi_kham_bac_si, thoi_diem_kham)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CHO_KHAM', 1, 1, ?, ?, ?)",
             [
                 self::makeEmrCode($patientId, (int)$docProf['id']),
@@ -2888,7 +2894,7 @@ class ClinicService
     public static function saveEmrBillingShare(int $emrId, array $share): void
     {
         Database::execute(
-            "UPDATE benh_an_dien_tu_emr SET chi_tiet_thanh_toan_json = ? WHERE ma_benh_an_id = ?",
+            "UPDATE benh_an_dien_tu_emr SET chi_tiet_thanh_toan = ? WHERE ma_benh_an_id = ?",
             [json_encode($share, JSON_UNESCAPED_UNICODE), $emrId]
         );
     }
@@ -2907,7 +2913,7 @@ class ClinicService
         $dispenseItems = [];
 
         foreach (self::getVisitGroupEmrs($groupCode) as $r) {
-            $share = json_decode((string)($r['chi_tiet_thanh_toan_json'] ?? ''), true);
+            $share = json_decode((string)($r['chi_tiet_thanh_toan'] ?? ''), true);
             if (!is_array($share)) {
                 continue;
             }
@@ -2972,7 +2978,7 @@ class ClinicService
 
         // Validate 3 chỉ số nền + chỉ số mở rộng động theo cấu hình Admin (Quy ước 5 & 10)
         // Đồng thời tương thích 100% với input trực tiếp spo2, nhip_tho, clinical_symptoms từ giao diện Bước 1 nguyên bản
-        $cauHinhMoRong = BoKiemTraDuLieu::lay_cau_hinh_chi_so_do(Database::pdo(), true);
+        $cauHinhMoRong = [];
         $rawMoRong = is_array($data['chi_so_mo_rong'] ?? null) ? $data['chi_so_mo_rong'] : [];
         if (isset($data['spo2']) && trim((string)$data['spo2']) !== '' && !isset($rawMoRong['spo2'])) {
             $rawMoRong['spo2'] = trim((string)$data['spo2']);
@@ -2997,7 +3003,7 @@ class ClinicService
         $temp = (float)$chiSo['than_nhiet_do_c'];
         $chiSoMoRongJson = !empty($chiSo['chi_so_mo_rong'])
             ? json_encode($chiSo['chi_so_mo_rong'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
-            : ($emr['chi_so_mo_rong_json'] ?? null);
+            : ($emr['chi_so_mo_rong'] ?? null);
 
         // Giữ khóa ghi_chu_ho_so / co_do_tien_su_di_ung / benh_nen (chống ghi đè sai thông tin cố định ở Bước 1);
         // chỉ cập nhật cân nặng/chiều cao gần nhất & mã định danh (nếu có)
@@ -3028,12 +3034,12 @@ class ClinicService
             Database::execute(
                 "UPDATE benh_an_dien_tu_emr
                  SET can_nang_thuc_te_kg=?, chieu_cao_cm=?, than_nhiet_do_c=?, spo2=?, nhip_tho=?,
-                     chi_so_mo_rong_json=?, trieu_chung_lam_sang=?, ghi_chu_kham=?
+                     chi_so_mo_rong=?, trieu_chung_lam_sang=?, ghi_chu_kham=?
                  WHERE ma_benh_an_id=?",
                 [$weight, $height, $temp, $spo2, $nhipTho, $chiSoMoRongJson, $clinicalSym !== '' ? $clinicalSym : null, $doctorNote, (int)$emr['ma_benh_an_id']]
             );
             Database::execute(
-                "UPDATE hang_doi_kham_benh SET chi_so_mo_rong_json=? WHERE ma_benh_an_id=?",
+                "UPDATE hang_doi_kham_benh SET chi_so_mo_rong=? WHERE ma_benh_an_id=?",
                 [$chiSoMoRongJson, (int)$emr['ma_benh_an_id']]
             );
             self::markEmrStep1Saved((int)$emr['ma_benh_an_id']);
@@ -3046,7 +3052,7 @@ class ClinicService
     {
         $rows = Database::fetchAll(
             "SELECT cd.*, dv.ten_dich_vu_ky_thuat, dv.nhom_dich_vu, dv.don_gia_niem_yet,
-                    e.ma_benh_an_id, e.ma_dinh_danh_dot_kham, e.ma_benh_nhi_id, e.trieu_chung_lam_sang, e.ghi_chu_kham, e.du_thao_json,
+                    e.ma_benh_an_id, e.ma_dinh_danh_dot_kham, e.ma_benh_nhi_id, e.trieu_chung_lam_sang, e.ghi_chu_kham, e.du_thao_kham_benh,
                     b.ho_va_ten_cua_be, b.ma_dinh_danh_y_te_pid, b.ngay_thang_nam_sinh, b.gioi_tinh_cua_be, b.can_nang_kg,
                     u.ho_va_ten AS ordering_doctor, pk.ma_dinh_danh_buong AS ordering_room
              FROM chi_dinh_dich_vu cd
@@ -3066,7 +3072,7 @@ class ClinicService
         $links = self::getServiceSupplyLinks();
         $out = [];
         foreach ($rows as $r) {
-            $draft = json_decode((string)($r['du_thao_json'] ?? ''), true) ?: [];
+            $draft = json_decode((string)($r['du_thao_kham_benh'] ?? ''), true) ?: [];
             $out[] = [
                 'order_id' => (int)$r['ma_chi_dinh_id'],
                 'emr_id' => (int)$r['ma_benh_an_id'],
@@ -3316,10 +3322,10 @@ class ClinicService
             [$diagnosis, $note !== '' ? $note : null, $performerName, date('Y-m-d H:i:s'), $orderId]
         );
 
-        // Đồng bộ lại du_thao_json của bác sĩ chỉ định (ghi thẳng, không chạy qua saveActiveConsultation
+        // Đồng bộ lại du_thao_kham_benh của bác sĩ chỉ định (ghi thẳng, không chạy qua saveActiveConsultation
         // để tránh xóa & tạo lại toàn bộ phiếu chỉ định làm đổi mã phiếu đang mở ở màn hình khác).
-        $emrRow = Database::fetchOne("SELECT du_thao_json FROM benh_an_dien_tu_emr WHERE ma_benh_an_id = ?", [$emrId]);
-        $draft = json_decode((string)($emrRow['du_thao_json'] ?? ''), true);
+        $emrRow = Database::fetchOne("SELECT du_thao_kham_benh FROM benh_an_dien_tu_emr WHERE ma_benh_an_id = ?", [$emrId]);
+        $draft = json_decode((string)($emrRow['du_thao_kham_benh'] ?? ''), true);
         if (is_array($draft)) {
             $sid = (int)$assignment['service_id'];
             $item = (array)($draft['cls_items'][$sid] ?? []);
@@ -3332,7 +3338,7 @@ class ClinicService
                 'room' => $item['room'] ?? $assignment['room'],
             ]);
             Database::execute(
-                "UPDATE benh_an_dien_tu_emr SET du_thao_json = ? WHERE ma_benh_an_id = ?",
+                "UPDATE benh_an_dien_tu_emr SET du_thao_kham_benh = ? WHERE ma_benh_an_id = ?",
                 [json_encode($draft, JSON_UNESCAPED_UNICODE), $emrId]
             );
         }
@@ -3423,7 +3429,7 @@ class ClinicService
         if (!$emr) {
             return null;
         }
-        $draft = json_decode((string)($emr['du_thao_json'] ?? ''), true);
+        $draft = json_decode((string)($emr['du_thao_kham_benh'] ?? ''), true);
         if (!is_array($draft)) {
             $draft = [];
         }
@@ -3450,7 +3456,7 @@ class ClinicService
             $draft['services'] = $draft['services'] ?? $services;
             $draft['service_rooms'] = $draft['service_rooms'] ?? $serviceRooms;
             // Bảng chi_dinh_dich_vu là nguồn đúng nhất cho tiến độ CLS: bác sĩ được nhờ thực hiện
-            // ghi kết quả trực tiếp vào đây, trong khi du_thao_json của bác sĩ chỉ định vẫn là bản cũ.
+            // ghi kết quả trực tiếp vào đây, trong khi du_thao_kham_benh của bác sĩ chỉ định vẫn là bản cũ.
             $draftCls = (array)($draft['cls_items'] ?? []);
             foreach ($clsItems as $sid => $dbItem) {
                 $draftCls[$sid] = array_merge($draftCls[$sid] ?? [], $dbItem);
@@ -3498,7 +3504,7 @@ class ClinicService
             : ($emr['ghi_chu_kham'] ?? null);
 
         Database::execute(
-            "UPDATE benh_an_dien_tu_emr SET ket_luan_chan_doan=?, trieu_chung_lam_sang=?, ghi_chu_kham=?, loi_dan_do_bac_si=?, du_thao_json=? WHERE ma_benh_an_id=?",
+            "UPDATE benh_an_dien_tu_emr SET ket_luan_chan_doan=?, trieu_chung_lam_sang=?, ghi_chu_kham=?, loi_dan_do_bac_si=?, du_thao_kham_benh=? WHERE ma_benh_an_id=?",
             [$diag !== '' ? $diag : 'Đang thăm khám', $symptoms, $docNote, $advice, json_encode($draft, JSON_UNESCAPED_UNICODE), $emrId]
         );
 
@@ -3624,7 +3630,7 @@ class ClinicService
                 'evening', 'toi' => 'TOI',
                 default => 'SANG',
             };
-        $prevMeta = json_decode((string)($emr['du_thao_json'] ?? ''), true);
+        $prevMeta = json_decode((string)($emr['du_thao_kham_benh'] ?? ''), true);
         if (!empty($prevMeta['supplies_deducted'])) {
             $data['supplies_deducted'] = true;
         }
@@ -3633,7 +3639,7 @@ class ClinicService
         self::saveActiveConsultation($pid, $data + ['emr_id' => $emrId, '__allow_final_write' => true]);
 
         Database::execute(
-            "UPDATE benh_an_dien_tu_emr SET ma_bac_si_id=?, ma_buong_kham_id=?, than_nhiet_do_c=?, ket_luan_chan_doan=?, trieu_chung_lam_sang=COALESCE(?, trieu_chung_lam_sang), ghi_chu_kham=?, loi_dan_do_bac_si=?, ngay_hen_tai_kham=?, buoi_tai_kham=?, trang_thai_ca='HOAN_TAT', co_khoa_benh_an=1, la_du_thao_nhap=0, du_thao_json=? WHERE ma_benh_an_id=?",
+            "UPDATE benh_an_dien_tu_emr SET ma_bac_si_id=?, ma_buong_kham_id=?, than_nhiet_do_c=?, ket_luan_chan_doan=?, trieu_chung_lam_sang=COALESCE(?, trieu_chung_lam_sang), ghi_chu_kham=?, loi_dan_do_bac_si=?, ngay_hen_tai_kham=?, buoi_tai_kham=?, trang_thai_ca='HOAN_TAT', co_khoa_benh_an=1, la_du_thao_nhap=0, du_thao_kham_benh=? WHERE ma_benh_an_id=?",
             [
                 $docIdToSave,
                 $roomId,
@@ -3704,7 +3710,7 @@ class ClinicService
         $rec['follow_up_appointment_id'] = $followUpApptId;
         $rec['follow_up_time'] = $followUpTime;
         Database::execute(
-            "UPDATE benh_an_dien_tu_emr SET du_thao_json = ? WHERE ma_benh_an_id = ?",
+            "UPDATE benh_an_dien_tu_emr SET du_thao_kham_benh = ? WHERE ma_benh_an_id = ?",
             [json_encode($rec, JSON_UNESCAPED_UNICODE), $rec['emr_id']]
         );
     }
@@ -3745,7 +3751,7 @@ class ClinicService
         if (!$row) {
             return null;
         }
-        $meta = json_decode((string)($row['du_thao_json'] ?? ''), true) ?: [];
+        $meta = json_decode((string)($row['du_thao_kham_benh'] ?? ''), true) ?: [];
         $emrId = (int)$row['ma_benh_an_id'];
 
         $services = $meta['services'] ?? array_map(fn($c) => (int)$c['ma_dich_vu_id'], Database::fetchAll("SELECT ma_dich_vu_id FROM chi_dinh_dich_vu WHERE ma_benh_an_id=?", [$emrId]));
@@ -3998,7 +4004,7 @@ class ClinicService
              ORDER BY f.ma_phan_hoi_id DESC"
         );
         return array_map(function ($r) {
-            $meta = json_decode((string)($r['ghi_chu_json'] ?? ''), true) ?: [];
+            $meta = json_decode((string)($r['thong_tin_bo_sung'] ?? ''), true) ?: [];
             $stMap = ['DANG_XU_LY' => 'processing', 'DA_GIAI_QUYET' => 'resolved', 'CHO_DUYET' => 'new'];
             return [
                 'id' => (int)$r['ma_phan_hoi_id'],
@@ -4054,7 +4060,7 @@ class ClinicService
             'invoice_amount' => (float)($data['invoice_amount'] ?? 0),
         ], JSON_UNESCAPED_UNICODE);
         $newId = Database::insert(
-            "INSERT INTO danh_gia_va_phan_hoi (ma_phu_huynh_nguoi_dung_id, loai_phan_hoi, chu_de_khieu_nai, noi_dung_nhan_xet, ghi_chu_json, trang_thai_kiem_duyet, thoi_diem_gui_phan_hoi)
+            "INSERT INTO danh_gia_va_phan_hoi (ma_phu_huynh_nguoi_dung_id, loai_phan_hoi, chu_de_khieu_nai, noi_dung_nhan_xet, thong_tin_bo_sung, trang_thai_kiem_duyet, thoi_diem_gui_phan_hoi)
              VALUES (?, 'KHIEU_NAI_BAO_MAT', ?, ?, ?, 'CHO_DUYET', ?)",
             [$userId, trim((string)($data['topic'] ?? 'Lĩnh vực khác')), trim((string)($data['content'] ?? '')), $metaJson, date('Y-m-d H:i:s')]
         );
@@ -4076,12 +4082,12 @@ class ClinicService
              FROM hoa_don_vien_phi h
              JOIN benh_an_dien_tu_emr e ON e.ma_benh_an_id = h.ma_benh_an_id
              JOIN ho_so_benh_nhi b ON b.ma_benh_nhi_id = e.ma_benh_nhi_id
-             WHERE h.trang_thai_thanh_toan IN ('CHO_DUYET_HUY', 'DA_HUY') OR h.chi_tiet_json LIKE '%cancel_request%'
+             WHERE h.trang_thai_thanh_toan IN ('CHO_DUYET_HUY', 'DA_HUY') OR h.chi_tiet_hoa_don LIKE '%cancel_request%'
              ORDER BY h.ma_hoa_don_id DESC"
         );
         $reqs = [];
         foreach ($rows as $r) {
-            $meta = json_decode((string)($r['chi_tiet_json'] ?? ''), true) ?: [];
+            $meta = json_decode((string)($r['chi_tiet_hoa_don'] ?? ''), true) ?: [];
             $cr = $meta['cancel_request'] ?? [];
             $st = $r['trang_thai_thanh_toan'] === 'CHO_DUYET_HUY' ? 'pending' : ($r['trang_thai_thanh_toan'] === 'DA_HUY' ? 'approved' : ($cr['status'] ?? 'rejected'));
             $reqs[] = [
@@ -4112,13 +4118,13 @@ class ClinicService
         if ($isApprove && DispensingModel::hasDispensedByInvoice($invCode)) {
             return 'cancel_failed_dispensed';
         }
-        $meta = json_decode((string)($invRow['chi_tiet_json'] ?? ''), true) ?: [];
+        $meta = json_decode((string)($invRow['chi_tiet_hoa_don'] ?? ''), true) ?: [];
         $meta['cancel_request']['status'] = $isApprove ? 'approved' : 'rejected';
         $meta['cancel_request']['decided_at'] = date('H:i d/m/Y');
 
         if ($isApprove) {
             Database::execute(
-                "UPDATE hoa_don_vien_phi SET trang_thai_thanh_toan='DA_HUY', ghi_chu_quan_tri=?, chi_tiet_json=? WHERE ma_hoa_don_id=?",
+                "UPDATE hoa_don_vien_phi SET trang_thai_thanh_toan='DA_HUY', ghi_chu_quan_tri=?, chi_tiet_hoa_don=? WHERE ma_hoa_don_id=?",
                 [trim($note), json_encode($meta, JSON_UNESCAPED_UNICODE), $id]
             );
             DispensingModel::cancelByInvoice($invCode, 'Đã hủy theo hóa đơn (Admin duyệt)');
@@ -4133,7 +4139,7 @@ class ClinicService
             }
         } else {
             Database::execute(
-                "UPDATE hoa_don_vien_phi SET trang_thai_thanh_toan='CHO_THANH_TOAN', ghi_chu_quan_tri=?, chi_tiet_json=? WHERE ma_hoa_don_id=?",
+                "UPDATE hoa_don_vien_phi SET trang_thai_thanh_toan='CHO_THANH_TOAN', ghi_chu_quan_tri=?, chi_tiet_hoa_don=? WHERE ma_hoa_don_id=?",
                 [trim($note) ?: 'Admin từ chối hủy', json_encode($meta, JSON_UNESCAPED_UNICODE), $id]
             );
         }
@@ -4147,12 +4153,12 @@ class ClinicService
              FROM hoa_don_vien_phi h
              JOIN benh_an_dien_tu_emr e ON e.ma_benh_an_id = h.ma_benh_an_id
              JOIN ho_so_benh_nhi b ON b.ma_benh_nhi_id = e.ma_benh_nhi_id
-             WHERE h.chi_tiet_json LIKE '%refund_request%' OR h.trang_thai_thanh_toan IN ('CHO_DUYET_HOAN', 'DA_HOAN_TIEN')
+             WHERE h.chi_tiet_hoa_don LIKE '%refund_request%' OR h.trang_thai_thanh_toan IN ('CHO_DUYET_HOAN', 'DA_HOAN_TIEN')
              ORDER BY h.ma_hoa_don_id DESC"
         );
         $list = [];
         foreach ($rows as $r) {
-            $meta = json_decode((string)($r['chi_tiet_json'] ?? ''), true) ?: [];
+            $meta = json_decode((string)($r['chi_tiet_hoa_don'] ?? ''), true) ?: [];
             $rr = $meta['refund_request'] ?? null;
             if (!$rr && !in_array($r['trang_thai_thanh_toan'], ['CHO_DUYET_HOAN', 'DA_HOAN_TIEN'], true)) {
                 continue;
@@ -4183,7 +4189,7 @@ class ClinicService
         if (!$invRow) {
             return 'refund_failed';
         }
-        $meta = json_decode((string)($invRow['chi_tiet_json'] ?? ''), true) ?: [];
+        $meta = json_decode((string)($invRow['chi_tiet_hoa_don'] ?? ''), true) ?: [];
         $rr = $meta['refund_request'] ?? [];
         if (($rr['status'] ?? 'pending') !== 'pending') {
             return 'refund_already_decided';
@@ -4203,7 +4209,7 @@ class ClinicService
                 return 'refund_failed';
             }
             $invRow = Database::fetchOne("SELECT * FROM hoa_don_vien_phi WHERE ma_hoa_don_id = ?", [$id]);
-            $meta = json_decode((string)($invRow['chi_tiet_json'] ?? ''), true) ?: [];
+            $meta = json_decode((string)($invRow['chi_tiet_hoa_don'] ?? ''), true) ?: [];
         } else {
             $meta['refund_status'] = 'rejected';
             $meta['refund_status_text'] = 'Admin từ chối hoàn tiền' . ($noteClean !== '' ? " ({$noteClean})" : '');
@@ -4216,7 +4222,7 @@ class ClinicService
         $meta['refund_request']['status'] = $isApprove ? 'approved' : 'rejected';
         $meta['refund_request']['decided_at'] = date('H:i d/m/Y');
         Database::execute(
-            "UPDATE hoa_don_vien_phi SET ghi_chu_quan_tri=?, chi_tiet_json=? WHERE ma_hoa_don_id=?",
+            "UPDATE hoa_don_vien_phi SET ghi_chu_quan_tri=?, chi_tiet_hoa_don=? WHERE ma_hoa_don_id=?",
             [$noteClean, json_encode($meta, JSON_UNESCAPED_UNICODE), $id]
         );
 
@@ -4339,7 +4345,7 @@ class ClinicService
             $username .= '_' . rand(10, 99);
         }
         $newId = Database::insert(
-            "INSERT INTO nguoi_dung (ten_dang_nhap, so_dien_thoai, mat_khau_ma_hoa, ho_va_ten, email_lien_he, dia_chi, gioi_tinh, ngay_sinh, ma_vai_tro_id, chuc_danh_hien_thi, quyen_han_json, trang_thai_hoat_dong)
+            "INSERT INTO nguoi_dung (ten_dang_nhap, so_dien_thoai, mat_khau_ma_hoa, ho_va_ten, email_lien_he, dia_chi, gioi_tinh, ngay_sinh, ma_vai_tro_id, chuc_danh_hien_thi, quyen_han, trang_thai_hoat_dong)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, 5, 'Phụ huynh', ?, 1)",
             [$username, $phone, password_hash($plainPw, PASSWORD_BCRYPT), $name, trim((string)($post['email'] ?? '')), trim((string)($post['address'] ?? '')), $gDb, $dobIso, $perms]
         );
@@ -4718,7 +4724,7 @@ class ClinicService
             if ($existingAppt) {
                 continue;
             }
-            $meta = json_decode((string)($e['du_thao_json'] ?? ''), true);
+            $meta = json_decode((string)($e['du_thao_kham_benh'] ?? ''), true);
             if (!is_array($meta)) {
                 $meta = [];
             }
@@ -4763,7 +4769,7 @@ class ClinicService
                 $meta['follow_up_appointment_id'] = $created['id'];
                 $meta['follow_up_time'] = $followUpTime;
                 Database::execute(
-                    "UPDATE benh_an_dien_tu_emr SET du_thao_json = ? WHERE ma_benh_an_id = ?",
+                    "UPDATE benh_an_dien_tu_emr SET du_thao_kham_benh = ? WHERE ma_benh_an_id = ?",
                     [json_encode($meta, JSON_UNESCAPED_UNICODE), $curEmrId]
                 );
             }

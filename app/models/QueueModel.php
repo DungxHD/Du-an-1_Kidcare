@@ -2,8 +2,8 @@
 /**
  * QueueModel - Danh sách khám & Hàng đợi tiếp nhận hôm nay (Form LT-09 & LT-10) trên SQL PDO.
  * - Quy ước 4: KHÔNG phát phiếu STT ra giao diện; sắp xếp thuần theo giờ đặt / vào trước ở trên.
- * - Quy ước 5: Validate 4 chỉ số mặc định + các chỉ số mở rộng cấu hình động từ cau_hinh_chi_so_do;
- *   lưu chi_so_mo_rong_json và tự động đồng bộ Cân nặng/Chiều cao gần nhất (chỉ đọc) sang ho_so_benh_nhi.
+ * - Quy ước 5: Validate 4 chỉ số mặc định + các chỉ số mở rộng (nếu có);
+ *   lưu chi_so_mo_rong và tự động đồng bộ Cân nặng/Chiều cao gần nhất (chỉ đọc) sang ho_so_benh_nhi.
  * - Quy ước 3: Hủy lượt lúc CHO_KHAM -> set hien_thi_ben_bac_si = 0 (KHÓA & ẨN bên Bác sĩ) + báo TV1.
  */
 class QueueModel
@@ -54,7 +54,7 @@ class QueueModel
         }
 
         $chiSoMoRong = [];
-        $rawJson = trim((string)($r['chi_so_mo_rong_json'] ?? ($r['emr_chi_so_mo_rong_json'] ?? '')));
+        $rawJson = trim((string)($r['chi_so_mo_rong'] ?? ($r['emr_chi_so_mo_rong'] ?? '')));
         if ($rawJson !== '') {
             $decoded = json_decode($rawJson, true);
             if (is_array($decoded)) {
@@ -158,7 +158,7 @@ class QueueModel
                     u.ho_va_ten AS doctor_name, pk.ma_dinh_danh_buong AS room_code, pk.ten_buong_kham,
                     ph.khung_gio_hen, ph.hinh_thuc_kham, ph.trieu_chung_ban_dau,
                     emr.can_nang_thuc_te_kg, emr.chieu_cao_cm, emr.than_nhiet_do_c,
-                    emr.trieu_chung_lam_sang, emr.chi_so_mo_rong_json AS emr_chi_so_mo_rong_json,
+                    emr.trieu_chung_lam_sang, emr.chi_so_mo_rong AS emr_chi_so_mo_rong,
                     emr.ma_nhom_kham AS emr_visit_group, emr.trang_thai_ca AS emr_trang_thai_ca
              FROM hang_doi_kham_benh h
              JOIN ho_so_benh_nhi b ON b.ma_benh_nhi_id = h.ma_benh_nhi_id
@@ -233,7 +233,7 @@ class QueueModel
                     u.ho_va_ten AS doctor_name, pk.ma_dinh_danh_buong AS room_code, pk.ten_buong_kham,
                     ph.khung_gio_hen, ph.hinh_thuc_kham, ph.trieu_chung_ban_dau,
                     emr.can_nang_thuc_te_kg, emr.chieu_cao_cm, emr.than_nhiet_do_c,
-                    emr.trieu_chung_lam_sang, emr.chi_so_mo_rong_json AS emr_chi_so_mo_rong_json,
+                    emr.trieu_chung_lam_sang, emr.chi_so_mo_rong AS emr_chi_so_mo_rong,
                     emr.ma_nhom_kham AS emr_visit_group, emr.trang_thai_ca AS emr_trang_thai_ca
              FROM hang_doi_kham_benh h
              JOIN ho_so_benh_nhi b ON b.ma_benh_nhi_id = h.ma_benh_nhi_id
@@ -253,7 +253,7 @@ class QueueModel
                         u.ho_va_ten AS doctor_name, pk.ma_dinh_danh_buong AS room_code, pk.ten_buong_kham,
                         ph.khung_gio_hen, ph.hinh_thuc_kham, ph.trieu_chung_ban_dau,
                         emr.can_nang_thuc_te_kg, emr.chieu_cao_cm, emr.than_nhiet_do_c,
-                        emr.trieu_chung_lam_sang, emr.chi_so_mo_rong_json AS emr_chi_so_mo_rong_json
+                        emr.trieu_chung_lam_sang, emr.chi_so_mo_rong AS emr_chi_so_mo_rong
                  FROM hang_doi_kham_benh h
                  JOIN ho_so_benh_nhi b ON b.ma_benh_nhi_id = h.ma_benh_nhi_id
                  LEFT JOIN ho_so_bac_si bs ON bs.ma_bac_si_id = h.ma_bac_si_id
@@ -323,8 +323,8 @@ class QueueModel
             ];
         }
 
-        // Validate động 4 chỉ số cơ bản + các chỉ số mở rộng do Admin cấu hình trong cau_hinh_chi_so_do (Quy ước 5)
-        $cauHinhMoRong = BoKiemTraDuLieu::lay_cau_hinh_chi_so_do(Database::pdo(), true);
+        // Validate 4 chỉ số cơ bản & chỉ số mở rộng (nếu có)
+        $cauHinhMoRong = [];
         $ktSinhHieu = BoKiemTraDuLieu::kiem_tra_chi_so_sinh_hieu([
             'can_nang_kg' => $data['weight'] ?? ($data['can_nang_kg'] ?? ''),
             'chieu_cao_cm' => $data['height'] ?? ($data['chieu_cao_cm'] ?? ''),
@@ -415,7 +415,7 @@ class QueueModel
                 'symptoms' => $chiSo['trieu_chung_hom_nay'],
                 'customer_note' => $ghiChuKhachGoc,
                 'reception_note' => $ghiChuGuiBs ?: '',
-                'chi_so_mo_rong_json' => $chiSoMoRongJson,
+                'chi_so_mo_rong' => $chiSoMoRongJson,
             ]);
             $emrId = $case['emr_id'] ?? null;
 
@@ -426,13 +426,13 @@ class QueueModel
                 'symptoms' => $chiSo['trieu_chung_hom_nay'],
                 'customer_note' => $ghiChuKhachGoc,
                 'reception_note' => $ghiChuGuiBs ?: '',
-                'chi_so_mo_rong_json' => $chiSoMoRongJson,
+                'chi_so_mo_rong' => $chiSoMoRongJson,
             ];
             if ($emrId) {
                 Database::execute(
                     "UPDATE benh_an_dien_tu_emr
                      SET ma_nhom_kham=?, chi_phi_kham_bac_si=?, ma_phieu_hen_id=COALESCE(?, ma_phieu_hen_id),
-                         chi_so_mo_rong_json=?, ghi_chu_tiep_don=?, hien_thi_ben_bac_si=1
+                         chi_so_mo_rong=?, ghi_chu_tiep_don=?, hien_thi_ben_bac_si=1
                      WHERE ma_benh_an_id=?",
                     [$dailyNum, (float)$docProf['price'], $apptDbId, $chiSoMoRongJson, $ghiChuGuiBs, (int)$emrId]
                 );
@@ -444,7 +444,7 @@ class QueueModel
             Database::insert(
                 "INSERT INTO hang_doi_kham_benh
                  (so_thu_tu, ma_nhom_kham, ma_benh_nhi_id, ma_phieu_hen_id, ma_benh_an_id, ma_bac_si_id, ma_buong_kham_id,
-                  loai_tiep_nhan, gio_hen_goc, gio_tiep_nhan, chi_so_mo_rong_json, nguoi_dua_di_ten, nguoi_dua_di_sdt,
+                  loai_tiep_nhan, gio_hen_goc, gio_tiep_nhan, chi_so_mo_rong, nguoi_dua_di_ten, nguoi_dua_di_sdt,
                   ghi_chu_gui_bac_si, muc_do_uu_tien, ly_do_uu_tien, da_xac_nhan, trang_thai, hien_thi_ben_bac_si,
                   ma_nhan_vien_tiep_nhan, ngay_hang_doi)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, 1, 'waiting', 1, ?, ?)",

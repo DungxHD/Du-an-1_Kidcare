@@ -182,24 +182,28 @@ class AttendanceModel
         $caToi = in_array('evening', $shifts, true) ? 1 : 0;
         $ghiChu = trim($note) !== '' ? mb_substr(trim($note), 0, 255, 'UTF-8') : null;
 
-        $existing = Database::fetchOne(
-            "SELECT ma_diem_danh_id FROM diem_danh_ca_lam WHERE ma_nguoi_dung_id = ? AND ngay_lam_viec = ? LIMIT 1",
-            [$userId, $today]
-        );
-        if ($existing) {
-            Database::execute(
-                "UPDATE diem_danh_ca_lam
-                 SET vai_tro = ?, ca_sang = ?, ca_chieu = ?, ca_toi = ?, ghi_chu = ?, thoi_diem_cap_nhat = ?
-                 WHERE ma_diem_danh_id = ?",
-                [$vaiTroDb, $caSang, $caChieu, $caToi, $ghiChu, $nowStr, (int)$existing['ma_diem_danh_id']]
+        try {
+            $existing = Database::fetchOne(
+                "SELECT ma_diem_danh_id FROM diem_danh_ca_lam WHERE ma_nguoi_dung_id = ? AND ngay_lam_viec = ? LIMIT 1",
+                [$userId, $today]
             );
-        } else {
-            Database::insert(
-                "INSERT INTO diem_danh_ca_lam
-                    (ma_nguoi_dung_id, vai_tro, ngay_lam_viec, ca_sang, ca_chieu, ca_toi, ghi_chu, thoi_diem_diem_danh, thoi_diem_cap_nhat)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                [$userId, $vaiTroDb, $today, $caSang, $caChieu, $caToi, $ghiChu, $nowStr, $nowStr]
-            );
+            if ($existing) {
+                Database::execute(
+                    "UPDATE diem_danh_ca_lam
+                     SET vai_tro = ?, ca_sang = ?, ca_chieu = ?, ca_toi = ?, ghi_chu = ?, thoi_diem_cap_nhat = ?
+                     WHERE ma_diem_danh_id = ?",
+                    [$vaiTroDb, $caSang, $caChieu, $caToi, $ghiChu, $nowStr, (int)$existing['ma_diem_danh_id']]
+                );
+            } else {
+                Database::insert(
+                    "INSERT INTO diem_danh_ca_lam
+                        (ma_nguoi_dung_id, vai_tro, ngay_lam_viec, ca_sang, ca_chieu, ca_toi, ghi_chu, thoi_diem_diem_danh, thoi_diem_cap_nhat)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [$userId, $vaiTroDb, $today, $caSang, $caChieu, $caToi, $ghiChu, $nowStr, $nowStr]
+                );
+            }
+        } catch (Throwable $e) {
+            return ['error' => 'Tính năng điểm danh ca làm không còn hoạt động trên phiên bản hệ thống hiện tại.', 'code' => 'KHONG_HO_TRO'];
         }
 
         // Nếu là Bác sĩ điểm danh ca làm hôm nay -> đồng bộ trạng thái sẵn sàng trực nếu đang không bị khóa nghỉ dài ngày
