@@ -168,21 +168,21 @@
                             $hasAsAllergy = $asAllergy !== '' && !in_array(mb_strtolower($asAllergy, 'UTF-8'), ['không ghi nhận', 'khong ghi nhan', 'chưa ghi nhận', 'không có'], true);
                         ?>
                             <tr class="hover:bg-dominant-bg/40 transition">
-                                <td class="px-3.5 py-2.5 align-top min-w-[170px]">
-                                    <div class="font-bold text-slate-900 text-xs"><?= htmlspecialchars($as['patient_name']) ?></div>
-                                    <div class="text-[11px] text-slate-500 mt-0.5">
+                                <td class="px-3.5 py-2.5 align-top min-w-[170px] max-w-[200px]">
+                                    <div class="font-bold text-slate-900 text-xs truncate" title="<?= htmlspecialchars($as['patient_name']) ?>"><?= htmlspecialchars($as['patient_name']) ?></div>
+                                    <div class="text-[11px] text-slate-500 mt-0.5 truncate">
                                         <?= htmlspecialchars($as['gender']) ?> · <?= htmlspecialchars($as['age_text']) ?> · <?= htmlspecialchars($as['weight']) ?> kg
                                     </div>
-                                    <div class="text-[11px] text-slate-500">PH: <?= htmlspecialchars($as['parent_name']) ?></div>
+                                    <div class="text-[11px] text-slate-500 truncate" title="PH: <?= htmlspecialchars($as['parent_name']) ?>">PH: <?= htmlspecialchars($as['parent_name']) ?></div>
                                     <?php if ($hasAsAllergy): ?>
-                                        <div class="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-bold">
-                                            <i data-lucide="alert-triangle" class="w-3 h-3 shrink-0"></i> Dị ứng: <?= htmlspecialchars($asAllergy) ?>
+                                        <div class="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-bold max-w-full">
+                                            <i data-lucide="alert-triangle" class="w-3 h-3 shrink-0"></i> <span class="truncate" title="<?= htmlspecialchars($asAllergy) ?>">Dị ứng: <?= htmlspecialchars($asAllergy) ?></span>
                                         </div>
                                     <?php endif; ?>
                                 </td>
                                 <td class="px-3.5 py-2.5 align-top max-w-[280px]">
-                                    <div class="font-bold text-slate-800"><?= htmlspecialchars($as['service_name']) ?></div>
-                                    <div class="text-[11px] text-slate-500 mt-0.5">
+                                    <div class="font-bold text-slate-800 truncate" title="<?= htmlspecialchars($as['service_name']) ?>"><?= htmlspecialchars($as['service_name']) ?></div>
+                                    <div class="text-[11px] text-slate-500 mt-0.5 truncate">
                                         <?= htmlspecialchars($as['service_category']) ?> · Buồng: <?= htmlspecialchars($as['room']) ?>
                                     </div>
                                     <?php if ($as['symptoms'] !== ''): ?>
@@ -267,18 +267,18 @@
                             </td>
 
                             <!-- Bệnh nhi & Phụ huynh -->
-                            <td class="px-3.5 py-2.5 align-top min-w-[180px]">
+                            <td class="px-3.5 py-2.5 align-top min-w-[180px] max-w-[220px]">
                                 <div class="font-bold text-slate-900 text-xs flex flex-wrap items-center gap-1.5">
-                                    <span><?= htmlspecialchars($app['patient_name']) ?></span>
-                                    <span class="text-[11px] font-normal text-slate-500">(<?= htmlspecialchars($app['gender']) ?> · <?= htmlspecialchars($app['age_text']) ?>)</span>
+                                    <span class="truncate max-w-[140px]" title="<?= htmlspecialchars($app['patient_name']) ?>"><?= htmlspecialchars($app['patient_name']) ?></span>
+                                    <span class="text-[11px] font-normal text-slate-500 shrink-0">(<?= htmlspecialchars($app['gender']) ?> · <?= htmlspecialchars($app['age_text']) ?>)</span>
                                 </div>
-                                <div class="text-[11px] text-slate-500 mt-0.5">
+                                <div class="text-[11px] text-slate-500 mt-0.5 truncate" title="PH: <?= htmlspecialchars($app['parent_name'] ?? '') ?> · <?= htmlspecialchars($app['phone']) ?>">
                                     PH: <?= htmlspecialchars($app['parent_name'] ?? '') ?> · <?= htmlspecialchars($app['phone']) ?>
                                 </div>
                                 <?php if ($hasAllergy): ?>
-                                    <div class="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-bold">
+                                    <div class="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-bold max-w-full">
                                         <i data-lucide="alert-triangle" class="w-3 h-3 shrink-0"></i>
-                                        Dị ứng: <?= htmlspecialchars($app['allergy']) ?>
+                                        <span class="truncate" title="<?= htmlspecialchars($app['allergy']) ?>">Dị ứng: <?= htmlspecialchars($app['allergy']) ?></span>
                                     </div>
                                 <?php endif; ?>
                             </td>

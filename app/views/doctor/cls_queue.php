@@ -49,10 +49,10 @@
                         <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">Chờ thực hiện</span>
                     </div>
 
-                    <div class="p-3.5 rounded-2xl bg-dominant-bg text-xs space-y-1.5">
-                        <div class="font-bold text-secondary text-sm"><?= htmlspecialchars($ord['service_name']) ?></div>
+                    <div class="p-3.5 rounded-2xl bg-dominant-bg text-xs space-y-1.5 min-w-0">
+                        <div class="font-bold text-secondary text-sm break-words"><?= htmlspecialchars($ord['service_name']) ?></div>
                         <?php if (!empty($ord['symptoms'])): ?>
-                            <div>Triệu chứng: <?= htmlspecialchars($ord['symptoms']) ?></div>
+                            <div class="break-words">Triệu chứng: <?= htmlspecialchars($ord['symptoms']) ?></div>
                         <?php endif; ?>
                         <?php if (!empty($ord['bundled_supplies'])): ?>
                             <div class="pt-1 flex flex-wrap gap-1">

@@ -113,7 +113,7 @@ class WorkflowStore
         try {
             $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $prefix);
             $rows = Database::fetchAll(
-                "SELECT khoa_cau_hinh, gia_tri FROM cau_hinh_he_thong WHERE khoa_cau_hinh LIKE ?",
+                "SELECT khoa_cau_hinh, gia_tri FROM cau_hinh_he_thong WHERE khoa_cau_hinh LIKE ? ESCAPE '\\'",
                 [$escaped . '%']
             );
             $prefixLen = strlen($prefix);

@@ -121,9 +121,9 @@ $reexams = $reexams ?? [];
                                 <div class="text-xs text-slate-500"><?= htmlspecialchars($rx['phone']) ?></div>
                             </td>
                             <td class="px-4 py-3 text-xs font-semibold"><?= htmlspecialchars($rx['doctor_name']) ?></td>
-                            <td class="px-4 py-3 text-xs">
-                                <div class="font-bold text-slate-800"><?= htmlspecialchars($rx['diagnosis']) ?></div>
-                                <div class="text-slate-500"><?= htmlspecialchars($rx['advice']) ?></div>
+                            <td class="px-4 py-3 text-xs max-w-[220px]">
+                                <div class="font-bold text-slate-800 truncate" title="<?= htmlspecialchars($rx['diagnosis']) ?>"><?= htmlspecialchars($rx['diagnosis']) ?></div>
+                                <div class="text-slate-500 truncate" title="<?= htmlspecialchars($rx['advice']) ?>"><?= htmlspecialchars($rx['advice']) ?></div>
                             </td>
                             <td class="px-4 py-3"><span class="px-3 py-1 rounded-full bg-accent text-white text-xs font-bold"><?= date('d/m/Y', strtotime($rx['re_date'])) ?></span></td>
                         </tr>

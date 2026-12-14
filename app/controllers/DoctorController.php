@@ -910,11 +910,6 @@ class DoctorController
         }
         unset($_SESSION['doctor_cls_pending_names'][$patientId]);
 
-        if (empty($validMedsInput)) {
-            header("Location: index.php?page=doctor&action=prescription&patient_id={$patientId}{$emrParam}&err=no_medications");
-            exit;
-        }
-
         $medCatalog = ClinicService::getMedications();
         $medById = [];
         foreach ($medCatalog as $m) {
@@ -983,6 +978,8 @@ class DoctorController
                 'days' => $days,
                 'unit' => $unit,
                 'price' => $linePrice,
+                'usage' => $usage,
+                'note' => $note,
                 'selected' => !$buyOutside,
                 'buy_outside' => $buyOutside,
             ];
@@ -1004,13 +1001,12 @@ class DoctorController
         $roomName = trim((string)($patient['room'] ?? '')) ?: 'PK101';
         $patientPhone = $patient['phone'] ?? getActiveCustomerPhone();
 
-        $prevRecord = ClinicService::getExaminationRecord($patientId);
+        $docProfile = ClinicService::resolveDoctorProfile($doctorName);
         $followUpAppointmentId = '';
         $followUpDate = !$isNoFollowUp ? $this->parseFollowUpDate($followUp, $followUpDateRaw) : null;
         $followUpTime = (!$isNoFollowUp && $followUpDate !== null)
             ? ($followUpTimePicked !== '' ? $followUpTimePicked : AppointmentModel::findFirstAvailableSlot($docProfile['name'], $followUpDate, $followUpPeriod))
             : '';
-        $docProfile = ClinicService::resolveDoctorProfile($doctorName);
 
         $docNoteVal = trim((string)($_POST['doctor_note'] ?? ($draft['doctor_note'] ?? ($patient['doctor_note'] ?? ''))));
         $symVal = $clinicalSymptoms;
@@ -1110,11 +1106,24 @@ class DoctorController
         }
 
         $existingPendingInv = $visitGroup !== '' ? InvoiceModel::findByVisitGroup($visitGroup) : null;
-        if ($existingPendingInv === null && $ownEmrId > 0) {
-            foreach (InvoiceModel::all(['status' => 'pending']) as $inv) {
-                if ((int)($inv['emr_id'] ?? 0) === $ownEmrId) {
-                    $existingPendingInv = $inv;
-                    break;
+        if ($existingPendingInv === null) {
+            // Ca nhiều bác sĩ: hóa đơn trước đó có thể đã được tạo rời rạc cho BẤT KỲ bệnh án nào trong
+            // cùng nhóm (vd: quầy mở phiếu thanh toán trước khi đủ bác sĩ hoàn tất), không chỉ bệnh án
+            // của riêng bác sĩ đang chốt ca này. Phải dò theo toàn bộ nhóm để gộp đúng, tránh phát sinh
+            // hóa đơn thứ hai hoặc để sót tiền khám của bác sĩ đã chốt trước đó.
+            $candidateEmrIds = [$ownEmrId];
+            if ($visitGroup !== '') {
+                foreach (ClinicService::getVisitGroupEmrs($visitGroup) as $ge) {
+                    $candidateEmrIds[] = (int)$ge['ma_benh_an_id'];
+                }
+            }
+            $candidateEmrIds = array_values(array_unique(array_filter($candidateEmrIds, fn($i) => $i > 0)));
+            if (!empty($candidateEmrIds)) {
+                foreach (InvoiceModel::all(['status' => 'pending']) as $inv) {
+                    if (in_array((int)($inv['emr_id'] ?? 0), $candidateEmrIds, true)) {
+                        $existingPendingInv = $inv;
+                        break;
+                    }
                 }
             }
         }
@@ -1142,6 +1151,7 @@ class DoctorController
                 'med_choice' => !empty($invoiceDispItems) ? 'full' : 'none',
                 'med_fee' => $invoiceMedFee,
                 'per_doctor' => $invoicePerDoctor,
+                'visit_group' => $visitGroup,
             ]);
         }
 

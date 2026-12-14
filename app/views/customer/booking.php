@@ -36,12 +36,12 @@
                 <?php else: ?>
                     <div class="grid sm:grid-cols-2 gap-3">
                         <?php foreach ($reexams as $rx): ?>
-                            <div class="p-4 rounded-2xl bg-white border border-orange-200 space-y-1.5 text-xs shadow-sm">
-                                <div class="font-bold text-sm text-slate-900"><?= htmlspecialchars($rx['child_name'] ?? '') ?></div>
-                                <div class="text-secondary font-semibold">Thời gian khám: <?= htmlspecialchars(($rx['date'] ?? '') . (!empty($rx['time_range']) ? (' · ' . $rx['time_range']) : '')) ?></div>
-                                <div class="text-slate-700">Bác sĩ sẽ khám: <strong><?= htmlspecialchars($rx['doctor'] ?? '') ?></strong><?= !empty($rx['room']) ? ' · ' . htmlspecialchars($rx['room']) : '' ?></div>
+                            <div class="p-4 rounded-2xl bg-white border border-orange-200 space-y-1.5 text-xs shadow-sm min-w-0">
+                                <div class="font-bold text-sm text-slate-900 break-words"><?= htmlspecialchars($rx['child_name'] ?? '') ?></div>
+                                <div class="text-secondary font-semibold break-words">Thời gian khám: <?= htmlspecialchars(($rx['date'] ?? '') . (!empty($rx['time_range']) ? (' · ' . $rx['time_range']) : '')) ?></div>
+                                <div class="text-slate-700 break-words">Bác sĩ sẽ khám: <strong><?= htmlspecialchars($rx['doctor'] ?? '') ?></strong><?= !empty($rx['room']) ? ' · ' . htmlspecialchars($rx['room']) : '' ?></div>
                                 <?php if (!empty($rx['diagnosis'])): ?>
-                                    <div class="text-slate-500">Nội dung: <?= htmlspecialchars($rx['diagnosis']) ?></div>
+                                    <div class="text-slate-500 break-words">Nội dung: <?= htmlspecialchars($rx['diagnosis']) ?></div>
                                 <?php endif; ?>
                             </div>
                         <?php endforeach; ?>

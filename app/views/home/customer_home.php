@@ -74,15 +74,15 @@
                     </div>
                     <div class="grid sm:grid-cols-2 gap-4">
                         <?php foreach ($children ?? [] as $c): ?>
-                            <div class="p-4 rounded-2xl border border-dominant-border bg-dominant-bg/40 space-y-2">
+                            <div class="p-4 rounded-2xl border border-dominant-border bg-dominant-bg/40 space-y-2 min-w-0">
                                 <div class="flex items-center gap-3">
-                                    <div class="w-10 h-10 rounded-2xl bg-secondary text-white font-bold flex items-center justify-center text-sm"><?= htmlspecialchars($c['avatar']) ?></div>
-                                    <div>
-                                        <div class="font-bold text-sm text-slate-900"><?= htmlspecialchars($c['name']) ?></div>
-                                        <div class="text-xs text-slate-500"><?= htmlspecialchars($c['age']) ?> · <?= htmlspecialchars($c['gender']) ?> · <?= htmlspecialchars($c['weight']) ?> kg</div>
+                                    <div class="w-10 h-10 rounded-2xl bg-secondary text-white font-bold flex items-center justify-center text-sm shrink-0"><?= htmlspecialchars($c['avatar']) ?></div>
+                                    <div class="min-w-0">
+                                        <div class="font-bold text-sm text-slate-900 break-words"><?= htmlspecialchars($c['name']) ?></div>
+                                        <div class="text-xs text-slate-500 break-words"><?= htmlspecialchars($c['age']) ?> · <?= htmlspecialchars($c['gender']) ?> · <?= htmlspecialchars($c['weight']) ?> kg</div>
                                     </div>
                                 </div>
-                                <div class="text-xs text-slate-600">Dị ứng: <span class="font-semibold <?= empty($c['allergies_list']) ? 'text-emerald-700' : 'text-red-600' ?>"><?= htmlspecialchars($c['allergy']) ?></span></div>
+                                <div class="text-xs text-slate-600 break-words">Dị ứng: <span class="font-semibold <?= empty($c['allergies_list']) ? 'text-emerald-700' : 'text-red-600' ?>"><?= htmlspecialchars($c['allergy']) ?></span></div>
                             </div>
                         <?php endforeach; ?>
                     </div>

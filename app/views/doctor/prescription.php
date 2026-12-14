@@ -32,12 +32,7 @@ $draftFollowUpSlot = (string)($draft['follow_up_slot'] ?? '');
         </div>
     <?php endif; ?>
 
-    <?php if (($err ?? '') === 'no_medications'): ?>
-        <div class="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-800 text-xs sm:text-sm font-semibold flex items-center gap-2">
-            <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
-            <span>Chưa thể kết thúc ca: Bác sĩ bắt buộc phải kê ít nhất 1 thuốc trong đơn thuốc trước khi chốt bệnh án.</span>
-        </div>
-    <?php elseif (($err ?? '') === 'incomplete_exam' || !$hasStep2Completed): ?>
+    <?php if (($err ?? '') === 'incomplete_exam' || !$hasStep2Completed): ?>
         <div class="bg-amber-50 border border-amber-300 rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 text-xs text-amber-900">
             <div>
                 <div class="font-bold text-sm flex items-center gap-1.5">
@@ -141,18 +136,17 @@ $draftFollowUpSlot = (string)($draft['follow_up_slot'] ?? '');
 
             <div>
                 <label class="block text-xs font-bold uppercase tracking-wider text-secondary mb-1">Chẩn đoán cuối cùng <span class="text-red-500">*</span></label>
-                <input type="text" name="diagnosis" value="<?= htmlspecialchars($draft['diagnosis'] ?? ($patient['diagnosis'] ?? '')) ?>" required placeholder="VD: J00 - Viêm mũi họng cấp"
-                    class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm font-bold text-slate-900 focus:outline-none focus:border-secondary">
+                <textarea name="diagnosis" required rows="1" placeholder="VD: J00 - Viêm mũi họng cấp"
+                    class="kc-autogrow w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm font-bold text-slate-900 resize-none overflow-hidden focus:outline-none focus:border-secondary"><?= htmlspecialchars($draft['diagnosis'] ?? ($patient['diagnosis'] ?? '')) ?></textarea>
             </div>
 
             <!-- Compact Scrollable Selected Medications List -->
             <div class="space-y-2">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="flex items-center gap-2">
-                        <label class="text-xs font-bold uppercase tracking-wider text-secondary">Danh Sách Thuốc Kê <span class="text-red-500">*</span></label>
+                        <label class="text-xs font-bold uppercase tracking-wider text-secondary">Danh Sách Thuốc Kê <span class="text-slate-400 font-normal normal-case">(Tùy chọn)</span></label>
                         <span id="rx-count-badge" class="px-2 py-0.5 rounded-full bg-secondary-light text-secondary text-[11px] font-bold">0 thuốc</span>
                     </div>
-                    <span class="text-[11px] font-semibold text-rose-600">Bắt buộc kê ít nhất 1 thuốc trước khi kết thúc ca</span>
                 </div>
                 <div id="rx-rows" class="space-y-1.5 max-h-[320px] overflow-y-auto pr-1"></div>
                 <div id="rx-empty-hint" class="p-3 rounded-2xl border border-dashed border-dominant-border text-center text-[11px] text-slate-400">
@@ -183,7 +177,7 @@ $draftFollowUpSlot = (string)($draft['follow_up_slot'] ?? '');
             <div class="text-xs">
                 <label class="font-bold block mb-1 text-slate-700">Lời dặn dò bác sĩ gửi phụ huynh</label>
                 <textarea name="advice" id="rx-advice" rows="2" placeholder="VD: Bù đủ nước, theo dõi nhiệt độ 4h/lần, đưa bé tái khám ngay nếu sốt cao liên tục hoặc khó thở..."
-                          class="w-full px-3.5 py-2 rounded-xl border border-dominant-border text-xs focus:outline-none focus:border-secondary"><?= htmlspecialchars($draft['advice'] ?? '') ?></textarea>
+                          class="kc-autogrow w-full px-3.5 py-2 rounded-xl border border-dominant-border text-xs resize-none overflow-hidden focus:outline-none focus:border-secondary"><?= htmlspecialchars($draft['advice'] ?? '') ?></textarea>
             </div>
 
             <!-- Step 3 Bottom Actions: [Kết thúc ca & Chốt bệnh án] (Locked if pending CLS or incomplete Step 2, hidden if case already finished) -->
@@ -253,50 +247,69 @@ function kcAddDrugRow(item) {
     const stockQty = typeof item.stock_qty === 'number' ? item.stock_qty : (cat ? cat.stock_qty : 999);
     const medId = Number(item.med_id || (cat ? cat.id : 0));
     const daysVal = Math.max(1, Number(item.days || 5));
+    const nameLocked = medId > 0;
 
     container.insertAdjacentHTML('beforeend', `
-        <div class="rx-row p-2 rounded-xl border border-dominant-border bg-dominant-bg/50 space-y-1 text-[11px]"
+        <div class="rx-row p-3 rounded-2xl border border-dominant-border bg-dominant-bg/50 space-y-2 text-[11px]"
              data-ingredient="${escapeHtml(activeIng)}" data-stock="${stockQty}">
             <input type="hidden" name="medications[${i}][med_id]" value="${medId}">
             <input type="hidden" name="medications[${i}][active_ingredient]" value="${escapeHtml(activeIng)}">
-            <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
+
+            <div class="flex items-center gap-2">
+                <i data-lucide="${nameLocked ? 'lock' : 'pill'}" class="w-3.5 h-3.5 text-secondary shrink-0"></i>
                 <input type="text" name="medications[${i}][name]" value="${escapeHtml(item.name || '')}" required
-                       oninput="kcCheckAllergies()"
-                       placeholder="Tên thuốc *"
-                       class="flex-1 min-w-[140px] px-2 py-1 rounded-lg border border-dominant-border bg-white font-bold text-xs text-slate-900 focus:outline-none focus:border-secondary">
-                <div class="flex items-center gap-1 shrink-0">
-                    <span class="text-[10px] text-slate-400">SL</span>
+                       ${nameLocked ? 'readonly title="Tên thuốc lấy theo danh mục đã chọn — không chỉnh sửa được để đảm bảo đúng giá & tồn kho. Nếu muốn đổi thuốc, hãy Xóa dòng này rồi chọn lại từ danh mục bên trái."' : 'oninput="kcCheckAllergies()" placeholder="Tên thuốc *"'}
+                       class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border font-bold text-xs ${nameLocked ? 'border-dominant-border bg-slate-100 text-slate-700 cursor-not-allowed' : 'border-dominant-border bg-white text-slate-900 focus:outline-none focus:border-secondary'}">
+                <button type="button" onclick="this.closest('.rx-row').remove(); kcCheckAllergies()"
+                        class="shrink-0 px-2.5 py-1.5 rounded-lg text-rose-600 hover:bg-rose-100 bg-rose-50 font-bold text-[11px] cursor-pointer">Xóa</button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-1.5">
+                <div>
+                    <label class="block text-[9px] font-bold text-slate-400 uppercase tracking-wide mb-0.5">Số lượng</label>
                     <input type="number" min="1" name="medications[${i}][qty]" value="${Math.max(1, Number(item.qty || 1))}"
                            oninput="kcCheckAllergies()"
-                           class="w-12 px-1.5 py-1 rounded-lg border border-dominant-border bg-white font-bold text-center text-xs">
+                           class="w-full px-2 py-1.5 rounded-lg border border-dominant-border bg-white font-bold text-center text-xs focus:outline-none focus:border-secondary">
                 </div>
-                <input type="text" name="medications[${i}][unit]" value="${escapeHtml(item.unit || 'Gói')}"
-                       placeholder="ĐVT"
-                       class="w-14 px-1.5 py-1 rounded-lg border border-dominant-border bg-white text-center text-[11px]">
-                <div class="flex items-center gap-1 shrink-0">
+                <div>
+                    <label class="block text-[9px] font-bold text-slate-400 uppercase tracking-wide mb-0.5">Đơn vị</label>
+                    <input type="text" name="medications[${i}][unit]" value="${escapeHtml(item.unit || 'Gói')}"
+                           placeholder="Gói/Viên..."
+                           class="w-full px-2 py-1.5 rounded-lg border border-dominant-border bg-white text-center text-xs focus:outline-none focus:border-secondary">
+                </div>
+                <div>
+                    <label class="block text-[9px] font-bold text-slate-400 uppercase tracking-wide mb-0.5">Số ngày uống</label>
                     <input type="number" min="1" max="60" name="medications[${i}][days]" value="${daysVal}"
-                           class="w-12 px-1 py-1 rounded-lg border border-dominant-border bg-white font-semibold text-center text-[11px]">
-                    <span class="text-[10px] text-slate-500">ngày</span>
+                           class="w-full px-2 py-1.5 rounded-lg border border-dominant-border bg-white font-semibold text-center text-xs focus:outline-none focus:border-secondary">
                 </div>
-                <button type="button" onclick="this.closest('.rx-row').remove(); kcCheckAllergies()"
-                        class="px-2 py-1 rounded-lg text-rose-600 hover:bg-rose-50 font-bold text-[11px] shrink-0 cursor-pointer">Xóa</button>
             </div>
-            <div class="grid grid-cols-12 gap-1.5">
-                <input type="text" name="medications[${i}][usage]" value="${escapeHtml(item.usage || '')}" required
-                       placeholder="Liều dùng (*) VD: Uống 1 gói/lần x 2 lần/ngày"
-                       class="col-span-7 px-2 py-1 rounded-lg border border-dominant-border bg-white text-[11px]">
-                <input type="text" name="medications[${i}][note]" value="${escapeHtml(item.note || '')}"
-                       placeholder="Ghi chú (sau ăn, sốt >= 38.5°C...)"
-                       class="col-span-5 px-2 py-1 rounded-lg border border-dominant-border bg-white text-[11px] text-slate-600">
+
+            <div>
+                <label class="block text-[9px] font-bold text-slate-400 uppercase tracking-wide mb-0.5">Liều dùng &amp; cách uống <span class="text-red-500">*</span></label>
+                <textarea name="medications[${i}][usage]" required rows="1"
+                       placeholder="VD: Uống 1 gói/lần x 2 lần/ngày"
+                       class="kc-autogrow w-full px-2.5 py-1.5 rounded-lg border border-dominant-border bg-white text-[11px] resize-none overflow-hidden focus:outline-none focus:border-secondary">${escapeHtml(item.usage || '')}</textarea>
+            </div>
+            <div>
+                <label class="block text-[9px] font-bold text-slate-400 uppercase tracking-wide mb-0.5">Ghi chú thêm <span class="normal-case font-normal text-slate-400">(tùy chọn)</span></label>
+                <textarea name="medications[${i}][note]" rows="1"
+                       placeholder="VD: Uống sau ăn, chỉ dùng khi sốt ≥ 38.5°C..."
+                       class="kc-autogrow w-full px-2.5 py-1.5 rounded-lg border border-dominant-border bg-white text-[11px] text-slate-600 resize-none overflow-hidden focus:outline-none focus:border-secondary">${escapeHtml(item.note || '')}</textarea>
             </div>
         </div>
     `);
+    if (typeof window.refreshLucideIcons === 'function') window.refreshLucideIcons();
+    if (typeof window.kcInitAutoGrow === 'function') window.kcInitAutoGrow(container.lastElementChild);
     kcCheckAllergies();
 }
 
 function kcApplyTemplate(tpl) {
     (tpl.medications || []).forEach(m => kcAddDrugRow(m));
-    if (tpl.advice) document.getElementById('rx-advice').value = tpl.advice;
+    if (tpl.advice) {
+        const adviceEl = document.getElementById('rx-advice');
+        adviceEl.value = tpl.advice;
+        kcAutoGrow(adviceEl);
+    }
     if (typeof showToast === 'function') showToast('Đã nạp đơn mẫu', tpl.name, 'success');
 }
 
@@ -368,22 +381,6 @@ document.addEventListener('DOMContentLoaded', () => {
     initMeds.forEach(m => kcAddDrugRow(m));
     kcCheckAllergies();
 
-    document.getElementById('formPrescriptionStep3')?.addEventListener('submit', function (e) {
-        const medRows = Array.from(document.querySelectorAll('#rx-rows .rx-row')).filter(row => {
-            const inp = row.querySelector('input[name*="[name]"]');
-            return inp && inp.value.trim() !== '';
-        });
-        if (medRows.length === 0) {
-            e.preventDefault();
-            if (typeof showToast === 'function') {
-                showToast('Chưa kê đơn thuốc', 'Vui lòng kê ít nhất 1 thuốc và hoàn tất đầy đủ thủ tục trước khi kết thúc ca.', 'warning');
-            } else {
-                alert('Vui lòng kê ít nhất 1 thuốc và hoàn tất đầy đủ thủ tục trước khi kết thúc ca.');
-            }
-            return false;
-        }
-    });
-
     if (window.KidCareAiScribe) {
         KidCareAiScribe.init({
             step: 3,
@@ -392,8 +389,8 @@ document.addEventListener('DOMContentLoaded', () => {
             medications: medCatalogData,
             onApplyStep3: function (st) {
                 if (st.diagnoses && st.diagnoses.length) {
-                    const diagInp = document.querySelector('#formPrescriptionStep3 input[name="diagnosis"]');
-                    if (diagInp) diagInp.value = st.diagnoses.join('; ');
+                    const diagInp = document.querySelector('#formPrescriptionStep3 [name="diagnosis"]');
+                    if (diagInp) { diagInp.value = st.diagnoses.join('; '); kcAutoGrow(diagInp); }
                 }
                 if (st.medIds && st.medIds.length) {
                     st.medIds.forEach(mid => {

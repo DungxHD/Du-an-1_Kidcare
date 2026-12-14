@@ -167,8 +167,8 @@
             <div class="space-y-2 text-xs">
                 <?php foreach ($disposalLogs as $dl): ?>
                     <div class="p-3 rounded-2xl bg-dominant-bg border border-dominant-border flex justify-between items-center gap-2">
-                        <div><strong><?= htmlspecialchars($dl['med_name']) ?></strong> (<?= htmlspecialchars($dl['lot_no']) ?>) — SL hủy: <strong class="text-red-600"><?= (int)$dl['qty'] ?></strong> · Lý do: <?= htmlspecialchars($dl['reason']) ?></div>
-                        <span class="text-slate-400"><?= htmlspecialchars($dl['disposed_at']) ?></span>
+                        <div class="min-w-0 break-words"><strong><?= htmlspecialchars($dl['med_name']) ?></strong> (<?= htmlspecialchars($dl['lot_no']) ?>) — SL hủy: <strong class="text-red-600"><?= (int)$dl['qty'] ?></strong> · Lý do: <?= htmlspecialchars($dl['reason']) ?></div>
+                        <span class="text-slate-400 shrink-0"><?= htmlspecialchars($dl['disposed_at']) ?></span>
                     </div>
                 <?php endforeach; ?>
             </div>

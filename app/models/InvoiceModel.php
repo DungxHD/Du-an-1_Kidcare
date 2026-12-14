@@ -66,6 +66,8 @@ class InvoiceModel
                     'unit' => $mr['don_vi_tinh'],
                     'unit_price' => $unitPrice,
                     'price' => $linePrice,
+                    'usage' => (string)($mr['lieu_uong_mot_lan_tinh_ml'] ?? ''),
+                    'note' => (string)($mr['tan_suat_uong_trong_ngay'] ?? ''),
                     'selected' => !empty($mr['duoc_chon_mua']),
                 ];
             }
@@ -83,6 +85,8 @@ class InvoiceModel
                     'unit' => (string)($m['unit'] ?? 'Gói'),
                     'unit_price' => $unitPrice,
                     'price' => $linePrice > 0 ? $linePrice : ($unitPrice * $qty),
+                    'usage' => (string)($m['usage'] ?? ''),
+                    'note' => (string)($m['note'] ?? ''),
                     'selected' => array_key_exists('selected', $m) ? !empty($m['selected']) : true,
                 ];
             }, $medications);
@@ -349,10 +353,18 @@ class InvoiceModel
         }
         $metaJson = json_encode($meta, JSON_UNESCAPED_UNICODE);
 
-        Database::execute(
-            "UPDATE hoa_don_vien_phi SET tien_kham_bac_si=?, tien_dich_vu_ky_thuat=?, tien_vat_tu_tieu_hao=?, tien_thuoc_phong_kham=?, tong_tien_phai_thanh_toan=?, chi_tiet_json=? WHERE ma_hoa_don_id=?",
-            [$examFee, $serviceFee, $supplyFee, $medFee, $total, $metaJson, $inv['db_id']]
-        );
+        // Gắn/sửa mã nhóm khám nếu hóa đơn này chưa thuộc nhóm (vd: hóa đơn được tạo rời rạc trước khi
+        // đủ bác sĩ hoàn tất ca khám), để lần đồng bộ kế tiếp tìm đúng hóa đơn gộp của cả nhóm.
+        $visitGroup = trim((string)($data['visit_group'] ?? ''));
+        $sql = "UPDATE hoa_don_vien_phi SET tien_kham_bac_si=?, tien_dich_vu_ky_thuat=?, tien_vat_tu_tieu_hao=?, tien_thuoc_phong_kham=?, tong_tien_phai_thanh_toan=?, chi_tiet_json=?";
+        $params = [$examFee, $serviceFee, $supplyFee, $medFee, $total, $metaJson];
+        if ($visitGroup !== '') {
+            $sql .= ", ma_nhom_kham=?";
+            $params[] = $visitGroup;
+        }
+        $sql .= " WHERE ma_hoa_don_id=?";
+        $params[] = $inv['db_id'];
+        Database::execute($sql, $params);
         return self::find($inv['id']) ?? $inv;
     }
 

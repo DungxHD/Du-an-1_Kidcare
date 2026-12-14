@@ -2518,8 +2518,10 @@ class ClinicService
 
         foreach (self::getVisitGroupEmrs($groupCode) as $r) {
             $share = json_decode((string)($r['chi_tiet_thanh_toan_json'] ?? ''), true);
+            // Dù bác sĩ chưa kịp lưu chi_tiet_thanh_toan_json (vd: lỗi tạm thời), vẫn phải tính tiền khám
+            // cơ bản của bác sĩ đó theo chi_phi_kham_bac_si trên bệnh án, tránh hóa đơn gộp mất hẳn 1 bác sĩ.
             if (!is_array($share)) {
-                continue;
+                $share = [];
             }
             $doctorName = (string)($share['doctor'] ?? $r['doctor_name']);
             $docExam = (float)($share['exam_fee'] ?? $r['chi_phi_kham_bac_si'] ?? 0);

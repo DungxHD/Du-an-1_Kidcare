@@ -34,11 +34,11 @@
                     </div>
                     <?php foreach ($cu['children'] as $ch): ?>
                         <div class="p-2.5 rounded-xl bg-dominant-bg border border-dominant-border flex justify-between items-center gap-2">
-                            <div>
+                            <div class="min-w-0 break-words">
                                 <strong class="text-slate-900"><?= htmlspecialchars($ch['name']) ?></strong> (<?= htmlspecialchars($ch['gender'] ?? 'Nam') ?> · <?= htmlspecialchars($ch['dob'] ?: $ch['age']) ?> · <?= htmlspecialchars($ch['weight']) ?> kg)
-                                <div class="text-[11px] text-slate-500">Dị ứng: <?= htmlspecialchars($ch['allergy']) ?></div>
+                                <div class="text-[11px] text-slate-500 break-words">Dị ứng: <?= htmlspecialchars($ch['allergy']) ?></div>
                             </div>
-                            <form method="POST" action="index.php?page=admin&action=customers" onsubmit="return confirm('Xóa hồ sơ bé này?')">
+                            <form method="POST" action="index.php?page=admin&action=customers" onsubmit="return confirm('Xóa hồ sơ bé này?')" class="shrink-0">
                                 <input type="hidden" name="customer_action" value="delete_child"><input type="hidden" name="customer_id" value="<?= (int)$cu['id'] ?>"><input type="hidden" name="child_id" value="<?= (int)$ch['id'] ?>">
                                 <button type="submit" class="text-red-600 font-bold hover:underline">Xóa</button>
                             </form>

@@ -168,27 +168,27 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
                                 <?php endif; ?>
                             </td>
                             <td class="px-3 py-3.5 font-display font-bold text-slate-700 appt-stt-cell">—</td>
-                            <td class="px-4 py-3.5">
+                            <td class="px-4 py-3.5 max-w-[260px]">
                                 <div class="flex flex-wrap items-center gap-1.5">
-                                    <span class="font-bold <?= ($a['patient'] ?? '') === 'Chưa có thông tin bé' ? 'text-amber-700 italic' : 'text-slate-900' ?>"><?= htmlspecialchars($a['patient']) ?></span>
+                                    <span class="font-bold truncate <?= ($a['patient'] ?? '') === 'Chưa có thông tin bé' ? 'text-amber-700 italic' : 'text-slate-900' ?>" title="<?= htmlspecialchars($a['patient']) ?>"><?= htmlspecialchars($a['patient']) ?></span>
                                     <?php if (!empty($a['gender']) || !empty($a['dob_vn'])): ?>
-                                        <span class="text-[11px] text-slate-500">(<?= htmlspecialchars($a['gender'] ?? 'Nam') ?><?= !empty($a['dob_vn']) ? ' · Sinh ' . htmlspecialchars($a['dob_vn']) : '' ?><?= !empty($a['national_id']) ? ' · Mã ĐD: ' . htmlspecialchars($a['national_id']) : '' ?>)</span>
+                                        <span class="text-[11px] text-slate-500 shrink-0">(<?= htmlspecialchars($a['gender'] ?? 'Nam') ?><?= !empty($a['dob_vn']) ? ' · Sinh ' . htmlspecialchars($a['dob_vn']) : '' ?><?= !empty($a['national_id']) ? ' · Mã ĐD: ' . htmlspecialchars($a['national_id']) : '' ?>)</span>
                                     <?php endif; ?>
                                     <?php if ($histGroup === 'no_history'): ?>
-                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">Chưa có LS khám</span>
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 shrink-0">Chưa có LS khám</span>
                                     <?php else: ?>
-                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Đã từng khám</span>
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">Đã từng khám</span>
                                     <?php endif; ?>
                                     <?php if (!empty($a['customer_updated_at']) && !$isCancelled): ?>
-                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-800 border border-orange-300">Khách vừa cập nhật</span>
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-800 border border-orange-300 shrink-0">Khách vừa cập nhật</span>
                                     <?php endif; ?>
                                 </div>
-                                <div class="text-xs text-slate-600 mt-0.5">PH: <strong><?= htmlspecialchars($a['parent_name'] ?: 'Phụ huynh') ?></strong> · <?= htmlspecialchars($a['phone']) ?></div>
+                                <div class="text-xs text-slate-600 mt-0.5 truncate" title="PH: <?= htmlspecialchars($a['parent_name'] ?: 'Phụ huynh') ?> · <?= htmlspecialchars($a['phone']) ?>">PH: <strong><?= htmlspecialchars($a['parent_name'] ?: 'Phụ huynh') ?></strong> · <?= htmlspecialchars($a['phone']) ?></div>
                                 <?php if (!empty($a['reason']) || !empty($a['customer_note'])): ?>
-                                    <div class="text-[11px] text-slate-500 mt-0.5"><?= htmlspecialchars($a['reason'] ?: $a['customer_note']) ?></div>
+                                    <div class="text-[11px] text-slate-500 mt-0.5 truncate" title="<?= htmlspecialchars($a['reason'] ?: $a['customer_note']) ?>"><?= htmlspecialchars($a['reason'] ?: $a['customer_note']) ?></div>
                                 <?php endif; ?>
                                 <?php if ($isCancelled && !empty($a['cancel_reason'])): ?>
-                                    <div class="text-[11px] text-rose-600 mt-0.5">Lý do: <?= htmlspecialchars($a['cancel_reason']) ?></div>
+                                    <div class="text-[11px] text-rose-600 mt-0.5 truncate" title="Lý do: <?= htmlspecialchars($a['cancel_reason']) ?>">Lý do: <?= htmlspecialchars($a['cancel_reason']) ?></div>
                                 <?php endif; ?>
                             </td>
                             <td class="px-4 py-3.5 text-xs">
@@ -325,6 +325,10 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
                 <div><label class="font-bold block mb-1">Mã số định danh <span class="text-slate-400 font-normal">(tùy chọn)</span></label><input type="text" name="national_id" id="ea-nid" placeholder="Nếu có" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             </div>
             <div id="ea-placeholder-hint" class="hidden"></div>
+            <div class="grid sm:grid-cols-2 gap-3">
+                <div><label class="font-bold block mb-1">Ngày khám *</label><input type="date" name="date" id="ea-date" required min="<?= date('Y-m-d') ?>" onchange="kcSyncEditApptSlots()" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Khung giờ dự kiến *</label><select name="time" id="ea-time" required class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"></select></div>
+            </div>
             <div id="ea-doctor-wrap">
                 <label class="font-bold block mb-1">Bác sĩ phụ trách <span class="text-slate-400 font-normal">(Tùy chọn)</span></label>
                 <select name="doctor" id="ea-doctor" onchange="kcSyncEditApptSlots()" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
@@ -333,10 +337,6 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
                         <option value="<?= htmlspecialchars($d['name']) ?>" <?= ($d['status'] ?? '') === 'off' ? 'disabled' : '' ?>><?= htmlspecialchars($d['name']) ?><?= ($d['status'] ?? '') === 'off' ? ' (Tạm nghỉ)' : '' ?></option>
                     <?php endforeach; ?>
                 </select>
-            </div>
-            <div class="grid sm:grid-cols-2 gap-3">
-                <div><label class="font-bold block mb-1">Ngày khám *</label><input type="date" name="date" id="ea-date" required min="<?= date('Y-m-d') ?>" onchange="kcSyncEditApptSlots()" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Khung giờ dự kiến *</label><select name="time" id="ea-time" required class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"></select></div>
             </div>
             <div id="ea-shift-note" class="hidden p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs"></div>
             <div><label class="font-bold block mb-1">Triệu chứng / Lý do</label><input type="text" name="reason" id="ea-reason" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>

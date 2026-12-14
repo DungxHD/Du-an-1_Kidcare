@@ -89,22 +89,22 @@ $bookableDoctors = $doctors ?? [];
                             <?php else: ?>
                                 <div class="grid sm:grid-cols-2 gap-3">
                                     <?php foreach ($reexams as $rx): ?>
-                                        <div class="p-4 rounded-2xl bg-white border border-orange-200 space-y-1.5 text-xs shadow-sm">
+                                        <div class="p-4 rounded-2xl bg-white border border-orange-200 space-y-1.5 text-xs shadow-sm min-w-0">
                                             <div class="flex items-start justify-between gap-2">
-                                                <div class="font-bold text-sm text-slate-900"><?= htmlspecialchars($rx['child_name'] ?? '') ?></div>
+                                                <div class="font-bold text-sm text-slate-900 min-w-0 break-words"><?= htmlspecialchars($rx['child_name'] ?? '') ?></div>
                                                 <span class="px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-800 text-[10px] font-bold shrink-0"><?= htmlspecialchars($rx['status_label'] ?? 'Lịch tái khám') ?></span>
                                             </div>
-                                            <div class="text-secondary font-semibold">
+                                            <div class="text-secondary font-semibold break-words">
                                                 Thời gian khám: <?= htmlspecialchars(($rx['date'] ?? '') . (!empty($rx['time_range']) ? (' · ' . $rx['time_range']) : '') . (!empty($rx['shift_label']) ? (' (' . $rx['shift_label'] . ')') : '')) ?>
                                             </div>
-                                            <div class="text-slate-700">
+                                            <div class="text-slate-700 break-words">
                                                 Bác sĩ sẽ khám: <strong><?= htmlspecialchars($rx['doctor'] ?? '') ?></strong><?= !empty($rx['room']) ? ' · ' . htmlspecialchars($rx['room']) : '' ?>
                                             </div>
                                             <?php if (!empty($rx['diagnosis'])): ?>
-                                                <div class="text-slate-500">Nội dung: <?= htmlspecialchars($rx['diagnosis']) ?></div>
+                                                <div class="text-slate-500 break-words">Nội dung: <?= htmlspecialchars($rx['diagnosis']) ?></div>
                                             <?php endif; ?>
                                             <?php if (!empty($rx['advice'])): ?>
-                                                <div class="text-slate-500">Dặn dò: <?= htmlspecialchars($rx['advice']) ?></div>
+                                                <div class="text-slate-500 break-words">Dặn dò: <?= htmlspecialchars($rx['advice']) ?></div>
                                             <?php endif; ?>
                                         </div>
                                     <?php endforeach; ?>
@@ -249,18 +249,18 @@ $bookableDoctors = $doctors ?? [];
                                 $wfLbl = $a['workflow_status_label'] ?? $a['status_text'];
                             ?>
                                 <div class="p-4 rounded-2xl border border-dominant-border bg-dominant-bg/40 flex flex-wrap items-center justify-between gap-3">
-                                    <div class="space-y-0.5">
+                                    <div class="space-y-0.5 min-w-0">
                                         <div class="flex items-center gap-2 flex-wrap">
-                                            <span class="font-bold text-sm text-slate-900"><?= htmlspecialchars($a['patient']) ?></span>
+                                            <span class="font-bold text-sm text-slate-900 break-words"><?= htmlspecialchars($a['patient']) ?></span>
                                             <?php if (!empty($a['dob_vn']) || !empty($a['gender'])): ?>
                                                 <span class="text-[11px] text-slate-500">(<?= htmlspecialchars($a['gender'] ?? 'Nam') ?><?= !empty($a['dob_vn']) ? ' · Sinh ' . htmlspecialchars($a['dob_vn']) : '' ?>)</span>
                                             <?php endif; ?>
                                             <span class="px-2 py-0.5 rounded-full bg-secondary-light text-secondary text-[10px] font-bold"><?= htmlspecialchars($a['appointment_type']) ?></span>
                                             <span class="text-[11px] text-slate-500"><?= htmlspecialchars($a['channel_label'] ?? $a['type']) ?></span>
                                         </div>
-                                        <div class="text-xs text-slate-600"><?= htmlspecialchars($a['doctor']) ?> · <strong><?= htmlspecialchars($a['time_range']) ?> ngày <?= htmlspecialchars($a['date']) ?></strong> (<?= htmlspecialchars($a['shift_label'] ?? '') ?>)</div>
+                                        <div class="text-xs text-slate-600 break-words"><?= htmlspecialchars($a['doctor']) ?> · <strong><?= htmlspecialchars($a['time_range']) ?> ngày <?= htmlspecialchars($a['date']) ?></strong> (<?= htmlspecialchars($a['shift_label'] ?? '') ?>)</div>
                                         <?php if (!empty($a['customer_note'])): ?>
-                                            <div class="text-[11px] text-secondary font-medium">Ghi chú: <?= htmlspecialchars($a['customer_note']) ?></div>
+                                            <div class="text-[11px] text-secondary font-medium break-words">Ghi chú: <?= htmlspecialchars($a['customer_note']) ?></div>
                                         <?php endif; ?>
                                     </div>
                                     <div class="flex flex-wrap items-center gap-2">
@@ -300,7 +300,7 @@ $bookableDoctors = $doctors ?? [];
                                             <span class="font-bold text-sm text-slate-900"><?= htmlspecialchars((string)($rec['child_name'] ?? '')) ?></span>
                                             <span class="text-xs text-slate-500">· Ngày khám: <?= htmlspecialchars((string)($rec['date'] ?? '')) ?></span>
                                         </div>
-                                        <div class="text-xs text-slate-600 mt-1">
+                                        <div class="text-xs text-slate-600 mt-1 break-words">
                                             BS: <strong><?= htmlspecialchars((string)($rec['doctor'] ?? '')) ?></strong> (<?= htmlspecialchars((string)($rec['specialty'] ?? '')) ?>)
                                             · Chẩn đoán: <strong class="text-secondary-dark"><?= htmlspecialchars((string)($rec['diagnosis'] ?? 'Chưa có kết luận')) ?></strong>
                                         </div>

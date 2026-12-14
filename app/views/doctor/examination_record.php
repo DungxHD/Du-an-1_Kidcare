@@ -68,7 +68,7 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                     </label>
                     <textarea name="clinical_symptoms" id="exam-symptoms-input" rows="2" required
                               placeholder="Mô tả triệu chứng thực thể khám được (họng, phổi, tai mũi họng, tiêu hóa...)"
-                              class="w-full px-4 py-2.5 rounded-xl border border-dominant-border text-xs font-medium focus:outline-none focus:border-secondary"><?= htmlspecialchars($step2Symptoms) ?></textarea>
+                              class="kc-autogrow w-full px-4 py-2.5 rounded-xl border border-dominant-border text-xs font-medium resize-none overflow-hidden focus:outline-none focus:border-secondary"><?= htmlspecialchars($step2Symptoms) ?></textarea>
                 </div>
 
                 <!-- Chẩn đoán (*) -->
@@ -81,12 +81,12 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                             <i data-lucide="mic" class="w-3.5 h-3.5"></i> Ghi âm hỗ trợ khám
                         </button>
                     </div>
-                    <input type="text" name="diagnosis" id="exam-diagnosis-input" value="<?= htmlspecialchars($step2Diagnosis) ?>" required
-                           placeholder="VD: J00 - Viêm mũi họng cấp / Theo dõi Cúm A..."
-                           class="w-full px-4 py-2.5 rounded-xl border border-dominant-border text-sm font-semibold focus:outline-none focus:border-secondary">
+                    <textarea name="diagnosis" id="exam-diagnosis-input" required rows="1"
+                              placeholder="VD: J00 - Viêm mũi họng cấp / Theo dõi Cúm A..."
+                              class="kc-autogrow w-full px-4 py-2.5 rounded-xl border border-dominant-border text-sm font-semibold resize-none overflow-hidden focus:outline-none focus:border-secondary"><?= htmlspecialchars($step2Diagnosis) ?></textarea>
                     <div class="flex flex-wrap gap-1.5 mt-2">
                         <?php foreach (['Viêm mũi họng cấp', 'Viêm tiểu phế quản', 'Sốt siêu vi', 'Viêm tai giữa cấp', 'Rối loạn tiêu hóa cấp'] as $chip): ?>
-                            <button type="button" onclick="document.getElementById('exam-diagnosis-input').value='<?= $chip ?>'" class="px-2.5 py-1 rounded-full bg-secondary-light text-secondary text-[11px] font-semibold hover:bg-secondary hover:text-white transition cursor-pointer">+ <?= $chip ?></button>
+                            <button type="button" onclick="kcAppendDiagnosisChip('<?= $chip ?>')" class="px-2.5 py-1 rounded-full bg-secondary-light text-secondary text-[11px] font-semibold hover:bg-secondary hover:text-white transition cursor-pointer">+ <?= $chip ?></button>
                         <?php endforeach; ?>
                     </div>
 
@@ -120,9 +120,9 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                     <label class="block text-xs font-bold text-slate-700 mb-1">
                         Ghi chú khám <span class="text-slate-400 font-normal">(Tùy chọn — ghi chú chuyên môn)</span>
                     </label>
-                    <input type="text" name="doctor_note" id="exam-doctor-note-input" value="<?= htmlspecialchars($step2DoctorNote) ?>"
-                           placeholder="Nhận định diễn biến hoặc dặn dò chuyển phòng..."
-                           class="w-full px-4 py-2 rounded-xl border border-dominant-border text-xs focus:outline-none focus:border-secondary">
+                    <textarea name="doctor_note" id="exam-doctor-note-input" rows="1"
+                              placeholder="Nhận định diễn biến hoặc dặn dò chuyển phòng..."
+                              class="kc-autogrow w-full px-4 py-2 rounded-xl border border-dominant-border text-xs resize-none overflow-hidden focus:outline-none focus:border-secondary"><?= htmlspecialchars($step2DoctorNote) ?></textarea>
                 </div>
 
                 <!-- Vật tư Y tế Tiêu hao -->
@@ -263,7 +263,7 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                         $byDoctor = trim((string)($item['doctor'] ?? ''));
                         $cardCls = $isDone ? 'bg-emerald-50/50 border-emerald-200' : ($byDoctor !== '' ? 'bg-indigo-50/50 border-indigo-200' : 'bg-amber-50/50 border-amber-200');
                     ?>
-                        <div id="cls-card-<?= (int)$sid ?>" class="p-4 rounded-2xl border <?= $cardCls ?> space-y-2.5 flex flex-col">
+                        <div id="cls-card-<?= (int)$sid ?>" class="p-4 rounded-2xl border <?= $cardCls ?> space-y-2.5 flex flex-col min-w-0">
                             <div class="flex items-start justify-between gap-2">
                                 <div class="min-w-0">
                                     <div class="font-bold text-slate-900"><?= htmlspecialchars($sName) ?></div>
@@ -288,14 +288,14 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                             <?php if ($byDoctor !== ''): ?>
                                 <?php if ($isDone): ?>
                                     <div class="space-y-1.5">
-                                        <div class="p-2.5 rounded-xl bg-white border border-emerald-200">
+                                        <div class="p-2.5 rounded-xl bg-white border border-emerald-200 min-w-0">
                                             <div class="text-[10px] font-bold text-emerald-700 uppercase tracking-wide">Chẩn đoán của <?= htmlspecialchars($item['updated_by'] ?: $byDoctor) ?></div>
-                                            <div class="text-xs text-slate-800 font-semibold mt-0.5"><?= htmlspecialchars($item['result'] ?? '') ?></div>
+                                            <div class="text-xs text-slate-800 font-semibold mt-0.5 break-words"><?= htmlspecialchars($item['result'] ?? '') ?></div>
                                         </div>
                                         <?php if (trim((string)($item['note'] ?? '')) !== ''): ?>
-                                            <div class="p-2.5 rounded-xl bg-white/80 border border-dominant-border">
+                                            <div class="p-2.5 rounded-xl bg-white/80 border border-dominant-border min-w-0">
                                                 <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Ghi chú bác sĩ</div>
-                                                <div class="text-[11px] text-slate-700 mt-0.5"><?= htmlspecialchars($item['note']) ?></div>
+                                                <div class="text-[11px] text-slate-700 mt-0.5 break-words"><?= htmlspecialchars($item['note']) ?></div>
                                             </div>
                                         <?php endif; ?>
                                     </div>
@@ -313,8 +313,8 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                                 <?php endif; ?>
                             <?php else: ?>
                                 <div class="space-y-1.5">
-                                    <input type="text" name="cls_results[<?= (int)$sid ?>]" value="<?= htmlspecialchars($item['result'] ?? '') ?>" placeholder="Kết quả xét nghiệm / thủ thuật..." class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs">
-                                    <input type="text" name="cls_notes[<?= (int)$sid ?>]" value="<?= htmlspecialchars($item['note'] ?? '') ?>" placeholder="Chẩn đoán / ghi chú kèm theo (tùy chọn)..." class="w-full px-3 py-1.5 rounded-xl border border-dominant-border bg-white/80 text-[11px] text-slate-600">
+                                    <textarea name="cls_results[<?= (int)$sid ?>]" rows="1" placeholder="Kết quả xét nghiệm / thủ thuật..." class="kc-autogrow w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs resize-none overflow-hidden"><?= htmlspecialchars($item['result'] ?? '') ?></textarea>
+                                    <textarea name="cls_notes[<?= (int)$sid ?>]" rows="1" placeholder="Chẩn đoán / ghi chú kèm theo (tùy chọn)..." class="kc-autogrow w-full px-3 py-1.5 rounded-xl border border-dominant-border bg-white/80 text-[11px] text-slate-600 resize-none overflow-hidden"><?= htmlspecialchars($item['note'] ?? '') ?></textarea>
                                 </div>
                                 <?php if (empty($isLocked) && !empty($availableDoctors)): ?>
                                     <div class="pt-2 border-t border-dominant-border/70 space-y-1.5">
@@ -394,7 +394,7 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                     <label class="font-bold text-slate-700">Lý do &amp; Tóm tắt đã khám <span class="text-red-500">*</span></label>
                     <button type="button" onclick="kcPrefillReferSummary()" class="text-[11px] font-bold text-secondary hover:underline cursor-pointer">+ Lấy từ nội dung khám</button>
                 </div>
-                <textarea id="refer-reason-input" name="reason" rows="3" required placeholder="Tóm tắt tình trạng bé, kết quả khám sơ bộ và lý do chuyển chuyên khoa..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-xs"></textarea>
+                <textarea id="refer-reason-input" name="reason" rows="3" required placeholder="Tóm tắt tình trạng bé, kết quả khám sơ bộ và lý do chuyển chuyên khoa..." class="kc-autogrow w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-xs resize-none overflow-hidden"></textarea>
             </div>
 
             <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 leading-relaxed">
@@ -416,6 +416,23 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
 <script src="public/js/fuzzy_search.js"></script>
 <script src="public/js/ai_scribe.js"></script>
 <script>
+function kcAppendDiagnosisChip(text) {
+    const el = document.getElementById('exam-diagnosis-input');
+    if (!el) return;
+    const current = el.value.trim();
+    if (current === '') {
+        el.value = text;
+    } else {
+        const parts = current.split(',').map(s => s.trim()).filter(Boolean);
+        if (!parts.includes(text)) {
+            el.value = current + ', ' + text;
+        }
+    }
+    kcAutoGrow(el);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.focus();
+}
+
 function kcNormVi(str) {
     return (str || '').toString().toLowerCase()
         .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -678,6 +695,7 @@ function kcPrefillReferSummary() {
     const box = document.getElementById('refer-reason-input');
     if (box && parts.length) {
         box.value = parts.join(' | ');
+        kcAutoGrow(box);
     }
 }
 
@@ -801,6 +819,7 @@ window.kcClsItemsSaved = <?= json_encode(array_map(fn($item) => [
 document.addEventListener('DOMContentLoaded', function () {
     kcSyncSupplyQuantities();
     kcSyncClsTracking();
+    kcInitAutoGrow();
 
     const servicesData = <?= json_encode(array_values(array_map(fn($s) => ['id' => (int)$s['id'], 'name' => $s['name']], $services)), JSON_UNESCAPED_UNICODE) ?>;
     const medsData = <?= json_encode(array_values(array_map(fn($m) => ['id' => (int)$m['id'], 'name' => $m['name'], 'active_ingredient' => $m['active_ingredient'] ?? ''], $medications ?? [])), JSON_UNESCAPED_UNICODE) ?>;
@@ -813,7 +832,7 @@ document.addEventListener('DOMContentLoaded', function () {
             onApplyStep2: function (st) {
                 if (st.diagnoses && st.diagnoses.length) {
                     const inp = document.getElementById('exam-diagnosis-input');
-                    if (inp) inp.value = st.diagnoses.join('; ');
+                    if (inp) { inp.value = st.diagnoses.join('; '); kcAutoGrow(inp); }
                 }
                 if (st.serviceIds && st.serviceIds.length) {
                     st.serviceIds.forEach(sid => {
@@ -826,6 +845,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     const noteInp = document.getElementById('exam-doctor-note-input');
                     if (noteInp) {
                         noteInp.value = noteInp.value.trim() ? (noteInp.value.trim() + ' | ' + transcript) : transcript;
+                        kcAutoGrow(noteInp);
                     }
                 }
                 showToast('Hỗ trợ ghi chép', 'Đã áp dụng gợi ý chẩn đoán, dịch vụ và ghi chú khám.', 'success');

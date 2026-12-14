@@ -43,7 +43,7 @@ $hasAllergy = $allergy !== '' && !in_array(mb_strtolower($allergy, 'UTF-8'), ['k
 
     <div class="grid lg:grid-cols-12 gap-5 items-start">
         <!-- Thông tin bệnh nhi (chỉ đọc) -->
-        <div class="lg:col-span-5 bg-white rounded-3xl p-5 border border-dominant-border shadow-sm space-y-3">
+        <div class="lg:col-span-5 min-w-0 bg-white rounded-3xl p-5 border border-dominant-border shadow-sm space-y-3">
             <h3 class="text-xs font-bold uppercase tracking-wider text-secondary pb-2 border-b border-dominant-border">
                 Thông tin bệnh nhi
             </h3>
@@ -71,21 +71,21 @@ $hasAllergy = $allergy !== '' && !in_array(mb_strtolower($allergy, 'UTF-8'), ['k
                 </div>
             <?php endif; ?>
             <?php if (trim((string)($as['symptoms'] ?? '')) !== ''): ?>
-                <div class="p-2.5 rounded-xl bg-dominant-bg/60 border border-dominant-border">
+                <div class="p-2.5 rounded-xl bg-dominant-bg/60 border border-dominant-border min-w-0">
                     <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Triệu chứng lâm sàng</div>
-                    <div class="text-[11px] text-slate-700 mt-0.5"><?= htmlspecialchars($as['symptoms']) ?></div>
+                    <div class="text-[11px] text-slate-700 mt-0.5 break-words"><?= htmlspecialchars($as['symptoms']) ?></div>
                 </div>
             <?php endif; ?>
             <?php if (trim((string)($as['ordering_diagnosis'] ?? '')) !== ''): ?>
-                <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200">
+                <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200 min-w-0">
                     <div class="text-[10px] font-bold text-sky-700 uppercase tracking-wide">Chẩn đoán sơ bộ của bác sĩ chỉ định</div>
-                    <div class="text-[11px] text-slate-700 mt-0.5"><?= htmlspecialchars($as['ordering_diagnosis']) ?></div>
+                    <div class="text-[11px] text-slate-700 mt-0.5 break-words"><?= htmlspecialchars($as['ordering_diagnosis']) ?></div>
                 </div>
             <?php endif; ?>
             <?php if (trim((string)($as['ordering_note'] ?? '')) !== ''): ?>
-                <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200">
+                <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 min-w-0">
                     <div class="text-[10px] font-bold text-amber-800 uppercase tracking-wide">Ghi chú từ bác sĩ chỉ định</div>
-                    <div class="text-[11px] text-slate-700 mt-0.5"><?= htmlspecialchars($as['ordering_note']) ?></div>
+                    <div class="text-[11px] text-slate-700 mt-0.5 break-words"><?= htmlspecialchars($as['ordering_note']) ?></div>
                 </div>
             <?php endif; ?>
             <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 leading-relaxed">
@@ -95,20 +95,20 @@ $hasAllergy = $allergy !== '' && !in_array(mb_strtolower($allergy, 'UTF-8'), ['k
         </div>
 
         <!-- Form khám CLS: chỉ 2 ô Chẩn đoán & Ghi chú -->
-        <div class="lg:col-span-7 bg-white rounded-3xl p-5 border border-dominant-border shadow-sm space-y-4">
+        <div class="lg:col-span-7 min-w-0 bg-white rounded-3xl p-5 border border-dominant-border shadow-sm space-y-4">
             <h3 class="text-xs font-bold uppercase tracking-wider text-secondary pb-2 border-b border-dominant-border">
                 Kết quả khám dịch vụ CLS
             </h3>
 
             <?php if ($locked): ?>
                 <div class="space-y-3">
-                    <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200">
+                    <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 min-w-0">
                         <div class="text-[10px] font-bold text-emerald-700 uppercase tracking-wide">Chẩn đoán đã gửi</div>
-                        <div class="text-sm font-semibold text-slate-800 mt-1"><?= htmlspecialchars($as['result'] ?? '') ?></div>
+                        <div class="text-sm font-semibold text-slate-800 mt-1 break-words"><?= htmlspecialchars($as['result'] ?? '') ?></div>
                     </div>
-                    <div class="p-3.5 rounded-2xl bg-dominant-bg/60 border border-dominant-border">
+                    <div class="p-3.5 rounded-2xl bg-dominant-bg/60 border border-dominant-border min-w-0">
                         <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Ghi chú bác sĩ</div>
-                        <div class="text-xs text-slate-700 mt-1"><?= htmlspecialchars(trim((string)($as['cls_note'] ?? '')) ?: '— Không có ghi chú —') ?></div>
+                        <div class="text-xs text-slate-700 mt-1 break-words"><?= htmlspecialchars(trim((string)($as['cls_note'] ?? '')) ?: '— Không có ghi chú —') ?></div>
                     </div>
                     <div class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-500 text-xs font-bold flex items-center justify-center gap-1.5">
                         <i data-lucide="lock" class="w-3.5 h-3.5"></i>
