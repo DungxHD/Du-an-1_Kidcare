@@ -112,22 +112,22 @@ $pastVisits = $pastVisits ?? [];
                 <dl class="space-y-2.5 text-sm">
                     <div class="flex items-start justify-between gap-3 py-1.5 border-b border-dominant-border">
                         <dt class="text-slate-500 shrink-0">Tiền sử dị ứng</dt>
-                        <dd class="font-bold text-right <?= $hasAllergy ? 'text-rose-700' : 'text-slate-900' ?>"><?= htmlspecialchars($allergyText) ?></dd>
+                        <dd class="font-bold text-right min-w-0 break-words <?= $hasAllergy ? 'text-rose-700' : 'text-slate-900' ?>"><?= htmlspecialchars($allergyText) ?></dd>
                     </div>
                     <div class="flex items-start justify-between gap-3 py-1.5 border-b border-dominant-border">
                         <dt class="text-slate-500 shrink-0">Bệnh nền / Tiền sử y khoa</dt>
-                        <dd class="font-semibold text-slate-900 text-right"><?= htmlspecialchars($conditionText) ?></dd>
+                        <dd class="font-semibold text-slate-900 text-right min-w-0 break-words"><?= htmlspecialchars($conditionText) ?></dd>
                     </div>
                     <div class="flex items-start justify-between gap-3 py-1.5 border-b border-dominant-border">
                         <dt class="text-slate-500 shrink-0">Dặn dò từ phụ huynh</dt>
-                        <dd class="font-semibold text-slate-900 text-right"><?= !empty($patient['customer_note']) ? htmlspecialchars($patient['customer_note']) : '—' ?></dd>
+                        <dd class="font-semibold text-slate-900 text-right min-w-0 break-words"><?= !empty($patient['customer_note']) ? htmlspecialchars($patient['customer_note']) : '—' ?></dd>
                     </div>
                     <div class="flex items-start justify-between gap-3 py-1.5 border-b border-dominant-border">
                         <dt class="text-slate-500 shrink-0">Triệu chứng ban đầu (Lễ tân)</dt>
-                        <dd class="font-semibold text-slate-900 text-right">
+                        <dd class="font-semibold text-slate-900 text-right min-w-0 break-words">
                             <?= htmlspecialchars($patient['clinical_symptoms'] ?? ($patient['reason'] ?? '')) ?>
                             <?php if (!empty($patient['staff_note'])): ?>
-                                <div class="text-[11px] text-slate-500 font-normal">Quầy tiếp nhận: <?= htmlspecialchars($patient['staff_note']) ?></div>
+                                <div class="text-[11px] text-slate-500 font-normal break-words">Quầy tiếp nhận: <?= htmlspecialchars($patient['staff_note']) ?></div>
                             <?php endif; ?>
                         </dd>
                     </div>
@@ -146,9 +146,9 @@ $pastVisits = $pastVisits ?? [];
                     <?php foreach ($pastVisits as $idx => $pv): ?>
                         <details class="group rounded-2xl bg-dominant-bg border border-dominant-border p-4 text-xs space-y-2" <?= $idx === 0 ? 'open' : '' ?>>
                             <summary class="cursor-pointer list-none flex items-start justify-between gap-2">
-                                <div>
-                                    <div class="font-bold text-slate-900 text-sm"><?= htmlspecialchars($pv['diagnosis']) ?></div>
-                                    <div class="text-[11px] text-slate-500 mt-0.5">
+                                <div class="min-w-0">
+                                    <div class="font-bold text-slate-900 text-sm break-words"><?= htmlspecialchars($pv['diagnosis']) ?></div>
+                                    <div class="text-[11px] text-slate-500 mt-0.5 break-words">
                                         <strong class="text-secondary"><?= htmlspecialchars($pv['visit_datetime'] ?? $pv['date']) ?></strong> · <?= htmlspecialchars($pv['doctor']) ?> (<?= htmlspecialchars($pv['room'] ?? 'PK') ?>)
                                     </div>
                                 </div>
@@ -162,20 +162,20 @@ $pastVisits = $pastVisits ?? [];
                                     <span class="px-2 py-0.5 rounded bg-white border border-dominant-border">SpO2: <strong><?= htmlspecialchars($pv['spo2'] ?? '98') ?>%</strong></span>
                                 </div>
                                 <?php if (!empty($pv['symptoms'])): ?>
-                                    <div><strong>Triệu chứng lúc khám:</strong> <?= htmlspecialchars($pv['symptoms']) ?></div>
+                                    <div class="break-words"><strong>Triệu chứng lúc khám:</strong> <?= htmlspecialchars($pv['symptoms']) ?></div>
                                 <?php endif; ?>
                                 <?php if (!empty($pv['customer_note'])): ?>
-                                    <div><strong>Ghi chú phụ huynh:</strong> <?= htmlspecialchars($pv['customer_note']) ?></div>
+                                    <div class="break-words"><strong>Ghi chú phụ huynh:</strong> <?= htmlspecialchars($pv['customer_note']) ?></div>
                                 <?php endif; ?>
                                 <?php if (!empty($pv['doctor_note'])): ?>
-                                    <div class="bg-white border border-dominant-border rounded-xl p-2"><strong>Ghi chú bác sĩ trước:</strong> <?= htmlspecialchars($pv['doctor_note']) ?></div>
+                                    <div class="bg-white border border-dominant-border rounded-xl p-2 break-words"><strong>Ghi chú bác sĩ trước:</strong> <?= htmlspecialchars($pv['doctor_note']) ?></div>
                                 <?php endif; ?>
                                 <?php if (!empty($pv['services'])): ?>
                                     <div>
                                         <strong>Dịch vụ / CLS đã làm:</strong>
                                         <ul class="mt-1 space-y-1 pl-3 list-disc">
                                             <?php foreach ($pv['services'] as $sv): ?>
-                                                <li><strong><?= htmlspecialchars($sv['name']) ?></strong> (<?= htmlspecialchars($sv['room']) ?>): <?= htmlspecialchars($sv['result']) ?></li>
+                                                <li class="break-words"><strong><?= htmlspecialchars($sv['name']) ?></strong> (<?= htmlspecialchars($sv['room']) ?>): <?= htmlspecialchars($sv['result']) ?></li>
                                             <?php endforeach; ?>
                                         </ul>
                                     </div>
@@ -188,18 +188,18 @@ $pastVisits = $pastVisits ?? [];
                                         <div class="mt-1 space-y-1">
                                             <?php foreach ($pv['medications'] as $med): ?>
                                                 <div class="p-2 rounded-xl bg-white border border-dominant-border flex justify-between gap-2">
-                                                    <div>
+                                                    <div class="min-w-0 break-words">
                                                         <div class="font-bold text-slate-900"><?= htmlspecialchars($med['name']) ?></div>
                                                         <div class="text-[10px] text-slate-500"><?= htmlspecialchars($med['usage']) ?><?= !empty($med['note']) ? ' · ' . htmlspecialchars($med['note']) : '' ?></div>
                                                     </div>
-                                                    <span class="font-bold text-secondary whitespace-nowrap">x<?= (int)$med['qty'] ?> <?= htmlspecialchars($med['unit']) ?></span>
+                                                    <span class="font-bold text-secondary whitespace-nowrap shrink-0">x<?= (int)$med['qty'] ?> <?= htmlspecialchars($med['unit']) ?></span>
                                                 </div>
                                             <?php endforeach; ?>
                                         </div>
                                     <?php endif; ?>
                                 </div>
                                 <?php if (!empty($pv['advice'])): ?>
-                                    <div><strong>Lời dặn:</strong> <?= htmlspecialchars($pv['advice']) ?></div>
+                                    <div class="break-words"><strong>Lời dặn:</strong> <?= htmlspecialchars($pv['advice']) ?></div>
                                 <?php endif; ?>
                             </div>
                         </details>

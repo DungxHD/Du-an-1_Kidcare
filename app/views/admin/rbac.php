@@ -146,7 +146,7 @@ if (!$selectedObj && !empty($staffRows)) {
 
                 <form id="rbac-perm-form" onsubmit="return kcSaveRbacPermissionsAjax(event)" class="space-y-4">
                     <input type="hidden" name="rbac_action" value="save_staff_perms">
-                    <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
+                    <?= csrf_field() ?>
                     <input type="hidden" name="id" id="rbac-sel-id" value="<?= $selId ?>">
 
                     <div id="rbac-module-list" class="space-y-3.5">

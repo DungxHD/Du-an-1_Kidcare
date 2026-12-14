@@ -192,7 +192,7 @@ $patients = $patients ?? [];
                                 </td>
                                 <td class="px-4 py-3.5 text-xs max-w-xs">
                                     <?php if (!empty($p['co_ghi_chu_ho_so'])): ?>
-                                        <span class="inline-block px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-semibold">
+                                        <span class="inline-block px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-semibold break-words max-w-full">
                                             <?= htmlspecialchars($p['ghi_chu_ho_so']) ?>
                                         </span>
                                     <?php else: ?>

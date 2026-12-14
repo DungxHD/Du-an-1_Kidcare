@@ -170,7 +170,7 @@ $workingDoctors = $extras['working_doctors'] ?? [];
             <div class="space-y-2 max-h-64 overflow-y-auto">
                 <?php foreach ($report['doctor_records'] ?? [] as $dr): ?>
                     <div class="p-3 rounded-2xl bg-dominant-bg/60 border border-dominant-border text-xs flex justify-between items-center gap-2">
-                        <div>
+                        <div class="min-w-0 break-words">
                             <div class="font-bold text-slate-900"><?= htmlspecialchars($dr['patient_name']) ?> — <?= htmlspecialchars($dr['diagnosis']) ?></div>
                             <div class="text-slate-500"><?= htmlspecialchars($dr['doctor_name']) ?> · <?= htmlspecialchars($dr['finished_at']) ?></div>
                         </div>
@@ -310,12 +310,12 @@ $workingDoctors = $extras['working_doctors'] ?? [];
                 <?php if (empty($reexams)): ?>
                     <div class="text-xs text-slate-400 py-4 text-center">Chưa có lịch tái khám nào.</div>
                 <?php else: foreach ($reexams as $rx): ?>
-                    <div class="p-3 rounded-2xl bg-dominant-bg/60 border border-dominant-border flex items-center justify-between text-xs">
-                        <div>
+                    <div class="p-3 rounded-2xl bg-dominant-bg/60 border border-dominant-border flex items-center justify-between text-xs gap-2">
+                        <div class="min-w-0 break-words">
                             <div class="font-bold text-slate-900"><?= htmlspecialchars($rx['child_name']) ?> <span class="text-slate-400 font-normal">(<?= htmlspecialchars($rx['phone']) ?>)</span></div>
                             <div class="text-slate-500"><?= htmlspecialchars($rx['doctor_name']) ?> · <?= htmlspecialchars($rx['diagnosis']) ?></div>
                         </div>
-                        <span class="px-2.5 py-1 rounded-full bg-secondary-light text-secondary font-bold"><?= date('d/m/Y', strtotime($rx['re_date'])) ?></span>
+                        <span class="px-2.5 py-1 rounded-full bg-secondary-light text-secondary font-bold shrink-0"><?= date('d/m/Y', strtotime($rx['re_date'])) ?></span>
                     </div>
                 <?php endforeach; endif; ?>
             </div>

@@ -60,8 +60,8 @@
                 ?>
                     <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm space-y-3">
                         <div class="flex items-start justify-between gap-2">
-                            <div>
-                                <div class="font-display font-bold text-base text-slate-900">
+                            <div class="min-w-0">
+                                <div class="font-display font-bold text-base text-slate-900 break-words">
                                     <?= htmlspecialchars($a['patient']) ?>
                                     <?php if (!empty($a['dob_vn']) || !empty($a['gender'])): ?>
                                         <span class="text-xs font-normal text-slate-500">
@@ -69,23 +69,23 @@
                                         </span>
                                     <?php endif; ?>
                                 </div>
-                                <div class="text-xs text-slate-500 mt-0.5"><?= htmlspecialchars($a['appointment_type']) ?> · <?= htmlspecialchars($a['channel_label'] ?? $a['type']) ?><?= !empty($a['room']) && $a['room'] !== 'Chờ điều phối' ? ' · ' . htmlspecialchars($a['room']) : '' ?><?= !empty($a['national_id']) ? ' · Mã ĐD: ' . htmlspecialchars($a['national_id']) : '' ?></div>
+                                <div class="text-xs text-slate-500 mt-0.5 break-words"><?= htmlspecialchars($a['appointment_type']) ?> · <?= htmlspecialchars($a['channel_label'] ?? $a['type']) ?><?= !empty($a['room']) && $a['room'] !== 'Chờ điều phối' ? ' · ' . htmlspecialchars($a['room']) : '' ?><?= !empty($a['national_id']) ? ' · Mã ĐD: ' . htmlspecialchars($a['national_id']) : '' ?></div>
                             </div>
-                            <span class="px-3 py-1 rounded-full text-xs font-bold border <?= htmlspecialchars($wfCls) ?>">
+                            <span class="px-3 py-1 rounded-full text-xs font-bold border shrink-0 <?= htmlspecialchars($wfCls) ?>">
                                 <?= htmlspecialchars($wfLabel) ?>
                             </span>
                         </div>
                         <div class="p-3 rounded-2xl bg-dominant-bg text-xs space-y-1">
-                            <div>Bác sĩ: <strong class="text-slate-800"><?= htmlspecialchars($a['doctor']) ?></strong></div>
-                            <div>Thời gian: <strong class="text-accent"><?= htmlspecialchars($a['time_range']) ?> ngày <?= htmlspecialchars($a['date']) ?></strong> (<?= htmlspecialchars($a['shift_label'] ?? '') ?>)</div>
+                            <div class="break-words">Bác sĩ: <strong class="text-slate-800"><?= htmlspecialchars($a['doctor']) ?></strong></div>
+                            <div class="break-words">Thời gian: <strong class="text-accent"><?= htmlspecialchars($a['time_range']) ?> ngày <?= htmlspecialchars($a['date']) ?></strong> (<?= htmlspecialchars($a['shift_label'] ?? '') ?>)</div>
                             <?php if (!empty($a['reason'])): ?>
-                                <div>Triệu chứng: <?= htmlspecialchars($a['reason']) ?></div>
+                                <div class="break-words">Triệu chứng: <?= htmlspecialchars($a['reason']) ?></div>
                             <?php endif; ?>
                             <?php if (!empty($a['customer_note'])): ?>
-                                <div class="text-secondary font-medium">Ghi chú gửi Bác sĩ: <?= htmlspecialchars($a['customer_note']) ?></div>
+                                <div class="text-secondary font-medium break-words">Ghi chú gửi Bác sĩ: <?= htmlspecialchars($a['customer_note']) ?></div>
                             <?php endif; ?>
                             <?php if (!empty($a['cancel_reason'])): ?>
-                                <div class="text-red-600">Lý do: <?= htmlspecialchars($a['cancel_reason']) ?></div>
+                                <div class="text-red-600 break-words">Lý do: <?= htmlspecialchars($a['cancel_reason']) ?></div>
                             <?php endif; ?>
                         </div>
                         <?php if ($key === 'upcoming'): ?>

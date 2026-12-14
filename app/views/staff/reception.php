@@ -173,8 +173,7 @@ $medCatalog = array_map(fn($m) => [
                         <tr>
                             <th class="px-4 py-3.5 text-left w-12">STT</th>
                             <th class="px-4 py-3.5 text-left">Bệnh nhi &amp; Phụ huynh</th>
-                            <th class="px-4 py-3.5 text-left">Bác sĩ &amp; Chi tiết</th>
-                            <th class="px-4 py-3.5 text-left">Giờ hẹn / Dự kiến</th>
+                            <th class="px-4 py-3.5 text-left">Bác sĩ đã khám</th>
                             <th class="px-4 py-3.5 text-left">Trạng thái</th>
                             <th class="px-4 py-3.5 text-right">Thao tác</th>
                         </tr>
@@ -209,30 +208,18 @@ $medCatalog = array_map(fn($m) => [
                                     data-room="<?= htmlspecialchars((string)($q['room'] ?? '')) ?>"
                                     data-search="<?= htmlspecialchars($searchText) ?>">
                                     <td class="rec-stt-cell px-4 py-3.5 font-display font-bold text-secondary"><?= $idx + 1 ?></td>
-                                    <td class="px-4 py-3.5">
-                                        <div class="font-bold text-slate-900"><?= htmlspecialchars($q['patient_name']) ?></div>
-                                        <div class="text-xs text-slate-500 mt-0.5">PH: <?= htmlspecialchars($q['parent_name']) ?> · <?= htmlspecialchars($q['phone']) ?> · <?= htmlspecialchars($q['appointment_type'] ?? 'Khám thường') ?></div>
+                                    <td class="px-4 py-3.5 max-w-[240px]">
+                                        <div class="font-bold text-slate-900 truncate" title="<?= htmlspecialchars($q['patient_name']) ?>"><?= htmlspecialchars($q['patient_name']) ?></div>
+                                        <div class="text-xs text-slate-500 mt-0.5 truncate" title="PH: <?= htmlspecialchars($q['parent_name']) ?> · <?= htmlspecialchars($q['phone']) ?> · <?= htmlspecialchars($q['appointment_type'] ?? 'Khám thường') ?>">PH: <?= htmlspecialchars($q['parent_name']) ?> · <?= htmlspecialchars($q['phone']) ?> · <?= htmlspecialchars($q['appointment_type'] ?? 'Khám thường') ?></div>
                                         <?php if (!empty($q['symptoms'])): ?>
-                                            <div class="text-[11px] text-slate-500 mt-0.5">Triệu chứng: <?= htmlspecialchars($q['symptoms']) ?></div>
+                                            <div class="text-[11px] text-slate-500 mt-0.5 truncate" title="Triệu chứng: <?= htmlspecialchars($q['symptoms']) ?>">Triệu chứng: <?= htmlspecialchars($q['symptoms']) ?></div>
                                         <?php endif; ?>
                                         <?php if ($wfKey === 'da_huy_luot' && !empty($q['cancel_reason'])): ?>
-                                            <div class="text-[11px] text-rose-600 mt-0.5">Lý do: <?= htmlspecialchars($q['cancel_reason']) ?></div>
+                                            <div class="text-[11px] text-rose-600 mt-0.5 truncate" title="Lý do: <?= htmlspecialchars($q['cancel_reason']) ?>">Lý do: <?= htmlspecialchars($q['cancel_reason']) ?></div>
                                         <?php endif; ?>
                                     </td>
                                     <td class="px-4 py-3.5 text-xs">
                                         <div class="font-semibold text-slate-800"><?= htmlspecialchars(implode(', ', $q['doctors_list'] ?? [$q['doctor']])) ?></div>
-                                        <div class="text-secondary font-medium"><?= htmlspecialchars($q['room']) ?></div>
-                                        <?php if (!empty($q['visit_weight']) || !empty($q['visit_height']) || !empty($q['visit_temp'])): ?>
-                                            <div class="text-[11px] text-slate-500 mt-0.5">
-                                                <?= !empty($q['visit_weight']) ? htmlspecialchars($q['visit_weight']) . 'kg' : '' ?>
-                                                <?= !empty($q['visit_height']) ? ' · ' . htmlspecialchars($q['visit_height']) . 'cm' : '' ?>
-                                                <?= !empty($q['visit_temp']) ? ' · ' . htmlspecialchars($q['visit_temp']) . '°C' : '' ?>
-                                            </div>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td class="px-4 py-3.5 text-xs whitespace-nowrap">
-                                        <div class="font-bold text-slate-800"><?= htmlspecialchars($q['estimated_time'] ?? $q['time']) ?></div>
-                                        <div class="text-slate-400"><?= htmlspecialchars($q['wait_time'] ?? '') ?></div>
                                     </td>
                                     <td class="px-4 py-3.5">
                                         <span class="px-2.5 py-1 rounded-full text-xs font-bold border whitespace-nowrap <?= $stBadge ?>"><?= htmlspecialchars($wfLabel) ?></span>
@@ -278,28 +265,23 @@ $medCatalog = array_map(fn($m) => [
                                     data-room="<?= htmlspecialchars((string)($ap['room'] ?? '')) ?>"
                                     data-search="<?= htmlspecialchars($searchText) ?>">
                                     <td class="rec-stt-cell px-4 py-3.5 font-display font-bold text-secondary"><?= $idx + 1 ?></td>
-                                    <td class="px-4 py-3.5">
+                                    <td class="px-4 py-3.5 max-w-[240px]">
                                         <div class="flex flex-wrap items-center gap-1.5">
-                                            <span class="font-bold <?= ($ap['patient'] ?? '') === 'Chưa có thông tin bé' ? 'text-amber-700 italic' : 'text-slate-900' ?>"><?= htmlspecialchars($ap['patient']) ?></span>
+                                            <span class="font-bold truncate <?= ($ap['patient'] ?? '') === 'Chưa có thông tin bé' ? 'text-amber-700 italic' : 'text-slate-900' ?>" title="<?= htmlspecialchars($ap['patient']) ?>"><?= htmlspecialchars($ap['patient']) ?></span>
                                             <?php if (!empty($ap['gender']) || !empty($ap['dob_vn'])): ?>
-                                                <span class="text-[11px] text-slate-500">(<?= htmlspecialchars($ap['gender'] ?? 'Nam') ?><?= !empty($ap['dob_vn']) ? ' · Sinh ' . htmlspecialchars($ap['dob_vn']) : '' ?><?= !empty($ap['national_id']) ? ' · Mã ĐD: ' . htmlspecialchars($ap['national_id']) : '' ?>)</span>
+                                                <span class="text-[11px] text-slate-500 shrink-0">(<?= htmlspecialchars($ap['gender'] ?? 'Nam') ?><?= !empty($ap['dob_vn']) ? ' · Sinh ' . htmlspecialchars($ap['dob_vn']) : '' ?><?= !empty($ap['national_id']) ? ' · Mã ĐD: ' . htmlspecialchars($ap['national_id']) : '' ?>)</span>
                                             <?php endif; ?>
                                         </div>
-                                        <div class="text-xs text-slate-500 mt-0.5">PH: <?= htmlspecialchars($ap['parent_name']) ?> · <?= htmlspecialchars($ap['phone']) ?> · <?= htmlspecialchars($ap['channel_label'] ?? $ap['type']) ?></div>
+                                        <div class="text-xs text-slate-500 mt-0.5 truncate" title="PH: <?= htmlspecialchars($ap['parent_name']) ?> · <?= htmlspecialchars($ap['phone']) ?> · <?= htmlspecialchars($ap['channel_label'] ?? $ap['type']) ?>">PH: <?= htmlspecialchars($ap['parent_name']) ?> · <?= htmlspecialchars($ap['phone']) ?> · <?= htmlspecialchars($ap['channel_label'] ?? $ap['type']) ?></div>
                                         <?php if (!empty($ap['reason'])): ?>
-                                            <div class="text-[11px] text-slate-500 mt-0.5">Ghi chú: <?= htmlspecialchars($ap['reason']) ?></div>
+                                            <div class="text-[11px] text-slate-500 mt-0.5 truncate" title="Ghi chú: <?= htmlspecialchars($ap['reason']) ?>">Ghi chú: <?= htmlspecialchars($ap['reason']) ?></div>
                                         <?php endif; ?>
                                         <?php if (in_array($wfKey, ['da_huy', 'da_huy_luot', 'khach_vang_mat'], true) && !empty($ap['cancel_reason'])): ?>
-                                            <div class="text-[11px] text-rose-600 mt-0.5">Lý do: <?= htmlspecialchars($ap['cancel_reason']) ?></div>
+                                            <div class="text-[11px] text-rose-600 mt-0.5 truncate" title="Lý do: <?= htmlspecialchars($ap['cancel_reason']) ?>">Lý do: <?= htmlspecialchars($ap['cancel_reason']) ?></div>
                                         <?php endif; ?>
                                     </td>
                                     <td class="px-4 py-3.5 text-xs">
                                         <div class="font-semibold text-slate-800"><?= htmlspecialchars($ap['doctor']) ?></div>
-                                        <div class="text-slate-500"><?= htmlspecialchars($ap['appointment_type']) ?></div>
-                                    </td>
-                                    <td class="px-4 py-3.5 text-xs whitespace-nowrap">
-                                        <div class="font-bold text-secondary"><?= htmlspecialchars($ap['time_range']) ?></div>
-                                        <div class="text-slate-400"><?= htmlspecialchars($ap['shift_label'] ?? '') ?></div>
                                     </td>
                                     <td class="px-4 py-3.5">
                                         <span class="inline-block px-2.5 py-1 rounded-full text-xs font-bold border whitespace-nowrap <?= htmlspecialchars($apWfCls) ?>"><?= htmlspecialchars($apWfLbl) ?></span>
@@ -337,7 +319,7 @@ $medCatalog = array_map(fn($m) => [
                             <?php endif; endforeach; ?>
 
                         <tr id="rec-unified-empty" class="hidden">
-                            <td colspan="6" class="px-4 py-8 text-center text-slate-400 text-xs">Không có bản ghi nào phù hợp trong mục đang chọn.</td>
+                            <td colspan="5" class="px-4 py-8 text-center text-slate-400 text-xs">Không có bản ghi nào phù hợp trong mục đang chọn.</td>
                         </tr>
                     </tbody>
                 </table>
@@ -712,95 +694,117 @@ async function kcOpenPaymentPopup(q) {
                     qty,
                     selected: !!m.selected,
                     from_prescription: true,
+                    usage: m.usage || '',
+                    note: m.note || '',
                 };
-            }),
+            }).filter(m => m.selected),
         };
 
-        const srvRows = (inv.services || []).map((s, idx) => `
-            <tr class="border-b border-dominant-border">
-                <td class="py-2 px-3">${idx + 1}</td>
-                <td class="py-2 px-3 font-semibold text-slate-800">${escapeHtml(s.name)}</td>
-                <td class="py-2 px-3 text-right font-bold tabular-nums">${formatMoney(s.price)}</td>
-            </tr>`).join('');
+        const examDetailRows = (inv.per_doctor && inv.per_doctor.length > 0)
+            ? inv.per_doctor.map(d => `
+                <div class="flex justify-between gap-2 text-[11px] text-slate-500">
+                    <span class="truncate">${escapeHtml(d.doctor)}</span>
+                    <span class="tabular-nums shrink-0">${formatMoney(d.exam_fee)}</span>
+                </div>`).join('')
+            : `<div class="flex justify-between gap-2 text-[11px] text-slate-500">
+                <span class="truncate">${escapeHtml(inv.doctor || q.doctor)}</span>
+                <span class="tabular-nums shrink-0">${formatMoney(inv.exam_fee || 0)}</span>
+            </div>`;
+        const srvDetailRows = (inv.services || []).length > 0
+            ? inv.services.map(s => `
+                <div class="flex justify-between gap-2 text-[11px] text-slate-500">
+                    <span class="truncate">${escapeHtml(s.name)}</span>
+                    <span class="tabular-nums shrink-0">${formatMoney(s.price)}</span>
+                </div>`).join('')
+            : '<div class="text-[11px] text-slate-400">Không có dịch vụ CLS</div>';
 
         openModal('Thu ngân Thanh toán — Phiếu ' + inv.id, `
-            <div class="space-y-4 text-xs">
-                <div class="flex flex-wrap items-center justify-between gap-3 bg-dominant-bg rounded-2xl p-4 border border-dominant-border">
+            <div class="space-y-5 text-sm">
+                <div class="flex flex-wrap items-center justify-between gap-3 bg-dominant-bg rounded-2xl p-5 border border-dominant-border">
                     <div class="space-y-1">
-                        <div class="font-display font-bold text-base text-slate-900">${escapeHtml(inv.patient)}</div>
-                        <div class="text-slate-500">Mã phiếu: <strong class="text-slate-700">${escapeHtml(inv.id)}</strong> · Bác sĩ: <strong class="text-slate-700">${escapeHtml(inv.doctor || q.doctor)}</strong></div>
+                        <div class="font-display font-bold text-lg text-slate-900">${escapeHtml(inv.patient)}</div>
+                        <div class="text-slate-500 text-xs">Mã phiếu: <strong class="text-slate-700">${escapeHtml(inv.id)}</strong> · Bác sĩ: <strong class="text-slate-700">${escapeHtml(inv.doctor || q.doctor)}</strong></div>
                     </div>
                     ${editable
-                        ? '<span class="px-3 py-1.5 rounded-full bg-amber-100 text-amber-800 font-bold border border-amber-300">Chờ thanh toán</span>'
-                        : '<span class="px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-800 font-bold border border-emerald-300">Đã thanh toán</span>'}
+                        ? '<span class="px-3.5 py-1.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold border border-amber-300">Chờ thanh toán</span>'
+                        : '<span class="px-3.5 py-1.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold border border-emerald-300">Đã thanh toán</span>'}
                 </div>
 
-                <div class="grid lg:grid-cols-2 gap-4 items-start">
+                <div class="grid lg:grid-cols-[1fr_340px] gap-5 items-start">
                     <section class="border border-dominant-border rounded-2xl overflow-hidden flex flex-col">
-                        <header class="px-4 py-3 bg-secondary text-white flex items-center justify-between">
-                            <span class="font-display font-bold text-sm">1 · Thanh toán phí khám</span>
-                            <span class="font-bold tabular-nums" id="kc-pay-exam-total"></span>
+                        <header class="px-5 py-3.5 bg-accent text-white flex items-center justify-between">
+                            <span class="font-display font-bold text-sm">Danh mục thuốc</span>
+                            <span class="text-[11px] font-semibold opacity-90">Tích chọn để thêm vào phiếu</span>
                         </header>
-                        <table class="w-full">
-                            <thead class="bg-dominant-bg text-slate-500">
-                                <tr><th class="py-2 px-3 text-left w-8">#</th><th class="py-2 px-3 text-left">Hạng mục khám &amp; CLS</th><th class="py-2 px-3 text-right">Thành tiền</th></tr>
-                            </thead>
-                            <tbody>
-                                <tr class="border-b border-dominant-border bg-dominant-bg/40">
-                                    <td class="py-2 px-3">•</td>
-                                    <td class="py-2 px-3 font-bold text-secondary">Phí khám chuyên khoa</td>
-                                    <td class="py-2 px-3 text-right font-bold tabular-nums">${formatMoney(inv.exam_fee || 0)}</td>
-                                </tr>
-                                ${srvRows}
-                            </tbody>
-                        </table>
-                    </section>
-
-                    <section class="border border-dominant-border rounded-2xl overflow-hidden flex flex-col">
-                        <header class="px-4 py-3 bg-accent text-white flex items-center justify-between">
-                            <span class="font-display font-bold text-sm">2 · Thanh toán thuốc</span>
-                            <span class="font-bold tabular-nums" id="kc-pay-med-total"></span>
-                        </header>
-                        <div class="p-3 space-y-3">
-                            ${editable ? `
+                        <div class="p-4 space-y-3">
                             <div class="relative">
-                                <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
-                                <input type="text" id="kc-pay-med-search" oninput="kcPayRenderSearch()" placeholder="Tìm thuốc theo tên, hoạt chất, nhóm…"
-                                       class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-dominant-border bg-white focus:border-accent outline-none">
+                                <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                                <input type="text" id="kc-pay-med-search" oninput="kcPayRenderCatalog()" placeholder="Tìm thuốc theo tên, hoạt chất, nhóm…"
+                                       class="w-full pl-10 pr-3 py-2.5 rounded-xl border border-dominant-border bg-white text-xs focus:border-accent outline-none">
                             </div>
-                            <div id="kc-pay-med-search-results" class="max-h-44 overflow-y-auto space-y-1.5"></div>
-                            <div class="border-t border-dominant-border pt-2 font-bold text-slate-500">Thuốc tính tiền</div>
-                            ` : ''}
-                            <div id="kc-pay-med-list" class="max-h-56 overflow-y-auto space-y-1.5"></div>
+                            <div id="kc-pay-med-catalog-list" class="max-h-[30rem] overflow-y-auto divide-y divide-dominant-border"></div>
                         </div>
                     </section>
-                </div>
 
-                <div class="grid md:grid-cols-12 gap-4 items-start">
-                    <div class="md:col-span-7 flex flex-wrap gap-2">
-                        <button type="button" ${window.kcPermLockAttr('stf_cashier_pay', 'In phiếu thu tiền')} onclick="kcPrintDoc('receipt')" class="px-4 py-2 rounded-xl border border-dominant-border bg-white hover:bg-secondary-light text-secondary font-bold cursor-pointer">🖨️ In phiếu thu tiền</button>
-                        <button type="button" ${window.kcPermLockAttr('stf_cashier_pay', 'In hóa đơn')} onclick="kcPrintDoc('invoice')" class="px-4 py-2 rounded-xl border border-dominant-border bg-white hover:bg-secondary-light text-secondary font-bold cursor-pointer">🧾 In hóa đơn</button>
-                    </div>
-                    <div class="md:col-span-5 bg-dominant-bg rounded-2xl p-4 border border-dominant-border space-y-2">
-                        <div class="flex justify-between"><span class="text-slate-500">Mục 1 · Phí khám &amp; CLS:</span><strong class="tabular-nums" id="kc-pay-sum-exam"></strong></div>
-                        <div class="flex justify-between"><span class="text-slate-500">Mục 2 · Tiền thuốc:</span><strong class="tabular-nums" id="kc-pay-sum-med"></strong></div>
-                        <div class="pt-2 border-t border-dominant-border flex justify-between items-center">
-                            <span class="font-bold text-slate-700">Tổng thanh toán:</span>
-                            <span class="font-display font-extrabold text-lg text-secondary tabular-nums" id="kc-pay-sum-total"></span>
+                    <aside class="border border-dominant-border rounded-2xl overflow-hidden flex flex-col lg:sticky lg:top-0">
+                        <header class="px-5 py-3.5 bg-secondary text-white">
+                            <span class="font-display font-bold text-sm">Tóm tắt thanh toán</span>
+                        </header>
+                        <div class="p-4 space-y-3 text-xs">
+                            <div>
+                                <button type="button" onclick="kcPayToggleBreakdown('exam')" class="w-full flex items-center justify-between gap-2 cursor-pointer">
+                                    <span class="flex items-center gap-1.5 text-slate-500"><i data-lucide="chevron-right" id="kc-pay-exam-chevron" class="w-3.5 h-3.5 shrink-0 transition-transform"></i>Tiền khám bác sĩ</span>
+                                    <strong class="tabular-nums" id="kc-pay-exam-only"></strong>
+                                </button>
+                                <div id="kc-pay-exam-detail" class="hidden pl-5 pt-1.5 space-y-1">${examDetailRows}</div>
+                            </div>
+                            <div>
+                                <button type="button" onclick="kcPayToggleBreakdown('srv')" class="w-full flex items-center justify-between gap-2 cursor-pointer">
+                                    <span class="flex items-center gap-1.5 text-slate-500"><i data-lucide="chevron-right" id="kc-pay-srv-chevron" class="w-3.5 h-3.5 shrink-0 transition-transform"></i>Tiền dịch vụ (CLS)</span>
+                                    <strong class="tabular-nums" id="kc-pay-srv-only"></strong>
+                                </button>
+                                <div id="kc-pay-srv-detail" class="hidden pl-5 pt-1.5 space-y-1">${srvDetailRows}</div>
+                            </div>
+
+                            <div class="border-t border-dashed border-dominant-border pt-3">
+                                <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wide mb-2">Tiền thuốc đã chọn</div>
+                                <div id="kc-pay-cart-list" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
+                            </div>
+
+                            <div class="pt-3 border-t border-dominant-border flex justify-between items-center">
+                                <span class="font-bold text-slate-700 text-sm">Tổng thanh toán</span>
+                                <span class="font-display font-extrabold text-xl text-secondary tabular-nums" id="kc-pay-sum-total"></span>
+                            </div>
+
+                            <div class="space-y-2 pt-1">
+                                ${editable ? `
+                                <button type="button" ${window.kcPermLockAttr('stf_cashier_pay', 'Thanh toán')} onclick="kcPayToggleMethodBox()" class="w-full py-3 rounded-xl bg-accent hover:bg-accent-hover text-white font-bold cursor-pointer">💳 Thanh toán</button>
+                                <div id="kc-pay-method-box" class="hidden space-y-2 pt-1">
+                                    <button type="button" ${window.kcPermLockAttr('stf_cashier_pay', 'Thu tiền Tiền mặt')} onclick="kcPayFromRec('${inv.id}','cash')" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">💵 Tiền mặt</button>
+                                    <button type="button" ${window.kcPermLockAttr('stf_cashier_pay', 'Thu tiền VietQR')} onclick="kcPayFromRec('${inv.id}','vietqr')" class="w-full py-2.5 rounded-xl bg-secondary hover:bg-secondary-dark text-white font-bold cursor-pointer">📱 Chuyển khoản (VietQR)</button>
+                                </div>
+                                ` : `<div class="p-3 rounded-xl bg-emerald-100 text-emerald-800 font-bold text-center">Đã thanh toán</div>`}
+                                <button type="button" ${window.kcPermLockAttr('stf_cashier_pay', 'In hóa đơn')} onclick="kcPrintInvoiceAndPrescription()" class="w-full py-2.5 rounded-xl border border-dominant-border bg-white hover:bg-secondary-light text-secondary font-bold cursor-pointer">🧾 In hóa đơn</button>
+                            </div>
                         </div>
-                        ${editable ? `
-                        <div class="space-y-2 pt-2">
-                            <button type="button" ${window.kcPermLockAttr('stf_cashier_pay', 'Thu tiền Tiền mặt')} onclick="kcPayFromRec('${inv.id}','cash')" class="w-full py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-white font-bold cursor-pointer">✔ Thanh toán Tiền mặt</button>
-                            <button type="button" ${window.kcPermLockAttr('stf_cashier_pay', 'Thu tiền VietQR')} onclick="kcPayFromRec('${inv.id}','vietqr')" class="w-full py-2.5 rounded-xl bg-secondary hover:bg-secondary-dark text-white font-bold cursor-pointer">📱 Thanh toán VietQR</button>
-                        </div>` : `<div class="p-2.5 rounded-xl bg-emerald-100 text-emerald-800 font-bold text-center">Đã thanh toán</div>`}
-                    </div>
+                    </aside>
                 </div>
             </div>
-        `, 'max-w-5xl');
+        `, 'max-w-6xl');
 
-        kcPayRenderSearch();
-        kcPayRender();
+        kcPayRenderCatalog();
+        kcPayRenderCart();
     } catch (err) { showToast('Lỗi', err.message, 'error'); }
+}
+function kcPayToggleMethodBox() {
+    document.getElementById('kc-pay-method-box')?.classList.toggle('hidden');
+}
+function kcPayToggleBreakdown(key) {
+    const box = document.getElementById('kc-pay-' + key + '-detail');
+    const chevron = document.getElementById('kc-pay-' + key + '-chevron');
+    if (!box) return;
+    const nowOpen = box.classList.toggle('hidden') === false;
+    if (chevron) chevron.style.transform = nowOpen ? 'rotate(90deg)' : '';
 }
 
 function kcPayExamSubtotal() {
@@ -814,120 +818,152 @@ function kcPayFindMed(medId, name) {
     return kcPayState.meds.findIndex(m => (medId > 0 && m.med_id === medId) || (medId <= 0 && m.name === name));
 }
 function kcPayToggleCatalog(catalogIdx) {
+    if (!kcPayState.editable) return;
     const c = KC_MED_CATALOG[catalogIdx];
     if (!c) return;
     const idx = kcPayFindMed(c.med_id, c.name);
-    if (idx >= 0) kcPayToggleSelected(idx);
-    else {
-        kcPayState.meds.push({ med_id: c.med_id, name: c.name, unit: c.unit, unit_price: c.price, qty: 1, selected: true, from_prescription: false });
-        kcPayRenderSearch();
-        kcPayRender();
+    if (idx >= 0) {
+        kcPayState.meds.splice(idx, 1);
+    } else {
+        kcPayState.meds.push({ med_id: c.med_id, name: c.name, unit: c.unit, unit_price: c.price, qty: 1, selected: true, from_prescription: false, usage: '', note: '' });
     }
+    kcPayRenderCatalog();
+    kcPayRenderCart();
 }
-function kcPayToggleSelected(idx) {
-    const m = kcPayState.meds[idx];
-    if (!m) return;
-    m.selected = !m.selected;
-    if (!m.selected && !m.from_prescription) kcPayState.meds.splice(idx, 1);
-    kcPayRenderSearch();
-    kcPayRender();
+function kcPayRemoveMed(idx) {
+    if (!kcPayState.editable) return;
+    kcPayState.meds.splice(idx, 1);
+    kcPayRenderCatalog();
+    kcPayRenderCart();
 }
 function kcPaySetQty(idx, value) {
     const m = kcPayState.meds[idx];
     if (!m) return;
     m.qty = Math.max(1, parseInt(value, 10) || 1);
-    kcPayRender();
+    kcPayRenderCart();
 }
-function kcPayRenderSearch() {
-    const box = document.getElementById('kc-pay-med-search-results');
+function kcPayRenderCatalog() {
+    const box = document.getElementById('kc-pay-med-catalog-list');
     if (!box) return;
+    const editable = kcPayState.editable;
     const needle = (document.getElementById('kc-pay-med-search')?.value || '').trim().toLowerCase();
-    const matches = KC_MED_CATALOG
+    const sorted = KC_MED_CATALOG
         .map((m, ci) => ({ m, ci }))
         .filter(({ m }) => needle === '' || (m.name + ' ' + (m.group || '')).toLowerCase().includes(needle))
-        .slice(0, 30);
+        .sort((a, b) => a.m.name.localeCompare(b.m.name, 'vi'));
 
-    if (matches.length === 0) {
-        box.innerHTML = '<div class="p-3 rounded-xl bg-amber-50 text-amber-800">Không tìm thấy thuốc phù hợp.</div>';
+    if (sorted.length === 0) {
+        box.innerHTML = '<div class="p-4 text-center text-slate-400 text-xs">Không tìm thấy thuốc phù hợp.</div>';
         return;
     }
-    box.innerHTML = matches.map(({ m, ci }) => {
+    box.innerHTML = sorted.map(({ m, ci }) => {
         const idx = kcPayFindMed(m.med_id, m.name);
-        const checked = idx >= 0 && kcPayState.meds[idx].selected;
+        const checked = idx >= 0;
         return `
-        <label class="flex items-center gap-3 p-2.5 rounded-xl border ${checked ? 'border-accent bg-accent-light' : 'border-dominant-border bg-white'} cursor-pointer hover:border-accent transition">
-            <input type="checkbox" ${checked ? 'checked' : ''} onchange="kcPayToggleCatalog(${ci})" class="w-4 h-4 accent-emerald-600 cursor-pointer">
+        <label class="flex items-center gap-3 py-2.5 px-1.5 rounded-lg transition ${editable ? 'cursor-pointer hover:bg-dominant-bg/60' : 'opacity-60 cursor-not-allowed'}">
+            <input type="checkbox" ${checked ? 'checked' : ''} ${editable ? '' : 'disabled'} onchange="kcPayToggleCatalog(${ci})" class="w-4 h-4 accent-emerald-600 cursor-pointer shrink-0">
             <span class="flex-1 min-w-0">
-                <span class="block font-bold text-slate-800 truncate">${escapeHtml(m.name)}</span>
-                <span class="block text-slate-500">${escapeHtml(m.group || '')} · Tồn: ${m.stock} ${escapeHtml(m.unit)}</span>
+                <span class="block font-bold text-slate-800 text-xs">${escapeHtml(m.name)}</span>
+                <span class="block text-slate-500 text-[11px] mt-0.5">${escapeHtml(m.group || '')} · Tồn: ${m.stock} ${escapeHtml(m.unit)}</span>
             </span>
-            <strong class="tabular-nums text-accent shrink-0">${formatMoney(m.price)}</strong>
+            <strong class="tabular-nums text-accent shrink-0 text-xs">${formatMoney(m.price)}</strong>
         </label>`;
     }).join('');
     refreshLucideIcons();
 }
-function kcPayRender() {
+function kcPayRenderCart() {
     const editable = kcPayState.editable;
-    const list = document.getElementById('kc-pay-med-list');
+    const list = document.getElementById('kc-pay-cart-list');
     if (list) {
-        const rows = kcPayState.meds.filter(m => editable || m.selected);
-        list.innerHTML = rows.length === 0
-            ? '<div class="p-3 rounded-xl bg-dominant-bg text-slate-500 text-center">Chưa chọn thuốc nào.</div>'
-            : rows.map(m => {
-                const idx = kcPayState.meds.indexOf(m);
-                return `
-                <div class="flex items-center gap-3 p-2.5 rounded-xl border ${m.selected ? 'border-accent bg-accent-light' : 'border-dominant-border bg-white opacity-60'}">
-                    ${editable ? `<input type="checkbox" ${m.selected ? 'checked' : ''} onchange="kcPayToggleSelected(${idx})" class="w-4 h-4 accent-emerald-600 cursor-pointer">` : ''}
+        list.innerHTML = kcPayState.meds.length === 0
+            ? '<div class="p-3 rounded-lg bg-dominant-bg text-slate-400 text-center text-[11px]">Chưa chọn thuốc nào.</div>'
+            : kcPayState.meds.map((m, idx) => `
+                <div class="flex items-start gap-2 p-2.5 rounded-lg border border-accent/30 bg-accent-light/50">
                     <span class="flex-1 min-w-0">
-                        <span class="block font-bold text-slate-800 truncate">${escapeHtml(m.name)}</span>
-                        <span class="block text-slate-500">${formatMoney(m.unit_price)} / ${escapeHtml(m.unit)}${m.from_prescription ? ' · Theo đơn BS' : ''}</span>
+                        <span class="block font-bold text-slate-800 text-[11px] leading-snug">${escapeHtml(m.name)}</span>
+                        <span class="block text-slate-500 text-[10px] mt-0.5">${formatMoney(m.unit_price)} / ${escapeHtml(m.unit)}${m.from_prescription ? ' · Theo đơn BS' : ''}</span>
+                        ${editable
+                            ? `<input type="number" min="1" value="${m.qty}" onchange="kcPaySetQty(${idx}, this.value)" class="mt-1 w-16 px-1.5 py-1 rounded-md border border-dominant-border text-center text-[11px] tabular-nums">`
+                            : `<span class="block mt-0.5 text-[10px] text-slate-500">SL: ${m.qty}</span>`}
                     </span>
-                    ${editable
-                        ? `<input type="number" min="1" value="${m.qty}" onchange="kcPaySetQty(${idx}, this.value)" class="w-16 px-2 py-1.5 rounded-lg border border-dominant-border text-center tabular-nums">`
-                        : `<span class="w-16 text-center tabular-nums">x${m.qty}</span>`}
-                    <strong class="w-24 text-right tabular-nums shrink-0">${formatMoney(m.unit_price * m.qty)}</strong>
-                </div>`;
-            }).join('');
+                    <div class="flex flex-col items-end gap-1.5 shrink-0">
+                        <strong class="text-[11px] tabular-nums text-slate-800">${formatMoney(m.unit_price * m.qty)}</strong>
+                        ${editable ? `<button type="button" onclick="kcPayRemoveMed(${idx})" title="Bỏ thuốc này khỏi hóa đơn" class="w-5 h-5 flex items-center justify-center rounded-full bg-rose-100 hover:bg-rose-200 text-rose-600 cursor-pointer"><i data-lucide="x" class="w-3 h-3"></i></button>` : ''}
+                    </div>
+                </div>`).join('');
     }
-    const examSub = kcPayExamSubtotal();
+    const examOnly = Number(kcPayState.inv.exam_fee) || 0;
+    const srvOnly = Number(kcPayState.inv.service_fee) || 0;
     const medSub = kcPayMedSubtotal();
     const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = formatMoney(val); };
-    set('kc-pay-exam-total', examSub);
-    set('kc-pay-med-total', medSub);
-    set('kc-pay-sum-exam', examSub);
-    set('kc-pay-sum-med', medSub);
-    set('kc-pay-sum-total', examSub + medSub);
+    set('kc-pay-exam-only', examOnly);
+    set('kc-pay-srv-only', srvOnly);
+    set('kc-pay-sum-total', examOnly + srvOnly + medSub);
+    refreshLucideIcons();
 }
-function kcPrintDoc(type) {
+function kcPrintInvoiceAndPrescription() {
     if (!kcLastInvoiceData) return;
     const { inv, q } = kcLastInvoiceData;
     const medFee = kcPayState ? kcPayMedSubtotal() : (inv.med_fee || 0);
-    const w = window.open('', '_blank', 'width=720,height=650');
+    const meds = kcPayState ? kcPayState.meds : (inv.medications || []).filter(m => m.selected);
+    const w = window.open('', '_blank', 'width=820,height=900');
     if (!w) return;
-    const title = type === 'receipt' ? 'PHIẾU THU TIỀN' : 'HÓA ĐƠN VIỆN PHÍ CHI TIẾT';
-    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title}</title>
-    <style>body{font-family:Arial,sans-serif;padding:24px;color:#0f172a;font-size:13px;}h2{color:#0D9488;margin-bottom:4px;}table{width:100%;border-collapse:collapse;margin:14px 0;}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left;}</style>
+
+    const medRows = meds.map((m, idx) => {
+        const dose = [m.usage, m.note].filter(Boolean).join(' · ') || '—';
+        return `<tr><td>${idx + 1}</td><td>${escapeHtml(m.name)}</td><td style="text-align:center;">${m.qty} ${escapeHtml(m.unit || '')}</td><td>${escapeHtml(dose)}</td></tr>`;
+    }).join('');
+
+    const examFeeRows = (inv.per_doctor && inv.per_doctor.length > 0)
+        ? inv.per_doctor.map(d => `<tr><td>Phí khám chuyên khoa — ${escapeHtml(d.doctor)}</td><td>${formatMoney(d.exam_fee)}</td></tr>`).join('')
+        : `<tr><td>Phí khám chuyên khoa — ${escapeHtml(inv.doctor || q.doctor)}</td><td>${formatMoney(inv.exam_fee || 0)}</td></tr>`;
+    const srvFeeRows = (inv.services || []).length > 0
+        ? inv.services.map(s => `<tr><td>Dịch vụ CLS — ${escapeHtml(s.name)}</td><td>${formatMoney(s.price)}</td></tr>`).join('')
+        : '';
+    const medFeeRows = meds.map(m => `<tr><td>Thuốc — ${escapeHtml(m.name)} (x${m.qty} ${escapeHtml(m.unit || '')})</td><td>${formatMoney(m.unit_price * m.qty)}</td></tr>`).join('');
+
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Hóa đơn &amp; Đơn thuốc</title>
+    <style>
+        body{font-family:Arial,sans-serif;padding:24px;color:#0f172a;font-size:13px;}
+        h2{color:#0D9488;margin-bottom:4px;}
+        table{width:100%;border-collapse:collapse;margin:14px 0;}
+        th,td{border:1px solid #cbd5e1;padding:8px;text-align:left;}
+        .kc-print-page{page-break-after:always;}
+        .kc-print-page:last-child{page-break-after:auto;}
+    </style>
     </head><body>
-    <h2>PHÒNG KHÁM CHUYÊN KHOA NHI KIDCARE</h2>
-    <div><strong>${escapeHtml(title)}</strong> · Mã phiếu: ${escapeHtml(inv.id)}</div>
-    <div>Bệnh nhi: <strong>${escapeHtml(inv.patient)}</strong> · Bác sĩ: ${escapeHtml(inv.doctor || q.doctor)}</div>
-    <table><thead><tr><th>Khoản thu</th><th>Thành tiền</th></tr></thead><tbody>
-    <tr><td>Phí khám chuyên khoa</td><td>${formatMoney(inv.exam_fee || 0)}</td></tr>
-    <tr><td>Dịch vụ cận lâm sàng</td><td>${formatMoney(inv.service_fee || 0)}</td></tr>
-    <tr><td>Đơn thuốc</td><td>${formatMoney(medFee)}</td></tr>
-    <tr><th>TỔNG CỘNG</th><th>${formatMoney((inv.exam_fee || 0) + (inv.service_fee || 0) + medFee)}</th></tr>
-    </tbody></table>
+    <div class="kc-print-page">
+        <h2>PHÒNG KHÁM CHUYÊN KHOA NHI KIDCARE</h2>
+        <div><strong>HÓA ĐƠN VIỆN PHÍ</strong> · Mã phiếu: ${escapeHtml(inv.id)}</div>
+        <div>Bệnh nhi: <strong>${escapeHtml(inv.patient)}</strong> · Bác sĩ: ${escapeHtml(inv.doctor || q.doctor)}</div>
+        <table><thead><tr><th>Khoản thu</th><th>Thành tiền</th></tr></thead><tbody>
+        ${examFeeRows}
+        ${srvFeeRows}
+        ${medFeeRows}
+        <tr><th>TỔNG CỘNG</th><th>${formatMoney((inv.exam_fee || 0) + (inv.service_fee || 0) + medFee)}</th></tr>
+        </tbody></table>
+    </div>
+    <div class="kc-print-page">
+        <h2>PHÒNG KHÁM CHUYÊN KHOA NHI KIDCARE</h2>
+        <div><strong>ĐƠN THUỐC</strong> · Mã phiếu: ${escapeHtml(inv.id)}</div>
+        <div>Bệnh nhi: <strong>${escapeHtml(inv.patient)}</strong> · Bác sĩ: ${escapeHtml(inv.doctor || q.doctor)}</div>
+        <table><thead><tr><th>#</th><th>Tên thuốc</th><th>Số lượng</th><th>Lời dặn</th></tr></thead><tbody>
+        ${medRows || '<tr><td colspan="4" style="text-align:center;color:#94a3b8;">Không có thuốc</td></tr>'}
+        </tbody></table>
+    </div>
     <script>window.print();<\/script></body></html>`);
     w.document.close();
 }
 async function kcPayFromRec(id, method) {
     if (kcPayState && kcPayState.editable) {
-        const meds = kcPayState.meds.filter(m => m.selected).map(m => ({
+        const meds = kcPayState.meds.map(m => ({
             med_id: m.med_id,
             name: m.name,
             qty: m.qty,
             unit: m.unit,
             price: Math.round(m.unit_price * m.qty),
+            usage: m.usage || '',
+            note: m.note || '',
             selected: true,
         }));
         try {

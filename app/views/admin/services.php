@@ -54,21 +54,21 @@
     <?php else: ?>
         <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
             <?php foreach ($templates as $tpl): ?>
-                <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm flex flex-col justify-between gap-4">
-                    <div class="space-y-2.5">
+                <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm flex flex-col justify-between gap-4 min-w-0">
+                    <div class="space-y-2.5 min-w-0">
                         <div class="flex items-start justify-between gap-2">
-                            <h3 class="font-display font-bold text-base text-secondary"><?= htmlspecialchars($tpl['name']) ?></h3>
-                            <span class="px-2.5 py-0.5 rounded-full bg-secondary-light text-secondary text-[11px] font-bold"><?= htmlspecialchars($tpl['disease_group']) ?></span>
+                            <h3 class="font-display font-bold text-base text-secondary min-w-0 break-words"><?= htmlspecialchars($tpl['name']) ?></h3>
+                            <span class="px-2.5 py-0.5 rounded-full bg-secondary-light text-secondary text-[11px] font-bold shrink-0"><?= htmlspecialchars($tpl['disease_group']) ?></span>
                         </div>
                         <div class="space-y-1.5 text-xs">
                             <?php foreach ($tpl['medications'] as $tm): ?>
                                 <div class="p-2.5 rounded-xl bg-dominant-bg border border-dominant-border flex justify-between gap-2">
-                                    <span><strong><?= htmlspecialchars($tm['name']) ?></strong> — <?= htmlspecialchars($tm['usage']) ?></span>
+                                    <span class="min-w-0 break-words"><strong><?= htmlspecialchars($tm['name']) ?></strong> — <?= htmlspecialchars($tm['usage']) ?></span>
                                     <span class="font-bold text-secondary shrink-0">x<?= (int)$tm['qty'] ?></span>
                                 </div>
                             <?php endforeach; ?>
                         </div>
-                        <div class="text-xs text-slate-500 italic">Lời dặn: <?= htmlspecialchars($tpl['advice']) ?></div>
+                        <div class="text-xs text-slate-500 italic break-words">Lời dặn: <?= htmlspecialchars($tpl['advice']) ?></div>
                     </div>
                     <form method="POST" action="index.php?page=admin&action=services" onsubmit="return confirm('Xóa phác đồ mẫu này?')">
                         <input type="hidden" name="catalog_action" value="delete_template"><input type="hidden" name="id" value="<?= (int)$tpl['id'] ?>">

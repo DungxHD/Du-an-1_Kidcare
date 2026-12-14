@@ -232,12 +232,12 @@
                             <?php else: ?>
                                 <div class="grid sm:grid-cols-2 gap-2.5">
                                     <?php foreach ($reexams as $rx): ?>
-                                        <div class="p-3 rounded-xl bg-white border border-orange-200 space-y-1 text-xs">
-                                            <div class="font-bold text-slate-900"><?= htmlspecialchars($rx['child_name'] ?? '') ?></div>
-                                            <div class="text-secondary font-semibold">Thời gian: <?= htmlspecialchars(($rx['date'] ?? '') . (!empty($rx['time_range']) ? (' · ' . $rx['time_range']) : '')) ?></div>
-                                            <div class="text-slate-700">Bác sĩ sẽ khám: <strong><?= htmlspecialchars($rx['doctor'] ?? '') ?></strong></div>
+                                        <div class="p-3 rounded-xl bg-white border border-orange-200 space-y-1 text-xs min-w-0">
+                                            <div class="font-bold text-slate-900 break-words"><?= htmlspecialchars($rx['child_name'] ?? '') ?></div>
+                                            <div class="text-secondary font-semibold break-words">Thời gian: <?= htmlspecialchars(($rx['date'] ?? '') . (!empty($rx['time_range']) ? (' · ' . $rx['time_range']) : '')) ?></div>
+                                            <div class="text-slate-700 break-words">Bác sĩ sẽ khám: <strong><?= htmlspecialchars($rx['doctor'] ?? '') ?></strong></div>
                                             <?php if (!empty($rx['diagnosis'])): ?>
-                                                <div class="text-[11px] text-slate-500"><?= htmlspecialchars($rx['diagnosis']) ?></div>
+                                                <div class="text-[11px] text-slate-500 break-words"><?= htmlspecialchars($rx['diagnosis']) ?></div>
                                             <?php endif; ?>
                                         </div>
                                     <?php endforeach; ?>

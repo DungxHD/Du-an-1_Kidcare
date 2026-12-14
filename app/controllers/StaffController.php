@@ -1720,10 +1720,28 @@ class StaffController
                 jsonResponse(['success' => true, 'data' => $byId]);
             }
         }
+
+        // Ca nhiều bác sĩ: tra cứu theo TOÀN BỘ bệnh án trong cùng nhóm khám, không chỉ riêng bệnh án này,
+        // để không tạo nhầm hóa đơn rời rạc khi hóa đơn gộp của nhóm đã tồn tại (hoặc ngược lại).
+        $visitGroup = $emrId > 0 ? ClinicService::getVisitGroupOfEmr($emrId) : '';
+        if ($visitGroup !== '') {
+            $byGroup = InvoiceModel::findByVisitGroup($visitGroup);
+            if ($byGroup) {
+                jsonResponse(['success' => true, 'data' => $byGroup]);
+            }
+        }
         if ($emrId > 0) {
+            $candidateEmrIds = [$emrId];
+            if ($visitGroup !== '') {
+                foreach (ClinicService::getVisitGroupEmrs($visitGroup) as $ge) {
+                    $candidateEmrIds[] = (int)$ge['ma_benh_an_id'];
+                }
+            }
+            $candidateEmrIds = array_values(array_unique(array_filter($candidateEmrIds, fn($i) => $i > 0)));
+            $placeholders = implode(',', array_fill(0, count($candidateEmrIds), '?'));
             $rowByEmr = Database::fetchOne(
-                "SELECT ma_hoa_don_id FROM hoa_don_vien_phi WHERE ma_benh_an_id = ? AND trang_thai_thanh_toan != 'DA_HUY' ORDER BY ma_hoa_don_id DESC LIMIT 1",
-                [$emrId]
+                "SELECT ma_hoa_don_id FROM hoa_don_vien_phi WHERE ma_benh_an_id IN ({$placeholders}) AND trang_thai_thanh_toan != 'DA_HUY' ORDER BY ma_hoa_don_id DESC LIMIT 1",
+                $candidateEmrIds
             );
             if ($rowByEmr) {
                 $invByEmr = InvoiceModel::find((int)$rowByEmr['ma_hoa_don_id']);
@@ -1750,14 +1768,34 @@ class StaffController
             jsonResponse(['success' => true, 'data' => $matchedPending]);
         }
 
-        $docProf = ClinicService::resolveDoctorProfile($doctor);
-        $result = InvoiceModel::create([
-            'patient' => $patient,
-            'phone' => $phone,
-            'doctor' => $docProf['name'],
-            'exam_fee' => $docProf['price'],
-            'medications' => [],
-        ]);
+        // Ca nhiều bác sĩ: gộp sẵn chi phí khám + dịch vụ + thuốc của mọi bác sĩ đã lưu trong nhóm,
+        // thay vì chỉ lấy giá khám mặc định của 1 bác sĩ (nguyên nhân cũ gây mất tiền khám bác sĩ còn lại).
+        if ($visitGroup !== '') {
+            $agg = ClinicService::aggregateVisitGroupBilling($visitGroup);
+            $docProf = ClinicService::resolveDoctorProfile($doctor);
+            $result = InvoiceModel::create([
+                'patient' => $patient,
+                'phone' => $phone,
+                'doctor' => $doctor ?: $docProf['name'],
+                'emr_id' => $emrId,
+                'visit_group' => $visitGroup,
+                'exam_fee' => $agg['exam_fee'] > 0 ? $agg['exam_fee'] : $docProf['price'],
+                'services' => $agg['services'],
+                'medications' => $agg['medications'],
+                'med_fee' => $agg['med_fee'],
+                'med_choice' => !empty($agg['dispense_items']) ? 'full' : 'none',
+                'per_doctor' => $agg['per_doctor'],
+            ]);
+        } else {
+            $docProf = ClinicService::resolveDoctorProfile($doctor);
+            $result = InvoiceModel::create([
+                'patient' => $patient,
+                'phone' => $phone,
+                'doctor' => $docProf['name'],
+                'exam_fee' => $docProf['price'],
+                'medications' => [],
+            ]);
+        }
         if (isset($result['error'])) {
             jsonResponse(['success' => false, 'message' => $result['error']], 422);
         }

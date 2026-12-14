@@ -10,6 +10,24 @@
         }
     }
 
+    function kcAutoGrow(el) {
+        if (!el) return;
+        el.style.height = 'auto';
+        el.style.height = el.scrollHeight + 'px';
+    }
+
+    function kcInitAutoGrow(root) {
+        (root || document).querySelectorAll('.kc-autogrow').forEach(el => {
+            kcAutoGrow(el);
+            if (!el.dataset.kcAutogrowBound) {
+                el.dataset.kcAutogrowBound = '1';
+                el.addEventListener('input', () => kcAutoGrow(el));
+            }
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => kcInitAutoGrow());
+
     function ensureToastContainer() {
         let el = document.getElementById('toast-container');
         if (!el) {
@@ -82,7 +100,8 @@
     /**
      * Mở modal theo ID phần tử DOM có sẵn HOẶC mở #global-modal với (title, htmlBody)
      */
-    function openModal(idOrTitle, htmlBody) {
+    const KC_MODAL_WIDTH_CLASSES = ['max-w-2xl', 'max-w-3xl', 'max-w-4xl', 'max-w-5xl', 'max-w-6xl', 'max-w-7xl'];
+    function openModal(idOrTitle, htmlBody, widthClass) {
         if (typeof htmlBody === 'string') {
             const gModal = document.getElementById('global-modal');
             const gTitle = document.getElementById('modal-title');
@@ -90,6 +109,11 @@
             if (gModal && gTitle && gBody) {
                 gTitle.textContent = idOrTitle;
                 gBody.innerHTML = htmlBody;
+                const panel = gModal.querySelector(':scope > div');
+                if (panel) {
+                    panel.classList.remove(...KC_MODAL_WIDTH_CLASSES);
+                    panel.classList.add(widthClass || 'max-w-2xl');
+                }
                 gModal.classList.remove('hidden');
                 gModal.classList.add('flex');
                 refreshIcons();
@@ -386,4 +410,6 @@
     global.refreshCsrfToken = refreshCsrfToken;
     global.refreshLucideIcons = refreshIcons;
     global.escapeHtml = escapeHtml;
+    global.kcAutoGrow = kcAutoGrow;
+    global.kcInitAutoGrow = kcInitAutoGrow;
 })(window);
