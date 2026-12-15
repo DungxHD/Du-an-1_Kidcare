@@ -19,7 +19,7 @@ Tài liệu này ghi lại toàn bộ 8 nội dung cần chỉnh sửa và cách
 
 ## 2. Danh Sách Chức Năng Và Biểu Mẫu Sau Khi Tinh Gọn
 
-### Các chức năng còn lại của khách hàng (12 chức năng)
+### Các chức năng còn lại của khách hàng (13 chức năng)
 1. Xem thông tin phòng khám gồm trang chủ, giới thiệu, dịch vụ, bảng giá và đội ngũ bác sĩ.
 2. Xem thông tin liên hệ và số tổng đài phòng khám.
 3. Đặt lịch khám nhanh tại trang chủ cho khách chưa có tài khoản.
@@ -31,9 +31,10 @@ Tài liệu này ghi lại toàn bộ 8 nội dung cần chỉnh sửa và cách
 9. Quản lý lịch hẹn khám gồm xem danh sách, lọc lịch hẹn, đổi ngày giờ, bổ sung ghi chú và hủy lịch trước giờ khám ít nhất 60 phút.
 10. Xem Hồ sơ bệnh nhi của các bé đã từng khám xong (chỉ xem, không chỉnh sửa).
 11. Xem màn hình gộp Lịch sử khám và Hóa đơn kèm mã chuyển khoản ngân hàng cho hóa đơn chưa thanh toán.
-12. Xem thông báo, đánh dấu đã đọc, cập nhật hồ sơ cá nhân của phụ huynh và đổi mật khẩu.
+12. Xem thông báo, đánh dấu đã đọc và cập nhật hồ sơ cá nhân của phụ huynh.
+13. Đổi mật khẩu đăng nhập khi đang sử dụng tài khoản.
 
-### Các biểu mẫu khách hàng có thể điền (11 biểu mẫu)
+### Các biểu mẫu khách hàng có thể điền (12 biểu mẫu)
 1. Biểu mẫu đăng nhập (Số điện thoại, Mật khẩu).
 2. Biểu mẫu đăng ký tài khoản (Họ tên, Số điện thoại, Mật khẩu, Nhập lại mật khẩu).
 3. Biểu mẫu quên mật khẩu (Số điện thoại, Họ tên, Ngày sinh, Số căn cước 12 số, Mật khẩu mới, Nhập lại mật khẩu mới).
@@ -43,8 +44,9 @@ Tài liệu này ghi lại toàn bộ 8 nội dung cần chỉnh sửa và cách
 7. Biểu mẫu hủy lịch hẹn (bắt buộc nhập lý do hủy).
 8. Biểu mẫu bổ sung ghi chú gửi bác sĩ và lễ tân.
 9. Biểu mẫu lọc danh sách lịch hẹn theo bé và theo trạng thái.
-10. Biểu mẫu cập nhật thông tin cá nhân phụ huynh và biểu mẫu đổi mật khẩu.
-11. Biểu mẫu nhắn tin hỏi đáp với Trợ lý ảo.
+10. Biểu mẫu cập nhật thông tin cá nhân phụ huynh.
+11. Biểu mẫu đổi mật khẩu (Mật khẩu hiện tại, Mật khẩu mới, Nhập lại mật khẩu mới).
+12. Biểu mẫu nhắn tin hỏi đáp với Trợ lý ảo.
 
 ---
 
@@ -69,7 +71,13 @@ Tài liệu này ghi lại toàn bộ 8 nội dung cần chỉnh sửa và cách
 - Nếu sai bất kỳ thông tin nào thì tăng bộ đếm sai (đủ 5 lần khóa 5 phút) và trả về thông báo chung là thông tin xác minh chưa khớp, không chỉ rõ sai ở ô nào để tránh bị dò thông tin cá nhân.
 - Nếu khớp hoàn toàn và mật khẩu mới hợp lệ thì mã hóa mật khẩu mới, lưu vào bảng `nguoi_dung`, xóa bộ đếm sai và thông báo thành công.
 
-### 3.4. Hồ sơ bệnh nhi và đặt lịch khám
+### 3.4. Đổi mật khẩu khi đã đăng nhập
+- Yêu cầu phụ huynh đã đăng nhập vào tài khoản và nhập đủ 3 ô gồm Mật khẩu hiện tại, Mật khẩu mới (từ 6 đến 64 ký tự) và Nhập lại mật khẩu mới trùng khớp.
+- Kiểm tra Mật khẩu hiện tại phải khớp với mật khẩu đang lưu của đúng tài khoản đang đăng nhập trong bảng `nguoi_dung`. Nếu sai thì báo lỗi và không cho đổi.
+- Kiểm tra Mật khẩu mới không trùng với Mật khẩu hiện tại.
+- Mã hóa Mật khẩu mới an toàn, cập nhật vào bảng `nguoi_dung` và trả về thông báo đổi mật khẩu thành công.
+
+### 3.5. Hồ sơ bệnh nhi và đặt lịch khám
 - Mục Hồ sơ bệnh nhi chỉ đọc dữ liệu từ bảng `ho_so_benh_nhi` kèm điều kiện bé đó thuộc đúng phụ huynh đang đăng nhập và đã có ít nhất một lượt khám hoàn tất.
 - Xóa toàn bộ chức năng cho phép phụ huynh tự thêm bé, sửa thông tin bé, xóa bé và thêm mũi tiêm.
 - Ở biểu mẫu đặt lịch khám sau khi đăng nhập, hỗ trợ 2 lựa chọn:
@@ -77,7 +85,7 @@ Tài liệu này ghi lại toàn bộ 8 nội dung cần chỉnh sửa và cách
   - Chọn nhập thông tin bé mới gồm Họ tên bé, Ngày sinh, Giới tính, mã định danh hoặc giấy khai sinh nếu có và lưu ý sức khỏe nếu có.
 - Thông tin bé mới nhập khi đặt lịch chỉ gắn với phiếu hẹn để lễ tân tiếp đón khi bé đến khám, chưa hiển thị ở mục Hồ sơ bệnh nhi cho đến khi bác sĩ hoàn tất lượt khám đầu tiên của bé.
 
-### 3.5. Màn hình gộp Lịch sử khám và Hóa đơn
+### 3.6. Màn hình gộp Lịch sử khám và Hóa đơn
 - Lấy danh sách các lượt khám của các bé thuộc đúng phụ huynh đang đăng nhập, ghép nối sẵn thông tin từ các bảng: bệnh án điện tử, chỉ định dịch vụ, đơn thuốc và hóa đơn viện phí.
 - Mỗi lượt khám trả về đầy đủ 7 nhóm thông tin:
   1. Chỉ số sức khỏe lúc khám gồm cân nặng, chiều cao, nhiệt độ, nhịp thở và chỉ số oxy trong máu.
@@ -90,7 +98,7 @@ Tài liệu này ghi lại toàn bộ 8 nội dung cần chỉnh sửa và cách
 - Nếu hóa đơn đang ở trạng thái chờ thanh toán thì tự tạo thông tin mã chuyển khoản ngân hàng theo đúng số tiền và mã hóa đơn để hiển thị lên màn hình.
 - Xóa hoàn toàn chức năng cho phép khách hàng tự bấm xác nhận đã thanh toán.
 
-### 3.6. Trợ lý ảo, Liên hệ, Đánh giá và Khiếu nại
+### 3.7. Trợ lý ảo, Liên hệ, Đánh giá và Khiếu nại
 - **Trợ lý ảo:** Chỉ giữ lại chức năng nhắn tin hỏi đáp và xóa lịch sử trò chuyện. Xóa hoàn toàn các hàm khởi động đặt lịch tự động, xử lý đặt lịch 6 bước, phân tích ngày giờ trong khung chat và nút gợi ý đặt lịch bằng trợ lý ảo.
 - **Liên hệ:** Chỉ giữ trang hiển thị thông tin tổng đài, giờ mở cửa và địa chỉ. Xóa hàm tiếp nhận biểu mẫu liên hệ.
 - **Đánh giá và Khiếu nại:** Xóa toàn bộ hàm xem trang đánh giá, gửi đánh giá sao và gửi khiếu nại ở phía khách hàng. Bỏ phần tải danh sách đánh giá ở trang chủ và trang tài khoản khách hàng.
@@ -118,6 +126,7 @@ Lưu ý: Chưa xóa bảng `danh_gia_va_phan_hoi` trong cơ sở dữ liệu đ�
 3. `app/controllers/CustomerController.php`:
    - Xóa các phần: thêm bé, sửa bé, xóa bé, thêm mũi tiêm, tự xác nhận thanh toán hóa đơn, đặt lịch 6 bước qua trợ lý ảo, xem và gửi đánh giá, gửi khiếu nại.
    - Sửa các phần: đặt lịch hỗ trợ chọn bé cũ hoặc nhập bé mới, trang hồ sơ bé chỉ xem các bé đã khám xong, trợ lý ảo chỉ hỏi đáp.
+   - Giữ và đồng bộ các phần: cập nhật hồ sơ cá nhân phụ huynh, đổi mật khẩu, quản lý lịch hẹn và thông báo.
    - Gộp Lịch sử khám và Hóa đơn thành một chức năng duy nhất.
 4. `app/models/ClinicService.php`: Sửa hàm đăng ký 4 ô, sửa hàm đăng nhập theo vai trò, thêm hàm đặt lại mật khẩu bằng đối chiếu 4 thông tin và thêm hàm lấy dữ liệu gộp Lịch sử khám kèm Hóa đơn.
 5. `app/models/PatientModel.php`: Thêm hàm chỉ lấy danh sách các bé đã hoàn tất ít nhất một lượt khám.
