@@ -3,7 +3,10 @@ $activeTab = $_GET['tab'] ?? 'booking';
 if ($activeTab === 'reexams') {
     $activeTab = 'booking';
 }
-$validTabs = ['booking', 'appointments', 'history', 'children', 'invoices', 'feedback', 'info'];
+if ($activeTab === 'invoices') {
+    $activeTab = 'history';
+}
+$validTabs = ['booking', 'appointments', 'history', 'children', 'feedback', 'info'];
 if (!in_array($activeTab, $validTabs, true)) {
     $activeTab = 'booking';
 }
@@ -12,7 +15,6 @@ $tabsConfig = [
     ['appointments', 'Lịch hẹn', 'calendar-check'],
     ['history', 'Lịch sử khám', 'clipboard-list'],
     ['children', 'Hồ sơ Bé', 'baby'],
-    ['invoices', 'Hóa đơn', 'receipt'],
     ['feedback', 'Đánh giá', 'star'],
     ['info', 'Hồ sơ cá nhân', 'id-card'],
 ];
@@ -279,24 +281,64 @@ $bookableDoctors = $doctors ?? [];
                     <?php endif; ?>
                 </div>
 
-                <!-- TAB: LỊCH SỬ KHÁM (Mỗi lượt khám 1 hàng, bấm Xem chi tiết để xổ ra đầy đủ thông tin) -->
-                <div id="prof-panel-history" class="prof-panel <?= $activeTab === 'history' ? '' : 'hidden' ?> space-y-4">
-                    <div class="flex flex-wrap items-center justify-between gap-3">
+                <!-- TAB: LỊCH SỬ KHÁM & HÓA ĐƠN (Gộp hóa đơn cùng ngày khám, bấm Xem chi tiết mở popup lớn giống hóa đơn thanh toán) -->
+                <div id="prof-panel-history" class="prof-panel <?= $activeTab === 'history' ? '' : 'hidden' ?> space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-3 bg-secondary-light/60 border border-dominant-border rounded-2xl p-4">
                         <div>
-                            <h2 class="font-display font-bold text-lg text-secondary">Lịch Sử Khám (<?= count($pastVisits ?? []) ?>)</h2>
-                            <p class="text-xs text-slate-500 mt-0.5">Toàn bộ các lượt khám đã hoàn tất của các bé — bấm "Xem chi tiết" để xem đầy đủ chẩn đoán, dịch vụ &amp; đơn thuốc.</p>
+                            <h2 class="font-display font-bold text-lg text-secondary">Lịch Sử Khám &amp; Hóa Đơn (<?= count($pastVisits ?? []) ?>)</h2>
+                            <p class="text-xs text-slate-600 mt-0.5">Mỗi lượt khám đi kèm hóa đơn viện phí của ngày hôm đó — bấm <strong>Xem chi tiết</strong> để xem đầy đủ chẩn đoán, giá dịch vụ &amp; đơn thuốc.</p>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-[11px] font-bold text-secondary-dark uppercase">Tổng chi tiêu đã thanh toán</div>
+                            <div class="font-display font-extrabold text-2xl text-secondary tabular-nums"><?= formatMoney($totalSpent ?? 0) ?></div>
                         </div>
                     </div>
 
-                    <?php if (empty($pastVisits)): ?>
-                        <div class="p-6 rounded-2xl bg-dominant-bg text-center text-sm text-slate-500">Chưa có lượt khám nào được ghi nhận.</div>
+                    <?php
+                    $shownInvIds = [];
+                    $orphanInvoices = [];
+                    foreach (($pastVisits ?? []) as $recTmp) {
+                        if (!empty($recTmp['invoice']['id'])) {
+                            $shownInvIds[$recTmp['invoice']['id']] = true;
+                        }
+                    }
+                    foreach (($invoices ?? []) as $invTmp) {
+                        if (!empty($invTmp['id']) && empty($shownInvIds[$invTmp['id']]) && ($invTmp['status'] ?? '') !== 'cancelled') {
+                            $orphanInvoices[] = $invTmp;
+                        }
+                    }
+                    ?>
+
+                    <?php if (empty($pastVisits) && empty($orphanInvoices)): ?>
+                        <div class="p-6 rounded-2xl bg-dominant-bg text-center text-sm text-slate-500">Chưa có lượt khám hoặc hóa đơn nào được ghi nhận.</div>
                     <?php else: ?>
-                        <div class="space-y-2.5">
-                            <?php foreach ($pastVisits as $rec): ?>
+                        <div class="space-y-3">
+                            <?php foreach (($pastVisits ?? []) as $rec):
+                                $inv = $rec['invoice'] ?? null;
+                                $invSt = $inv['status'] ?? '';
+                                $invBadgeCls = match ($invSt) {
+                                    'paid' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                                    'refunded' => 'bg-purple-50 text-purple-700 border-purple-200',
+                                    'pending' => 'bg-amber-50 text-amber-800 border-amber-200',
+                                    default => 'bg-slate-100 text-slate-600 border-slate-200',
+                                };
+                                $invBadgeLbl = match ($invSt) {
+                                    'paid' => 'Đã thanh toán',
+                                    'refunded' => 'Đã hoàn tiền',
+                                    'pending' => 'Chờ thanh toán',
+                                    default => '',
+                                };
+                            ?>
                                 <div class="p-4 rounded-2xl border border-dominant-border bg-dominant-bg/40 hover:border-secondary transition flex flex-wrap items-center justify-between gap-3">
-                                    <div class="min-w-0">
+                                    <div class="min-w-0 flex-1">
                                         <div class="flex items-center gap-2 flex-wrap">
                                             <span class="px-2.5 py-0.5 rounded-full bg-accent-light text-secondary-dark text-xs font-bold"><?= htmlspecialchars((string)($rec['id'] ?? '')) ?></span>
+                                            <?php if ($inv): ?>
+                                                <span class="px-2.5 py-0.5 rounded-full bg-white border border-dominant-border text-slate-700 text-xs font-bold"><?= htmlspecialchars((string)$inv['id']) ?></span>
+                                                <?php if ($invBadgeLbl !== ''): ?>
+                                                    <span class="px-2.5 py-0.5 rounded-full border text-[11px] font-bold <?= $invBadgeCls ?>"><?= htmlspecialchars($invBadgeLbl) ?></span>
+                                                <?php endif; ?>
+                                            <?php endif; ?>
                                             <span class="font-bold text-sm text-slate-900"><?= htmlspecialchars((string)($rec['child_name'] ?? '')) ?></span>
                                             <span class="text-xs text-slate-500">· Ngày khám: <?= htmlspecialchars((string)($rec['date'] ?? '')) ?></span>
                                         </div>
@@ -305,13 +347,44 @@ $bookableDoctors = $doctors ?? [];
                                             · Chẩn đoán: <strong class="text-secondary-dark"><?= htmlspecialchars((string)($rec['diagnosis'] ?? 'Chưa có kết luận')) ?></strong>
                                         </div>
                                         <div class="text-[11px] text-slate-500 mt-1">
-                                            <?= count($rec['tests'] ?? []) ?> dịch vụ/CLS đã dùng · <?= count($rec['medications'] ?? []) ?> loại thuốc đã kê
+                                            <?= count($rec['tests'] ?? []) ?> dịch vụ/CLS · <?= count($rec['medications'] ?? []) ?> loại thuốc đã kê<?= ($inv && !empty($inv['payment_method']) && $invSt === 'paid') ? (' · ' . htmlspecialchars((string)$inv['payment_method'])) : '' ?>
                                         </div>
                                     </div>
-                                    <button type="button" onclick='kcOpenMedicalRecordDetail(<?= json_attr($rec) ?>)'
-                                        class="px-3.5 py-2 rounded-xl bg-secondary hover:bg-secondary-dark text-white text-xs font-bold cursor-pointer shrink-0 flex items-center gap-1.5">
-                                        <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Xem chi tiết
-                                    </button>
+                                    <div class="flex flex-wrap items-center gap-3 shrink-0">
+                                        <?php if ($inv): ?>
+                                            <div class="text-right">
+                                                <div class="text-[10px] font-semibold text-slate-400 uppercase">Tổng hóa đơn</div>
+                                                <div class="font-display font-extrabold text-base text-secondary tabular-nums"><?= formatMoney($inv['total'] ?? 0) ?></div>
+                                            </div>
+                                        <?php endif; ?>
+                                        <button type="button" onclick='kcOpenMedicalRecordDetail(<?= json_attr($rec) ?>)'
+                                            class="px-4 py-2 rounded-xl bg-secondary hover:bg-secondary-dark text-white text-xs font-bold cursor-pointer shrink-0 flex items-center gap-1.5 shadow-sm">
+                                            <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Xem chi tiết
+                                        </button>
+                                    </div>
+                                </div>
+                            <?php endforeach; ?>
+
+                            <?php foreach ($orphanInvoices as $inv): ?>
+                                <div class="p-4 rounded-2xl border border-dominant-border bg-dominant-bg/40 hover:border-secondary transition flex flex-wrap items-center justify-between gap-3">
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center gap-2 flex-wrap">
+                                            <span class="px-2.5 py-0.5 rounded-full bg-accent-light text-secondary-dark text-xs font-bold"><?= htmlspecialchars($inv['id']) ?></span>
+                                            <span class="px-2.5 py-0.5 rounded-full border text-[11px] font-bold <?= ($inv['status'] ?? '') === 'paid' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200' ?>"><?= htmlspecialchars($inv['status_text'] ?? '') ?></span>
+                                            <span class="font-bold text-sm text-slate-900"><?= htmlspecialchars($inv['patient']) ?></span>
+                                        </div>
+                                        <div class="text-xs text-slate-500 mt-1">
+                                            BS: <strong><?= htmlspecialchars($inv['doctor'] ?? '') ?></strong> · Ngày: <?= htmlspecialchars($inv['paid_at'] ?: ($inv['date'] ?? '')) ?> · <?= count($inv['services'] ?? []) ?> dịch vụ · <?= count($inv['medications'] ?? []) ?> thuốc
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-3 shrink-0">
+                                        <div class="text-right">
+                                            <div class="text-[10px] font-semibold text-slate-400 uppercase">Tổng hóa đơn</div>
+                                            <div class="font-display font-extrabold text-base text-secondary tabular-nums"><?= formatMoney($inv['total'] ?? 0) ?></div>
+                                        </div>
+                                        <button type="button" onclick='kcOpenCustomerInvoiceDetail(<?= json_attr($inv) ?>)'
+                                            class="px-4 py-2 rounded-xl bg-secondary hover:bg-secondary-dark text-white text-xs font-bold cursor-pointer shrink-0">Xem chi tiết</button>
+                                    </div>
                                 </div>
                             <?php endforeach; ?>
                         </div>
@@ -391,49 +464,6 @@ $bookableDoctors = $doctors ?? [];
                             <?php endforeach; ?>
                         </div>
                     <?php endif; ?>
-                </div>
-
-                <!-- TAB 4: HÓA ĐƠN (Lịch sử hóa đơn đã thanh toán + Xem chi tiết dịch vụ & đơn thuốc) -->
-                <div id="prof-panel-invoices" class="prof-panel <?= $activeTab === 'invoices' ? '' : 'hidden' ?> space-y-5">
-                    <div class="flex flex-wrap items-center justify-between gap-3 bg-secondary-light/60 border border-dominant-border rounded-2xl p-4">
-                        <div>
-                            <div class="text-xs font-bold text-secondary-dark uppercase">Tổng chi tiêu đã thanh toán</div>
-                            <div class="font-display font-extrabold text-2xl text-secondary mt-0.5 tabular-nums"><?= formatMoney($totalSpent ?? 0) ?></div>
-                        </div>
-                        <div class="text-xs text-slate-600 font-semibold">
-                            Nhấn vào từng hóa đơn bên dưới để xem chi tiết dịch vụ &amp; đơn thuốc
-                        </div>
-                    </div>
-
-                    <div class="space-y-2.5">
-                        <h3 class="font-display font-bold text-sm text-secondary">Lịch sử Hóa đơn đã thanh toán (<?= count($paidInvoices ?? []) ?>)</h3>
-                        <?php if (empty($paidInvoices)): ?>
-                            <div class="p-6 rounded-2xl bg-dominant-bg text-center text-sm text-slate-500">Chưa có hóa đơn nào đã thanh toán.</div>
-                        <?php else: ?>
-                            <div class="space-y-2.5">
-                                <?php foreach ($paidInvoices as $inv): ?>
-                                    <button type="button" onclick='kcOpenCustomerInvoiceDetail(<?= json_attr($inv) ?>)'
-                                        class="w-full text-left p-4 rounded-2xl border border-dominant-border bg-dominant-bg/40 hover:bg-secondary-light/40 hover:border-secondary transition flex flex-wrap items-center justify-between gap-3 cursor-pointer">
-                                        <div>
-                                            <div class="flex items-center gap-2 flex-wrap">
-                                                <span class="px-2.5 py-0.5 rounded-full bg-accent-light text-secondary-dark text-xs font-bold"><?= htmlspecialchars($inv['id']) ?></span>
-                                                <span class="font-bold text-sm text-slate-900"><?= htmlspecialchars($inv['patient']) ?></span>
-                                                <span class="text-xs text-slate-500">· BS: <?= htmlspecialchars($inv['doctor'] ?? '') ?></span>
-                                            </div>
-                                            <div class="text-xs text-slate-500 mt-1">
-                                                Ngày TT: <?= htmlspecialchars($inv['paid_at'] ?: ($inv['date'] ?? '')) ?> · Hình thức: <strong><?= htmlspecialchars($inv['payment_method'] ?? 'VietQR') ?></strong>
-                                                · <?= count($inv['services'] ?? []) ?> dịch vụ · <?= count($inv['medications'] ?? []) ?> thuốc
-                                            </div>
-                                        </div>
-                                        <div class="text-right">
-                                            <div class="font-display font-extrabold text-base text-secondary tabular-nums"><?= formatMoney($inv['total'] ?? 0) ?></div>
-                                            <span class="text-[11px] font-bold text-accent-hover inline-flex items-center gap-1">Xem chi tiết hóa đơn →</span>
-                                        </div>
-                                    </button>
-                                <?php endforeach; ?>
-                            </div>
-                        <?php endif; ?>
-                    </div>
                 </div>
 
                 <!-- TAB 5: ĐÁNH GIÁ -->
@@ -547,31 +577,31 @@ $bookableDoctors = $doctors ?? [];
         </section>
     </main>
 
-    <!-- Modal Chi Tiết Hóa Đơn Đã Thanh Toán -->
+    <!-- Modal Chi Tiết Hóa Đơn -->
     <div id="prof-invoice-detail-modal" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
-        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 space-y-4 shadow-2xl border border-dominant-border max-h-[90vh] overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-4xl w-full p-6 sm:p-8 space-y-5 shadow-2xl border border-dominant-border max-h-[92vh] overflow-y-auto">
             <div class="flex items-center justify-between border-b border-dominant-border pb-3">
                 <div>
-                    <h3 class="font-display font-bold text-lg text-secondary">Chi Tiết Hóa Đơn <span id="prof-inv-det-code"></span></h3>
+                    <h3 class="font-display font-bold text-lg sm:text-xl text-secondary">Chi Tiết Hóa Đơn <span id="prof-inv-det-code"></span></h3>
                     <div class="text-xs text-slate-500 mt-0.5" id="prof-inv-det-meta"></div>
                 </div>
                 <button type="button" data-modal-close="prof-invoice-detail-modal" class="p-1.5 rounded-xl hover:bg-slate-100 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
-            <div id="prof-inv-det-body" class="space-y-4 text-xs"></div>
+            <div id="prof-inv-det-body" class="space-y-4 text-xs sm:text-sm"></div>
         </div>
     </div>
 
-    <!-- Modal Chi Tiết Lượt Khám (Lịch sử khám) -->
+    <!-- Modal Chi Tiết Lượt Khám & Hóa Đơn (Khung lớn chuẩn Thanh toán) -->
     <div id="prof-medrecord-detail-modal" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
-        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 space-y-4 shadow-2xl border border-dominant-border max-h-[90vh] overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-4xl w-full p-6 sm:p-8 space-y-5 shadow-2xl border border-dominant-border max-h-[92vh] overflow-y-auto">
             <div class="flex items-center justify-between border-b border-dominant-border pb-3">
                 <div>
-                    <h3 class="font-display font-bold text-lg text-secondary">Chi Tiết Lượt Khám <span id="prof-rec-det-code"></span></h3>
+                    <h3 class="font-display font-bold text-lg sm:text-xl text-secondary">Chi Tiết Lượt Khám &amp; Hóa Đơn <span id="prof-rec-det-code"></span></h3>
                     <div class="text-xs text-slate-500 mt-0.5" id="prof-rec-det-meta"></div>
                 </div>
                 <button type="button" data-modal-close="prof-medrecord-detail-modal" class="p-1.5 rounded-xl hover:bg-slate-100 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
-            <div id="prof-rec-det-body" class="space-y-4 text-xs"></div>
+            <div id="prof-rec-det-body" class="space-y-5 text-xs sm:text-sm"></div>
         </div>
     </div>
 
@@ -1117,68 +1147,141 @@ $bookableDoctors = $doctors ?? [];
 
     function kcOpenMedicalRecordDetail(rec) {
         if (!rec) return;
-        document.getElementById('prof-rec-det-code').textContent = rec.id || '';
-        document.getElementById('prof-rec-det-meta').textContent = `${rec.child_name || ''} · Ngày khám: ${rec.date || ''} · Buồng: ${rec.room || '—'}`;
+        const inv = rec.invoice || null;
+        document.getElementById('prof-rec-det-code').textContent = (rec.id || '') + (inv && inv.id ? (' · ' + inv.id) : '');
+        document.getElementById('prof-rec-det-meta').textContent = `${rec.child_name || ''} · Ngày khám: ${rec.date || ''}${inv && inv.paid_at ? (' · Thanh toán: ' + inv.paid_at) : ''}`;
 
         const vitals = rec.vitals || {};
         const tests = Array.isArray(rec.tests) ? rec.tests : [];
         const meds = Array.isArray(rec.medications) ? rec.medications : [];
 
-        const testRows = tests.length ? tests.map((t, idx) => `
-            <tr class="border-b border-dominant-border">
-                <td class="py-2 px-3">${idx + 1}</td>
-                <td class="py-2 px-3 font-medium text-slate-800">${escapeHtml(t.name || '')}</td>
-                <td class="py-2 px-3">${escapeHtml(t.result || '')}</td>
-                <td class="py-2 px-3">
+        // Tính tổng tiền phần 1 (Tiền khám + Dịch vụ) và phần 2 (Thuốc)
+        const invSrvList = inv && Array.isArray(inv.services) ? inv.services : [];
+        const examFee = inv ? (Number(inv.exam_fee) || 0) : 0;
+        const srvTotalFromRec = tests.reduce((sum, t) => sum + (Number(t.price) || 0), 0);
+        const srvFee = inv ? (Number(inv.service_fee) || srvTotalFromRec) : srvTotalFromRec;
+        const examPlusSrv = examFee + srvFee;
+
+        const medTotalFromRec = meds.reduce((sum, m) => sum + (m.selected === false ? 0 : (Number(m.price) || 0)), 0);
+        const medFee = inv ? (Number(inv.med_fee) || medTotalFromRec) : medTotalFromRec;
+        const grandTotal = inv ? (Number(inv.total) || (examPlusSrv + medFee)) : (examPlusSrv + medFee);
+
+        // Nếu hóa đơn nhóm có dịch vụ mà record đơn thiếu giá, map theo tên từ inv.services
+        const invSrvPriceMap = {};
+        invSrvList.forEach(s => {
+            if (s && s.name) invSrvPriceMap[String(s.name).trim()] = Number(s.price) || 0;
+        });
+
+        let srvRowIdx = 0;
+        const examRowHtml = inv ? `
+            <tr class="border-b border-dominant-border bg-sky-50/40">
+                <td class="py-2.5 px-3">${++srvRowIdx}</td>
+                <td class="py-2.5 px-3 font-semibold text-secondary">Phí khám lâm sàng (${escapeHtml(inv.doctor || rec.doctor || 'Bác sĩ')})</td>
+                <td class="py-2.5 px-3 text-slate-500">Khám trực tiếp</td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">Hoàn tất</span></td>
+                <td class="py-2.5 px-3 text-right font-bold tabular-nums text-slate-900">${formatMoney(examFee)}</td>
+            </tr>` : '';
+
+        const testRows = tests.length ? tests.map(t => {
+            const pVal = Number(t.price) > 0 ? Number(t.price) : (invSrvPriceMap[String(t.name || '').trim()] || 0);
+            return `<tr class="border-b border-dominant-border">
+                <td class="py-2.5 px-3">${++srvRowIdx}</td>
+                <td class="py-2.5 px-3 font-medium text-slate-800">${escapeHtml(t.name || '')}</td>
+                <td class="py-2.5 px-3">${escapeHtml(t.result || '')}</td>
+                <td class="py-2.5 px-3">
                     <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${t.status === 'positive' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
                         ${t.status === 'positive' ? 'Bất thường' : 'Bình thường'}
                     </span>
                 </td>
-            </tr>`).join('') : '<tr><td colspan="4" class="py-3 px-3 text-center text-slate-400">Không có dịch vụ / CLS nào trong lượt khám này.</td></tr>';
+                <td class="py-2.5 px-3 text-right font-bold tabular-nums text-slate-900">${formatMoney(pVal)}</td>
+            </tr>`;
+        }).join('') : (!inv ? '<tr><td colspan="5" class="py-3 px-3 text-center text-slate-400">Không có dịch vụ / CLS nào trong lượt khám này.</td></tr>' : '');
 
-        const medRows = meds.length ? meds.map((m, idx) => `
-            <tr class="border-b border-dominant-border">
-                <td class="py-2 px-3">${idx + 1}</td>
-                <td class="py-2 px-3 font-medium text-slate-800">${escapeHtml(m.name || '')}</td>
-                <td class="py-2 px-3">${escapeHtml(m.dosage || '')}</td>
-                <td class="py-2 px-3">${escapeHtml(m.usage || '')}</td>
-                <td class="py-2 px-3 text-right tabular-nums">${escapeHtml(m.qty || '')}</td>
-            </tr>`).join('') : '<tr><td colspan="5" class="py-3 px-3 text-center text-slate-400">Không kê đơn thuốc trong lượt khám này.</td></tr>';
+        const medRows = meds.length ? meds.map((m, idx) => {
+            const qtyNum = Math.max(1, parseInt(m.raw_qty || m.qty, 10) || 1);
+            const linePrice = Number(m.price) || 0;
+            const unitPrice = (Number(m.unit_price) > 0) ? Number(m.unit_price) : Math.round(linePrice / qtyNum);
+            return `<tr class="border-b border-dominant-border">
+                <td class="py-2.5 px-3">${idx + 1}</td>
+                <td class="py-2.5 px-3 font-semibold text-slate-900">${escapeHtml(m.name || '')}${m.selected === false ? ' <span class="text-[10px] text-amber-700 font-semibold">(Không mua tại quầy)</span>' : ''}</td>
+                <td class="py-2.5 px-3 text-xs text-slate-600">${escapeHtml(m.dosage || '')}${m.usage ? (' · ' + escapeHtml(m.usage)) : ''}</td>
+                <td class="py-2.5 px-3 text-center tabular-nums whitespace-nowrap">${escapeHtml(m.qty || '')}</td>
+                <td class="py-2.5 px-3 text-right tabular-nums">${formatMoney(unitPrice)}</td>
+                <td class="py-2.5 px-3 text-right font-bold tabular-nums text-slate-900">${formatMoney(linePrice)}</td>
+            </tr>`;
+        }).join('') : '<tr><td colspan="6" class="py-3 px-3 text-center text-slate-400">Không kê đơn thuốc trong lượt khám này.</td></tr>';
+
+        const weightTxt = vitals.weight !== null && vitals.weight !== undefined ? `${Number(vitals.weight).toLocaleString('vi-VN')} kg` : '—';
+        const heightTxt = vitals.height !== null && vitals.height !== undefined ? `${Number(vitals.height).toLocaleString('vi-VN')} cm` : '—';
+        const tempTxt = vitals.temp !== null && vitals.temp !== undefined ? `${Number(vitals.temp).toLocaleString('vi-VN')} °C` : '—';
+
+        const invStatusHtml = inv ? `
+            <div class="p-4 rounded-2xl ${inv.status === 'paid' ? 'bg-emerald-50 border-emerald-200' : (inv.status === 'refunded' ? 'bg-purple-50 border-purple-200' : 'bg-amber-50 border-amber-200')} border flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <div class="text-xs font-bold uppercase ${inv.status === 'paid' ? 'text-emerald-800' : 'text-amber-900'}">
+                        Hóa đơn ${escapeHtml(inv.id || '')} · ${escapeHtml(inv.status_text || '')}
+                    </div>
+                    <div class="text-xs text-slate-600 mt-0.5">
+                        Hình thức: <strong>${escapeHtml(inv.payment_method || 'VietQR')}</strong>${inv.paid_at ? (' · Lúc: ' + escapeHtml(inv.paid_at)) : ''}
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="text-right">
+                        <div class="text-[11px] text-slate-500">Tổng thanh toán</div>
+                        <strong class="font-display text-xl ${inv.status === 'paid' ? 'text-emerald-700' : 'text-accent'} tabular-nums">${formatMoney(grandTotal)}</strong>
+                    </div>
+                    ${inv.status === 'pending' ? `<button type="button" onclick="profPayInvoice('${escapeHtml(inv.id)}')" class="px-4 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-white font-bold text-xs cursor-pointer shadow-sm">Thanh toán VietQR</button>` : ''}
+                </div>
+            </div>
+            ${Number(inv.refund_amount) > 0 ? `<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">Đã hoàn trả tiền thuốc: <strong>${formatMoney(inv.refund_amount)}</strong> — ${escapeHtml(inv.refund_status_text || '')}</div>` : ''}` : '';
 
         document.getElementById('prof-rec-det-body').innerHTML = `
-            <div class="grid sm:grid-cols-2 gap-2.5 p-3.5 rounded-2xl bg-dominant-bg border border-dominant-border text-slate-700">
-                <div><strong>Bệnh nhi:</strong> ${escapeHtml(rec.child_name || '')}</div>
-                <div><strong>Bác sĩ khám:</strong> ${escapeHtml(rec.doctor || '—')}</div>
+            <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 p-4 rounded-2xl bg-dominant-bg border border-dominant-border text-slate-700 text-xs">
+                <div><span class="text-slate-500 block">Bệnh nhi</span><strong class="text-slate-900">${escapeHtml(rec.child_name || '')}</strong></div>
+                <div><span class="text-slate-500 block">Bác sĩ khám</span><strong class="text-slate-900">${escapeHtml(rec.doctor || '—')}</strong></div>
+                <div><span class="text-slate-500 block">Ngày khám</span><strong class="text-slate-900">${escapeHtml(rec.date || '—')}</strong></div>
+                <div><span class="text-slate-500 block">Hóa đơn kèm theo</span><strong class="text-secondary">${escapeHtml(inv && inv.id ? inv.id : 'Chưa phát sinh')}</strong></div>
             </div>
 
-            <div class="p-3.5 rounded-2xl bg-sky-50 border border-sky-200">
-                <div class="font-bold text-secondary mb-1.5">Sinh hiệu lúc khám</div>
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-                    <div class="bg-white rounded-xl p-2 border border-dominant-border"><div class="text-[10px] text-slate-500">Cân nặng</div><div class="font-bold text-slate-800">${Number(vitals.weight || 0).toLocaleString('vi-VN')} kg</div></div>
-                    <div class="bg-white rounded-xl p-2 border border-dominant-border"><div class="text-[10px] text-slate-500">Chiều cao</div><div class="font-bold text-slate-800">${Number(vitals.height || 0).toLocaleString('vi-VN')} cm</div></div>
-                    <div class="bg-white rounded-xl p-2 border border-dominant-border"><div class="text-[10px] text-slate-500">Thân nhiệt</div><div class="font-bold text-slate-800">${Number(vitals.temp || 0).toLocaleString('vi-VN')} °C</div></div>
-                    <div class="bg-white rounded-xl p-2 border border-dominant-border"><div class="text-[10px] text-slate-500">SpO2</div><div class="font-bold text-slate-800">${Number(vitals.spo2 || 0)}%</div></div>
+            <div class="p-4 rounded-2xl bg-sky-50 border border-sky-200">
+                <div class="font-bold text-secondary text-xs mb-2">Sinh hiệu lúc khám</div>
+                <div class="grid grid-cols-3 gap-3 text-center">
+                    <div class="bg-white rounded-xl p-2.5 border border-dominant-border"><div class="text-[11px] text-slate-500">Cân nặng</div><div class="font-bold text-slate-800 mt-0.5">${weightTxt}</div></div>
+                    <div class="bg-white rounded-xl p-2.5 border border-dominant-border"><div class="text-[11px] text-slate-500">Chiều cao</div><div class="font-bold text-slate-800 mt-0.5">${heightTxt}</div></div>
+                    <div class="bg-white rounded-xl p-2.5 border border-dominant-border"><div class="text-[11px] text-slate-500">Thân nhiệt</div><div class="font-bold text-slate-800 mt-0.5">${tempTxt}</div></div>
                 </div>
             </div>
 
-            <div class="p-3.5 rounded-2xl bg-dominant-bg border border-dominant-border space-y-2">
+            <div class="p-4 rounded-2xl bg-dominant-bg border border-dominant-border space-y-1.5 text-xs">
                 <div><strong class="text-secondary">Triệu chứng:</strong> ${escapeHtml(rec.symptoms || '—')}</div>
                 <div><strong class="text-secondary">Chẩn đoán của Bác sĩ:</strong> <span class="font-bold text-slate-900">${escapeHtml(rec.diagnosis || 'Chưa có kết luận')}</span></div>
             </div>
 
             <div class="border border-dominant-border rounded-2xl overflow-hidden">
-                <div class="px-4 py-2.5 bg-secondary text-white font-bold">Dịch vụ / Cận lâm sàng đã sử dụng</div>
-                <table class="w-full"><thead class="bg-dominant-bg text-slate-500"><tr><th class="py-2 px-3 text-left w-8">#</th><th class="py-2 px-3 text-left">Tên dịch vụ</th><th class="py-2 px-3 text-left">Kết quả</th><th class="py-2 px-3 text-left">Đánh giá</th></tr></thead>
-                <tbody>${testRows}</tbody></table>
+                <div class="px-4 py-2.5 bg-secondary text-white font-bold text-xs flex justify-between items-center">
+                    <span>1 · Tiền khám &amp; Dịch vụ / Cận lâm sàng đã sử dụng</span>
+                    <span class="tabular-nums">${formatMoney(examPlusSrv)}</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs"><thead class="bg-dominant-bg text-slate-500"><tr><th class="py-2 px-3 text-left w-8">#</th><th class="py-2 px-3 text-left">Tên hạng mục / Dịch vụ</th><th class="py-2 px-3 text-left">Kết quả</th><th class="py-2 px-3 text-left">Đánh giá</th><th class="py-2 px-3 text-right">Thành tiền</th></tr></thead>
+                    <tbody>${examRowHtml}${testRows}</tbody></table>
+                </div>
             </div>
 
             <div class="border border-dominant-border rounded-2xl overflow-hidden">
-                <div class="px-4 py-2.5 bg-accent text-white font-bold">Đơn thuốc được kê</div>
-                <table class="w-full"><thead class="bg-dominant-bg text-slate-500"><tr><th class="py-2 px-3 text-left w-8">#</th><th class="py-2 px-3 text-left">Tên thuốc</th><th class="py-2 px-3 text-left">Liều dùng</th><th class="py-2 px-3 text-left">Cách dùng</th><th class="py-2 px-3 text-right">SL</th></tr></thead>
-                <tbody>${medRows}</tbody></table>
+                <div class="px-4 py-2.5 bg-accent text-white font-bold text-xs flex justify-between items-center">
+                    <span>2 · Đơn thuốc được kê &amp; Giá thuốc</span>
+                    <span class="tabular-nums">${formatMoney(medFee)}</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs"><thead class="bg-dominant-bg text-slate-500"><tr><th class="py-2 px-3 text-left w-8">#</th><th class="py-2 px-3 text-left">Tên thuốc</th><th class="py-2 px-3 text-left">Liều dùng &amp; Cách dùng</th><th class="py-2 px-3 text-center">SL</th><th class="py-2 px-3 text-right">Đơn giá</th><th class="py-2 px-3 text-right">Thành tiền</th></tr></thead>
+                    <tbody>${medRows}</tbody></table>
+                </div>
             </div>
 
-            <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-1.5">
+            ${invStatusHtml}
+
+            <div class="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-1.5 text-xs">
                 <div><strong class="text-emerald-900">Lời dặn của Bác sĩ:</strong> ${escapeHtml(rec.advice || 'Không có lời dặn thêm.')}</div>
                 <div><strong class="text-emerald-900">Hẹn tái khám:</strong> ${escapeHtml(rec.re_visit || 'Không hẹn tái khám')}</div>
             </div>`;
@@ -1192,7 +1295,7 @@ $bookableDoctors = $doctors ?? [];
             fd.append('method', 'vietqr');
             await kcPost('index.php?page=customer&action=pay_invoice', fd);
             showToast('Thanh toán thành công!', 'Hóa đơn ' + id + ' đã được thanh toán.', 'success');
-            setTimeout(() => { window.location.href = 'index.php?page=customer&action=account&tab=invoices'; }, 600);
+            setTimeout(() => { window.location.href = 'index.php?page=customer&action=account&tab=history'; }, 600);
         } catch (err) { showToast('Lỗi', err.message, 'error'); }
     }
 

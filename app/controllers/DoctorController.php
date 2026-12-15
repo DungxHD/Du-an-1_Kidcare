@@ -1603,7 +1603,7 @@ class DoctorController
             if (stripos($name, 'Cúm') !== false) return 'Dương tính Cúm A (+) · Chỉ số Ct: 21.4.';
             if (stripos($name, 'RSV') !== false) return 'Âm tính Virus hợp bào RSV (-).';
             if (stripos($name, 'Nội soi') !== false) return 'Niêm mạc mũi họng xung huyết nhẹ, hai màng nhĩ bình thường.';
-            if (stripos($name, 'Khí dung') !== false) return 'Hoàn tất khí dung, nhịp thở êm, SpO2 98%.';
+            if (stripos($name, 'Khí dung') !== false) return 'Hoàn tất khí dung, nhịp thở êm, thông khí phổi tốt.';
             return 'Đã hoàn thành thực hiện, các chỉ số trong ngưỡng an toàn.';
         };
 

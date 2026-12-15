@@ -158,7 +158,6 @@ $pastVisits = $pastVisits ?? [];
                                     <span class="px-2 py-0.5 rounded bg-white border border-dominant-border">Nặng: <strong><?= htmlspecialchars($pv['weight'] ?? '') ?> kg</strong></span>
                                     <span class="px-2 py-0.5 rounded bg-white border border-dominant-border">Cao: <strong><?= htmlspecialchars($pv['height'] ?? '') ?> cm</strong></span>
                                     <span class="px-2 py-0.5 rounded bg-white border border-dominant-border">Nhiệt: <strong><?= htmlspecialchars($pv['temp'] ?? '') ?>°C</strong></span>
-                                    <span class="px-2 py-0.5 rounded bg-white border border-dominant-border">SpO2: <strong><?= htmlspecialchars($pv['spo2'] ?? '98') ?>%</strong></span>
                                 </div>
                                 <?php if (!empty($pv['symptoms'])): ?>
                                     <div class="break-words"><strong>Triệu chứng lúc khám:</strong> <?= htmlspecialchars($pv['symptoms']) ?></div>
@@ -228,7 +227,7 @@ $pastVisits = $pastVisits ?? [];
                     </div>
                 <?php endif; ?>
 
-                <!-- Required positive vitals + SpO2/Nhịp thở + Mã định danh -->
+                <!-- Sinh hiệu & Nhịp thở + Mã định danh -->
                 <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
                     <div>
                         <label class="font-bold block mb-1 text-slate-700">Cân nặng (kg)</label>
@@ -243,14 +242,10 @@ $pastVisits = $pastVisits ?? [];
                         <input type="number" step="0.1" min="34" max="43" name="temp" value="<?= htmlspecialchars($patient['temp'] ?? '') ?>" placeholder="Tùy chọn" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-xs font-bold <?= (float)($patient['temp'] ?? 0) >= 38 ? 'text-red-600' : 'text-emerald-700' ?>">
                     </div>
                     <div>
-                        <label class="font-bold block mb-1 text-slate-700">SpO2 (%)</label>
-                        <input type="number" min="50" max="100" name="spo2" value="<?= htmlspecialchars($patient['spo2'] ?? '98') ?>" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-xs font-bold">
-                    </div>
-                    <div>
                         <label class="font-bold block mb-1 text-slate-700">Nhịp thở (lần/phút)</label>
                         <input type="number" min="10" max="90" name="nhip_tho" value="<?= htmlspecialchars($patient['nhip_tho'] ?? '28') ?>" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-xs font-bold">
                     </div>
-                    <div>
+                    <div class="sm:col-span-2">
                         <label class="font-bold block mb-1 text-slate-700">Mã định danh <span class="text-slate-400 font-normal">(nếu có)</span></label>
                         <input type="text" name="national_id" value="<?= htmlspecialchars($nationalIdVal) ?>" placeholder="Số định danh cá nhân / BHYT" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-xs font-medium">
                     </div>

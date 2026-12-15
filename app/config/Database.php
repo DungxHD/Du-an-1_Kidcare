@@ -432,6 +432,10 @@ class Database
                 }
             }
             // Bảng cau_hinh_chi_so_do & diem_danh_ca_lam đã được lược bỏ khỏi schema chuẩn 28 bảng
+            // Loại bỏ cột spo2 khỏi benh_an_dien_tu_emr theo yêu cầu đồng bộ chỉ số sinh hiệu
+            if ($driver === 'mysql' && $hasCol('benh_an_dien_tu_emr', 'spo2')) {
+                try { $pdo->exec("ALTER TABLE benh_an_dien_tu_emr DROP COLUMN spo2"); } catch (Throwable $e) {}
+            }
             $hasLinkTable = $hasTable('dich_vu_vat_tu');
             if (!$hasLinkTable) {
                 $ddl = $driver === 'mysql'
