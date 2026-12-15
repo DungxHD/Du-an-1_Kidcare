@@ -255,13 +255,15 @@ class HomeController
         ClinicService::appendAiChatMessage($sessKey, 'user', $message);
 
         $lower = mb_strtolower($message, 'UTF-8');
+        // Chuan hoa khong dau de bat tu khoa ca khi khach go khong dau ("be sot 38 do")
+        $norm = BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau($lower);
         $reply = null;
-        if (str_contains($lower, 'giờ') || str_contains($lower, 'mở cửa') || str_contains($lower, 'lịch')) {
+        if (str_contains($norm, 'gio') || str_contains($norm, 'mo cua') || str_contains($norm, 'lich')) {
             $sh = WorkflowStore::getShiftConfig()['shifts'];
             $reply = "Dạ KidCare làm việc 3 ca: Ca sáng ({$sh['morning']['range']}), Ca chiều ({$sh['afternoon']['range']}) và Ca tối ({$sh['evening']['range']}). Phụ huynh có thể đặt lịch ngay ở các ca chưa bắt đầu; nếu muốn khám ngay trong ca đang chạy vui lòng đến trực tiếp quầy Lễ tân ạ!";
-        } elseif (str_contains($lower, 'sốt')) {
+        } elseif (str_contains($norm, 'sot')) {
             $reply = 'Dạ khi bé sốt ≥ 38.5°C, phụ huynh dùng Paracetamol liều chuẩn 10-15 mg/kg/lần (cách 4-6 giờ), chườm ấm và theo dõi dấu hiệu cảnh báo (co giật, li bì, thở nhanh) để đưa bé đến khám kịp thời ạ.';
-        } elseif (preg_match('/\bho\b|khò khè|đờm/u', $lower)) {
+        } elseif (preg_match('/\bho\b|kho khe|dom/u', $norm)) {
             $reply = 'Dạ với triệu chứng ho/khò khè, ThS.BS Trần Quốc Bảo (Phòng PK102) chuyên Hô hấp Nhi sẽ thăm khám và chỉ định khí dung / nội soi tai mũi họng nhẹ nhàng nếu cần ạ.';
         } elseif (defined('OPENAI_API_KEY') && OPENAI_API_KEY !== '' && function_exists('openAIChatCompletion')) {
             $reply = openAIChatCompletion([
