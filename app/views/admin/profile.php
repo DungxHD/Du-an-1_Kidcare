@@ -25,7 +25,7 @@ $backHref = $backUrl ?? 'index.php?page=admin&action=dashboard';
                         <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Quản trị viên Hệ thống
                     </div>
                     <h2 class="font-display font-bold text-xl sm:text-2xl text-white"><?= htmlspecialchars($prof['full_name'] ?? '') ?></h2>
-                    <div class="text-xs text-sky-100 mt-0.5">@<?= htmlspecialchars($prof['username'] ?? '') ?> · <?= htmlspecialchars($prof['title'] ?? ($prof['role_label'] ?? '')) ?></div>
+                    <div class="text-xs text-sky-100 mt-0.5"><?= htmlspecialchars($prof['phone'] ?? '') ?> · <?= htmlspecialchars($prof['title'] ?? ($prof['role_label'] ?? '')) ?></div>
                 </div>
             </div>
             <div class="flex flex-wrap gap-2">
@@ -42,20 +42,16 @@ $backHref = $backUrl ?? 'index.php?page=admin&action=dashboard';
             <h3 class="font-display font-bold text-sm uppercase tracking-wider text-slate-400 mb-4">Thông Tin Tài Khoản Hiện Tại</h3>
             <div class="grid sm:grid-cols-2 gap-4 text-sm">
                 <div class="p-4 rounded-2xl bg-dominant-bg/60 border border-dominant-border">
-                    <div class="text-[11px] font-bold text-slate-400 uppercase">Tên đăng nhập</div>
-                    <div class="font-bold text-slate-900 mt-1">@<?= htmlspecialchars($prof['username'] ?? '') ?></div>
-                </div>
-                <div class="p-4 rounded-2xl bg-dominant-bg/60 border border-dominant-border">
-                    <div class="text-[11px] font-bold text-slate-400 uppercase">Vai trò hệ thống</div>
-                    <div class="font-bold text-secondary mt-1"><?= htmlspecialchars($prof['role_label'] ?? 'Quản trị viên') ?></div>
-                </div>
-                <div class="p-4 rounded-2xl bg-dominant-bg/60 border border-dominant-border">
                     <div class="text-[11px] font-bold text-slate-400 uppercase">Họ và tên</div>
                     <div class="font-bold text-slate-900 mt-1"><?= htmlspecialchars($prof['full_name'] ?? '') ?></div>
                 </div>
                 <div class="p-4 rounded-2xl bg-dominant-bg/60 border border-dominant-border">
                     <div class="text-[11px] font-bold text-slate-400 uppercase">Số điện thoại</div>
                     <div class="font-bold text-slate-900 mt-1"><?= htmlspecialchars($prof['phone'] ?: '—') ?></div>
+                </div>
+                <div class="p-4 rounded-2xl bg-dominant-bg/60 border border-dominant-border">
+                    <div class="text-[11px] font-bold text-slate-400 uppercase">Vai trò hệ thống</div>
+                    <div class="font-bold text-secondary mt-1"><?= htmlspecialchars($prof['role_label'] ?? 'Quản trị viên') ?></div>
                 </div>
                 <div class="p-4 rounded-2xl bg-dominant-bg/60 border border-dominant-border">
                     <div class="text-[11px] font-bold text-slate-400 uppercase">Email liên hệ</div>

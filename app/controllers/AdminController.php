@@ -320,10 +320,16 @@ class AdminController
             if ($act === 'add') {
                 $this->requirePerm('adm_staff_add');
                 $res = ClinicService::addStaff($_POST);
+                if (empty($res['ok']) && !empty($res['error'])) {
+                    $_SESSION['admin_flash_error'] = $res['error'];
+                }
                 $this->redirect('staff', $redirectParams + ['msg' => $res['msg'] ?? 'staff_added']);
             } elseif ($act === 'update') {
                 $this->requirePerm('adm_staff_edit');
                 $res = ClinicService::updateStaff($_POST);
+                if (empty($res['ok']) && !empty($res['error'])) {
+                    $_SESSION['admin_flash_error'] = $res['error'];
+                }
                 $this->redirect('staff', $redirectParams + ['msg' => $res['msg'] ?? 'staff_updated']);
             } elseif ($act === 'permissions') {
                 $this->requirePerm('adm_rbac');
@@ -354,7 +360,7 @@ class AdminController
             $tab = 'shifts';
         }
         $pageTitle = match ($roleFilter) {
-            'doctor' => 'Quản lý Bác sĩ & Chuyên khoa',
+            'doctor' => 'Quản lý Bác sĩ',
             'staff' => 'Quản lý Nhân viên Quầy & Dược',
             default => 'Quản trị Nhân sự & Phân ca trực',
         };

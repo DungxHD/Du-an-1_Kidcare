@@ -197,7 +197,7 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
                             </td>
                             <td class="px-4 py-3.5 text-xs">
                                 <div class="font-semibold text-slate-800"><?= htmlspecialchars($a['doctor']) ?></div>
-                                <div class="text-slate-500 mt-0.5"><?= htmlspecialchars($a['shift_label'] ?? '') ?><?= !empty($a['room']) && $a['room'] !== 'Chờ điều phối' ? ' · ' . htmlspecialchars($a['room']) : '' ?></div>
+                                <div class="text-slate-500 mt-0.5"><?= htmlspecialchars($a['shift_label'] ?? '') ?></div>
                             </td>
                             <td class="px-4 py-3.5 text-xs whitespace-nowrap">
                                 <div class="font-bold text-secondary"><?= htmlspecialchars($a['time_range']) ?></div>
@@ -281,8 +281,8 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
                         <label class="flex items-center gap-2 p-2 rounded-xl border border-dominant-border <?= $off ? 'opacity-50 cursor-not-allowed bg-slate-50' : 'bg-white hover:border-secondary cursor-pointer' ?>">
                             <input type="checkbox" name="doctor_ids[]" value="<?= (int)$d['id'] ?>" <?= $off ? 'disabled data-hard-disabled="1"' : '' ?> onchange="kcSyncStaffSlots('na')" class="na-doc-cb w-4 h-4 accent-emerald-600">
                             <span class="min-w-0 truncate">
-                                <strong><?= htmlspecialchars($d['name']) ?></strong> · <span class="text-slate-500"><?= htmlspecialchars($d['specialty']) ?></span>
-                                <span class="block text-[10px] <?= $wCnt > 0 ? 'text-amber-700 font-semibold' : 'text-emerald-700' ?>">Đang chờ tại phòng: <?= $wCnt ?> ca</span>
+                                <strong><?= htmlspecialchars($d['name']) ?></strong>
+                                <span class="block text-[10px] <?= $wCnt > 0 ? 'text-amber-700 font-semibold' : 'text-emerald-700' ?>">Đang chờ: <?= $wCnt ?> ca</span>
                             </span>
                         </label>
                     <?php endforeach; ?>
@@ -408,7 +408,7 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
                     <label class="font-bold block mb-1">Bác sĩ đang nghỉ *</label>
                     <select name="absent_doctor" id="ra-absent-doc" required onchange="kcOnAbsentDocChanged()" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
                         <?php foreach ($doctors as $d): ?>
-                            <option value="<?= htmlspecialchars($d['name']) ?>" data-doc-id="<?= (int)$d['id'] ?>" data-spec-id="<?= (int)($d['specialty_id'] ?? 0) ?>"><?= htmlspecialchars($d['name']) ?> · <?= htmlspecialchars($d['specialty']) ?> (<?= htmlspecialchars($d['status_text']) ?>)</option>
+                            <option value="<?= htmlspecialchars($d['name']) ?>" data-doc-id="<?= (int)$d['id'] ?>"><?= htmlspecialchars($d['name']) ?> (<?= htmlspecialchars($d['status_text']) ?>)</option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -430,7 +430,7 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
                 <label class="font-bold block mb-1">Bác sĩ thay thế *</label>
                 <select name="replacement_doctor" id="ra-rep-doc" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
                     <?php foreach ($doctors as $d): if (($d['status'] ?? '') === 'off') continue; ?>
-                        <option value="<?= htmlspecialchars($d['name']) ?>" data-doc-id="<?= (int)$d['id'] ?>"><?= htmlspecialchars($d['name']) ?> · <?= htmlspecialchars($d['specialty']) ?> (<?= htmlspecialchars($d['current_room']) ?>)</option>
+                        <option value="<?= htmlspecialchars($d['name']) ?>" data-doc-id="<?= (int)$d['id'] ?>"><?= htmlspecialchars($d['name']) ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
@@ -442,7 +442,7 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
                     <select name="resched_doctor" id="ra-resched-doc" onchange="kcSyncReassignSlots()" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm bg-white">
                         <option value="" data-doc-id="">Tự phân bổ BS trống</option>
                         <?php foreach ($doctors as $d): if (($d['status'] ?? '') === 'off') continue; ?>
-                            <option value="<?= htmlspecialchars($d['name']) ?>" data-doc-id="<?= (int)$d['id'] ?>"><?= htmlspecialchars($d['name']) ?> · <?= htmlspecialchars($d['current_room']) ?></option>
+                            <option value="<?= htmlspecialchars($d['name']) ?>" data-doc-id="<?= (int)$d['id'] ?>"><?= htmlspecialchars($d['name']) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>

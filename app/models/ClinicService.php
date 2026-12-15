@@ -612,7 +612,7 @@ class ClinicService
     {
         $role = self::mapDbRoleToApp($row['ten_ma_vai_tro'] ?? '', (int)($row['ma_vai_tro_id'] ?? 3));
         $perms = json_decode((string)($row['quyen_han'] ?? ''), true);
-        $isSuper = ($row['ten_dang_nhap'] ?? '') === 'admin';
+        $isSuper = (($row['ten_dang_nhap'] ?? '') === 'admin') || ((int)($row['ma_nguoi_dung_id'] ?? 0) === 1);
         $staffArr = [
             'id' => (int)$row['ma_nguoi_dung_id'],
             'username' => $row['ten_dang_nhap'] ?? $row['so_dien_thoai'],
@@ -1102,12 +1102,19 @@ class ClinicService
     public static function addStaff(array $post): array
     {
         $fullName = trim((string)($post['full_name'] ?? ''));
-        $username = strtolower(preg_replace('/\s+/', '', trim((string)($post['username'] ?? ''))));
-        $phone = trim((string)($post['phone'] ?? ''));
+        $usernameRaw = strtolower(preg_replace('/\s+/', '', trim((string)($post['username'] ?? ''))));
+        $username = $usernameRaw !== '' ? $usernameRaw : null;
+        $phoneRaw = trim((string)($post['phone'] ?? ''));
+        $phone = $phoneRaw;
+        if (class_exists('BoKiemTraDuLieu')) {
+            $ktSdt = BoKiemTraDuLieu::chuan_hoa_va_kiem_tra_sdt($phoneRaw, true);
+            if (!$ktSdt['hop_le']) {
+                return ['ok' => false, 'msg' => 'staff_invalid', 'error' => $ktSdt['loi']];
+            }
+            $phone = (string)$ktSdt['gia_tri'];
+        }
         $role = $post['role'] ?? 'staff';
-        $roomLabel = ($role === 'doctor') ? trim((string)($post['default_room'] ?? 'PK101')) : '';
-        $specialty = trim((string)($post['specialty'] ?? ($role === 'doctor' ? 'Nhi Tổng Quát' : '')));
-        $email = trim((string)($post['email'] ?? ($username . '@KidCare.vn')));
+        $email = trim((string)($post['email'] ?? ''));
         $rawPw = trim((string)($post['password'] ?? ''));
 
         if ($fullName === '' || $phone === '') {
@@ -1117,38 +1124,46 @@ class ClinicService
             return ['ok' => false, 'msg' => 'staff_pw_short'];
         }
         $plainPw = $rawPw !== '' ? $rawPw : '123456';
-        if ($username === '') {
-            $username = 'nv_' . substr(preg_replace('/\D+/', '', $phone), -6);
+
+        if ($username !== null) {
+            $dup = Database::fetchOne(
+                "SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE LOWER(ten_dang_nhap)=LOWER(?) OR so_dien_thoai=? LIMIT 1",
+                [$username, $phone]
+            );
+        } else {
+            $dup = Database::fetchOne(
+                "SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE so_dien_thoai=? LIMIT 1",
+                [$phone]
+            );
         }
-        $dup = Database::fetchOne("SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE LOWER(ten_dang_nhap)=LOWER(?) OR so_dien_thoai=? LIMIT 1", [$username, $phone]);
         if ($dup) {
-            return ['ok' => false, 'msg' => 'username_exists'];
+            return ['ok' => false, 'msg' => 'staff_phone_exists'];
         }
 
         $roleId = match ($role) {
             'admin' => 1,
             'doctor' => 2,
-            default => (str_contains(mb_strtolower($specialty, 'UTF-8'), 'dược') ? 4 : 3),
+            default => 3,
         };
-        $perms = self::getDefaultPermissionsForRole($role, $roleId === 4 ? 'DUOC_SI' : '');
+        $roleTitle = self::resolveRoleLabel($role);
+        $perms = self::getDefaultPermissionsForRole($role, '');
         $permsJson = json_encode($perms, JSON_UNESCAPED_UNICODE);
         $newUid = Database::insert(
             "INSERT INTO nguoi_dung (ten_dang_nhap, so_dien_thoai, mat_khau_ma_hoa, ho_va_ten, email_lien_he, ma_vai_tro_id, chuc_danh_hien_thi, phong_mac_dinh, quyen_han, trang_thai_hoat_dong)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
-            [$username, $phone, password_hash($plainPw, PASSWORD_BCRYPT), $fullName, $email, $roleId, $specialty ?: self::resolveRoleLabel($role), $roomLabel, $permsJson]
+             VALUES (?, ?, ?, ?, ?, ?, ?, '', ?, 1)",
+            [$username, $phone, password_hash($plainPw, PASSWORD_BCRYPT), $fullName, $email, $roleId, $roleTitle, $permsJson]
         );
 
         if ($role === 'doctor') {
-            $specId = (int)(Database::fetchValue("SELECT ma_chuyen_khoa_id FROM chuyen_khoa WHERE LOWER(ten_chuyen_khoa) LIKE LOWER(?) LIMIT 1", ['%' . $specialty . '%']) ?: 1);
             $fee = (float)(self::getSettings()['exam_fee'] ?? 200000);
             Database::insert(
                 "INSERT INTO ho_so_bac_si (ma_nguoi_dung_id, ma_chuyen_khoa_id, so_chung_chi_hanh_nghe, hoc_ham_hoc_vi, gia_kham_niem_yet, trang_thai_realtime, diem_danh_gia_sao, buong_kham_mac_dinh)
-                 VALUES (?, ?, ?, 'BS.CKI', ?, 'SAN_SANG', 5.00, ?)",
-                [$newUid, $specId, 'CCHN-' . date('Y') . '-' . sprintf('%03d', $newUid), $fee, $roomLabel ?: 'PK101']
+                 VALUES (?, 1, ?, 'BS.CKI', ?, 'SAN_SANG', 5.00, '')",
+                [$newUid, 'CCHN-' . date('Y') . '-' . sprintf('%03d', $newUid), $fee]
             );
         }
 
-        self::appendPermissionLog($fullName, 'Tạo mới tài khoản vai trò ' . self::resolveRoleLabel($role));
+        self::appendPermissionLog($fullName, 'Tạo mới tài khoản vai trò ' . $roleTitle);
         return ['ok' => true, 'id' => $newUid, 'msg' => 'staff_added'];
     }
 
@@ -1160,11 +1175,17 @@ class ClinicService
             return ['ok' => false, 'msg' => 'staff_invalid'];
         }
         $fullName = trim((string)($post['full_name'] ?? $existing['full_name']));
-        $phone = trim((string)($post['phone'] ?? $existing['phone']));
-        $email = trim((string)($post['email'] ?? $existing['email']));
-        $specialty = trim((string)($post['specialty'] ?? $existing['specialty']));
+        $phoneRaw = trim((string)($post['phone'] ?? $existing['phone']));
+        $phone = $phoneRaw;
+        if (class_exists('BoKiemTraDuLieu')) {
+            $ktSdt = BoKiemTraDuLieu::chuan_hoa_va_kiem_tra_sdt($phoneRaw, true);
+            if (!$ktSdt['hop_le']) {
+                return ['ok' => false, 'msg' => 'staff_invalid', 'error' => $ktSdt['loi']];
+            }
+            $phone = (string)$ktSdt['gia_tri'];
+        }
+        $email = array_key_exists('email', $post) ? trim((string)$post['email']) : (string)($existing['email'] ?? '');
         $role = $post['role'] ?? $existing['role'];
-        $roomLabel = ($role === 'doctor') ? trim((string)($post['default_room'] ?? $existing['default_room'])) : '';
         $rawPw = trim((string)($post['password'] ?? ''));
 
         if ($fullName === '' || $phone === '') {
@@ -1174,14 +1195,23 @@ class ClinicService
             return ['ok' => false, 'msg' => 'staff_pw_short'];
         }
 
+        $dup = Database::fetchOne(
+            "SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE so_dien_thoai=? AND ma_nguoi_dung_id != ? LIMIT 1",
+            [$phone, $id]
+        );
+        if ($dup) {
+            return ['ok' => false, 'msg' => 'staff_phone_exists'];
+        }
+
         $roleId = match ($role) {
             'admin' => 1,
             'doctor' => 2,
-            default => (str_contains(mb_strtolower($specialty, 'UTF-8'), 'dược') ? 4 : 3),
+            default => 3,
         };
+        $roleTitle = self::resolveRoleLabel($role);
 
-        $sets = ['ho_va_ten=?', 'so_dien_thoai=?', 'email_lien_he=?', 'ma_vai_tro_id=?', 'chuc_danh_hien_thi=?', 'phong_mac_dinh=?'];
-        $params = [$fullName, $phone, $email, $roleId, $specialty ?: self::resolveRoleLabel($role), $roomLabel];
+        $sets = ['ho_va_ten=?', 'so_dien_thoai=?', 'email_lien_he=?', 'ma_vai_tro_id=?', 'chuc_danh_hien_thi=?', "phong_mac_dinh=''"];
+        $params = [$fullName, $phone, $email, $roleId, $roleTitle];
         if ($rawPw !== '') {
             $sets[] = 'mat_khau_ma_hoa=?';
             $params[] = password_hash($rawPw, PASSWORD_BCRYPT);
@@ -1194,17 +1224,17 @@ class ClinicService
 
         if ($role === 'doctor') {
             $docRow = Database::fetchOne("SELECT ma_bac_si_id FROM ho_so_bac_si WHERE ma_nguoi_dung_id=?", [$id]);
-            $specId = (int)(Database::fetchValue("SELECT ma_chuyen_khoa_id FROM chuyen_khoa WHERE LOWER(ten_chuyen_khoa) LIKE LOWER(?) LIMIT 1", ['%' . $specialty . '%']) ?: 1);
             if ($docRow) {
                 Database::execute(
-                    "UPDATE ho_so_bac_si SET ma_chuyen_khoa_id=?, buong_kham_mac_dinh=? WHERE ma_nguoi_dung_id=?",
-                    [$specId, $roomLabel ?: 'PK101', $id]
+                    "UPDATE ho_so_bac_si SET buong_kham_mac_dinh='' WHERE ma_nguoi_dung_id=?",
+                    [$id]
                 );
             } else {
+                $fee = (float)(self::getSettings()['exam_fee'] ?? 200000);
                 Database::insert(
                     "INSERT INTO ho_so_bac_si (ma_nguoi_dung_id, ma_chuyen_khoa_id, so_chung_chi_hanh_nghe, hoc_ham_hoc_vi, gia_kham_niem_yet, trang_thai_realtime, buong_kham_mac_dinh)
-                     VALUES (?, ?, ?, 'BS.CKI', 200000, 'SAN_SANG', ?)",
-                    [$id, $specId, 'CCHN-' . date('Y') . '-' . sprintf('%03d', $id), $roomLabel ?: 'PK101']
+                     VALUES (?, 1, ?, 'BS.CKI', ?, 'SAN_SANG', '')",
+                    [$id, 'CCHN-' . date('Y') . '-' . sprintf('%03d', $id), $fee]
                 );
             }
         }

@@ -5,7 +5,8 @@ if (empty($msg)) {
 $msgMap = [
     'staff_added' => ['type' => 'success', 'text' => 'Đã thêm nhân sự mới thành công.'],
     'staff_updated' => ['type' => 'success', 'text' => 'Đã cập nhật thông tin nhân sự thành công.'],
-    'username_exists' => ['type' => 'error', 'text' => 'Tên đăng nhập hoặc Số điện thoại đã tồn tại trên hệ thống!'],
+    'username_exists' => ['type' => 'error', 'text' => 'Số điện thoại này đã tồn tại trên hệ thống!'],
+    'staff_phone_exists' => ['type' => 'error', 'text' => 'Số điện thoại này đã tồn tại trên hệ thống!'],
     'staff_invalid' => ['type' => 'error', 'text' => 'Vui lòng nhập đầy đủ Họ tên và Số điện thoại nhân sự.'],
     'staff_pw_short' => ['type' => 'error', 'text' => 'Mật khẩu nhân sự phải có ít nhất 6 ký tự.'],
     'perm_saved' => ['type' => 'success', 'text' => 'Đã lưu cấu hình phân quyền và ghi nhận lịch sử thay đổi.'],

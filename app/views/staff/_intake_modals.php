@@ -125,7 +125,7 @@ $dynamicVitals = $dynamicVitals ?? [];
                             <input type="checkbox" name="doctors[]" value="<?= htmlspecialchars($d['name']) ?>" <?= $off ? 'disabled' : '' ?> onchange="kcUpdateLt09DocCount()" class="lt09-doc-pick w-4 h-4 accent-emerald-600">
                             <span class="min-w-0 truncate">
                                 <span class="block font-bold text-slate-800 truncate"><?= htmlspecialchars($d['name']) ?></span>
-                                <span class="block text-slate-500"><?= htmlspecialchars($d['current_room']) ?> · <?= htmlspecialchars($d['specialty']) ?> · <strong class="<?= $wCnt > 0 ? 'text-amber-700' : 'text-emerald-700' ?>">Chờ: <?= $wCnt ?> ca</strong><?= $off ? ' · Tạm nghỉ' : '' ?></span>
+                                <span class="block text-slate-500"><strong class="<?= $wCnt > 0 ? 'text-amber-700' : 'text-emerald-700' ?>">Chờ: <?= $wCnt ?> ca</strong><?= $off ? ' · Tạm nghỉ' : '' ?></span>
                             </span>
                         </label>
                     <?php endforeach; ?>

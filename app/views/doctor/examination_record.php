@@ -26,7 +26,7 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
             <div class="flex items-center gap-3">
                 <span id="step2AutosaveStatus" class="text-[11px] font-semibold text-slate-400"></span>
                 <button type="button" <?= ClinicService::permLockAttr('doc_exam', 'Chuyển bác sĩ khám') ?> onclick="kcOpenTransferModal()"
-                    title="Bệnh ngoài chuyên khoa: chuyển hẳn bé sang bác sĩ khác, tiền khám tính cho bác sĩ tiếp nhận"
+                    title="Chuyển hẳn bé sang bác sĩ khác phụ trách, tiền khám tính cho bác sĩ tiếp nhận"
                     class="px-4 py-2 rounded-xl border border-indigo-200 bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100 font-bold text-xs transition cursor-pointer flex items-center gap-1.5">
                     <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Chuyển bác sĩ
                 </button>
@@ -334,7 +334,7 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                                                     class="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl border border-dominant-border bg-white text-[11px] font-semibold focus:outline-none focus:border-secondary">
                                                 <option value="">Tôi tự thực hiện</option>
                                                 <?php foreach ($availableDoctors as $ad): ?>
-                                                    <option value="<?= htmlspecialchars($ad['name']) ?>"><?= htmlspecialchars($ad['name']) ?> (<?= htmlspecialchars($ad['current_room'] ?? '') ?>)</option>
+                                                    <option value="<?= htmlspecialchars($ad['name']) ?>"><?= htmlspecialchars($ad['name']) ?></option>
                                                 <?php endforeach; ?>
                                             </select>
                                             <button type="button" <?= ClinicService::permLockAttr('doc_exam', 'Phân công bác sĩ thực hiện CLS') ?> onclick="kcAssignClsDoctor(<?= (int)$sid ?>)"
@@ -365,7 +365,7 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                 <h3 class="font-display font-extrabold text-base text-secondary flex items-center gap-2">
                     <i data-lucide="user-plus" class="w-5 h-5 text-indigo-600"></i> Chuyển Bác Sĩ Phụ Trách
                 </h3>
-                <p class="text-[11px] text-slate-500 mt-0.5">Bệnh ngoài chuyên khoa: chuyển hẳn hồ sơ bé sang bác sĩ khác. Tiền khám sẽ tính cho bác sĩ tiếp nhận.</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">Chuyển hẳn hồ sơ bé sang bác sĩ khác phụ trách. Tiền khám sẽ tính cho bác sĩ tiếp nhận.</p>
             </div>
             <button type="button" onclick="kcCloseTransferModal()" class="w-8 h-8 rounded-xl bg-dominant-bg text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer">
                 <i data-lucide="x" class="w-4 h-4"></i>
@@ -380,7 +380,7 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
 
             <div>
                 <label class="font-bold block mb-1 text-slate-700">Bác sĩ hiện tại</label>
-                <input type="text" readonly value="<?= htmlspecialchars($curDoctorDisplay . ' (' . $docDefaultRoom . ')') ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-100 text-slate-600 font-bold cursor-not-allowed">
+                <input type="text" readonly value="<?= htmlspecialchars($curDoctorDisplay) ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-100 text-slate-600 font-bold cursor-not-allowed">
             </div>
 
             <div>
@@ -389,10 +389,10 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                     <?php if (empty($availableDoctors)): ?>
                         <option value="">Hiện không còn Bác sĩ khác đang Sẵn sàng</option>
                     <?php else: ?>
-                        <option value="">-- Chọn Bác sĩ / Chuyên khoa tiếp nhận --</option>
+                        <option value="">-- Chọn Bác sĩ tiếp nhận --</option>
                         <?php foreach ($availableDoctors as $ad): ?>
                             <option value="<?= htmlspecialchars($ad['name']) ?>">
-                                <?= htmlspecialchars($ad['name']) ?> — <?= htmlspecialchars($ad['specialty']) ?> (<?= htmlspecialchars($ad['current_room']) ?> · Sẵn sàng)
+                                <?= htmlspecialchars($ad['name']) ?> (Sẵn sàng)
                             </option>
                         <?php endforeach; ?>
                     <?php endif; ?>
@@ -404,7 +404,7 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                     <label class="font-bold text-slate-700">Lý do &amp; Tóm tắt đã khám <span class="text-red-500">*</span></label>
                     <button type="button" onclick="kcPrefillReferSummary()" class="text-[11px] font-bold text-secondary hover:underline cursor-pointer">+ Lấy từ nội dung khám</button>
                 </div>
-                <textarea id="refer-reason-input" name="reason" rows="3" required placeholder="Tóm tắt tình trạng bé, kết quả khám sơ bộ và lý do chuyển chuyên khoa..." class="kc-autogrow w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-xs resize-none overflow-hidden"></textarea>
+                <textarea id="refer-reason-input" name="reason" rows="3" required placeholder="Tóm tắt tình trạng bé, kết quả khám sơ bộ và lý do chuyển bác sĩ..." class="kc-autogrow w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-xs resize-none overflow-hidden"></textarea>
             </div>
 
             <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 leading-relaxed">
