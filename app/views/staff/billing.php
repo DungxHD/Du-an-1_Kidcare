@@ -251,6 +251,16 @@ function kcInspectInvoice(inv) {
         <div><div class="font-bold text-secondary mb-1">3. Đơn thuốc Bác sĩ</div>${meds}</div>
     </div>`);
 }
+const KC_BILL_MED_CATALOG = <?= json_encode(array_values(array_map(fn($m) => [
+    'id' => (int)($m['id'] ?? 0),
+    'name' => (string)($m['name'] ?? ''),
+    'stock' => (int)($m['stock'] ?? 0),
+], $medications ?? [])), JSON_UNESCAPED_UNICODE) ?>;
+function kcFindBillMedStock(m) {
+    const mid = Number(m.med_id || 0);
+    const hit = KC_BILL_MED_CATALOG.find(c => (mid > 0 && c.id === mid) || (m.name && c.name === m.name));
+    return hit ? hit.stock : 999;
+}
 let kcBmActiveId = '';
 let kcBmActiveMeds = [];
 function kcOpenMedSelectModal(inv) {
@@ -258,23 +268,33 @@ function kcOpenMedSelectModal(inv) {
     kcBmActiveMeds = JSON.parse(JSON.stringify(inv.medications || []));
     document.getElementById('bm-inv-lbl').textContent = inv.id;
     const list = document.getElementById('bm-meds-list');
-    list.innerHTML = kcBmActiveMeds.map((m, idx) => `
-        <label class="p-3 rounded-2xl border border-dominant-border bg-dominant-bg/40 flex items-center justify-between gap-2 cursor-pointer">
+    list.innerHTML = kcBmActiveMeds.map((m, idx) => {
+        const st = kcFindBillMedStock(m);
+        const outOfStock = st <= 0;
+        if (outOfStock) m.selected = false;
+        return `
+        <label class="p-3 rounded-2xl border ${outOfStock ? 'border-rose-200 bg-rose-50/50 opacity-75 cursor-not-allowed' : 'border-dominant-border bg-dominant-bg/40 cursor-pointer'} flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5 min-w-0">
-                <input type="checkbox" ${m.selected !== false ? 'checked' : ''} onchange="kcToggleBmMed(${idx}, this.checked)" class="w-4 h-4 accent-accent-teal rounded">
+                <input type="checkbox" ${m.selected !== false ? 'checked' : ''} ${outOfStock ? 'disabled' : ''} onchange="kcToggleBmMed(${idx}, this.checked)" class="w-4 h-4 accent-accent-teal rounded ${outOfStock ? 'cursor-not-allowed' : 'cursor-pointer'}">
                 <div class="min-w-0">
-                    <div class="font-bold text-slate-900 truncate">${escapeHtml(m.name)} (x${m.qty || 1} ${escapeHtml(m.unit || '')})</div>
+                    <div class="font-bold text-slate-900 truncate">${escapeHtml(m.name)} (x${m.qty || 1} ${escapeHtml(m.unit || '')}) ${outOfStock ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">Thuốc đã hết</span>' : ''}</div>
                     <div class="text-[11px] text-slate-500">${escapeHtml(m.usage || 'Theo đơn bác sĩ')}</div>
                 </div>
             </div>
             <strong class="text-secondary whitespace-nowrap">${formatMoney(m.price || 0)}</strong>
-        </label>
-    `).join('');
+        </label>`;
+    }).join('');
     kcRecalcBmTotal();
     openModal('modal-bill-meds');
 }
 function kcToggleBmMed(idx, chk) {
-    if (kcBmActiveMeds[idx]) kcBmActiveMeds[idx].selected = !!chk;
+    const m = kcBmActiveMeds[idx];
+    if (!m) return;
+    if (chk && kcFindBillMedStock(m) <= 0) {
+        showToast('Thuốc đã hết', 'Thuốc "' + m.name + '" đã hết tồn kho, không thể chọn.', 'error');
+        return;
+    }
+    m.selected = !!chk;
     kcRecalcBmTotal();
 }
 function kcRecalcBmTotal() {

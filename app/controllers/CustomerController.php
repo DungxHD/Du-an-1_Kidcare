@@ -435,7 +435,6 @@ class CustomerController
             'guardian' => trim((string)($_POST['guardian'] ?? '')) ?: ($parent['name'] ?? ''),
             'guardian_phone' => $this->phone(),
             'parent_relation' => trim((string)($_POST['parent_relation'] ?? ($parent['relation'] ?? 'Cha/Mẹ'))),
-            'secondary_phone' => trim((string)($_POST['secondary_phone'] ?? ($parent['secondary_phone'] ?? ''))),
             'email' => trim((string)($_POST['email'] ?? ($parent['email'] ?? ''))),
             'address' => trim((string)($_POST['address'] ?? ($parent['address'] ?? ''))),
             'parent_cccd' => trim((string)($_POST['parent_cccd'] ?? ($parent['cccd'] ?? ''))),
@@ -456,7 +455,7 @@ class CustomerController
         }
         // KH-04: Phụ huynh KHÔNG được sửa cân nặng / chiều cao; trường Ghi chú hợp nhất về 1 ô ghi_chu_ho_so
         $data = [];
-        $nullableFields = ['ghi_chu_ho_so', 'fixed_notes', 'national_id', 'parent_relation', 'secondary_phone', 'email', 'address', 'parent_cccd'];
+        $nullableFields = ['ghi_chu_ho_so', 'fixed_notes', 'national_id', 'parent_relation', 'email', 'address', 'parent_cccd'];
         foreach (array_merge(['name', 'dob', 'gender', 'guardian'], $nullableFields) as $field) {
             if (array_key_exists($field, $_POST)) {
                 $val = trim((string)$_POST[$field]);
@@ -885,7 +884,6 @@ class CustomerController
             'gender' => $_POST['gender'] ?? '',
             'dob' => $_POST['dob'] ?? '',
             'relation' => $_POST['relation'] ?? '',
-            'secondary_phone' => $_POST['secondary_phone'] ?? '',
             'cccd' => $_POST['cccd'] ?? '',
         ]);
         if (isset($result['error'])) {

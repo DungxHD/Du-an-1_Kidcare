@@ -825,7 +825,11 @@ function kcPayToggleCatalog(catalogIdx) {
     if (idx >= 0) {
         kcPayState.meds.splice(idx, 1);
     } else {
-        kcPayState.meds.push({ med_id: c.med_id, name: c.name, unit: c.unit, unit_price: c.price, qty: 1, selected: true, from_prescription: false, usage: '', note: '' });
+        if ((Number(c.stock) || 0) <= 0) {
+            showToast('Thuốc đã hết', 'Thuốc "' + c.name + '" đã hết tồn kho, không thể chọn.', 'error');
+            return;
+        }
+        kcPayState.meds.push({ med_id: c.med_id, name: c.name, unit: c.unit, unit_price: c.price, qty: 1, stock: Number(c.stock) || 0, selected: true, from_prescription: false, usage: '', note: '' });
     }
     kcPayRenderCatalog();
     kcPayRenderCart();
@@ -839,7 +843,19 @@ function kcPayRemoveMed(idx) {
 function kcPaySetQty(idx, value) {
     const m = kcPayState.meds[idx];
     if (!m) return;
-    m.qty = Math.max(1, parseInt(value, 10) || 1);
+    const cat = KC_MED_CATALOG.find(c => (m.med_id > 0 && c.med_id === m.med_id) || c.name === m.name);
+    const maxStock = cat ? (Number(cat.stock) || 0) : (Number(m.stock) || 0);
+    let q = Math.max(1, parseInt(value, 10) || 1);
+    if (cat && maxStock <= 0) {
+        showToast('Thuốc đã hết', 'Thuốc "' + m.name + '" đã hết tồn kho, không thể chọn.', 'error');
+        kcPayRemoveMed(idx);
+        return;
+    }
+    if (cat && q > maxStock) {
+        showToast('Vượt tồn kho', 'Thuốc "' + m.name + '" chỉ còn ' + maxStock + ' ' + (m.unit || '') + ' trong kho.', 'warning');
+        q = maxStock;
+    }
+    m.qty = q;
     kcPayRenderCart();
 }
 function kcPayRenderCatalog() {
@@ -859,12 +875,14 @@ function kcPayRenderCatalog() {
     box.innerHTML = sorted.map(({ m, ci }) => {
         const idx = kcPayFindMed(m.med_id, m.name);
         const checked = idx >= 0;
+        const outOfStock = (Number(m.stock) || 0) <= 0;
+        const canToggle = editable && (!outOfStock || checked);
         return `
-        <label class="flex items-center gap-3 py-2.5 px-1.5 rounded-lg transition ${editable ? 'cursor-pointer hover:bg-dominant-bg/60' : 'opacity-60 cursor-not-allowed'}">
-            <input type="checkbox" ${checked ? 'checked' : ''} ${editable ? '' : 'disabled'} onchange="kcPayToggleCatalog(${ci})" class="w-4 h-4 accent-emerald-600 cursor-pointer shrink-0">
+        <label class="flex items-center gap-3 py-2.5 px-1.5 rounded-lg transition ${outOfStock ? 'bg-rose-50/50 opacity-75 cursor-not-allowed' : (editable ? 'cursor-pointer hover:bg-dominant-bg/60' : 'opacity-60 cursor-not-allowed')}">
+            <input type="checkbox" ${checked ? 'checked' : ''} ${canToggle ? '' : 'disabled'} onchange="kcPayToggleCatalog(${ci})" class="w-4 h-4 accent-emerald-600 shrink-0 ${canToggle ? 'cursor-pointer' : 'cursor-not-allowed'}">
             <span class="flex-1 min-w-0">
-                <span class="block font-bold text-slate-800 text-xs">${escapeHtml(m.name)}</span>
-                <span class="block text-slate-500 text-[11px] mt-0.5">${escapeHtml(m.group || '')} · Tồn: ${m.stock} ${escapeHtml(m.unit)}</span>
+                <span class="block font-bold text-slate-800 text-xs">${escapeHtml(m.name)} ${outOfStock ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">Thuốc đã hết</span>' : ''}</span>
+                <span class="block text-slate-500 text-[11px] mt-0.5">${escapeHtml(m.group || '')} · Tồn: <strong class="${outOfStock ? 'text-rose-600' : ''}">${m.stock} ${escapeHtml(m.unit)}</strong></span>
             </span>
             <strong class="tabular-nums text-accent shrink-0 text-xs">${formatMoney(m.price)}</strong>
         </label>`;
@@ -956,16 +974,24 @@ function kcPrintInvoiceAndPrescription() {
 }
 async function kcPayFromRec(id, method) {
     if (kcPayState && kcPayState.editable) {
-        const meds = kcPayState.meds.map(m => ({
-            med_id: m.med_id,
-            name: m.name,
-            qty: m.qty,
-            unit: m.unit,
-            price: Math.round(m.unit_price * m.qty),
-            usage: m.usage || '',
-            note: m.note || '',
-            selected: true,
-        }));
+        const meds = [];
+        for (const m of kcPayState.meds) {
+            const cat = KC_MED_CATALOG.find(c => (m.med_id > 0 && c.med_id === m.med_id) || c.name === m.name);
+            if (cat && (Number(cat.stock) || 0) <= 0) {
+                showToast('Thuốc đã hết', 'Thuốc "' + m.name + '" đã hết tồn kho, vui lòng bỏ chọn trước khi thanh toán.', 'error');
+                return;
+            }
+            meds.push({
+                med_id: m.med_id,
+                name: m.name,
+                qty: m.qty,
+                unit: m.unit,
+                price: Math.round(m.unit_price * m.qty),
+                usage: m.usage || '',
+                note: m.note || '',
+                selected: true,
+            });
+        }
         try {
             await kcPost('index.php?page=staff&action=invoice_set_medications', { id, medications: JSON.stringify(meds) });
         } catch (err) { showToast('Lỗi', err.message, 'error'); return; }
@@ -980,11 +1006,17 @@ document.addEventListener('DOMContentLoaded', () => {
         window.location.href = 'index.php?page=staff&action=new_visit' + (ph ? '&phone=' + encodeURIComponent(ph) : '');
         return;
     }
-    const secParam = params.get('sec');
+    const secParam = params.get('sec') || params.get('section');
     const initialSec = params.get('tab') === 'noshow'
         ? 'cancelled'
         : (_recModes.includes(secParam) ? secParam : 'waiting');
     kcSetUnifiedSection(initialSec, false);
+    const wfParam = params.get('wf');
+    const wfSel = document.getElementById('rec-wf-filter');
+    if (wfParam && wfSel && Array.from(wfSel.options).some(o => o.value === wfParam)) {
+        wfSel.value = wfParam;
+        kcApplyUnifiedFilters(true);
+    }
 });
 
 // Đồng bộ 2 chiều real-time an toàn (hiện thanh thông báo nổi, không làm mất dữ liệu đang nhập)

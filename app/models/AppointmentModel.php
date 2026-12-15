@@ -608,7 +608,9 @@ class AppointmentModel
             if ($hasRealChildName) {
                 $childKd = BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau($childNameInput);
                 foreach (PatientModel::childrenOf($phone) as $c) {
-                    if (BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau((string)$c['name']) === $childKd) {
+                    $nameHit = BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau((string)$c['name']) === $childKd;
+                    $dobHit = ($childDobIso === '' || empty($c['dob_iso']) || $c['dob_iso'] === $childDobIso);
+                    if ($nameHit && $dobHit) {
                         $pid = (int)$c['id'];
                         break;
                     }
@@ -626,7 +628,6 @@ class AppointmentModel
                     'guardian' => $parentName,
                     'guardian_phone' => $phone,
                     'parent_relation' => trim((string)($data['parent_relation'] ?? 'Cha/Mẹ')),
-                    'secondary_phone' => trim((string)($data['secondary_phone'] ?? '')),
                     'email' => trim((string)($data['email'] ?? '')),
                     'address' => trim((string)($data['address'] ?? '')),
                     'parent_cccd' => trim((string)($data['parent_cccd'] ?? '')),
@@ -844,14 +845,6 @@ class AppointmentModel
             $targetIds = array_values(array_unique($targetIds));
         }
 
-        $childDobInput = trim((string)($data['dob'] ?? ''));
-        $childDobIso = $childDobInput !== '' ? (ClinicService::toIsoDate($childDobInput) ?: '') : '';
-        $childGenderInput = trim((string)($data['gender'] ?? ''));
-        $childGenderNorm = $childGenderInput !== ''
-            ? (str_contains(mb_strtolower($childGenderInput, 'UTF-8'), 'nữ') || strcasecmp($childGenderInput, 'NU') === 0 ? 'Nữ' : 'Nam')
-            : '';
-        $childNationalIdInput = trim((string)($data['national_id'] ?? ''));
-
         $nowStr = date('Y-m-d H:i:s');
         foreach ($targetIds as $dbId) {
             Database::execute(
@@ -974,7 +967,8 @@ class AppointmentModel
             $docIds,
             (string)($options['specialty'] ?? $appt['specialty'] ?? ''),
             (int)$appt['db_id'],
-            $groupIds
+            $groupIds,
+            !empty($options['force_override'])
         );
         if (empty($planRes['ok'])) {
             return ['error' => $planRes['error'] ?? 'Khung giờ mới không khả dụng.', 'code' => 'KHUNG_GIO_KHONG_KHA_DUNG'];
@@ -988,14 +982,6 @@ class AppointmentModel
         } elseif (count($legs) <= 1) {
             $groupCode = '';
         }
-
-        $childDobInput = trim((string)($data['dob'] ?? ''));
-        $childDobIso = $childDobInput !== '' ? (ClinicService::toIsoDate($childDobInput) ?: '') : '';
-        $childGenderInput = trim((string)($data['gender'] ?? ''));
-        $childGenderNorm = $childGenderInput !== ''
-            ? (str_contains(mb_strtolower($childGenderInput, 'UTF-8'), 'nữ') || strcasecmp($childGenderInput, 'NU') === 0 ? 'Nữ' : 'Nam')
-            : '';
-        $childNationalIdInput = trim((string)($data['national_id'] ?? ''));
 
         $nowStr = date('Y-m-d H:i:s');
         $isCust = !empty($options['is_customer']);

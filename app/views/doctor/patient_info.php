@@ -9,7 +9,6 @@ $nationalIdVal = trim((string)($patient['national_id'] ?? ($patientFull['nationa
 $bloodTypeVal = trim((string)($patient['blood_type'] ?? ($patientFull['blood_type'] ?? 'O+')));
 $dobVal = trim((string)($patientFull['dob'] ?? ''));
 $relationVal = trim((string)($patientFull['parent_relation'] ?? 'Cha/Mẹ'));
-$secondaryPhoneVal = trim((string)($patientFull['secondary_phone'] ?? ''));
 $emailVal = trim((string)($patientFull['email'] ?? ''));
 $addressVal = trim((string)($patientFull['address'] ?? ''));
 $visitCountVal = (int)($patientFull['visit_count'] ?? 0);
@@ -93,7 +92,7 @@ $pastVisits = $pastVisits ?? [];
                     </div>
                     <div class="flex items-center justify-between gap-3 py-1.5 border-b border-dominant-border">
                         <dt class="text-slate-500">Điện thoại</dt>
-                        <dd class="font-semibold text-slate-900"><?= htmlspecialchars($patient['phone']) ?><?= ($secondaryPhoneVal !== '' && $secondaryPhoneVal !== $patient['phone']) ? ' · ' . htmlspecialchars($secondaryPhoneVal) : '' ?></dd>
+                        <dd class="font-semibold text-slate-900"><?= htmlspecialchars($patient['phone']) ?></dd>
                     </div>
                     <div class="flex items-center justify-between gap-3 py-1.5 border-b border-dominant-border">
                         <dt class="text-slate-500">Email</dt>
@@ -232,16 +231,16 @@ $pastVisits = $pastVisits ?? [];
                 <!-- Required positive vitals + SpO2/Nhịp thở + Mã định danh -->
                 <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
                     <div>
-                        <label class="font-bold block mb-1 text-slate-700">Cân nặng (kg) <span class="text-red-500">*</span></label>
-                        <input type="number" step="0.1" min="0.5" max="150" required name="weight" value="<?= htmlspecialchars($patient['weight']) ?>" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-xs font-bold text-secondary">
+                        <label class="font-bold block mb-1 text-slate-700">Cân nặng (kg)</label>
+                        <input type="number" step="0.1" min="0.5" max="150" name="weight" value="<?= htmlspecialchars($patient['weight'] ?? '') ?>" placeholder="Tùy chọn" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-xs font-bold text-secondary">
                     </div>
                     <div>
-                        <label class="font-bold block mb-1 text-slate-700">Chiều cao (cm) <span class="text-red-500">*</span></label>
-                        <input type="number" step="0.5" min="30" max="220" required name="height" value="<?= htmlspecialchars($patient['height']) ?>" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-xs font-bold text-secondary">
+                        <label class="font-bold block mb-1 text-slate-700">Chiều cao (cm)</label>
+                        <input type="number" step="0.5" min="30" max="220" name="height" value="<?= htmlspecialchars($patient['height'] ?? '') ?>" placeholder="Tùy chọn" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-xs font-bold text-secondary">
                     </div>
                     <div>
-                        <label class="font-bold block mb-1 text-slate-700">Thân nhiệt (°C) <span class="text-red-500">*</span></label>
-                        <input type="number" step="0.1" min="32" max="44" required name="temp" value="<?= htmlspecialchars($patient['temp']) ?>" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-xs font-bold <?= (float)$patient['temp'] >= 38 ? 'text-red-600' : 'text-emerald-700' ?>">
+                        <label class="font-bold block mb-1 text-slate-700">Thân nhiệt (°C)</label>
+                        <input type="number" step="0.1" min="34" max="43" name="temp" value="<?= htmlspecialchars($patient['temp'] ?? '') ?>" placeholder="Tùy chọn" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-xs font-bold <?= (float)($patient['temp'] ?? 0) >= 38 ? 'text-red-600' : 'text-emerald-700' ?>">
                     </div>
                     <div>
                         <label class="font-bold block mb-1 text-slate-700">SpO2 (%)</label>

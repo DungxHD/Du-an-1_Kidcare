@@ -151,7 +151,7 @@ $patients = $patients ?? [];
                         <?php foreach ($patients as $idx => $p):
                             $searchBlob = mb_strtolower(trim(
                                 ($p['name'] ?? '') . ' ' . ($p['national_id'] ?? '') . ' '
-                                . ($p['guardian'] ?? '') . ' ' . ($p['phone'] ?? '') . ' ' . ($p['secondary_phone'] ?? '') . ' '
+                                . ($p['guardian'] ?? '') . ' ' . ($p['phone'] ?? '') . ' '
                                 . ($p['address'] ?? '') . ' ' . ($p['ghi_chu_ho_so'] ?? '')
                             ), 'UTF-8');
                             $vitalsTxt = [];
@@ -180,7 +180,6 @@ $patients = $patients ?? [];
                                     <div class="font-bold text-slate-800"><?= htmlspecialchars($p['guardian'] ?? '—') ?> <span class="font-normal text-slate-500">(<?= htmlspecialchars($p['parent_relation'] ?? 'Cha/Mẹ') ?>)</span></div>
                                     <div class="text-slate-600 mt-0.5">
                                         SĐT: <strong><?= htmlspecialchars($p['phone'] ?? '—') ?></strong>
-                                        <?= !empty($p['secondary_phone']) ? ' · Phụ: ' . htmlspecialchars($p['secondary_phone']) : '' ?>
                                     </div>
                                     <?php if (!empty($p['email']) || !empty($p['address'])): ?>
                                         <div class="text-[11px] text-slate-400 mt-0.5">
@@ -310,10 +309,7 @@ $patients = $patients ?? [];
                 <div><label class="font-bold block mb-1">Người giám hộ *</label><input type="text" name="guardian" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
                 <div><label class="font-bold block mb-1">SĐT chính *</label><input type="tel" name="phone" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             </div>
-            <div class="grid grid-cols-2 gap-3">
-                <div><label class="font-bold block mb-1">SĐT phụ</label><input type="tel" name="secondary_phone" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Email</label><input type="email" name="email" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-            </div>
+            <div><label class="font-bold block mb-1">Email</label><input type="email" name="email" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <div><label class="font-bold block mb-1">Địa chỉ</label><input type="text" name="address" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <div><label class="font-bold block mb-1">Ghi chú hồ sơ (Dị ứng / Bệnh nền / Lưu ý)</label><textarea name="ghi_chu_ho_so" rows="2" placeholder="VD: Dị ứng đạm sữa bò nhẹ..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></textarea></div>
             <button type="submit" class="w-full py-3 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm cursor-pointer">Lưu Hồ Sơ Bé</button>
@@ -348,10 +344,7 @@ $patients = $patients ?? [];
                 <div><label class="font-bold block mb-1">Người giám hộ *</label><input type="text" name="guardian" id="ep-guardian" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
                 <div><label class="font-bold block mb-1">SĐT chính *</label><input type="tel" name="phone" id="ep-phone" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             </div>
-            <div class="grid grid-cols-2 gap-3">
-                <div><label class="font-bold block mb-1">SĐT phụ</label><input type="tel" name="secondary_phone" id="ep-sec-phone" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Email</label><input type="email" name="email" id="ep-email" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-            </div>
+            <div><label class="font-bold block mb-1">Email</label><input type="email" name="email" id="ep-email" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <div><label class="font-bold block mb-1">Địa chỉ</label><input type="text" name="address" id="ep-addr" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <div><label class="font-bold block mb-1">Ghi chú hồ sơ (Dị ứng / Bệnh nền / Lưu ý)</label><textarea name="ghi_chu_ho_so" id="ep-notes" rows="2" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></textarea></div>
             <div class="p-2.5 rounded-xl bg-dominant-bg border border-dominant-border text-[11px] text-slate-500" id="ep-vitals-info"></div>
@@ -514,7 +507,6 @@ function kcOpenEditChildProfile(p) {
     document.getElementById('ep-rel').value = p.parent_relation || 'Cha/Mẹ';
     document.getElementById('ep-guardian').value = p.guardian || '';
     document.getElementById('ep-phone').value = p.phone || '';
-    document.getElementById('ep-sec-phone').value = p.secondary_phone || '';
     document.getElementById('ep-email').value = p.email || '';
     document.getElementById('ep-addr').value = p.address || '';
     document.getElementById('ep-notes').value = p.ghi_chu_ho_so || '';

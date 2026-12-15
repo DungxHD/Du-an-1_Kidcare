@@ -122,12 +122,10 @@ class QueueModel
             'slot_label' => $apptTime !== '' ? WorkflowStore::formatSlotLabel($apptTime) : '',
             'so_phut_da_cho' => $soPhutCho,
             'wait_time' => $st === 'waiting' ? ($soPhutCho <= 1 ? 'Vừa tiếp nhận' : ("Đã chờ {$soPhutCho} phút")) : '—',
-            'visit_weight' => (string)($qMeta['visit_weight'] ?? ((float)($r['can_nang_thuc_te_kg'] ?? 0) ?: '')),
-            'visit_height' => (string)($qMeta['visit_height'] ?? ((float)($r['chieu_cao_cm'] ?? 0) ?: '')),
-            'visit_temp' => (string)($qMeta['visit_temp'] ?? ((float)($r['than_nhiet_do_c'] ?? 0) ?: '')),
+            'visit_weight' => (string)($qMeta['visit_weight'] ?? (($r['can_nang_thuc_te_kg'] !== null && (float)$r['can_nang_thuc_te_kg'] > 0) ? (string)(float)$r['can_nang_thuc_te_kg'] : '')),
+            'visit_height' => (string)($qMeta['visit_height'] ?? (($r['chieu_cao_cm'] !== null && (float)$r['chieu_cao_cm'] > 0) ? (string)(float)$r['chieu_cao_cm'] : '')),
+            'visit_temp' => (string)($qMeta['visit_temp'] ?? (($r['than_nhiet_do_c'] !== null && (float)$r['than_nhiet_do_c'] > 0) ? (string)(float)$r['than_nhiet_do_c'] : '')),
             'chi_so_mo_rong' => $chiSoMoRong,
-            'nguoi_dua_di_ten' => (string)($r['nguoi_dua_di_ten'] ?? ($qMeta['escort'] ?? '')),
-            'nguoi_dua_di_sdt' => (string)($r['nguoi_dua_di_sdt'] ?? ''),
             'ghi_chu_gui_bac_si' => (string)($r['ghi_chu_gui_bac_si'] ?? ''),
             'symptoms' => (string)($qMeta['symptoms'] ?? ($r['trieu_chung_lam_sang'] ?? ($r['trieu_chung_ban_dau'] ?? ''))),
             'vitals_completed' => !empty($qMeta['vitals_completed']) || ((float)($r['than_nhiet_do_c'] ?? 0) > 0),
@@ -344,14 +342,6 @@ class QueueModel
         }
         $chiSo = $ktSinhHieu['du_lieu'];
 
-        // Validate SĐT người đưa đi (tùy chọn)
-        $escortName = trim((string)($data['nguoi_dua_di_ten'] ?? ($data['escort'] ?? ''))) ?: null;
-        $ktEscortSdt = BoKiemTraDuLieu::chuan_hoa_va_kiem_tra_sdt((string)($data['nguoi_dua_di_sdt'] ?? ($data['escort_phone'] ?? '')), false);
-        if (!$ktEscortSdt['hop_le']) {
-            return ['error' => $ktEscortSdt['loi'], 'code' => 'LOI_DU_LIEU', 'field_errors' => ['nguoi_dua_di_sdt' => $ktEscortSdt['loi']]];
-        }
-        $escortPhone = $ktEscortSdt['gia_tri'];
-
         // Kiểm tra danh sách 1..N bác sĩ đang trực (chặn BS nghỉ!)
         $doctorInputs = (array)($data['doctors'] ?? []);
         if (empty($doctorInputs) && !empty($data['doctor'])) {
@@ -363,7 +353,11 @@ class QueueModel
             if (empty($availDocs)) {
                 return ['error' => 'Hiện không có bác sĩ nào đang trực. Vui lòng chuyển sang đặt lịch ca sau.', 'code' => 'KHONG_CO_BAC_SI_TRUC'];
             }
-            $resolvedDocs = [$availDocs[0]];
+            return [
+                'error' => 'Vui lòng chọn ít nhất 1 bác sĩ phụ trách trước khi chuyển vào hàng chờ khám.',
+                'code' => 'CHUA_CHON_BAC_SI',
+                'field_errors' => ['doctors' => 'Vui lòng chọn ít nhất 1 bác sĩ phụ trách.'],
+            ];
         }
         foreach ($resolvedDocs as $dCheck) {
             if (DoctorModel::isDoctorOffOnDate($dCheck, $today)) {
@@ -444,10 +438,10 @@ class QueueModel
             Database::insert(
                 "INSERT INTO hang_doi_kham_benh
                  (so_thu_tu, ma_nhom_kham, ma_benh_nhi_id, ma_phieu_hen_id, ma_benh_an_id, ma_bac_si_id, ma_buong_kham_id,
-                  loai_tiep_nhan, gio_hen_goc, gio_tiep_nhan, chi_so_mo_rong, nguoi_dua_di_ten, nguoi_dua_di_sdt,
+                  loai_tiep_nhan, gio_hen_goc, gio_tiep_nhan, chi_so_mo_rong,
                   ghi_chu_gui_bac_si, muc_do_uu_tien, ly_do_uu_tien, da_xac_nhan, trang_thai, hien_thi_ben_bac_si,
                   ma_nhan_vien_tiep_nhan, ngay_hang_doi)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, 1, 'waiting', 1, ?, ?)",
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, 1, 'waiting', 1, ?, ?)",
                 [
                     $dailyNum,
                     count($resolvedDocs) >= 2 ? $dailyNum : null,
@@ -460,8 +454,6 @@ class QueueModel
                     $gioHenGoc,
                     date('H:i:s'),
                     $chiSoMoRongJson,
-                    $escortName,
-                    $escortPhone,
                     $ghiChuGuiBs,
                     $staffActorId,
                     $today,
@@ -471,19 +463,24 @@ class QueueModel
             WorkflowStore::setMeta('wf_q_' . $dailyNum, [
                 'appointment_type' => trim((string)($data['appointment_type'] ?? 'Khám thường')),
                 'doctors_list' => array_map(fn($d) => $d['name'], $resolvedDocs),
-                'visit_weight' => (string)$chiSo['can_nang_kg'],
+                'visit_weight' => $chiSo['can_nang_kg'] !== null ? (string)$chiSo['can_nang_kg'] : '',
                 'visit_height' => $chiSo['chieu_cao_cm'] !== null ? (string)$chiSo['chieu_cao_cm'] : '',
-                'visit_temp' => (string)$chiSo['than_nhiet_do_c'],
-                'escort' => (string)($escortName ?? ''),
+                'visit_temp' => $chiSo['than_nhiet_do_c'] !== null ? (string)$chiSo['than_nhiet_do_c'] : '',
                 'symptoms' => (string)$chiSo['trieu_chung_hom_nay'],
                 'vitals_completed' => true,
             ]);
 
-            // Quy ước 5: Tự động cập nhật Cân nặng & Chiều cao lần khám gần nhất (chỉ đọc bên Cổng Phụ huynh TV1)
-            PatientModel::update($pid, array_filter([
-                'weight' => (string)$chiSo['can_nang_kg'],
-                'height' => $chiSo['chieu_cao_cm'] !== null ? (string)$chiSo['chieu_cao_cm'] : null,
-            ], fn($v) => $v !== null), true);
+            // Quy ước 5: Chỉ cập nhật Cân nặng & Chiều cao khi có nhập giá trị
+            $patVitalsUpd = [];
+            if ($chiSo['can_nang_kg'] !== null) {
+                $patVitalsUpd['weight'] = (string)$chiSo['can_nang_kg'];
+            }
+            if ($chiSo['chieu_cao_cm'] !== null) {
+                $patVitalsUpd['height'] = (string)$chiSo['chieu_cao_cm'];
+            }
+            if (!empty($patVitalsUpd)) {
+                PatientModel::update($pid, $patVitalsUpd, true);
+            }
 
             if ($apptDbId) {
                 Database::execute(
@@ -789,7 +786,7 @@ class QueueModel
             $newEmrId = Database::insert(
                 "INSERT INTO benh_an_dien_tu_emr (ma_dinh_danh_dot_kham, ma_benh_nhi_id, ma_bac_si_id, ma_buong_kham_id, ma_nhom_kham, can_nang_thuc_te_kg, chieu_cao_cm, than_nhiet_do_c, ket_luan_chan_doan, trang_thai_ca, hien_thi_ben_bac_si, la_du_thao_nhap, thoi_diem_kham)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Đang chờ thăm khám', 'CHO_KHAM', 1, 1, ?)",
-                [$code, $pid, $did, $rId, $groupCode, (float)($row['visit_weight'] ?: 0), $row['visit_height'] !== '' ? (float)$row['visit_height'] : null, (float)($row['visit_temp'] ?: 37.0), date('Y-m-d H:i:s')]
+                [$code, $pid, $did, $rId, $groupCode, ($row['visit_weight'] ?? '') !== '' ? (float)$row['visit_weight'] : null, ($row['visit_height'] ?? '') !== '' ? (float)$row['visit_height'] : null, ($row['visit_temp'] ?? '') !== '' ? (float)$row['visit_temp'] : null, date('Y-m-d H:i:s')]
             );
             if ($did === $primaryDocId) {
                 $primaryEmrId = (int)$newEmrId;
@@ -887,7 +884,7 @@ class QueueModel
             $keepEmrId = (int)Database::insert(
                 "INSERT INTO benh_an_dien_tu_emr (ma_dinh_danh_dot_kham, ma_benh_nhi_id, ma_bac_si_id, ma_buong_kham_id, can_nang_thuc_te_kg, chieu_cao_cm, than_nhiet_do_c, ket_luan_chan_doan, trang_thai_ca, hien_thi_ben_bac_si, la_du_thao_nhap, thoi_diem_kham)
                  VALUES (?, ?, ?, ?, ?, ?, ?, 'Đang chờ thăm khám', 'CHO_KHAM', 1, 1, ?)",
-                [$code, $pid, $targetDocId, $roomId, (float)($row['visit_weight'] ?: 0), $row['visit_height'] !== '' ? (float)$row['visit_height'] : null, (float)($row['visit_temp'] ?: 37.0), date('Y-m-d H:i:s')]
+                [$code, $pid, $targetDocId, $roomId, ($row['visit_weight'] ?? '') !== '' ? (float)$row['visit_weight'] : null, ($row['visit_height'] ?? '') !== '' ? (float)$row['visit_height'] : null, ($row['visit_temp'] ?? '') !== '' ? (float)$row['visit_temp'] : null, date('Y-m-d H:i:s')]
             );
         }
 

@@ -41,7 +41,6 @@ class PatientModel
         $unifiedNote = self::buildUnifiedNote($r, $patMeta);
         $hasNote = ($unifiedNote !== '');
         $phone = (string)($r['so_dien_thoai_tra_cuu'] ?? '');
-        $secondaryPhone = trim((string)($r['so_dien_thoai_phu'] ?? '')) ?: trim((string)($patMeta['secondary_phone'] ?? ''));
         $relation = trim((string)($r['moi_quan_he'] ?? '')) ?: trim((string)($patMeta['parent_relation'] ?? 'Cha/Mẹ'));
         $email = trim((string)($r['email_lien_he'] ?? '')) ?: trim((string)($patMeta['email'] ?? ''));
         $address = trim((string)($r['dia_chi'] ?? '')) ?: trim((string)($patMeta['address'] ?? ''));
@@ -91,8 +90,6 @@ class PatientModel
             'so_dinh_danh_ca_nhan' => $nationalId,
             'parent_relation' => $relation,
             'moi_quan_he' => $relation,
-            'secondary_phone' => $secondaryPhone,
-            'so_dien_thoai_phu' => $secondaryPhone,
             'email' => $email,
             'address' => $address,
             'dia_chi' => $address,
@@ -202,12 +199,10 @@ class PatientModel
                 $tenPhKd = BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau((string)($p['guardian'] ?? ''));
                 $maDinhDanh = BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau((string)($p['national_id'] ?? ''));
                 $sdtChinh = (string)$p['phone'];
-                $sdtPhu = (string)($p['secondary_phone'] ?? '');
 
                 return ($qNoAccent !== '' && (str_contains($tenBeKd, $qNoAccent) || ($tenPhKd !== '' && str_contains($tenPhKd, $qNoAccent)) || ($maDinhDanh !== '' && str_contains($maDinhDanh, $qNoAccent))))
                     || ($sdtSearch !== '' && str_contains($sdtChinh, $sdtSearch))
-                    || ($qNoAccent !== '' && str_contains($sdtChinh, $qNoAccent))
-                    || ($sdtPhu !== '' && (($sdtSearch !== '' && str_contains($sdtPhu, $sdtSearch)) || ($qNoAccent !== '' && str_contains($sdtPhu, $qNoAccent))));
+                    || ($qNoAccent !== '' && str_contains($sdtChinh, $qNoAccent));
             }));
         }
 
@@ -291,12 +286,6 @@ class PatientModel
         }
         $phone = (string)$ktSdt['gia_tri'];
 
-        $ktSdtPhu = BoKiemTraDuLieu::chuan_hoa_va_kiem_tra_sdt((string)($data['secondary_phone'] ?? ($data['so_dien_thoai_phu'] ?? '')), false);
-        if (!$ktSdtPhu['hop_le']) {
-            return ['error' => $ktSdtPhu['loi'], 'code' => 'LOI_DU_LIEU', 'field_errors' => ['secondary_phone' => $ktSdtPhu['loi']]];
-        }
-        $secondaryPhone = $ktSdtPhu['gia_tri'];
-
         $ktEmail = BoKiemTraDuLieu::kiem_tra_email_tuy_chon($data['email'] ?? null);
         if (!$ktEmail['hop_le']) {
             return ['error' => $ktEmail['loi'], 'code' => 'LOI_DU_LIEU', 'field_errors' => ['email' => $ktEmail['loi']]];
@@ -377,16 +366,15 @@ class PatientModel
         $newId = Database::insert(
             "INSERT INTO ho_so_benh_nhi
              (ma_dinh_danh_y_te_pid, ma_phu_huynh_nguoi_dung_id, ho_ten_nguoi_giam_ho, so_dien_thoai_tra_cuu,
-              so_dien_thoai_phu, moi_quan_he, email_lien_he, dia_chi, so_cccd,
+              moi_quan_he, email_lien_he, dia_chi, so_cccd,
               ho_va_ten_cua_be, ho_ten_be_khong_dau, ngay_thang_nam_sinh, gioi_tinh_cua_be,
               can_nang_kg, chieu_cao_cm, co_do_tien_su_di_ung, so_dinh_danh_ca_nhan, ghi_chu_ho_so)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [
                 $pidCode,
                 $parentId > 0 ? $parentId : null,
                 $parentName,
                 $phone,
-                $secondaryPhone,
                 $relation,
                 $email,
                 $address,
@@ -407,7 +395,6 @@ class PatientModel
             'fixed_notes' => (string)($ghiChuDb ?? ''),
             'national_id' => (string)($nationalId ?? ''),
             'parent_relation' => $relation,
-            'secondary_phone' => (string)($secondaryPhone ?? ''),
             'email' => (string)($email ?? ''),
             'address' => (string)($address ?? ''),
             'parent_cccd' => (string)($cccd ?? ''),
@@ -452,15 +439,6 @@ class PatientModel
             }
             $sets[] = "so_dien_thoai_tra_cuu = ?";
             $params[] = $ktSdt['gia_tri'];
-        }
-
-        if (array_key_exists('secondary_phone', $data) || array_key_exists('so_dien_thoai_phu', $data)) {
-            $ktSdtPhu = BoKiemTraDuLieu::chuan_hoa_va_kiem_tra_sdt((string)($data['secondary_phone'] ?? $data['so_dien_thoai_phu']), false);
-            if (!$ktSdtPhu['hop_le']) {
-                return ['error' => $ktSdtPhu['loi'], 'code' => 'LOI_DU_LIEU'];
-            }
-            $sets[] = "so_dien_thoai_phu = ?";
-            $params[] = $ktSdtPhu['gia_tri'];
         }
 
         if (array_key_exists('email', $data)) {
@@ -542,7 +520,7 @@ class PatientModel
         if (array_key_exists('ghi_chu_ho_so', $data) || array_key_exists('fixed_notes', $data) || array_key_exists('notes', $data)) {
             $metaPatch['fixed_notes'] = trim((string)($data['ghi_chu_ho_so'] ?? ($data['fixed_notes'] ?? ($data['notes'] ?? ''))));
         }
-        foreach (['national_id', 'parent_relation', 'secondary_phone', 'email', 'address', 'parent_cccd', 'last_vitals_date'] as $mk) {
+        foreach (['national_id', 'parent_relation', 'email', 'address', 'parent_cccd', 'last_vitals_date'] as $mk) {
             if (array_key_exists($mk, $data)) {
                 $metaPatch[$mk] = trim((string)$data[$mk]);
             }

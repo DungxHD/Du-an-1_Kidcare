@@ -1,7 +1,8 @@
 <?php
 $pid = (int)($patient['patient_id'] ?? 1);
 $emrIdParam = !empty($patient['emr_id']) ? '&emr_id=' . (int)$patient['emr_id'] : '';
-$weightKg = max(3.0, (float)($patient['weight'] ?? 12.0));
+$rawWeightKg = (float)($patient['weight'] ?? 0);
+$weightKg = $rawWeightKg > 0 ? max(3.0, $rawWeightKg) : 12.0;
 $allergyStr = trim((string)($patient['allergy'] ?? 'Không ghi nhận'));
 $allergyLower = mb_strtolower($allergyStr, 'UTF-8');
 $hasAllergy = !in_array($allergyLower, ['không ghi nhận', 'khong ghi nhan', 'chưa ghi nhận', ''], true);
@@ -29,6 +30,18 @@ $draftFollowUpSlot = (string)($draft['follow_up_slot'] ?? '');
         <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-semibold flex items-center gap-2">
             <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i>
             <span>Đã lưu nháp đơn thuốc, ngày hẹn tái khám và lời dặn bác sĩ.</span>
+        </div>
+    <?php endif; ?>
+
+    <?php if (in_array($err ?? '', ['out_of_stock', 'insufficient_stock'], true)):
+        $oosMedName = (string)($_SESSION['doctor_out_of_stock_med'][$pid] ?? '');
+        unset($_SESSION['doctor_out_of_stock_med'][$pid]);
+    ?>
+        <div class="bg-rose-50 border border-rose-300 rounded-3xl p-4 sm:p-5 text-xs text-rose-900">
+            <div class="font-bold text-sm flex items-center gap-1.5 text-rose-700">
+                <i data-lucide="alert-octagon" class="w-4 h-4"></i> <?= ($err ?? '') === 'out_of_stock' ? 'Thuốc đã hết trong kho!' : 'Thuốc không đủ tồn kho!' ?>
+            </div>
+            <div class="mt-1"><strong><?= htmlspecialchars($oosMedName ?: 'Thuốc vừa chọn') ?></strong> — Không thể kê đơn thuốc đã hết hoặc vượt tồn kho. Vui lòng xóa thuốc này và chọn thuốc thay thế.</div>
         </div>
     <?php endif; ?>
 
@@ -95,31 +108,43 @@ $draftFollowUpSlot = (string)($draft['follow_up_slot'] ?? '');
                             : $m['default_usage'];
                         $stockQty = (int)($m['stock_qty'] ?? 0);
                         $expiryStr = trim((string)($m['nearest_expiry'] ?? ''));
+                        $isOos = $stockQty <= 0;
                     ?>
-                        <div class="med-pick-row p-2.5 rounded-2xl border <?= $stockQty <= 0 ? 'border-rose-200 bg-rose-50/40' : 'border-dominant-border bg-dominant-bg/40' ?> flex items-center justify-between gap-2 text-xs"
+                        <div class="med-pick-row p-2.5 rounded-2xl border <?= $isOos ? 'border-rose-200 bg-rose-50/50 opacity-80' : 'border-dominant-border bg-dominant-bg/40' ?> flex items-center justify-between gap-2 text-xs"
+                             <?= $isOos ? 'onclick="showToast(\'Thuốc đã hết\', \'Thuốc ' . htmlspecialchars($m['name'], ENT_QUOTES) . ' đã hết tồn kho, không thể chọn.\', \'error\')"' : '' ?>
                              data-search="<?= htmlspecialchars(mb_strtolower(($m['name'] ?? '') . ' ' . ($m['active_ingredient'] ?? '') . ' ' . ($m['group'] ?? ''), 'UTF-8')) ?>">
                             <div class="min-w-0">
-                                <div class="font-bold text-slate-900 truncate"><?= htmlspecialchars($m['name']) ?></div>
+                                <div class="font-bold text-slate-900 truncate flex items-center gap-1.5">
+                                    <span class="truncate"><?= htmlspecialchars($m['name']) ?></span>
+                                    <?php if ($isOos): ?>
+                                        <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold shrink-0">Thuốc đã hết</span>
+                                    <?php endif; ?>
+                                </div>
                                 <div class="text-[11px] text-slate-500 truncate">
                                     <?= htmlspecialchars($m['active_ingredient']) ?>
                                     <?php if (!empty($m['group'])): ?> · <?= htmlspecialchars($m['group']) ?><?php endif; ?>
-                                    · <span class="<?= $stockQty <= 0 ? 'text-rose-600 font-bold' : ($stockQty <= 10 ? 'text-amber-700 font-bold' : '') ?>">Tồn: <?= $stockQty ?> <?= htmlspecialchars($m['default_unit']) ?></span>
+                                    · <span class="<?= $isOos ? 'text-rose-600 font-bold' : ($stockQty <= 10 ? 'text-amber-700 font-bold' : '') ?>">Tồn: <?= $stockQty ?> <?= htmlspecialchars($m['default_unit']) ?></span>
                                     <?php if ($expiryStr !== ''): ?> · HSD: <?= htmlspecialchars($expiryStr) ?><?php endif; ?>
                                 </div>
                                 <div class="text-[11px] text-accent-teal font-semibold mt-0.5 truncate"><?= htmlspecialchars($smartHint) ?></div>
                             </div>
-                            <button type="button" onclick='kcAddDrugRow(<?= json_encode([
-                                "med_id" => (int)$m["id"],
-                                "name" => $m["name"],
-                                "active_ingredient" => $m["active_ingredient"] ?? "",
-                                "stock_qty" => $stockQty,
-                                "unit" => $m["default_unit"],
-                                "qty" => ($m["dosage_form"] ?? "") === "SIRO_NUOC" ? 1 : 6,
-                                "days" => 5,
-                                "usage" => $smartHint,
-                                "note" => $m["default_usage"] ?? ""
-                            ], JSON_UNESCAPED_UNICODE) ?>)'
-                                    class="px-3 py-1.5 rounded-xl bg-secondary hover:bg-secondary-dark text-white font-bold shrink-0 cursor-pointer">+ Kê</button>
+                            <?php if ($isOos): ?>
+                                <button type="button" disabled title="Thuốc đã hết"
+                                        class="px-3 py-1.5 rounded-xl bg-slate-200 text-slate-500 font-bold shrink-0 cursor-not-allowed">Hết thuốc</button>
+                            <?php else: ?>
+                                <button type="button" onclick='kcAddDrugRow(<?= json_encode([
+                                    "med_id" => (int)$m["id"],
+                                    "name" => $m["name"],
+                                    "active_ingredient" => $m["active_ingredient"] ?? "",
+                                    "stock_qty" => $stockQty,
+                                    "unit" => $m["default_unit"],
+                                    "qty" => ($m["dosage_form"] ?? "") === "SIRO_NUOC" ? 1 : 6,
+                                    "days" => 5,
+                                    "usage" => $smartHint,
+                                    "note" => $m["default_usage"] ?? ""
+                                ], JSON_UNESCAPED_UNICODE) ?>)'
+                                        class="px-3 py-1.5 rounded-xl bg-secondary hover:bg-secondary-dark text-white font-bold shrink-0 cursor-pointer">+ Kê</button>
+                            <?php endif; ?>
                         </div>
                     <?php endforeach; ?>
                 </div>
@@ -245,11 +270,19 @@ function kcFindCatalogMed(medId, name) {
 }
 
 function kcAddDrugRow(item) {
-    const i = rxIdx++;
-    const container = document.getElementById('rx-rows');
     const cat = kcFindCatalogMed(item.med_id, item.name);
     const activeIng = item.active_ingredient || (cat ? cat.active_ingredient : '');
-    const stockQty = typeof item.stock_qty === 'number' ? item.stock_qty : (cat ? cat.stock_qty : 999);
+    const stockQty = cat ? Number(cat.stock_qty) : (typeof item.stock_qty === 'number' ? item.stock_qty : 999);
+    if (cat && stockQty <= 0) {
+        if (typeof showToast === 'function') {
+            showToast('Thuốc đã hết', 'Thuốc "' + (item.name || cat.name) + '" đã hết tồn kho trong phòng khám, không thể chọn.', 'error');
+        } else {
+            alert('Thuốc đã hết: ' + (item.name || cat.name));
+        }
+        return;
+    }
+    const i = rxIdx++;
+    const container = document.getElementById('rx-rows');
     const medId = Number(item.med_id || (cat ? cat.id : 0));
     const daysVal = Math.max(1, Number(item.days || 5));
     const nameLocked = medId > 0;
@@ -381,9 +414,35 @@ function kcCheckAllergies() {
     }
 }
 
+document.getElementById('formPrescriptionStep3')?.addEventListener('submit', function (e) {
+    const rows = Array.from(document.querySelectorAll('#rx-rows .rx-row'));
+    for (const r of rows) {
+        const st = Number(r.dataset.stock ?? 999);
+        const qty = Number(r.querySelector('input[name$="[qty]"]')?.value || 1);
+        const nm = r.querySelector('input[name$="[name]"]')?.value || 'Thuốc';
+        if (st <= 0) {
+            e.preventDefault();
+            showToast('Thuốc đã hết', `Thuốc "${nm}" đã hết trong kho, vui lòng xóa trước khi chốt bệnh án.`, 'error');
+            return;
+        }
+        if (qty > st) {
+            e.preventDefault();
+            showToast('Vượt tồn kho', `Thuốc "${nm}" chỉ còn ${st} trong kho.`, 'error');
+            return;
+        }
+    }
+});
+
 document.addEventListener('DOMContentLoaded', () => {
     const initMeds = <?= json_encode($draftMeds, JSON_UNESCAPED_UNICODE) ?>;
-    initMeds.forEach(m => kcAddDrugRow(m));
+    initMeds.forEach(m => {
+        const cat = kcFindCatalogMed(m.med_id, m.name);
+        if (cat && Number(cat.stock_qty) <= 0) {
+            showToast('Thuốc đã hết', `Thuốc "${m.name}" trong đơn nháp hiện đã hết tồn kho — đã tự động bỏ qua.`, 'warning');
+            return;
+        }
+        kcAddDrugRow(m);
+    });
     kcCheckAllergies();
 
     if (window.KidCareAiScribe) {

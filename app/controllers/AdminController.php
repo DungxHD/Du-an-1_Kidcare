@@ -12,7 +12,7 @@ class AdminController
             exit;
         }
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            require_csrf_for_post($action === 'dispense_order');
+            require_csrf_for_post(false);
         }
         if ($action === 'stopImpersonate' || $action === 'stop_impersonate') {
             return;
@@ -40,7 +40,6 @@ class AdminController
             'resetDemo' => 'adm_settings',
             'reset_demo' => 'adm_settings',
             'pharmacy' => 'adm_pharmacy',
-            'dispense_order' => 'adm_pharmacy_dispense',
             'services' => 'adm_services',
             'supplies' => 'adm_supplies',
             'customers' => 'adm_customers',
@@ -59,7 +58,6 @@ class AdminController
     {
         if (ClinicService::shouldEnforceRbac() && !ClinicService::hasPermission($permKey)) {
             $isAjax = !empty($_GET['ajax']) || !empty($_POST['ajax'])
-                || (($_GET['action'] ?? '') === 'dispense_order')
                 || str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json');
             if ($isAjax) {
                 jsonResponse([
@@ -414,21 +412,9 @@ class AdminController
             'pageTitle' => 'Kho Dược FEFO & Cảnh báo Hạn dùng',
             'medications' => ClinicService::getMedications(),
             'summary' => ClinicService::getMedicationSummary(),
-            'dispensingQueue' => DispensingModel::all(['status' => 'pending']),
             'disposalLogs' => ClinicService::getDisposalLogs(),
             'msg' => $_GET['msg'] ?? null,
         ]);
-    }
-
-    public function dispense_order()
-    {
-        $this->requirePerm('adm_pharmacy_dispense');
-        $id = trim((string)($_POST['id'] ?? ''));
-        $result = DispensingModel::dispenseAll($id);
-        if (isset($result['error'])) {
-            jsonResponse(['success' => false, 'message' => $result['error']], 422);
-        }
-        jsonResponse(['success' => true, 'message' => 'Đã cấp phát thuốc cho đơn ' . $id . ' và trừ tồn kho FEFO.', 'data' => $result]);
     }
 
     public function invoices()

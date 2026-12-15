@@ -154,6 +154,93 @@ class DispensingModel
         );
     }
 
+    /**
+     * Trừ tồn kho FEFO tự động & đánh dấu DA_CAP_PHAT ngay khi thanh toán hóa đơn thành công.
+     * Bỏ qua bước xác nhận cấp phát tại quầy thuốc; an toàn chống trừ kho lặp (idempotent).
+     */
+    public static function dispenseByInvoice(string $invoiceId, array $selectedMeds = [], ?array $actor = null): array
+    {
+        $emrIds = self::resolveGroupEmrIdsByInvoice($invoiceId);
+        $alreadyDispensed = self::hasDispensedByInvoice($invoiceId);
+        if ($alreadyDispensed) {
+            return ['ok' => true, 'dispensed_count' => 0, 'already_dispensed' => true];
+        }
+
+        $itemsToDispense = [];
+        foreach ($selectedMeds as $m) {
+            if (!is_array($m) || (isset($m['selected']) && !$m['selected'])) {
+                continue;
+            }
+            $qty = max(1, (int)($m['qty'] ?? 1));
+            $medId = (int)($m['med_id'] ?? 0);
+            $name = trim((string)($m['name'] ?? ''));
+            if ($medId > 0 || $name !== '') {
+                $itemsToDispense[] = ['med_id' => $medId, 'name' => $name, 'qty' => $qty];
+            }
+        }
+
+        // Fallback đọc từ chi_tiet_don_thuoc nếu hóa đơn chưa lưu danh sách thuốc chi tiết trong JSON
+        if (empty($itemsToDispense) && !empty($emrIds)) {
+            $in = implode(',', array_fill(0, count($emrIds), '?'));
+            $rows = Database::fetchAll(
+                "SELECT c.ma_thuoc_id, c.so_luong_cap_phat, t.ten_biet_duoc_thuong_mai
+                 FROM chi_tiet_don_thuoc c
+                 JOIN don_thuoc_dien_tu d ON d.ma_don_thuoc_id = c.ma_don_thuoc_id
+                 JOIN danh_muc_thuoc t ON t.ma_thuoc_id = c.ma_thuoc_id
+                 WHERE d.ma_benh_an_id IN ({$in}) AND c.duoc_chon_mua = 1 AND d.trang_thai_cap_phat != 'DA_CAP_PHAT'",
+                $emrIds
+            );
+            foreach ($rows as $r) {
+                $itemsToDispense[] = [
+                    'med_id' => (int)$r['ma_thuoc_id'],
+                    'name' => (string)$r['ten_biet_duoc_thuong_mai'],
+                    'qty' => max(1, (int)$r['so_luong_cap_phat']),
+                ];
+            }
+        }
+
+        $dispCount = 0;
+        foreach ($itemsToDispense as $it) {
+            $med = $it['med_id'] > 0
+                ? MedicationModel::find($it['med_id'])
+                : MedicationModel::findByNameContains($it['name']);
+            if (!$med) {
+                continue;
+            }
+            if ((int)($med['stock'] ?? 0) <= 0) {
+                return ['error' => 'Thuốc đã hết: "' . $med['name'] . '" hiện còn 0 trong kho. Vui lòng bỏ chọn thuốc này trước khi thanh toán.'];
+            }
+            $res = MedicationModel::dispense((int)$med['id'], (int)$it['qty']);
+            if (isset($res['error'])) {
+                return ['error' => (string)$res['error']];
+            }
+            $dispCount++;
+        }
+
+        if (!empty($emrIds)) {
+            $in = implode(',', array_fill(0, count($emrIds), '?'));
+            $actorName = trim((string)($actor['full_name'] ?? 'Hệ thống Thu ngân'));
+            $now = date('Y-m-d H:i:s');
+            if ($dispCount > 0) {
+                Database::execute(
+                    "UPDATE don_thuoc_dien_tu
+                     SET trang_thai_cap_phat='DA_CAP_PHAT', nguoi_cap_thuoc=?, thoi_gian_cap_phat=?, ghi_chu_duoc='Tự động trừ tồn FEFO khi thanh toán'
+                     WHERE ma_benh_an_id IN ({$in}) AND trang_thai_cap_phat NOT IN ('DA_CAP_PHAT', 'THIEU_THUOC')",
+                    array_merge([$actorName, $now], $emrIds)
+                );
+            } else {
+                Database::execute(
+                    "UPDATE don_thuoc_dien_tu
+                     SET trang_thai_cap_phat='THIEU_THUOC', ghi_chu_duoc='Khách không mua thuốc tại phòng khám'
+                     WHERE ma_benh_an_id IN ({$in}) AND trang_thai_cap_phat != 'DA_CAP_PHAT'",
+                    $emrIds
+                );
+            }
+        }
+
+        return ['ok' => true, 'dispensed_count' => $dispCount];
+    }
+
     public static function cancelByInvoice(string $invoiceId, string $statusText = 'Khách không mua tại phòng khám'): void
     {
         $emrIds = self::resolveGroupEmrIdsByInvoice($invoiceId);

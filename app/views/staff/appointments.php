@@ -339,7 +339,7 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
                 </select>
             </div>
             <div id="ea-shift-note" class="hidden p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs"></div>
-            <div><label class="font-bold block mb-1">Triệu chứng / Lý do</label><input type="text" name="reason" id="ea-reason" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+            <div><label class="font-bold block mb-1">Ghi chú</label><input type="text" name="reason" id="ea-reason" placeholder="Tùy chọn..." class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <div><label class="font-bold block mb-1">Ghi chú</label><input type="text" name="notes" id="ea-notes" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <button type="submit" class="w-full py-3 rounded-2xl bg-secondary hover:bg-secondary-dark text-white font-bold text-sm cursor-pointer">Lưu Cập Nhật Lịch Hẹn</button>
         </form>
@@ -402,6 +402,7 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
         <form id="reassign-doc-form" class="space-y-3.5 text-xs">
             <input type="hidden" name="scope" value="all_upcoming">
             <input type="hidden" name="absent_doctor_id" id="ra-absent-doc-id" value="">
+            <input type="hidden" name="has_affected_list" id="ra-has-affected" value="0">
             <div class="grid sm:grid-cols-2 gap-3">
                 <div>
                     <label class="font-bold block mb-1">Bác sĩ đang nghỉ *</label>
@@ -414,7 +415,7 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
                 <div>
                     <label class="font-bold block mb-1">Hình thức xử lý *</label>
                     <select name="reassign_action" id="ra-action" onchange="kcOnReassignActionChanged()" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white font-semibold">
-                        <option value="reassign">Chuyển sang Bác sĩ thay thế (cùng chuyên khoa)</option>
+                        <option value="reassign">Chuyển sang Bác sĩ thay thế</option>
                         <option value="reschedule">Dời sang ngày / khung giờ khác</option>
                         <option value="cancel">Hủy lịch (Khách không đồng ý đổi)</option>
                     </select>
@@ -426,16 +427,25 @@ $cancelledCount = count(array_filter($filteredApptsForPage, fn($a) => ($a['workf
                 <div><label class="font-bold block mb-1">Lý do nghỉ</label><input type="text" name="absent_reason" placeholder="Công tác / Nghỉ đột xuất..." class="w-full px-3 py-2 rounded-xl border border-dominant-border text-xs"></div>
             </div>
             <div id="ra-replacement-wrap">
-                <label class="font-bold block mb-1">Bác sĩ thay thế cùng chuyên khoa *</label>
+                <label class="font-bold block mb-1">Bác sĩ thay thế *</label>
                 <select name="replacement_doctor" id="ra-rep-doc" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
                     <?php foreach ($doctors as $d): if (($d['status'] ?? '') === 'off') continue; ?>
-                        <option value="<?= htmlspecialchars($d['name']) ?>" data-doc-id="<?= (int)$d['id'] ?>" data-spec-id="<?= (int)($d['specialty_id'] ?? 0) ?>"><?= htmlspecialchars($d['name']) ?> · <?= htmlspecialchars($d['specialty']) ?> (<?= htmlspecialchars($d['current_room']) ?>)</option>
+                        <option value="<?= htmlspecialchars($d['name']) ?>" data-doc-id="<?= (int)$d['id'] ?>"><?= htmlspecialchars($d['name']) ?> · <?= htmlspecialchars($d['specialty']) ?> (<?= htmlspecialchars($d['current_room']) ?>)</option>
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div id="ra-resched-wrap" class="hidden grid sm:grid-cols-2 gap-3">
+            <div id="ra-resched-wrap" class="hidden grid sm:grid-cols-3 gap-3">
                 <div><label class="font-bold block mb-1">Dời sang ngày mới *</label><input type="date" name="new_date" id="ra-new-date" min="<?= $todayIso ?>" value="<?= $todayIso ?>" onchange="kcSyncReassignSlots()" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm"></div>
                 <div><label class="font-bold block mb-1">Khung giờ mới *</label><select name="new_time" id="ra-new-time" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm bg-white"></select></div>
+                <div>
+                    <label class="font-bold block mb-1">Bác sĩ tiếp nhận (tùy chọn)</label>
+                    <select name="resched_doctor" id="ra-resched-doc" onchange="kcSyncReassignSlots()" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm bg-white">
+                        <option value="" data-doc-id="">Tự phân bổ BS trống</option>
+                        <?php foreach ($doctors as $d): if (($d['status'] ?? '') === 'off') continue; ?>
+                            <option value="<?= htmlspecialchars($d['name']) ?>" data-doc-id="<?= (int)$d['id'] ?>"><?= htmlspecialchars($d['name']) ?> · <?= htmlspecialchars($d['current_room']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
             </div>
             <div>
                 <div class="flex items-center justify-between mb-1">
@@ -894,22 +904,29 @@ function kcOnAbsentDocChanged() {
     const absSel = document.getElementById('ra-absent-doc');
     const opt = absSel?.selectedOptions?.[0];
     const absId = opt?.getAttribute('data-doc-id') || '';
-    const absSpec = opt?.getAttribute('data-spec-id') || '';
     const hiddenId = document.getElementById('ra-absent-doc-id');
     if (hiddenId) hiddenId.value = absId;
 
-    // Lọc danh sách BS thay thế cùng chuyên khoa & khác BS đang nghỉ
+    // Cho phép chọn bất kỳ bác sĩ đang hoạt động nào khác với bác sĩ đang nghỉ
     const repSel = document.getElementById('ra-rep-doc');
     if (repSel) {
         let firstEnabled = '';
         Array.from(repSel.options).forEach(o => {
-            const sameDoc = o.getAttribute('data-doc-id') === absId;
-            const diffSpec = absSpec && absSpec !== '0' && o.getAttribute('data-spec-id') && o.getAttribute('data-spec-id') !== absSpec;
-            o.hidden = sameDoc || diffSpec;
-            o.disabled = sameDoc || diffSpec;
+            const sameDoc = absId !== '' && o.getAttribute('data-doc-id') === absId;
+            o.hidden = sameDoc;
+            o.disabled = sameDoc;
             if (!o.disabled && !firstEnabled) firstEnabled = o.value;
         });
-        if (firstEnabled) repSel.value = firstEnabled;
+        repSel.value = firstEnabled;
+    }
+    const resSel = document.getElementById('ra-resched-doc');
+    if (resSel) {
+        Array.from(resSel.options).forEach(o => {
+            const sameDoc = absId !== '' && o.getAttribute('data-doc-id') === absId;
+            o.hidden = sameDoc;
+            o.disabled = sameDoc;
+        });
+        if (resSel.selectedOptions?.[0]?.disabled) resSel.value = '';
     }
     kcRenderReassignAffected();
 }
@@ -917,12 +934,14 @@ function kcOnAbsentDocChanged() {
 async function kcSyncReassignSlots() {
     const dEl = document.getElementById('ra-new-date');
     const tEl = document.getElementById('ra-new-time');
+    const rSel = document.getElementById('ra-resched-doc');
+    const rDocId = rSel?.selectedOptions?.[0]?.getAttribute('data-doc-id') || '';
     if (!dEl || !tEl || !window.KcBookingFlow) return;
     try {
         const sch = await KcBookingFlow.fetchSchedule({
             endpoint: 'index.php?page=staff&action=slots_schedule',
             date: dEl.value,
-            doctors: [],
+            doctors: rDocId ? [rDocId] : [],
         });
         KcBookingFlow.syncSelectWithSchedule(tEl, sch, '');
     } catch (e) {}
@@ -941,14 +960,16 @@ function kcRenderReassignAffected() {
     const dTo = document.getElementById('ra-date-to')?.value || '';
     const box = document.getElementById('ra-affected-list');
     const cnt = document.getElementById('ra-affected-count');
+    const hasAffInput = document.getElementById('ra-has-affected');
     if (!box) return;
     const hits = _staffAllAppts.filter(a => {
-        if (['da_huy', 'da_huy_luot', 'khach_vang_mat', 'da_thanh_toan'].includes(a.workflow_status)) return false;
+        if (!['da_dat_lich', 'chua_den', 'cho_kham'].includes(a.workflow_status)) return false;
         if (a.doctor !== absDoc) return false;
         if (dFrom && a.date_iso < dFrom) return false;
         if (dTo && a.date_iso > dTo) return false;
         return true;
     });
+    if (hasAffInput) hasAffInput.value = hits.length > 0 ? '1' : '0';
     if (cnt) cnt.textContent = hits.length + ' lịch ảnh hưởng';
     if (!hits.length) {
         box.innerHTML = '<div class="text-slate-400 text-center py-3">Không có lịch hẹn mở nào của bác sĩ này trong khoảng ngày chọn.</div>';
@@ -957,8 +978,8 @@ function kcRenderReassignAffected() {
     box.innerHTML = hits.map(a => `
         <label class="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-dominant-border cursor-pointer">
             <span class="flex items-center gap-2 min-w-0">
-                <input type="checkbox" name="selected_ids[]" value="${a.db_id}" checked class="w-4 h-4 accent-amber-600 shrink-0">
-                <span class="truncate"><strong>${escapeHtml(a.patient)}</strong> · PH: ${escapeHtml(a.parent_name || '')} · <strong class="text-secondary">${escapeHtml(a.phone)}</strong></span>
+                <input type="checkbox" name="selected_ids[]" value="${a.db_id}" checked class="ra-aff-cb w-4 h-4 accent-amber-600 shrink-0">
+                <span class="truncate"><strong>${escapeHtml(a.patient)}</strong> · PH: ${escapeHtml(a.parent_name || '')} · <strong class="text-secondary">${escapeHtml(a.phone)}</strong>${a.workflow_status === 'cho_kham' ? ' <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold">Chờ khám</span>' : ''}</span>
             </span>
             <span class="text-[11px] font-bold text-slate-600 shrink-0">${escapeHtml(a.time_range)} · ${escapeHtml(a.date)}</span>
         </label>`).join('');
@@ -1002,6 +1023,12 @@ document.getElementById('restore-appt-form')?.addEventListener('submit', async (
 
 document.getElementById('reassign-doc-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const hasAff = document.getElementById('ra-has-affected')?.value === '1';
+    const pickedCnt = document.querySelectorAll('.ra-aff-cb:checked').length;
+    if (hasAff && pickedCnt === 0) {
+        showToast('Chưa chọn lịch hẹn', 'Vui lòng tích chọn ít nhất 1 lịch hẹn cần điều phối.', 'warning');
+        return;
+    }
     try {
         const res = await kcPost('index.php?page=staff&action=reassign_doctor', new FormData(e.target));
         showToast('Điều phối thành công!', res.message, 'success');
@@ -1010,7 +1037,13 @@ document.getElementById('reassign-doc-form')?.addEventListener('submit', async (
 });
 
 document.addEventListener('DOMContentLoaded', () => {
-    kcFilterAppts();
+    const params = new URLSearchParams(window.location.search);
+    const tabParam = params.get('tab');
+    if (tabParam === 'cancelled' || tabParam === 'active') {
+        kcSwitchApptTab(tabParam);
+    } else {
+        kcFilterAppts();
+    }
 });
 
 // Đồng bộ 2 chiều real-time an toàn (hiện thanh thông báo nổi, không làm mất dữ liệu đang nhập)

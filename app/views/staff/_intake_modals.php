@@ -41,9 +41,8 @@ $dynamicVitals = $dynamicVitals ?? [];
                     <div><label class="font-bold block mb-1">Họ tên Phụ huynh *</label><input type="text" name="parent_name" id="lt08-parent-name" required class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"></div>
                     <div><label class="font-bold block mb-1">SĐT chính *</label><input type="tel" name="phone" id="lt08-phone" required class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"></div>
                     <div><label class="font-bold block mb-1">Quan hệ với bé</label><select name="relation" id="lt08-relation" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"><option value="Cha/Mẹ">Cha/Mẹ</option><option value="Mẹ">Mẹ</option><option value="Ba/Bố">Ba/Bố</option><option value="Ông/Bà">Ông/Bà</option><option value="Người giám hộ">Người giám hộ</option></select></div>
-                    <div><label class="font-bold block mb-1">SĐT phụ</label><input type="tel" name="secondary_phone" id="lt08-sec-phone" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"></div>
                     <div><label class="font-bold block mb-1">Số CCCD PH</label><input type="text" name="parent_cccd" id="lt08-parent-cccd" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"></div>
-                    <div><label class="font-bold block mb-1">Email (tùy chọn)</label><input type="email" name="email" id="lt08-email" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"></div>
+                    <div class="sm:col-span-2"><label class="font-bold block mb-1">Email (tùy chọn)</label><input type="email" name="email" id="lt08-email" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"></div>
                     <div class="sm:col-span-3"><label class="font-bold block mb-1">Địa chỉ nhà</label><input type="text" name="address" id="lt08-address" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-sm"></div>
                 </div>
                 <label id="lt08-create-acc-wrap" class="inline-flex items-center gap-2 pt-1 text-slate-700 font-semibold cursor-pointer">
@@ -82,11 +81,11 @@ $dynamicVitals = $dynamicVitals ?? [];
                 <div id="lt09-ro-prev-vitals" class="hidden text-[11px] text-slate-500"></div>
             </div>
 
-            <!-- 3 chỉ số đo nền + các chỉ số mở rộng động cấu hình bởi Admin -->
+            <!-- 3 chỉ số đo nền (tùy chọn) + các chỉ số mở rộng động cấu hình bởi Admin -->
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                <div><label class="font-bold block mb-1">Cân nặng hôm nay (kg) *</label><input type="number" step="0.1" min="0.5" max="120" name="weight" id="lt09-weight" required placeholder="VD: 14.2" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"></div>
-                <div><label class="font-bold block mb-1">Chiều cao hôm nay (cm)</label><input type="number" step="0.5" min="30" max="200" name="height" id="lt09-height" placeholder="VD: 92" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"></div>
-                <div><label class="font-bold block mb-1">Thân nhiệt (°C) *</label><input type="number" step="0.1" min="34" max="43" name="temp" id="lt09-temp" required placeholder="VD: 37.5" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"></div>
+                <div><label class="font-bold block mb-1">Cân nặng hôm nay (kg)</label><input type="number" step="0.1" min="0.5" max="120" name="weight" id="lt09-weight" placeholder="Tùy chọn (VD: 14.2)" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"></div>
+                <div><label class="font-bold block mb-1">Chiều cao hôm nay (cm)</label><input type="number" step="0.5" min="30" max="200" name="height" id="lt09-height" placeholder="Tùy chọn (VD: 92)" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"></div>
+                <div><label class="font-bold block mb-1">Thân nhiệt (°C)</label><input type="number" step="0.1" min="34" max="43" name="temp" id="lt09-temp" placeholder="Tùy chọn (VD: 37.5)" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"></div>
                 <?php foreach ($dynamicVitals as $dv):
                     $maCs = (string)$dv['ma_chi_so'];
                     $tenCs = (string)$dv['ten_hien_thi'];
@@ -107,22 +106,17 @@ $dynamicVitals = $dynamicVitals ?? [];
                 <?php endforeach; ?>
             </div>
 
-            <div class="grid sm:grid-cols-2 gap-3">
-                <div><label class="font-bold block mb-1">Người đưa bé đi cùng hôm nay (tùy chọn)</label><input type="text" name="escort" id="lt09-escort" placeholder="Mẹ / Bố / Ông bà..." class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"></div>
-                <div><label class="font-bold block mb-1">SĐT người đưa bé (nếu khác phụ huynh)</label><input type="tel" name="escort_phone" id="lt09-escort-phone" placeholder="09xxxxxxxx" class="w-full px-3 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"></div>
-            </div>
-
             <div>
-                <label class="font-bold block mb-1">Triệu chứng / Lý do khám hôm nay *</label>
-                <input type="text" name="symptoms" id="lt09-symptoms" required placeholder="VD: Bé sốt 38.6°C, ho khan về đêm..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
+                <label class="font-bold block mb-1">Ghi chú</label>
+                <input type="text" name="symptoms" id="lt09-symptoms" placeholder="Tùy chọn (VD: Bé sốt, ho khan, hoặc ghi chú thêm...)" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
             </div>
 
             <div>
                 <label class="font-bold block mb-1 flex items-center justify-between">
-                    <span>Chọn Bác sĩ phụ trách * <span class="text-slate-400 font-normal">(có thể chọn nhiều bác sĩ; bỏ trống để tự sắp xếp)</span></span>
-                    <span id="lt09-doctor-count" class="px-2 py-0.5 rounded-full bg-secondary-light text-secondary font-bold">Tự động</span>
+                    <span>Chọn Bác sĩ phụ trách <span class="text-rose-600">*</span> <span class="text-slate-400 font-normal">(bắt buộc chọn ít nhất 1 bác sĩ; có thể chọn nhiều bác sĩ)</span></span>
+                    <span id="lt09-doctor-count" class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold">Chưa chọn bác sĩ</span>
                 </label>
-                <div class="grid sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto pr-1">
+                <div id="lt09-doctor-box" class="grid sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto pr-1 p-1 rounded-2xl transition">
                     <?php foreach ($doctors as $d):
                         $off = ($d['status'] ?? '') === 'off';
                         $wCnt = (int)($doctorWaitCounts[$d['name']] ?? 0);
@@ -135,17 +129,6 @@ $dynamicVitals = $dynamicVitals ?? [];
                             </span>
                         </label>
                     <?php endforeach; ?>
-                </div>
-            </div>
-
-            <div class="grid sm:grid-cols-2 gap-3">
-                <div>
-                    <label class="font-bold block mb-1">Ghi chú phụ huynh (từ lịch đặt)</label>
-                    <input type="text" name="customer_note" id="lt09-notes" class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm bg-white">
-                </div>
-                <div>
-                    <label class="font-bold block mb-1">Ghi chú tiếp đón gửi Bác sĩ</label>
-                    <input type="text" name="reception_note" id="lt09-rec-note" placeholder="Ghi nhận thêm tại quầy..." class="w-full px-3 py-2 rounded-xl border border-dominant-border text-sm bg-white">
                 </div>
             </div>
 
@@ -281,7 +264,6 @@ function kcOpenLt08Modal(mode, pat, ap, opts = {}) {
     document.getElementById('lt08-parent-name').value = (pat && pat.guardian) || (ap && ap.parent_name) || '';
     document.getElementById('lt08-phone').value = (pat && pat.phone) || (ap && ap.phone) || '';
     document.getElementById('lt08-relation').value = (pat && pat.parent_relation) || 'Cha/Mẹ';
-    document.getElementById('lt08-sec-phone').value = (pat && pat.secondary_phone) || '';
     document.getElementById('lt08-parent-cccd').value = (pat && pat.parent_cccd) || '';
     if (document.getElementById('lt08-email')) document.getElementById('lt08-email').value = (pat && pat.email) || '';
     document.getElementById('lt08-address').value = (pat && pat.address) || '';
@@ -328,7 +310,19 @@ function kcSubmitLt08ThenLt09() { kcSaveLt08(true); }
 function kcUpdateLt09DocCount() {
     const picked = document.querySelectorAll('.lt09-doc-pick:checked').length;
     const badge = document.getElementById('lt09-doctor-count');
-    if (badge) badge.textContent = picked === 0 ? 'Tự động' : (picked + ' bác sĩ');
+    const box = document.getElementById('lt09-doctor-box');
+    if (badge) {
+        if (picked === 0) {
+            badge.textContent = 'Chưa chọn bác sĩ';
+            badge.className = 'px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold';
+        } else {
+            badge.textContent = picked + ' bác sĩ';
+            badge.className = 'px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold';
+        }
+    }
+    if (box && picked > 0) {
+        box.classList.remove('ring-2', 'ring-rose-500', 'bg-rose-50/40');
+    }
 }
 
 function kcOpenLt09Modal(pat, ap, actionMode = '') {
@@ -364,16 +358,32 @@ function kcOpenLt09Modal(pat, ap, actionMode = '') {
     document.getElementById('lt09-height').value = '';
     document.getElementById('lt09-temp').value = '';
     document.querySelectorAll('.lt09-dyn-vital').forEach(inp => { inp.value = ''; });
-    document.getElementById('lt09-escort').value = '';
-    if (document.getElementById('lt09-escort-phone')) document.getElementById('lt09-escort-phone').value = '';
-    if (document.getElementById('lt09-rec-note')) document.getElementById('lt09-rec-note').value = '';
-    document.getElementById('lt09-symptoms').value = (ap && ap.reason) || '';
-    document.getElementById('lt09-notes').value = (ap && ap.customer_note) || '';
+    if (document.getElementById('lt09-symptoms')) {
+        document.getElementById('lt09-symptoms').value = (ap && (ap.reason || ap.customer_note)) || '';
+    }
 
+    document.getElementById('lt09-doctor-box')?.classList.remove('ring-2', 'ring-rose-500', 'bg-rose-50/40');
     document.querySelectorAll('.lt09-doc-pick').forEach(cb => { cb.checked = false; });
-    if (ap && ap.doctor) {
+    const rawPreDocs = [];
+    if (ap) {
+        if (Array.isArray(ap.doctors_list) && ap.doctors_list.length) {
+            ap.doctors_list.forEach(d => { if (d) rawPreDocs.push(String(d).trim()); });
+        }
+        if (ap.doctor) {
+            const docStr = String(ap.doctor).trim();
+            if (docStr !== '') {
+                rawPreDocs.push(docStr);
+                docStr.split(',').forEach(s => { if (s.trim()) rawPreDocs.push(s.trim()); });
+            }
+        }
+    }
+    const preselectedDocs = rawPreDocs.filter(d => {
+        const low = d.toLowerCase();
+        return low !== '' && !low.includes('chưa gán') && !low.includes('tự sắp xếp') && !low.includes('khám thường');
+    });
+    if (preselectedDocs.length > 0) {
         document.querySelectorAll('.lt09-doc-pick').forEach(cb => {
-            if (!cb.disabled && cb.value === ap.doctor) cb.checked = true;
+            if (!cb.disabled && preselectedDocs.includes(cb.value)) cb.checked = true;
         });
     }
     kcUpdateLt09DocCount();
@@ -382,6 +392,19 @@ function kcOpenLt09Modal(pat, ap, actionMode = '') {
 
 document.getElementById('lt09-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const pickedCount = document.querySelectorAll('.lt09-doc-pick:checked').length;
+    if (pickedCount === 0) {
+        const docBox = document.getElementById('lt09-doctor-box');
+        if (docBox) {
+            docBox.classList.add('ring-2', 'ring-rose-500', 'bg-rose-50/40');
+            docBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            const firstAvailCb = docBox.querySelector('.lt09-doc-pick:not(:disabled)');
+            if (firstAvailCb) firstAvailCb.focus();
+        }
+        kcUpdateLt09DocCount();
+        showToast('Chưa chọn bác sĩ', 'Vui lòng chọn ít nhất 1 bác sĩ phụ trách trước khi xác nhận tiếp nhận.', 'error');
+        return;
+    }
     try {
         const res = await kcPost('index.php?page=staff&action=complete_checkin_vitals', new FormData(e.target));
         showToast('Tiếp nhận hoàn tất!', res.message, 'success');

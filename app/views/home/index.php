@@ -204,130 +204,6 @@
                 </div>
 
                 <?php $bookableHomeDoctors = $doctors ?? []; ?>
-                <?php if (!empty($parent)): ?>
-                    <form id="kc-home-customer-booking-form" class="md:col-span-3 p-7 sm:p-9 space-y-4">
-                        <input type="hidden" name="appointment_type" id="kc-home-cust-type" value="Khám thường">
-                        <h2 class="font-display font-extrabold text-2xl leading-snug text-secondary">Đặt Lịch Khám Cho Bé Ngay Hôm Nay</h2>
-                        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-dominant-border">
-                            <div class="text-xs">
-                                <strong class="text-slate-900"><?= htmlspecialchars($parent['name'] ?? '') ?></strong>
-                                <span class="text-slate-500">· <?= htmlspecialchars($parent['phone'] ?? '') ?></span>
-                            </div>
-                            <div class="flex flex-wrap items-center gap-2">
-                                <div class="inline-flex p-1 rounded-xl bg-dominant-bg border border-dominant-border gap-1">
-                                    <button type="button" id="kc-home-mode-new" onclick="kcSetHomeCustMode('new')" class="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-secondary text-white shadow-sm cursor-pointer">Đặt lịch mới</button>
-                                    <button type="button" id="kc-home-mode-reexam" onclick="kcSetHomeCustMode('reexam')" class="px-3 py-1.5 rounded-lg text-[11px] font-bold text-slate-600 hover:text-secondary cursor-pointer">Lịch tái khám (<?= count($reexams ?? []) ?>)</button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Khung xem Lịch tái khám chỉ đọc (ẩn form đặt lịch khi bấm Lịch tái khám) -->
-                        <div id="kc-home-cust-reexam-view" class="hidden p-3.5 rounded-2xl bg-orange-50/70 border border-orange-200 space-y-3">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="text-xs font-bold text-orange-900">Lịch tái khám</span>
-                                <button type="button" onclick="kcSetHomeCustMode('new')" class="text-[11px] font-bold text-secondary hover:underline cursor-pointer">← Quay lại đặt lịch mới</button>
-                            </div>
-                            <?php if (empty($reexams)): ?>
-                                <div class="p-3 rounded-xl bg-white border border-orange-200 text-xs text-slate-500 text-center">Hiện chưa có lịch tái khám nào.</div>
-                            <?php else: ?>
-                                <div class="grid sm:grid-cols-2 gap-2.5">
-                                    <?php foreach ($reexams as $rx): ?>
-                                        <div class="p-3 rounded-xl bg-white border border-orange-200 space-y-1 text-xs min-w-0">
-                                            <div class="font-bold text-slate-900 break-words"><?= htmlspecialchars($rx['child_name'] ?? '') ?></div>
-                                            <div class="text-secondary font-semibold break-words">Thời gian: <?= htmlspecialchars(($rx['date'] ?? '') . (!empty($rx['time_range']) ? (' · ' . $rx['time_range']) : '')) ?></div>
-                                            <div class="text-slate-700 break-words">Bác sĩ sẽ khám: <strong><?= htmlspecialchars($rx['doctor'] ?? '') ?></strong></div>
-                                            <?php if (!empty($rx['diagnosis'])): ?>
-                                                <div class="text-[11px] text-slate-500 break-words"><?= htmlspecialchars($rx['diagnosis']) ?></div>
-                                            <?php endif; ?>
-                                        </div>
-                                    <?php endforeach; ?>
-                                </div>
-                            <?php endif; ?>
-                        </div>
-
-                        <div id="kc-home-cust-form-fields" class="space-y-4">
-                        <?php if (empty($children)): ?>
-                            <div id="kc-home-child-empty-wrap">
-                                <input type="hidden" name="child_id" id="kc-home-cust-child-hidden" value="0">
-                                <div class="p-3 rounded-2xl bg-sky-50 border border-sky-200 text-sky-900 text-xs flex flex-wrap items-center justify-between gap-2">
-                                    <span>Tài khoản chưa có hồ sơ bé — bạn vẫn có thể đặt lịch ngay và bổ sung thông tin bé tại quầy Lễ tân.</span>
-                                    <button type="button" onclick="openModal('kc-home-add-child-modal')" class="font-bold text-secondary underline cursor-pointer">+ Thêm hồ sơ bé ngay</button>
-                                </div>
-                            </div>
-                            <div id="kc-home-child-select-wrap" class="hidden">
-                                <div class="flex items-center justify-between mb-1">
-                                    <label class="block text-xs font-bold text-slate-700">Chọn Bé khám *</label>
-                                    <button type="button" onclick="openModal('kc-home-add-child-modal')" class="text-[11px] font-bold text-accent hover:underline cursor-pointer">+ Thêm hồ sơ bé</button>
-                                </div>
-                                <select name="child_id" id="kc-home-cust-child" disabled class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white focus:outline-none focus:border-secondary"></select>
-                            </div>
-                        <?php else: ?>
-                            <div id="kc-home-child-select-wrap">
-                                <div class="flex items-center justify-between mb-1">
-                                    <label class="block text-xs font-bold text-slate-700">Chọn Bé khám *</label>
-                                    <button type="button" onclick="openModal('kc-home-add-child-modal')" class="text-[11px] font-bold text-accent hover:underline cursor-pointer">+ Thêm hồ sơ bé</button>
-                                </div>
-                                <select name="child_id" id="kc-home-cust-child" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white focus:outline-none focus:border-secondary">
-                                    <?php foreach ($children as $ch): ?>
-                                        <option value="<?= (int)$ch['id'] ?>" data-child-name="<?= htmlspecialchars($ch['name']) ?>"><?= htmlspecialchars($ch['name']) ?> (<?= htmlspecialchars($ch['gender'] ?? 'Nam') ?> · <?= htmlspecialchars($ch['dob'] ?: $ch['age']) ?>)</option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-                        <?php endif; ?>
-
-                        <div class="grid sm:grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1">Ngày khám *</label>
-                                <input type="date" name="booking_date" id="kc-home-cust-date" required min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d') ?>" onchange="kcSyncHomeCustSlots()" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1">Khung giờ dự kiến *</label>
-                                <select name="slot_time" id="kc-home-cust-time" required onchange="kcRenderHomeCustSeq(); kcApplyHomeCustDoctorAvailability();" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary bg-white"></select>
-                            </div>
-                        </div>
-                        <div id="kc-home-cust-shift-note" class="hidden text-xs p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900"></div>
-                        <div id="kc-home-cust-seq-preview" class="hidden text-xs p-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-900"></div>
-
-                        <div class="relative" data-kc-doc-panel-wrap>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Bác sĩ phụ trách (tùy chọn)</label>
-                            <button type="button" id="kc-home-cust-doc-toggle-btn" onclick="kcToggleHomeCustDocPanel()" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border hover:border-secondary bg-white text-left flex items-center justify-between gap-2 transition cursor-pointer">
-                                <span id="kc-home-cust-doc-label" class="text-sm font-semibold text-slate-800 truncate">Chọn bác sĩ</span>
-                                <span class="flex items-center gap-1.5 shrink-0">
-                                    <span id="kc-home-cust-doc-badge" class="hidden px-2 py-0.5 rounded-full bg-secondary-light text-secondary text-[11px] font-bold"></span>
-                                    <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
-                                </span>
-                            </button>
-                            <p class="text-[11px] text-slate-400 mt-1">Chỉ hiển thị bác sĩ còn trống lịch đúng khung giờ bạn đã chọn ở trên; bác sĩ đã kín lịch sẽ bị mờ đi và không thể chọn.</p>
-
-                            <div id="kc-home-cust-doctors-wrap" class="hidden absolute z-30 left-0 right-0 top-full mt-1 p-3 rounded-2xl border border-dominant-border bg-white shadow-2xl space-y-2">
-                                <div class="flex items-center justify-between gap-2 text-xs">
-                                    <span class="font-bold text-secondary">Bác sĩ đang nhận lịch</span>
-                                    <button type="button" onclick="kcClearHomeCustDoctors()" class="text-[11px] font-bold text-slate-500 hover:text-rose-600 cursor-pointer">Bỏ chọn</button>
-                                </div>
-                                <div class="grid sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto pr-1">
-                                    <?php foreach ($bookableHomeDoctors as $d): ?>
-                                        <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-dominant-border bg-white hover:border-secondary cursor-pointer transition">
-                                            <input type="checkbox" name="doctor_ids[]" value="<?= (int)$d['id'] ?>" data-doc-name="<?= htmlspecialchars($d['name']) ?>" onchange="kcOnHomeCustDocsChanged()" class="kc-home-cust-doc w-4 h-4 accent-emerald-600">
-                                            <span class="min-w-0">
-                                                <span class="block font-bold text-xs text-slate-900 truncate"><?= htmlspecialchars($d['name']) ?></span>
-                                                <span class="block text-[11px] text-slate-500 truncate"><?= htmlspecialchars($d['specialty']) ?> · <?= formatMoney($d['price'] ?? 0) ?></span>
-                                            </span>
-                                        </label>
-                                    <?php endforeach; ?>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Ghi chú</label>
-                            <textarea name="notes" rows="2" placeholder="VD: Bé ho, sốt nhẹ, khám định kỳ, hoặc dặn dò thêm cho bác sĩ..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary"></textarea>
-                        </div>
-                        <button type="submit" class="w-full py-3.5 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm shadow-lg shadow-orange-500/20 transition flex items-center justify-center gap-2 cursor-pointer">
-                            <i data-lucide="calendar-check-2" class="w-4 h-4"></i> Đặt Lịch Ngay
-                        </button>
-                        </div>
-                    </form>
-                <?php else: ?>
                     <form id="kc-guest-booking-form" class="md:col-span-3 p-7 sm:p-9 space-y-4">
                         <input type="text" name="website" value="" tabindex="-1" autocomplete="off" class="hidden">
                         <h2 class="font-display font-extrabold text-2xl leading-snug text-secondary">Đặt Lịch Khám Cho Bé Ngay Hôm Nay</h2>
@@ -416,48 +292,16 @@
                             <i data-lucide="check-circle-2" class="w-4 h-4"></i> Xác nhận đặt lịch
                         </button>
                     </form>
-                <?php endif; ?>
             </div>
         </section>
     </main>
-
-    <?php if (!empty($parent)): ?>
-        <!-- Quick Add Child Modal (Inline trong Form đặt lịch Trang chủ) -->
-        <div id="kc-home-add-child-modal" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
-            <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-dominant-border">
-                <div class="flex items-center justify-between">
-                    <h3 class="font-display font-bold text-lg text-secondary">Thêm Hồ Sơ Bệnh Nhi Mới</h3>
-                    <button type="button" data-modal-close="kc-home-add-child-modal" class="p-1 rounded-xl hover:bg-slate-100 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
-                </div>
-                <form id="kc-home-add-child-form" class="space-y-3 text-xs">
-                    <div><label class="font-bold block mb-1">Họ tên bé *</label><input type="text" name="name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                    <div class="grid grid-cols-2 gap-3">
-                        <div><label class="font-bold block mb-1">Ngày sinh *</label><input type="date" name="dob" required max="<?= date('Y-m-d') ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                        <div><label class="font-bold block mb-1">Giới tính *</label><select name="gender" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select></div>
-                    </div>
-                    <div><label class="font-bold block mb-1">Mã số định danh <span class="font-normal text-slate-400">(Tùy chọn)</span></label><input type="text" name="national_id" placeholder="Mã định danh / Giấy khai sinh (nếu có)" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                    <div>
-                        <label class="font-bold block mb-1">Ghi chú sức khỏe (Dị ứng, bệnh nền — tùy chọn)</label>
-                        <textarea name="ghi_chu_ho_so" rows="2" placeholder="VD: Dị ứng Penicillin, bé hay nôn khi uống thuốc đắng..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></textarea>
-                    </div>
-                    <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-[11px] text-sky-800">
-                        Cân nặng và Chiều cao của bé sẽ được nhân viên y tế đo và cập nhật thực tế tại mỗi lần khám.
-                    </div>
-                    <button type="submit" class="w-full py-3 rounded-2xl bg-accent text-white font-bold text-sm cursor-pointer">Lưu hồ sơ bé</button>
-                </form>
-            </div>
-        </div>
-    <?php endif; ?>
 
     <?php include VIEW_PATH . '/partials/customer_footer.php'; ?>
     <?php include VIEW_PATH . '/partials/ai_widget.php'; ?>
 
     <script>
-    let _kcHomeCustSchedule = null;
-    let _kcHomeCustBaseSchedule = null;
     let _kcHomeGuestSchedule = null;
     let _kcHomeGuestBaseSchedule = null;
-    let _kcHomeCustMode = 'new';
 
     document.addEventListener('click', function(e) {
         document.querySelectorAll('[data-kc-doc-panel-wrap]').forEach(wrap => {
@@ -466,103 +310,6 @@
             }
         });
     });
-
-    function kcRefreshHomeCustSummary() {
-        const picked = Array.from(document.querySelectorAll('.kc-home-cust-doc:checked'));
-        const typeEl = document.getElementById('kc-home-cust-type');
-        const lbl = document.getElementById('kc-home-cust-doc-label');
-        const badge = document.getElementById('kc-home-cust-doc-badge');
-        if (typeEl) {
-            typeEl.value = picked.length > 0 ? 'Đích danh BS' : 'Khám thường';
-        }
-        if (lbl) lbl.textContent = picked.length > 0 ? picked.map(cb => cb.dataset.docName || 'Bác sĩ').join(', ') : 'Chọn bác sĩ';
-        if (badge) {
-            if (picked.length > 0) {
-                badge.textContent = `${picked.length} BS`;
-                badge.className = 'px-2 py-0.5 rounded-full bg-secondary-light text-secondary text-[11px] font-bold shrink-0';
-            } else {
-                badge.textContent = '';
-                badge.className = 'hidden';
-            }
-        }
-    }
-    function kcToggleHomeCustDocPanel(forceOpen = null) {
-        const box = document.getElementById('kc-home-cust-doctors-wrap');
-        if (!box) return;
-        const show = (forceOpen !== null) ? Boolean(forceOpen) : box.classList.contains('hidden');
-        box.classList.toggle('hidden', !show);
-    }
-    function kcClearHomeCustDoctors() {
-        document.querySelectorAll('.kc-home-cust-doc').forEach(cb => { cb.checked = false; });
-        kcOnHomeCustDocsChanged();
-    }
-    function kcOnHomeCustDocsChanged() {
-        kcRefreshHomeCustSummary();
-        kcSyncHomeCustSlots();
-    }
-    function kcSetHomeCustMode(mode) {
-        _kcHomeCustMode = (mode === 'reexam') ? 'reexam' : 'new';
-        const btnNew = document.getElementById('kc-home-mode-new');
-        const btnRe = document.getElementById('kc-home-mode-reexam');
-        if (btnNew) btnNew.className = 'px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer ' + (_kcHomeCustMode === 'new' ? 'bg-secondary text-white shadow-sm' : 'text-slate-600 hover:text-secondary');
-        if (btnRe) btnRe.className = 'px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer ' + (_kcHomeCustMode === 'reexam' ? 'bg-accent text-white shadow-sm' : 'text-slate-600 hover:text-secondary');
-        document.getElementById('kc-home-cust-form-fields')?.classList.toggle('hidden', _kcHomeCustMode === 'reexam');
-        document.getElementById('kc-home-cust-reexam-view')?.classList.toggle('hidden', _kcHomeCustMode !== 'reexam');
-        kcRefreshHomeCustSummary();
-        if (_kcHomeCustMode === 'new') kcSyncHomeCustSlots();
-    }
-    async function kcSyncHomeCustSlots() {
-        const dEl = document.getElementById('kc-home-cust-date');
-        const tEl = document.getElementById('kc-home-cust-time');
-        const noteEl = document.getElementById('kc-home-cust-shift-note');
-        if (!dEl || !tEl || !window.KcBookingFlow) return;
-        const docs = Array.from(document.querySelectorAll('.kc-home-cust-doc:checked')).map(cb => cb.value);
-        try {
-            const sch = await KcBookingFlow.fetchSchedule({ date: dEl.value, doctors: docs });
-            _kcHomeCustSchedule = sch;
-            _kcHomeCustBaseSchedule = docs.length === 0 ? sch : await KcBookingFlow.fetchSchedule({ date: dEl.value, doctors: [] });
-            const chosen = KcBookingFlow.syncSelectWithSchedule(tEl, sch, '', noteEl);
-            kcRenderHomeCustSeq(chosen);
-            kcApplyHomeCustDoctorAvailability();
-        } catch (err) {
-            console.error(err);
-        }
-    }
-    function kcApplyHomeCustDoctorAvailability() {
-        const tEl = document.getElementById('kc-home-cust-time');
-        const btn = document.getElementById('kc-home-cust-doc-toggle-btn');
-        const timeVal = tEl?.value || '';
-        const validTime = !!timeVal && !KcBookingFlow.isLockedOptionValue(timeVal);
-        KcBookingFlow.setDoctorPickerEnabled(btn, validTime);
-        if (!validTime) {
-            KcBookingFlow.applyDoctorAvailability('.kc-home-cust-doc', null, '');
-            kcRefreshHomeCustSummary();
-            return;
-        }
-        const unchecked = KcBookingFlow.applyDoctorAvailability('.kc-home-cust-doc', _kcHomeCustBaseSchedule, timeVal);
-        kcRefreshHomeCustSummary();
-        if (unchecked) kcSyncHomeCustSlots();
-    }
-    function kcRenderHomeCustSeq() {
-        const box = document.getElementById('kc-home-cust-seq-preview');
-        const tEl = document.getElementById('kc-home-cust-time');
-        const docs = Array.from(document.querySelectorAll('.kc-home-cust-doc:checked')).map(cb => cb.value);
-        if (!box || !_kcHomeCustSchedule || docs.length < 2 || !tEl?.value) {
-            box?.classList.add('hidden');
-            return;
-        }
-        let plan = [];
-        for (const sh of (_kcHomeCustSchedule.shifts || [])) {
-            const sl = (sh.slots || []).find(s => s.time_start === tEl.value && !s.disabled);
-            if (sl && Array.isArray(sl.sequential_plan)) { plan = sl.sequential_plan; break; }
-        }
-        if (plan.length >= 2) {
-            box.innerHTML = '<strong>Lịch khám nối tiếp trong cùng ca:</strong> ' + plan.map((p, i) => `${i + 1}. ${escapeHtml(p.doctor_name)} (${escapeHtml(p.slot_label)})`).join(' → ');
-            box.classList.remove('hidden');
-        } else {
-            box.classList.add('hidden');
-        }
-    }
 
     function kcToggleGuestDocPanel() {
         document.getElementById('kc-guest-doctors-wrap')?.classList.toggle('hidden');
@@ -645,8 +392,6 @@
     document.addEventListener('DOMContentLoaded', () => {
         kcRefreshGuestDocSummary();
         kcSyncHomeGuestSlots();
-        kcRefreshHomeCustSummary();
-        kcSyncHomeCustSlots();
     });
     (function () {
         const track = document.getElementById('kc-hero-track');
@@ -775,85 +520,6 @@
         render(false);
         startAuto();
     })();
-
-    document.getElementById('kc-home-add-child-form')?.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        try {
-            const res = await kcPost('index.php?page=customer&action=add_child', new FormData(e.target));
-            const child = res.child;
-            if (child && child.id) {
-                const emptyWrap = document.getElementById('kc-home-child-empty-wrap');
-                const hiddenEl = document.getElementById('kc-home-cust-child-hidden');
-                if (emptyWrap) emptyWrap.classList.add('hidden');
-                if (hiddenEl) hiddenEl.disabled = true;
-                const selWrap = document.getElementById('kc-home-child-select-wrap');
-                const sel = document.getElementById('kc-home-cust-child');
-                if (selWrap && sel) {
-                    selWrap.classList.remove('hidden');
-                    sel.disabled = false;
-                    sel.required = true;
-                    const opt = document.createElement('option');
-                    opt.value = child.id;
-                    opt.setAttribute('data-child-name', child.name);
-                    opt.textContent = `${child.name} (${child.age || ''})`;
-                    opt.selected = true;
-                    sel.appendChild(opt);
-                }
-            }
-            closeModal('kc-home-add-child-modal');
-            e.target.reset();
-            showToast('Đã thêm hồ sơ bé!', 'Đã tự động chọn bé để đặt lịch.', 'success');
-        } catch (err) { showToast('Không thể thêm bé', err.message, 'error'); }
-    });
-
-    async function kcSubmitHomeCustBooking(form, confirmReplace = false) {
-        const fd = new FormData(form);
-        if (confirmReplace) fd.append('confirm_replace', '1');
-        const tEl = document.getElementById('kc-home-cust-time');
-        if (window.KcBookingFlow && KcBookingFlow.isLockedOptionValue(tEl?.value)) {
-            const lockCode = tEl.selectedOptions[0]?.getAttribute('data-lock-code') || '';
-            const isEnded = lockCode === 'CA_DA_KET_THUC';
-            const msg = tEl.selectedOptions[0]?.getAttribute('data-locked-reason')
-                || (isEnded ? 'Ca khám này đã kết thúc. Vui lòng chọn các ca còn lại trong ngày hoặc chọn sang ngày mới.' : 'Bạn không thể đặt lịch khi ca đang diễn ra. Vui lòng chọn các ca còn lại hoặc chọn ngày mới.');
-            showToast(isEnded ? 'Ca khám đã kết thúc' : 'Không thể đặt lịch ca đang diễn ra', msg, 'warning');
-            return;
-        }
-        try {
-            const res = await kcPost('index.php?page=customer&action=booking_submit', fd);
-            if (res.conflict && res.existing) {
-                const dateVn = fd.get('booking_date');
-                const timeLbl = document.getElementById('kc-home-cust-time')?.selectedOptions[0]?.textContent || fd.get('slot_time');
-                KcBookingFlow.showConflictModal(res.existing, dateVn, timeLbl, () => kcSubmitHomeCustBooking(form, true));
-                return;
-            }
-            const legs = res.appointments || [res.appointment];
-            const first = legs[0];
-            KcBookingFlow.showConfirmationModal({
-                child_name: first.patient,
-                child_dob: first.dob_vn || '',
-                child_gender: first.gender || '',
-                national_id: first.national_id || '',
-                date: first.date,
-                shift_label: first.shift_label,
-                time_range: first.time_range,
-                appointment_type: first.appointment_type,
-                doctor_summary: legs.map(l => `${l.doctor} (${l.time_range})`).join(' → '),
-                notes: first.customer_note,
-                status_label: first.workflow_status_label || 'Đã đặt lịch',
-            }, () => {
-                form.reset();
-                kcRefreshHomeCustSummary();
-                kcSyncHomeCustSlots();
-            });
-        } catch (err) {
-            showToast('Không thể đặt lịch', err.message, 'error');
-        }
-    }
-
-    document.getElementById('kc-home-customer-booking-form')?.addEventListener('submit', (e) => {
-        e.preventDefault();
-        kcSubmitHomeCustBooking(e.target, false);
-    });
 
     document.getElementById('kc-guest-booking-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();

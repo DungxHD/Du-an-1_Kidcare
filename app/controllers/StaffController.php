@@ -63,7 +63,6 @@ class StaffController
             'invoice_refund' => ['stf_cashier_cancel_refund', true],
             'pharmacy' => ['adm_pharmacy', false],
             'dispensing' => ['adm_pharmacy', false],
-            'dispense_order' => ['adm_pharmacy_dispense', true],
             'restock_medication' => ['adm_pharmacy_import', true],
             'medication_shortage' => ['adm_pharmacy_edit', true],
             'services_supplies' => ['stf_services_supplies', false],
@@ -562,6 +561,7 @@ class StaffController
             'pendingInvoices' => InvoiceModel::all(['status' => 'pending']),
             'settings' => ClinicService::getSettings(),
             'servicesCatalog' => ClinicService::getServices(true),
+            'medications' => MedicationModel::all(),
         ]);
     }
 
@@ -573,7 +573,7 @@ class StaffController
 
     public function dispensing()
     {
-        header('Location: index.php?page=admin&action=pharmacy#dispensing-queue');
+        header('Location: index.php?page=admin&action=pharmacy');
         exit;
     }
 
@@ -814,16 +814,6 @@ class StaffController
         $relation = trim((string)($_POST['relation'] ?? 'Cha/Mẹ'));
         $address = trim((string)($_POST['address'] ?? ''));
 
-        $secRaw = trim((string)($_POST['secondary_phone'] ?? ''));
-        $secondaryPhone = '';
-        if ($secRaw !== '') {
-            $chkSec = BoKiemTraDuLieu::chuan_hoa_va_kiem_tra_sdt($secRaw);
-            if (!$chkSec['hop_le']) {
-                jsonResponse(['success' => false, 'message' => 'SĐT phụ: ' . $chkSec['loi']], 422);
-            }
-            $secondaryPhone = $chkSec['gia_tri'];
-        }
-
         $chkEmail = BoKiemTraDuLieu::kiem_tra_email_tuy_chon((string)($_POST['email'] ?? ''));
         if (!$chkEmail['hop_le']) {
             jsonResponse(['success' => false, 'message' => $chkEmail['loi']], 422);
@@ -845,19 +835,18 @@ class StaffController
             $username = 'ph_' . $phone;
             $passHash = BoKiemTraDuLieu::ma_hoa_mat_khau('123456');
             $parentUserId = Database::insert(
-                "INSERT INTO nguoi_dung (ma_vai_tro_id, ten_dang_nhap, mat_khau_ma_hoa, ho_va_ten, so_dien_thoai, so_dien_thoai_phu, moi_quan_he, so_cccd, email_lien_he, dia_chi, trang_thai_hoat_dong)
-                 VALUES (5, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
-                [$username, $passHash, $parentName, $phone, $secondaryPhone ?: null, $relation ?: 'Cha/Mẹ', $parentCccd ?: null, $email ?: null, $address ?: null]
+                "INSERT INTO nguoi_dung (ma_vai_tro_id, ten_dang_nhap, mat_khau_ma_hoa, ho_va_ten, so_dien_thoai, moi_quan_he, so_cccd, email_lien_he, dia_chi, trang_thai_hoat_dong)
+                 VALUES (5, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
+                [$username, $passHash, $parentName, $phone, $relation ?: 'Cha/Mẹ', $parentCccd ?: null, $email ?: null, $address ?: null]
             );
             $accountCreated = true;
         } elseif ($parentUserId > 0) {
             Database::execute(
-                "UPDATE nguoi_dung SET ho_va_ten=COALESCE(NULLIF(?, ''), ho_va_ten), so_dien_thoai_phu=COALESCE(NULLIF(?, ''), so_dien_thoai_phu), moi_quan_he=COALESCE(NULLIF(?, ''), moi_quan_he), so_cccd=COALESCE(NULLIF(?, ''), so_cccd), email_lien_he=COALESCE(NULLIF(?, ''), email_lien_he), dia_chi=COALESCE(NULLIF(?, ''), dia_chi) WHERE ma_nguoi_dung_id=?",
-                [$parentName, $secondaryPhone, $relation, $parentCccd, $email, $address, $parentUserId]
+                "UPDATE nguoi_dung SET ho_va_ten=COALESCE(NULLIF(?, ''), ho_va_ten), moi_quan_he=COALESCE(NULLIF(?, ''), moi_quan_he), so_cccd=COALESCE(NULLIF(?, ''), so_cccd), email_lien_he=COALESCE(NULLIF(?, ''), email_lien_he), dia_chi=COALESCE(NULLIF(?, ''), dia_chi) WHERE ma_nguoi_dung_id=?",
+                [$parentName, $relation, $parentCccd, $email, $address, $parentUserId]
             );
             WorkflowStore::patchMeta('wf_user_' . $parentUserId, array_filter([
                 'relation' => $relation,
-                'secondary_phone' => $secondaryPhone,
                 'address' => $address,
                 'cccd' => $parentCccd,
             ], fn($v) => $v !== ''));
@@ -873,7 +862,6 @@ class StaffController
             'national_id' => $nationalId,
             'ghi_chu_ho_so' => $ghiChuHoSo,
             'parent_relation' => $relation,
-            'secondary_phone' => $secondaryPhone,
             'email' => $email,
             'address' => $address,
             'parent_cccd' => $parentCccd,
@@ -942,8 +930,6 @@ class StaffController
         $height = trim((string)($_POST['height'] ?? ''));
         $temp = trim((string)($_POST['temp'] ?? ''));
         $symptoms = trim((string)($_POST['symptoms'] ?? ''));
-        $escort = trim((string)($_POST['escort'] ?? ''));
-        $escortPhone = trim((string)($_POST['escort_phone'] ?? ''));
         $notes = trim((string)($_POST['customer_note'] ?? $_POST['notes'] ?? ''));
         $receptionNote = trim((string)($_POST['reception_note'] ?? ''));
         $familyGroup = trim((string)($_POST['family_group'] ?? ''));
@@ -997,9 +983,13 @@ class StaffController
         if (empty($pickedDoctors)) {
             $avail = DoctorModel::available();
             if (empty($avail)) {
-                jsonResponse(['success' => false, 'message' => 'Hiện không có bác sĩ trực khả dụng.'], 422);
+                jsonResponse(['success' => false, 'code' => 'KHONG_CO_BAC_SI_TRUC', 'message' => 'Hiện không có bác sĩ trực khả dụng.'], 422);
             }
-            $pickedDoctors[] = $avail[0]['name'];
+            jsonResponse([
+                'success' => false,
+                'code' => 'CHUA_CHON_BAC_SI',
+                'message' => 'Vui lòng chọn ít nhất 1 bác sĩ phụ trách trước khi xác nhận tiếp nhận.',
+            ], 422);
         }
 
         $matchedAppt = $apptDbId > 0 ? AppointmentModel::find($apptDbId) : null;
@@ -1025,8 +1015,6 @@ class StaffController
             'height' => $height,
             'temp' => $temp,
             'chi_so_mo_rong' => $chiSoMoRongInput,
-            'escort' => $escort,
-            'escort_phone' => $escortPhone,
             'symptoms' => $symptoms,
             'reception_note' => $receptionNote,
             'customer_note' => $notes !== '' ? $notes : ($matchedAppt['customer_note'] ?? ''),
@@ -1431,7 +1419,6 @@ class StaffController
             'national_id' => trim((string)($_POST['national_id'] ?? '')),
             'ghi_chu_ho_so' => trim((string)($_POST['ghi_chu_ho_so'] ?? '')),
             'parent_relation' => trim((string)($_POST['relation'] ?? 'Cha/Mẹ')),
-            'secondary_phone' => trim((string)($_POST['secondary_phone'] ?? '')),
             'address' => trim((string)($_POST['address'] ?? '')),
             'parent_cccd' => trim((string)($_POST['parent_cccd'] ?? '')),
             'doctors' => ($hinhThucDb === 'KHAM_THUONG') ? [] : array_column($resolvedDocs, 'id'),
@@ -1615,85 +1602,236 @@ class StaffController
         if ($absentDoctorId === '' && !empty($absProfile['id'])) {
             $absentDoctorId = (string)$absProfile['id'];
         }
-        $absDocFull = DoctorModel::find($absentDoctorId);
+        $reschedDoctor = trim((string)($_POST['resched_doctor'] ?? ''));
 
         if ($actionMode === 'reassign') {
             if ($replacementDoctor === '') {
-                jsonResponse(['success' => false, 'message' => 'Vui lòng chọn bác sĩ thay thế cùng chuyên khoa.'], 422);
+                jsonResponse(['success' => false, 'message' => 'Vui lòng chọn bác sĩ thay thế.'], 422);
             }
             if (ClinicService::isSameDoctor($absentDoctor, $replacementDoctor)) {
                 jsonResponse(['success' => false, 'message' => 'Bác sĩ thay thế phải khác bác sĩ đang tạm nghỉ.'], 422);
             }
-            $repProfileCheck = ClinicService::resolveDoctorProfile($replacementDoctor);
-            $repDocFull = DoctorModel::find($repProfileCheck['id'] ?? 0);
             if (ClinicService::isDoctorOff($replacementDoctor)) {
                 jsonResponse(['success' => false, 'message' => 'Bác sĩ thay thế đang ở trạng thái tạm nghỉ.'], 422);
             }
-            // Kiểm tra cùng chuyên khoa (Form LT-04)
-            if ($absDocFull && $repDocFull && !empty($absDocFull['specialty_id']) && !empty($repDocFull['specialty_id'])
-                && (int)$absDocFull['specialty_id'] !== (int)$repDocFull['specialty_id'] && empty($_POST['allow_cross_specialty'])) {
-                jsonResponse(['success' => false, 'message' => "Bác sĩ thay thế ({$repDocFull['specialty']}) không cùng chuyên khoa với {$absentDoctor} ({$absDocFull['specialty']}). Vui lòng chọn bác sĩ cùng chuyên khoa."], 422);
+        } elseif ($actionMode === 'reschedule') {
+            if ($newDate === '' || $newTime === '') {
+                jsonResponse(['success' => false, 'message' => 'Vui lòng chọn ngày mới và khung giờ mới để dời lịch.'], 422);
             }
-        } elseif ($actionMode === 'reschedule' && ($newDate === '' || $newTime === '')) {
-            jsonResponse(['success' => false, 'message' => 'Vui lòng chọn ngày mới và khung giờ mới (theo 3 ca) để dời lịch.'], 422);
+            if ($reschedDoctor !== '') {
+                $rDocProf = ClinicService::resolveDoctorProfile($reschedDoctor);
+                if (!$rDocProf) {
+                    jsonResponse(['success' => false, 'message' => 'Không tìm thấy bác sĩ tiếp nhận đã chọn.'], 422);
+                }
+                if (ClinicService::isDoctorOffOnDate($rDocProf, $newDate)) {
+                    jsonResponse(['success' => false, 'message' => "Bác sĩ {$rDocProf['name']} đang tạm nghỉ vào ngày {$newDate}."], 422);
+                }
+            }
         }
 
         $repProfile = $replacementDoctor !== '' ? ClinicService::resolveDoctorProfile($replacementDoctor) : null;
         $newRoom = $repProfile['room'] ?? '';
         $todayIso = date('Y-m-d');
-        $count = 0;
-
+        $matchedCandidates = [];
         foreach (AppointmentModel::all() as $a) {
             if (!in_array($a['status'] ?? '', ['waiting', 'checked_in'], true)) continue;
             if (!ClinicService::isSameDoctor($a['doctor'] ?? '', $absentDoctor)) continue;
-            if (!empty($selectedIds) && !in_array((int)$a['db_id'], $selectedIds, true)) continue;
             $aIso = $a['date_iso'] ?? '';
             if ($scope === 'today' && $aIso !== $todayIso) continue;
             if ($dateFrom && $aIso < $dateFrom) continue;
             if ($dateTo && $aIso > $dateTo) continue;
+            $matchedCandidates[] = $a;
+        }
 
-            if ($actionMode === 'cancel') {
-                AppointmentModel::cancel($a['db_id'], $absentReason !== '' ? ("BS nghỉ đột xuất: {$absentReason}") : 'Bác sĩ nghỉ đột xuất — khách không đồng ý đổi lịch', [
+        $hasAffectedFlag = isset($_POST['has_affected_list']) && (string)$_POST['has_affected_list'] === '1';
+        if (($hasAffectedFlag || !empty($matchedCandidates)) && empty($selectedIds)) {
+            jsonResponse(['success' => false, 'message' => 'Vui lòng tích chọn ít nhất 1 lịch hẹn cần điều phối.'], 422);
+        }
+
+        $targetAppts = !empty($selectedIds)
+            ? array_values(array_filter($matchedCandidates, fn($a) => in_array((int)$a['db_id'], $selectedIds, true)))
+            : $matchedCandidates;
+
+        if (empty($targetAppts) && $absentReason === '') {
+            $openQueueWait = ($actionMode === 'reassign')
+                ? count(array_filter(QueueModel::all(['status' => 'waiting']), fn($q) => ClinicService::isSameDoctor($q['doctor'] ?? '', $absentDoctor)))
+                : 0;
+            if ($openQueueWait === 0) {
+                jsonResponse(['success' => false, 'message' => 'Không có lịch hẹn nào được chọn và chưa nhập lý do nghỉ bác sĩ.'], 422);
+            }
+        }
+
+        $count = 0;
+        $errors = [];
+
+        if ($actionMode === 'reschedule') {
+            $newTimeShort = substr($newTime, 0, 5);
+            $rDocProfile = $reschedDoctor !== '' ? ClinicService::resolveDoctorProfile($reschedDoctor) : null;
+            $docInputsForSch = $rDocProfile ? [(int)$rDocProfile['id']] : [];
+            $sch = WorkflowStore::buildShiftSchedule($newDate, $docInputsForSch);
+            $slotQueue = [];
+            foreach ($sch['shifts'] ?? [] as $sh) {
+                if (!empty($sh['locked'])) continue;
+                foreach ($sh['slots'] ?? [] as $sl) {
+                    $ts = (string)($sl['time_start'] ?? '');
+                    if ($ts >= $newTimeShort) {
+                        $slotQueue[] = $sl;
+                    }
+                }
+            }
+            usort($slotQueue, fn($x, $y) => strcmp((string)$x['time_start'], (string)$y['time_start']));
+            $isMultiBatch = count($targetAppts) > 1;
+            $slotCursor = 0;
+
+            foreach ($targetAppts as $a) {
+                $placed = false;
+                $lastErr = '';
+                $tryTimes = [$newTimeShort];
+                if ($isMultiBatch && !empty($slotQueue)) {
+                    for ($i = $slotCursor; $i < count($slotQueue); $i++) {
+                        $tCand = (string)$slotQueue[$i]['time_start'];
+                        if (!in_array($tCand, $tryTimes, true) && !empty($slotQueue[$i]['available'])) {
+                            $tryTimes[] = $tCand;
+                        }
+                    }
+                }
+                foreach ($tryTimes as $tTry) {
+                    $opts = [
+                        'staff_actor' => $this->staffActorName(),
+                        'allow_change_doctors' => true,
+                    ];
+                    if ($rDocProfile) {
+                        $opts['doctors'] = [$rDocProfile['name']];
+                    } else {
+                        // Nếu BS cũ nghỉ hoặc cùng khoảng nghỉ -> tự tìm BS còn trống đúng khung giờ đó
+                        $isSameDocOffOnTarget = DoctorModel::isDoctorOffOnDate($absProfile ?: ['name' => $absentDoctor], $newDate)
+                            || (($dateFrom && $newDate >= $dateFrom) && (!$dateTo || $newDate <= $dateTo));
+                        $slotSch = WorkflowStore::buildShiftSchedule($newDate, []);
+                        foreach ($slotSch['shifts'] ?? [] as $sh2) {
+                            foreach ($sh2['slots'] ?? [] as $sl2) {
+                                if (($sl2['time_start'] ?? '') !== $tTry) continue;
+                                foreach ($sl2['free_doctors'] ?? [] as $fd) {
+                                    if ($isSameDocOffOnTarget && ClinicService::isSameDoctor((string)$fd['name'], $absentDoctor)) {
+                                        continue;
+                                    }
+                                    $opts['doctors'] = [$fd['name']];
+                                    break 3;
+                                }
+                            }
+                        }
+                    }
+                    $rRes = AppointmentModel::reschedule($a['db_id'], $newDate, $tTry, $opts);
+                    if (empty($rRes['error'])) {
+                        $count++;
+                        $placed = true;
+                        $slotCursor++;
+                        break;
+                    }
+                    $lastErr = (string)$rRes['error'];
+                }
+                // Cho phép ghi đè nếu chọn riêng 1 lịch (hoặc không còn slot trống khác trong ngày khi chọn BS tiếp nhận hợp lệ)
+                if (!$placed && !$isMultiBatch) {
+                    $overrideOpts = [
+                        'staff_actor' => $this->staffActorName(),
+                        'allow_change_doctors' => true,
+                        'force_override' => true,
+                    ];
+                    if ($rDocProfile) {
+                        $overrideOpts['doctors'] = [$rDocProfile['name']];
+                    } else {
+                        $availFallback = DoctorModel::available();
+                        foreach ($availFallback as $fbDoc) {
+                            if (!ClinicService::isSameDoctor($fbDoc['name'], $absentDoctor)) {
+                                $overrideOpts['doctors'] = [$fbDoc['name']];
+                                break;
+                            }
+                        }
+                    }
+                    $rOv = AppointmentModel::reschedule($a['db_id'], $newDate, $newTimeShort, $overrideOpts);
+                    if (empty($rOv['error'])) {
+                        $count++;
+                        $placed = true;
+                    } else {
+                        $lastErr = (string)$rOv['error'];
+                    }
+                }
+                if (!$placed && $lastErr !== '') {
+                    $errors[] = ($a['patient'] ?? ('#' . $a['db_id'])) . ': ' . $lastErr;
+                }
+            }
+        } elseif ($actionMode === 'cancel') {
+            $reasonMsg = $absentReason !== '' ? ("BS nghỉ đột xuất: {$absentReason}") : 'Bác sĩ nghỉ đột xuất — hủy lịch hẹn';
+            foreach ($targetAppts as $a) {
+                $cRes = AppointmentModel::cancel($a['db_id'], $reasonMsg, [
                     'actor' => 'staff',
                     'staff_actor' => $this->staffActorName(),
                     'single_only' => true,
                 ]);
-                $count++;
-            } elseif ($actionMode === 'reschedule') {
-                $rRes = AppointmentModel::reschedule($a['db_id'], $newDate, $newTime, ['staff_actor' => $this->staffActorName()]);
-                if (empty($rRes['error'])) $count++;
-            } else {
-                AppointmentModel::reassignDoctor($a['id'], $replacementDoctor, $newRoom);
-                $count++;
+                if (empty($cRes['error'])) {
+                    $count++;
+                } else {
+                    $errors[] = ($a['patient'] ?? ('#' . $a['db_id'])) . ': ' . $cRes['error'];
+                }
+            }
+        } else {
+            foreach ($targetAppts as $a) {
+                $rsRes = AppointmentModel::reassignDoctor($a['id'], $replacementDoctor, $newRoom);
+                if (empty($rsRes['error'])) {
+                    $count++;
+                } else {
+                    $errors[] = ($a['patient'] ?? ('#' . $a['db_id'])) . ': ' . $rsRes['error'];
+                }
             }
         }
 
         $queueCount = 0;
         if ($actionMode === 'reassign') {
-            // Chỉ đổi BS cho các lượt đang CHỜ KHÁM (tuyệt đối không đụng ĐANG KHÁM)
+            $allSelected = empty($selectedIds) || count($targetAppts) === count($matchedCandidates);
+            // Chỉ đổi BS cho các lượt đang CHỜ KHÁM thuộc các lịch đã chọn (tuyệt đối không đụng ĐANG KHÁM)
             foreach (QueueModel::all(['status' => 'waiting']) as $q) {
+                $qApptId = (int)($q['appointment_id'] ?? 0);
+                if (!empty($selectedIds) && $qApptId > 0 && !in_array($qApptId, $selectedIds, true)) {
+                    continue;
+                }
                 if (ClinicService::isSameDoctor($q['doctor'] ?? '', $absentDoctor)) {
                     $qRes = QueueModel::reassignDoctor($q['number'], $replacementDoctor, $absentReason !== '' ? "BS nghỉ đột xuất: {$absentReason}" : 'BS nghỉ đột xuất');
                     if (!isset($qRes['error'])) $queueCount++;
                 }
             }
-            ClinicService::reassignOpenClinicalCases($absentDoctor, $replacementDoctor);
+            if ($allSelected) {
+                ClinicService::reassignOpenClinicalCases($absentDoctor, $replacementDoctor);
+            }
         }
-        if ($absentDoctorId !== '') {
-            DoctorModel::setStatus($absentDoctorId, 'off', [
-                'nghi_tu' => $dateFrom ?: $todayIso,
-                'nghi_den' => $dateTo ?: ($dateFrom ?: $todayIso),
-                'ly_do_nghi' => $absentReason !== '' ? $absentReason : 'Bác sĩ báo nghỉ đột xuất',
-            ]);
+
+        if (($count + $queueCount) === 0 && !empty($errors)) {
+            jsonResponse([
+                'success' => false,
+                'message' => 'Không thể điều phối lịch hẹn: ' . implode('; ', $errors),
+            ], 422);
+        }
+
+        if ($absentDoctorId !== '' && (($count + $queueCount) > 0 || $absentReason !== '')) {
+            $leaveFromDate = $dateFrom ?: $todayIso;
+            $leaveToDate = $dateTo ?: $leaveFromDate;
+            DoctorModel::setStatus(
+                $absentDoctorId,
+                'off',
+                $leaveFromDate . ' 00:00:00',
+                $leaveToDate . ' 23:59:59',
+                $absentReason !== '' ? $absentReason : 'Bác sĩ báo nghỉ đột xuất'
+            );
         }
         WorkflowStore::bumpSyncTick('doctor_absent_handled');
+        $dateVn = ClinicService::toVnDate($newDate);
         $msgVerb = match ($actionMode) {
             'cancel' => "Đã hủy {$count} lịch hẹn ảnh hưởng do BS nghỉ" . ($absentReason !== '' ? " ({$absentReason})" : ''),
-            'reschedule' => "Đã dời {$count} lịch hẹn sang ngày {$newDate} ({$newTime})",
+            'reschedule' => "Đã dời {$count} lịch hẹn sang ngày {$dateVn} (từ {$newTime})" . (!empty($errors) ? ' · Một số lịch chưa dời được: ' . implode('; ', $errors) : ''),
             default => "Đã chuyển {$count} lịch hẹn" . ($queueCount > 0 ? " và {$queueCount} lượt chờ khám" : '') . " sang {$replacementDoctor}",
         };
         jsonResponse([
             'success' => true,
+            'count' => $count,
+            'queue_count' => $queueCount,
             'message' => $msgVerb . ' và đồng bộ thông báo lên Cổng Phụ huynh.',
         ]);
     }
@@ -1879,16 +2017,6 @@ class StaffController
             jsonResponse(['success' => false, 'message' => $result['error']], 422);
         }
         jsonResponse(['success' => true, 'message' => 'Đã gửi yêu cầu hoàn trả ' . formatMoney($amount) . ' cho hóa đơn ' . $id . ', chờ Admin phê duyệt.', 'data' => $result]);
-    }
-
-    public function dispense_order()
-    {
-        $id = trim($_POST['id'] ?? '');
-        $result = DispensingModel::dispenseAll($id);
-        if (isset($result['error'])) {
-            jsonResponse(['success' => false, 'message' => $result['error']], 422);
-        }
-        jsonResponse(['success' => true, 'message' => 'Đã cấp phát thuốc cho đơn ' . $id . ' và trừ tồn kho FEFO.', 'data' => $result]);
     }
 
     public function restock_medication()
