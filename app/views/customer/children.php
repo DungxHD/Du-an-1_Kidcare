@@ -87,9 +87,8 @@
                         <a href="index.php?page=customer&action=account&tab=info" class="text-[11px] font-bold text-accent hover:underline">Cập nhật →</a>
                     </div>
                     <div class="text-slate-700"><strong><?= htmlspecialchars($parent['name'] ?? '') ?></strong> · <?= htmlspecialchars($parent['phone'] ?? '') ?><?= !empty($parent['relation']) ? ' (' . htmlspecialchars($parent['relation']) . ')' : '' ?></div>
-                    <?php if (!empty($parent['email']) || !empty($parent['secondary_phone']) || !empty($parent['address']) || !empty($parent['cccd'])): ?>
+                    <?php if (!empty($parent['email']) || !empty($parent['address']) || !empty($parent['cccd'])): ?>
                         <div class="text-[11px] text-slate-500">
-                            <?= !empty($parent['secondary_phone']) ? 'SĐT phụ: ' . htmlspecialchars($parent['secondary_phone']) . ' · ' : '' ?>
                             <?= !empty($parent['cccd']) ? 'CCCD: ' . htmlspecialchars($parent['cccd']) . ' · ' : '' ?>
                             <?= !empty($parent['address']) ? htmlspecialchars($parent['address']) : '' ?>
                         </div>

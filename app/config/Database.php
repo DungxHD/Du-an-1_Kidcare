@@ -274,6 +274,18 @@ class Database
                 if ($colCanNang && strtoupper((string)($colCanNang['Null'] ?? '')) === 'NO') {
                     $pdo->exec("ALTER TABLE ho_so_benh_nhi MODIFY can_nang_kg DECIMAL(5,2) NULL");
                 }
+                $colEmrWeight = $pdo->query("SHOW COLUMNS FROM `benh_an_dien_tu_emr` LIKE 'can_nang_thuc_te_kg'")->fetch(PDO::FETCH_ASSOC);
+                if ($colEmrWeight && strtoupper((string)($colEmrWeight['Null'] ?? '')) === 'NO') {
+                    $pdo->exec("ALTER TABLE benh_an_dien_tu_emr MODIFY can_nang_thuc_te_kg DECIMAL(5,2) NULL");
+                }
+                $colEmrTemp = $pdo->query("SHOW COLUMNS FROM `benh_an_dien_tu_emr` LIKE 'than_nhiet_do_c'")->fetch(PDO::FETCH_ASSOC);
+                if ($colEmrTemp && strtoupper((string)($colEmrTemp['Null'] ?? '')) === 'NO') {
+                    $pdo->exec("ALTER TABLE benh_an_dien_tu_emr MODIFY than_nhiet_do_c DECIMAL(3,1) NULL DEFAULT NULL");
+                }
+                $colEmrDiag = $pdo->query("SHOW COLUMNS FROM `benh_an_dien_tu_emr` LIKE 'ket_luan_chan_doan'")->fetch(PDO::FETCH_ASSOC);
+                if ($colEmrDiag && $colEmrDiag['Default'] === null) {
+                    $pdo->exec("ALTER TABLE benh_an_dien_tu_emr MODIFY ket_luan_chan_doan VARCHAR(255) NOT NULL DEFAULT ''");
+                }
             } else {
                 // SQLite: nếu file DB cũ có phieu_hen_kham.ma_benh_nhi_id NOT NULL -> tái tạo bảng giữ nguyên dữ liệu
                 $pkCols = $pdo->query('PRAGMA table_info("phieu_hen_kham")')->fetchAll(PDO::FETCH_ASSOC);
@@ -312,8 +324,7 @@ class Database
                 }
             };
 
-            // Nâng cấp nguoi_dung
-            $addColIfMissing('nguoi_dung', 'so_dien_thoai_phu', 'VARCHAR(15) NULL', 'TEXT NULL');
+            // Nâng cấp nguoi_dung (đã bỏ so_dien_thoai_phu)
             $addColIfMissing('nguoi_dung', 'moi_quan_he', 'VARCHAR(50) NULL', 'TEXT NULL');
             $addColIfMissing('nguoi_dung', 'so_cccd', 'VARCHAR(20) NULL', 'TEXT NULL');
             $addColIfMissing('nguoi_dung', 'ly_do_khoa', 'VARCHAR(255) NULL', 'TEXT NULL');
@@ -327,8 +338,7 @@ class Database
 
             // Đã loại bỏ cột thừa ca_toi_bac_si_id khỏi ca_truc_tuan_mau
 
-            // Nâng cấp ho_so_benh_nhi (gộp ghi_chu_ho_so, 4 trường mở rộng, tên không dấu)
-            $addColIfMissing('ho_so_benh_nhi', 'so_dien_thoai_phu', 'VARCHAR(15) NULL', 'TEXT NULL');
+            // Nâng cấp ho_so_benh_nhi (gộp ghi_chu_ho_so, đã bỏ so_dien_thoai_phu)
             $addColIfMissing('ho_so_benh_nhi', 'moi_quan_he', 'VARCHAR(50) NULL', 'TEXT NULL');
             $addColIfMissing('ho_so_benh_nhi', 'email_lien_he', 'VARCHAR(120) NULL', 'TEXT NULL');
             $addColIfMissing('ho_so_benh_nhi', 'dia_chi', 'VARCHAR(255) NULL', 'TEXT NULL');
@@ -357,8 +367,6 @@ class Database
             $addColIfMissing('hang_doi_kham_benh', 'ma_nhom_kham', 'VARCHAR(30) NULL', 'TEXT NULL');
             $addColIfMissing('hang_doi_kham_benh', 'gio_hen_goc', 'VARCHAR(5) NULL', 'TEXT NULL');
             $addColIfMissing('hang_doi_kham_benh', 'chi_so_mo_rong', 'TEXT NULL', 'TEXT NULL');
-            $addColIfMissing('hang_doi_kham_benh', 'nguoi_dua_di_ten', 'VARCHAR(100) NULL', 'TEXT NULL');
-            $addColIfMissing('hang_doi_kham_benh', 'nguoi_dua_di_sdt', 'VARCHAR(15) NULL', 'TEXT NULL');
             $addColIfMissing('hang_doi_kham_benh', 'ghi_chu_gui_bac_si', 'TEXT NULL', 'TEXT NULL');
             $addColIfMissing('hang_doi_kham_benh', 'hien_thi_ben_bac_si', 'TINYINT NOT NULL DEFAULT 1', 'INTEGER NOT NULL DEFAULT 1');
             $addColIfMissing('hang_doi_kham_benh', 'ly_do_huy_luot', 'VARCHAR(255) NULL', 'TEXT NULL');

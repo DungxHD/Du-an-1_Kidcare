@@ -1001,7 +1001,6 @@ class WorkflowStore
             'fixed_notes' => trim((string)($childData['fixed_notes'] ?? ($childData['notes'] ?? ''))),
             'national_id' => trim((string)($childData['national_id'] ?? '')),
             'parent_relation' => trim((string)($childData['parent_relation'] ?? '')),
-            'secondary_phone' => trim((string)($childData['secondary_phone'] ?? '')),
             'address' => trim((string)($childData['address'] ?? '')),
             'parent_cccd' => trim((string)($childData['parent_cccd'] ?? '')),
         ]);

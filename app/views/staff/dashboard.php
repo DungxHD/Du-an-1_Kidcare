@@ -22,12 +22,12 @@
             <a href="index.php?page=staff&action=billing" class="text-[11px] font-bold text-secondary hover:underline mt-1 inline-block">Mở Quầy Thu ngân →</a>
         </div>
         <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm col-span-2 lg:col-span-1">
-            <div class="text-xs font-semibold text-slate-500">Đơn chờ cấp thuốc</div>
-            <div class="font-display font-extrabold text-3xl text-accent-teal mt-2"><?= (int)$stats['pending_dispensing'] ?></div>
-            <?php if (ClinicService::hasPermission('adm_pharmacy')): ?>
-                <a href="index.php?page=admin&action=pharmacy#dispensing-queue" class="text-[11px] font-bold text-accent-teal hover:underline mt-1 inline-block">Mở Quản lý Thuốc →</a>
+            <div class="text-xs font-semibold text-slate-500">Cảnh báo tồn &amp; HSD thuốc</div>
+            <div class="font-display font-extrabold text-3xl text-accent-teal mt-2"><?= count($lowStockMeds ?? []) ?></div>
+            <?php if (ClinicService::hasAnyPermission(['adm_pharmacy', 'adm_pharmacy_view'])): ?>
+                <a href="index.php?page=admin&action=pharmacy" class="text-[11px] font-bold text-accent-teal hover:underline mt-1 inline-block">Mở Quản lý Thuốc →</a>
             <?php else: ?>
-                <div class="text-[11px] text-slate-400 mt-1">Theo dõi đơn tại quầy Dược</div>
+                <div class="text-[11px] text-slate-400 mt-1">Theo dõi tồn kho FEFO</div>
             <?php endif; ?>
         </div>
     </div>
@@ -38,27 +38,27 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <h2 class="font-display font-bold text-sm text-secondary">Toàn Cảnh Vận Hành Hôm Nay (<?= date('d/m/Y') ?>)</h2>
                 <div class="text-xs text-slate-600 flex flex-wrap gap-3">
-                    <span>Tổng lịch hẹn hôm nay: <strong class="text-secondary"><?= (int)($todayApptStats['tong_lich_hen_hom_nay'] ?? 0) ?></strong></span>
-                    <span>Chưa có LS khám: <strong class="text-amber-700"><?= (int)($todayApptStats['chua_co_lich_su'] ?? 0) ?></strong></span>
-                    <span>Lịch đã hủy: <strong class="text-rose-600"><?= (int)($todayApptStats['da_huy'] ?? 0) ?></strong></span>
+                    <a href="index.php?page=staff&action=appointments&tab=active" class="hover:underline hover:text-secondary transition">Tổng lịch hẹn hôm nay: <strong class="text-secondary"><?= (int)($todayApptStats['tong_lich_hen_hom_nay'] ?? 0) ?></strong></a>
+                    <a href="index.php?page=staff&action=appointments&tab=active" class="hover:underline hover:text-amber-800 transition">Chưa có LS khám: <strong class="text-amber-700"><?= (int)($todayApptStats['chua_co_lich_su'] ?? 0) ?></strong></a>
+                    <a href="index.php?page=staff&action=appointments&tab=cancelled" class="hover:underline hover:text-rose-700 transition">Lịch đã hủy: <strong class="text-rose-600"><?= (int)($todayApptStats['da_huy'] ?? 0) ?></strong></a>
                 </div>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 text-center text-xs">
                 <?php
                 $sbMeta = [
-                    ['chua_den', 'Chưa đến', 'bg-sky-50 text-sky-700 border-sky-200'],
-                    ['cho_kham', 'Chờ khám', 'bg-emerald-50 text-emerald-700 border-emerald-200'],
-                    ['dang_kham', 'Đang khám', 'bg-indigo-50 text-indigo-700 border-indigo-200'],
-                    ['cho_thanh_toan', 'Chờ TT', 'bg-amber-50 text-amber-800 border-amber-200'],
-                    ['da_thanh_toan', 'Đã TT', 'bg-emerald-100 text-emerald-800 border-emerald-300'],
-                    ['da_huy_luot', 'Hủy lượt', 'bg-rose-50 text-rose-700 border-rose-200'],
-                    ['khach_vang_mat', 'Vắng mặt', 'bg-slate-100 text-slate-700 border-slate-300'],
+                    ['chua_den', 'Chưa đến', 'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100', 'index.php?page=staff&action=reception&sec=not_arrived'],
+                    ['cho_kham', 'Chờ khám', 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100', 'index.php?page=staff&action=reception&sec=waiting&wf=cho_kham'],
+                    ['dang_kham', 'Đang khám', 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100', 'index.php?page=staff&action=reception&sec=waiting&wf=dang_kham'],
+                    ['cho_thanh_toan', 'Chờ TT', 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100', 'index.php?page=staff&action=reception&sec=paid&wf=cho_thanh_toan'],
+                    ['da_thanh_toan', 'Đã TT', 'bg-emerald-100 text-emerald-800 border-emerald-300 hover:bg-emerald-200', 'index.php?page=staff&action=reception&sec=paid&wf=da_thanh_toan'],
+                    ['da_huy_luot', 'Hủy lượt', 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100', 'index.php?page=staff&action=reception&sec=cancelled&wf=da_huy_luot'],
+                    ['khach_vang_mat', 'Vắng mặt', 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200', 'index.php?page=staff&action=reception&sec=cancelled&wf=khach_vang_mat'],
                 ];
-                foreach ($sbMeta as [$k, $lbl, $cls]): ?>
-                    <div class="p-2.5 rounded-2xl border <?= $cls ?>">
+                foreach ($sbMeta as [$k, $lbl, $cls, $href]): ?>
+                    <a href="<?= $href ?>" class="block p-2.5 rounded-2xl border transition hover:shadow-sm cursor-pointer <?= $cls ?>" title="Xem chi tiết <?= $lbl ?>">
                         <div class="text-[11px] font-semibold truncate"><?= $lbl ?></div>
                         <div class="font-display font-extrabold text-lg mt-0.5"><?= (int)($statusBreakdown[$k] ?? 0) ?></div>
-                    </div>
+                    </a>
                 <?php endforeach; ?>
             </div>
         </div>
@@ -173,47 +173,5 @@
                 <?php endif; ?>
             </div>
         </div>
-    </div>
-
-    <!-- Bottom Section: Danh sách khám sắp vào (đặt dưới cùng full-width) -->
-    <div class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-                <h2 class="font-display font-bold text-lg text-secondary">Danh Sách Khám Sắp Vào</h2>
-                <p class="text-xs text-slate-500 mt-0.5">Sắp xếp theo giờ hẹn và thời điểm tiếp nhận.</p>
-            </div>
-            <div class="flex gap-2">
-                <a href="index.php?page=staff&action=new_visit" class="px-4 py-2 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold transition flex items-center gap-1.5">
-                    <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Tiếp nhận ca mới
-                </a>
-                <a href="index.php?page=staff&action=reception" class="px-3.5 py-2 rounded-xl border border-dominant-border text-xs font-bold text-secondary hover:bg-secondary-light">Chi tiết Danh sách khám</a>
-            </div>
-        </div>
-        <?php if (empty($nextQueue)): ?>
-            <div class="p-6 rounded-2xl bg-dominant-bg text-center text-xs text-slate-500">Không có bệnh nhi nào đang chờ trong danh sách khám.</div>
-        <?php else: ?>
-            <div class="space-y-2.5">
-                <?php foreach ($nextQueue as $qIdx => $q): ?>
-                    <div class="p-4 rounded-2xl bg-dominant-bg/60 border border-dominant-border flex flex-wrap items-center justify-between gap-3">
-                        <div class="flex items-center gap-3">
-                            <span class="w-8 h-8 rounded-xl bg-secondary text-white font-display font-bold text-xs flex items-center justify-center shrink-0"><?= $qIdx + 1 ?></span>
-                            <div>
-                                <div class="font-bold text-sm text-slate-900 flex items-center gap-2">
-                                    <?= htmlspecialchars($q['patient_name']) ?>
-                                    <?php if (!empty($q['appointment_type'])): ?>
-                                        <span class="px-2 py-0.5 rounded-full bg-white border border-dominant-border text-[10px] font-semibold text-slate-600"><?= htmlspecialchars($q['appointment_type']) ?></span>
-                                    <?php endif; ?>
-                                </div>
-                                <div class="text-xs text-slate-500"><?= htmlspecialchars($q['doctor']) ?> · <?= htmlspecialchars($q['room']) ?> · PH: <?= htmlspecialchars($q['parent_name'] ?? '—') ?> (<?= htmlspecialchars($q['phone']) ?>)</div>
-                            </div>
-                        </div>
-                        <div class="flex items-center gap-3">
-                            <span class="text-xs font-semibold text-slate-600"><?= htmlspecialchars($q['estimated_time'] ?? $q['time']) ?></span>
-                            <span class="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">Chờ khám</span>
-                        </div>
-                    </div>
-                <?php endforeach; ?>
-            </div>
-        <?php endif; ?>
     </div>
 </div>

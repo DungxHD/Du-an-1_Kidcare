@@ -19,7 +19,6 @@ class ProfileModel
                 'email' => '',
                 'address' => '',
                 'relation' => 'Cha/Mẹ',
-                'secondary_phone' => '',
                 'cccd' => '',
                 'gender' => 'Nữ',
                 'dob' => '',
@@ -43,7 +42,6 @@ class ProfileModel
                 'email' => '',
                 'address' => '',
                 'relation' => 'Cha/Mẹ',
-                'secondary_phone' => '',
                 'cccd' => '',
                 'gender' => 'Nữ',
                 'dob' => '',
@@ -55,7 +53,6 @@ class ProfileModel
         $id = (int)$row['ma_nguoi_dung_id'];
         $uMeta = WorkflowStore::getMeta('wf_user_' . $id, []);
         $relation = trim((string)($row['moi_quan_he'] ?? '')) ?: (string)($uMeta['relation'] ?? 'Cha/Mẹ');
-        $secondaryPhone = trim((string)($row['so_dien_thoai_phu'] ?? '')) ?: (string)($uMeta['secondary_phone'] ?? '');
         $cccd = trim((string)($row['so_cccd'] ?? '')) ?: (string)($uMeta['cccd'] ?? '');
         $address = trim((string)($row['dia_chi'] ?? '')) ?: (string)($uMeta['address'] ?? '');
         $lockReason = trim((string)($row['ly_do_khoa'] ?? '')) ?: (string)($uMeta['lock_reason'] ?? '');
@@ -69,7 +66,6 @@ class ProfileModel
             'email' => $row['email_lien_he'] ?? '',
             'address' => $address,
             'relation' => $relation,
-            'secondary_phone' => $secondaryPhone,
             'cccd' => $cccd,
             'gender' => ($row['gioi_tinh'] ?? 'NU') === 'NAM' ? 'Nam' : 'Nữ',
             'dob' => $dob,
@@ -99,13 +95,6 @@ class ProfileModel
         }
         $email = $ktEmail['gia_tri'];
 
-        $secRaw = array_key_exists('secondary_phone', $data) ? (string)$data['secondary_phone'] : (string)($cur['secondary_phone'] ?? '');
-        $ktSec = BoKiemTraDuLieu::chuan_hoa_va_kiem_tra_sdt($secRaw, false);
-        if (!$ktSec['hop_le']) {
-            return ['error' => $ktSec['loi'], 'code' => 'LOI_DU_LIEU'];
-        }
-        $secondaryPhone = $ktSec['gia_tri'];
-
         $cccdRaw = array_key_exists('cccd', $data) ? $data['cccd'] : ($cur['cccd'] ?? null);
         $ktCccd = BoKiemTraDuLieu::kiem_tra_cccd_tuy_chon($cccdRaw);
         if (!$ktCccd['hop_le']) {
@@ -129,13 +118,12 @@ class ProfileModel
 
         WorkflowStore::ensureUserDobColumn();
         Database::execute(
-            "UPDATE nguoi_dung SET ho_va_ten=?, email_lien_he=?, dia_chi=?, gioi_tinh=?, ngay_sinh=?, moi_quan_he=?, so_dien_thoai_phu=?, so_cccd=? WHERE ma_nguoi_dung_id=?",
-            [$name, $email, $address, $dbGender, $dobIso, $relation, $secondaryPhone, $cccd, $cur['id']]
+            "UPDATE nguoi_dung SET ho_va_ten=?, email_lien_he=?, dia_chi=?, gioi_tinh=?, ngay_sinh=?, moi_quan_he=?, so_cccd=? WHERE ma_nguoi_dung_id=?",
+            [$name, $email, $address, $dbGender, $dobIso, $relation, $cccd, $cur['id']]
         );
         WorkflowStore::patchMeta('wf_user_' . (int)$cur['id'], [
             'dob' => (string)($dobIso ?? ''),
             'relation' => $relation,
-            'secondary_phone' => (string)($secondaryPhone ?? ''),
             'address' => (string)($address ?? ''),
             'cccd' => (string)($cccd ?? ''),
         ]);
@@ -143,14 +131,13 @@ class ProfileModel
         // Đồng bộ ngay thông tin người giám hộ sang toàn bộ hồ sơ bé thuộc tài khoản
         Database::execute(
             "UPDATE ho_so_benh_nhi
-             SET ho_ten_nguoi_giam_ho = ?, moi_quan_he = ?, so_dien_thoai_phu = ?, email_lien_he = ?, dia_chi = ?, so_cccd = ?
+             SET ho_ten_nguoi_giam_ho = ?, moi_quan_he = ?, email_lien_he = ?, dia_chi = ?, so_cccd = ?
              WHERE ma_phu_huynh_nguoi_dung_id = ? OR so_dien_thoai_tra_cuu = ?",
-            [$name, $relation, $secondaryPhone, $email, $address, $cccd, $cur['id'], $cur['phone']]
+            [$name, $relation, $email, $address, $cccd, $cur['id'], $cur['phone']]
         );
         foreach (PatientModel::childrenOf((string)$cur['phone'], (int)$cur['id']) as $child) {
             WorkflowStore::patchMeta('wf_pat_' . (int)$child['id'], [
                 'parent_relation' => $relation,
-                'secondary_phone' => (string)($secondaryPhone ?? ''),
                 'email' => (string)($email ?? ''),
                 'address' => (string)($address ?? ''),
                 'parent_cccd' => (string)($cccd ?? ''),

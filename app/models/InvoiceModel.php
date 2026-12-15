@@ -300,6 +300,30 @@ class InvoiceModel
         return $sel === 0 ? 'none' : ($sel === count($meds) ? 'full' : 'partial');
     }
 
+    private static function validateSelectedMedicationsStock(array $meds): ?string
+    {
+        foreach ($meds as $m) {
+            if (!empty($m['selected']) === false) {
+                continue;
+            }
+            $medId = (int)($m['med_id'] ?? 0);
+            $name = trim((string)($m['name'] ?? ''));
+            $med = $medId > 0 ? MedicationModel::find($medId) : ($name !== '' ? MedicationModel::findByNameContains($name) : null);
+            if (!$med) {
+                continue;
+            }
+            $stock = (int)($med['stock'] ?? 0);
+            $qty = max(1, (int)($m['qty'] ?? 1));
+            if ($stock <= 0) {
+                return 'Thuốc đã hết: "' . $med['name'] . '" hiện còn 0 trong kho, không thể chọn.';
+            }
+            if ($stock < $qty) {
+                return 'Thuốc "' . $med['name'] . '" không đủ tồn kho (tồn còn hạn: ' . $stock . ' ' . ($med['unit'] ?? '') . ', đang chọn: ' . $qty . ').';
+            }
+        }
+        return null;
+    }
+
     public static function setMedications($id, array $medications): array
     {
         $inv = self::find($id);
@@ -308,6 +332,9 @@ class InvoiceModel
             return ['error' => 'Hóa đơn đã khóa/thanh toán, không thể sửa thuốc.'];
         }
         $meds = self::normalizeMedications($medications);
+        if ($stockErr = self::validateSelectedMedicationsStock($meds)) {
+            return ['error' => $stockErr];
+        }
         $medFee = self::sumSelected($meds);
         $rawRow = Database::fetchOne("SELECT chi_tiet_hoa_don FROM hoa_don_vien_phi WHERE ma_hoa_don_id=?", [$inv['db_id']]);
         $meta = json_decode((string)($rawRow['chi_tiet_hoa_don'] ?? ''), true) ?: [];
@@ -379,6 +406,9 @@ class InvoiceModel
         }
 
         $meds = self::normalizeMedications($medications);
+        if ($stockErr = self::validateSelectedMedicationsStock($meds)) {
+            return ['error' => $stockErr];
+        }
         $medFee = self::sumSelected($meds);
         // Lưu ý: $inv['service_fee'] đã bằng service_only_fee + supply_fee (tránh cộng trùng supply_fee)
         $newTotal = $inv['exam_fee'] + $inv['service_fee'] + $medFee;
@@ -489,15 +519,27 @@ class InvoiceModel
         $nhan_su = ClinicService::getCurrentStaff();
         $ma_thu_ngan = ($nhan_su && $nhan_su['role'] !== 'customer') ? $nhan_su['id'] : null;
 
-        Database::execute(
-            "UPDATE hoa_don_vien_phi SET trang_thai_thanh_toan='DA_THANH_TOAN', hinh_thuc_thanh_toan=?, ma_thu_ngan_nguoi_dung_id=?, thoi_diem_xac_nhan_thu_tien=? WHERE ma_hoa_don_id=?",
-            [$phuong_thuc_db, $ma_thu_ngan, date('Y-m-d H:i:s'), $hoa_don['db_id']]
-        );
-        if (!empty($hoa_don['medications'])) {
-            DispensingModel::syncSelectedByInvoice($hoa_don['id'], $hoa_don['medications']);
+        $startedTx = Database::beginTransaction();
+        try {
+            Database::execute(
+                "UPDATE hoa_don_vien_phi SET trang_thai_thanh_toan='DA_THANH_TOAN', hinh_thuc_thanh_toan=?, ma_thu_ngan_nguoi_dung_id=?, thoi_diem_xac_nhan_thu_tien=? WHERE ma_hoa_don_id=?",
+                [$dbMethod, $cashierId, date('Y-m-d H:i:s'), $inv['db_id']]
+            );
+            $dispRes = DispensingModel::dispenseByInvoice($inv['id'], (array)($inv['medications'] ?? []), $staff);
+            if (!empty($dispRes['error'])) {
+                throw new RuntimeException((string)$dispRes['error']);
+            }
+            ClinicService::materializeFollowUpAppointmentsForInvoice((int)$inv['db_id']);
+            if ($startedTx) {
+                Database::commit();
+            }
+        } catch (Throwable $e) {
+            if ($startedTx && Database::inTransaction()) {
+                Database::rollBack();
+            }
+            return ['error' => $e->getMessage()];
         }
-        DispensingModel::activateByInvoice($hoa_don['id']);
-        ClinicService::materializeFollowUpAppointmentsForInvoice((int)$hoa_don['db_id']);
+
         NotificationModel::create([
             'title' => 'Thanh toán hóa đơn ' . $hoa_don['id'] . ' thành công',
             'content' => 'Đã ghi nhận thanh toán ' . formatMoney($hoa_don['total']) . ' cho bé ' . $hoa_don['patient'] . '.',

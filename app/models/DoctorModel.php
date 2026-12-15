@@ -167,6 +167,12 @@ class DoctorModel
         }
         $dbSt = self::STATUS_MAP[$status]['db'];
         if ($status === 'off') {
+            if ($nghiTu !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', trim($nghiTu))) {
+                $nghiTu = trim($nghiTu) . ' 00:00:00';
+            }
+            if ($nghiDen !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', trim($nghiDen))) {
+                $nghiDen = trim($nghiDen) . ' 23:59:59';
+            }
             Database::execute(
                 "UPDATE ho_so_bac_si SET trang_thai_realtime = ?, nghi_tu = ?, nghi_den = ?, ly_do_nghi = ? WHERE ma_bac_si_id = ?",
                 [$dbSt, $nghiTu, $nghiDen, $lyDoNghi, (int)$id]

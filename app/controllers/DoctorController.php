@@ -934,13 +934,21 @@ class DoctorController
             $usage = $item['usage'] ?? 'Uống theo chỉ dẫn';
             $note = trim($item['note'] ?? '');
 
-            // Quy ước 10 (A3): Kiểm tra tồn kho lô còn hạn phía PHP -> hết tồn kho cảnh báo đỏ & chuyển đơn mua ngoài (duoc_chon_mua = 0)
-            $availStock = $matchedMed ? (int)($matchedMed['stock'] ?? 0) : 0;
-            $isOutOfStock = !$matchedMed || $availStock < $qty;
-            $buyOutside = $isOutOfStock || !empty($item['buy_outside']);
-            if ($isOutOfStock && !str_contains(mb_strtolower($note, 'UTF-8'), 'mua ngoài')) {
-                $note = trim($note . ($note !== '' ? ' · ' : '') . 'Mua ngoài (hết tồn kho phòng khám)');
+            // Chặn tuyệt đối thuốc hết tồn kho (<= 0) hoặc không đủ số lượng kê trong kho phòng khám
+            if ($matchedMed) {
+                $availStock = (int)($matchedMed['stock'] ?? 0);
+                if ($availStock <= 0) {
+                    $_SESSION['doctor_out_of_stock_med'][$patientId] = $matchedMed['name'];
+                    header("Location: index.php?page=doctor&action=prescription&patient_id={$patientId}{$emrParam}&err=out_of_stock");
+                    exit;
+                }
+                if ($availStock < $qty) {
+                    $_SESSION['doctor_out_of_stock_med'][$patientId] = $matchedMed['name'] . " (tồn kho chỉ còn {$availStock} {$unit})";
+                    header("Location: index.php?page=doctor&action=prescription&patient_id={$patientId}{$emrParam}&err=insufficient_stock");
+                    exit;
+                }
             }
+            $buyOutside = !empty($item['buy_outside']);
 
             $formattedMeds[$k] = [
                 'med_id' => $matchedMed ? (int)$matchedMed['id'] : (int)($item['med_id'] ?? 0),
@@ -952,7 +960,7 @@ class DoctorController
                 'note' => $note,
                 'buy_outside' => $buyOutside,
                 'selected' => !$buyOutside,
-                'out_of_stock' => $isOutOfStock,
+                'out_of_stock' => false,
             ];
             $unitPrice = $matchedMed ? (float)$matchedMed['price_sell'] : 0.0;
             $linePrice = $unitPrice * $qty;

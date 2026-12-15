@@ -12,12 +12,6 @@ class HomeController
         $reviews = FeedbackModel::publicReviews();
         $settings = ClinicService::getSettings();
         $parent = (isLoggedIn() && getCurrentRole() === 'customer') ? ProfileModel::customer() : null;
-        $phone = $parent['phone'] ?? '';
-        $children = $parent ? PatientModel::childrenOf($phone) : [];
-        $pastVisits = $parent ? ClinicService::getCustomerMedicalRecords($phone) : [];
-        $allCustomerAppts = $parent ? AppointmentModel::byPhone($phone) : [];
-        $upcomingAppts = array_values(array_filter($allCustomerAppts, fn($a) => !in_array($a['workflow_status'] ?? '', ['da_thanh_toan', 'da_huy', 'da_huy_luot', 'khach_vang_mat'], true)));
-        $reexams = $parent ? ClinicService::getCustomerFollowUpSchedules($phone, $pastVisits, $allCustomerAppts) : [];
         $shiftsConfig = WorkflowStore::getShiftConfig($settings);
         $specialties = ClinicService::getSpecialties();
 
@@ -29,10 +23,6 @@ class HomeController
             'reviews' => $reviews,
             'settings' => $settings,
             'parent' => $parent,
-            'children' => $children,
-            'upcomingAppts' => $upcomingAppts,
-            'pastVisits' => $pastVisits,
-            'reexams' => $reexams,
             'shiftsConfig' => $shiftsConfig,
             'specialties' => $specialties,
         ]);
@@ -162,9 +152,15 @@ class HomeController
             jsonResponse(['success' => false, 'ma_ket_qua' => 'DU_LIEU_KHONG_HOP_LE', 'message' => 'Vui lòng chọn Ngày khám và Khung giờ dự kiến trong ca đang mở.'], 422);
         }
 
-        $rate = WorkflowStore::checkGuestRateLimit($phone, (string)($_SERVER['REMOTE_ADDR'] ?? ''));
-        if (empty($rate['allowed'])) {
-            jsonResponse(['success' => false, 'ma_ket_qua' => 'GIOI_HAN_TAN_SUAT', 'message' => $rate['message']], 429);
+        $isCustLogged = isLoggedIn() && getCurrentRole() === 'customer';
+        $loggedParent = $isCustLogged ? ProfileModel::customer() : null;
+        $isOwnAccountBooking = ($loggedParent && !empty($loggedParent['id']) && ($loggedParent['phone'] ?? '') === $phone);
+
+        if (!$isOwnAccountBooking) {
+            $rate = WorkflowStore::checkGuestRateLimit($phone, (string)($_SERVER['REMOTE_ADDR'] ?? ''));
+            if (empty($rate['allowed'])) {
+                jsonResponse(['success' => false, 'ma_ket_qua' => 'GIOI_HAN_TAN_SUAT', 'message' => $rate['message']], 429);
+            }
         }
 
         if ($locked = WorkflowStore::isUserAccountLocked($phone)) {
@@ -193,7 +189,8 @@ class HomeController
         $appt = AppointmentModel::createBookingGroup([
             'patient_id' => 0,
             'allow_placeholder' => true,
-            'is_guest' => true,
+            'is_guest' => !$isOwnAccountBooking,
+            'parent_user_id' => $isOwnAccountBooking ? (int)$loggedParent['id'] : 0,
             'patient' => $childName,
             'dob' => $childDobIso,
             'gender' => $childGender,
@@ -204,7 +201,7 @@ class HomeController
             'specialty' => $specialty,
             'date' => $date,
             'time' => $time,
-            'channel_label' => 'Website - Đặt nhanh',
+            'channel_label' => $isOwnAccountBooking ? 'Cổng Phụ huynh' : 'Website - Đặt nhanh',
             'appointment_type' => $hinhThuc,
             'reason' => $reason !== '' ? $reason : 'Khám Nhi chuyên khoa',
             'notes' => $notes,
@@ -214,7 +211,9 @@ class HomeController
             jsonResponse(['success' => false, 'message' => $appt['error']], 422);
         }
 
-        WorkflowStore::recordGuestRateHit($phone, (string)($_SERVER['REMOTE_ADDR'] ?? ''));
+        if (!$isOwnAccountBooking) {
+            WorkflowStore::recordGuestRateHit($phone, (string)($_SERVER['REMOTE_ADDR'] ?? ''));
+        }
 
         $legs = $appt['group_appointments'] ?? [$appt];
         $doctorSummary = !empty($doctorIds)

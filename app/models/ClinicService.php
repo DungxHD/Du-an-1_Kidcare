@@ -241,7 +241,7 @@ class ClinicService
     public static function getLegacyPermissionMap(): array
     {
         return [
-            'adm_pharmacy' => ['adm_pharmacy_view', 'adm_pharmacy_add', 'adm_pharmacy_import', 'adm_pharmacy_edit', 'adm_pharmacy_dispose', 'adm_pharmacy_dispense'],
+            'adm_pharmacy' => ['adm_pharmacy_view', 'adm_pharmacy_add', 'adm_pharmacy_import', 'adm_pharmacy_edit', 'adm_pharmacy_dispose'],
             'adm_services' => ['adm_services_view', 'adm_services_add', 'adm_services_edit', 'adm_services_delete'],
             'adm_supplies' => ['adm_supplies_view', 'adm_supplies_add', 'adm_supplies_edit', 'adm_supplies_delete'],
             'adm_staff' => ['adm_staff_view', 'adm_staff_add', 'adm_staff_edit', 'adm_staff_lock', 'adm_shifts'],
@@ -265,14 +265,13 @@ class ClinicService
                 'portal_label' => 'Khối Quản trị (Admin)',
                 'color' => 'purple',
                 'label' => '1. Quản lý Thuốc',
-                'desc' => 'Danh mục thuốc, lô nhập FEFO, cấp phát đơn và xuất hủy cận date',
+                'desc' => 'Danh mục thuốc, lô nhập FEFO và xuất hủy cận date',
                 'items' => [
-                    'adm_pharmacy_view' => ['label' => 'Xem danh mục thuốc, lô nhập & đơn cấp phát', 'desc' => 'Xem danh sách thuốc, chọn biến thể lô, tồn kho, cảnh báo HSD và đơn chờ phát'],
+                    'adm_pharmacy_view' => ['label' => 'Xem danh mục thuốc & lô nhập', 'desc' => 'Xem danh sách thuốc, chọn biến thể lô, tồn kho và cảnh báo HSD'],
                     'adm_pharmacy_add' => ['label' => 'Thêm thuốc mới', 'desc' => 'Sử dụng nút + Thêm thuốc mới'],
                     'adm_pharmacy_import' => ['label' => 'Nhập lô thuốc', 'desc' => 'Sử dụng nút + Nhập Lô Mới / + Nhập lô'],
                     'adm_pharmacy_edit' => ['label' => 'Sửa thuốc & lô', 'desc' => 'Sử dụng nút Sửa thông tin thuốc & lô nhập'],
                     'adm_pharmacy_dispose' => ['label' => 'Xuất hủy / Xóa lô', 'desc' => 'Sử dụng nút Hủy / xuất hủy hoặc xóa lô thuốc'],
-                    'adm_pharmacy_dispense' => ['label' => 'Cấp phát đơn thuốc', 'desc' => 'Xác nhận cấp phát đơn thuốc đã thanh toán cho phụ huynh'],
                 ],
             ],
             [
@@ -532,7 +531,7 @@ class ClinicService
                 $perms[$k] = true;
             }
         } elseif ($dbRoleCode === 'DUOC_SI') {
-            foreach (['stf_dashboard', 'adm_pharmacy_view', 'adm_pharmacy_add', 'adm_pharmacy_import', 'adm_pharmacy_edit', 'adm_pharmacy_dispose', 'adm_pharmacy_dispense'] as $k) {
+            foreach (['stf_dashboard', 'adm_pharmacy_view', 'adm_pharmacy_add', 'adm_pharmacy_import', 'adm_pharmacy_edit', 'adm_pharmacy_dispose'] as $k) {
                 $perms[$k] = true;
             }
         } else {
@@ -801,11 +800,6 @@ class ClinicService
 
         $address = trim((string)($post['address'] ?? '')) ?: null;
         $relation = trim((string)($post['relation'] ?? 'Cha/Mẹ')) ?: 'Cha/Mẹ';
-        $ktSdtPhu = BoKiemTraDuLieu::chuan_hoa_va_kiem_tra_sdt((string)($post['secondary_phone'] ?? ''), false);
-        if (!$ktSdtPhu['hop_le']) {
-            return ['ok' => false, 'err' => 'invalid_secondary_phone', 'message' => $ktSdtPhu['loi']];
-        }
-        $secondaryPhone = $ktSdtPhu['gia_tri'];
 
         $ktCccd = BoKiemTraDuLieu::kiem_tra_cccd_tuy_chon($post['cccd'] ?? null);
         if (!$ktCccd['hop_le']) {
@@ -854,14 +848,13 @@ class ClinicService
         $startedTx = Database::beginTransaction();
         try {
             $newId = Database::insert(
-                "INSERT INTO nguoi_dung (ten_dang_nhap, so_dien_thoai, so_dien_thoai_phu, moi_quan_he, so_cccd, mat_khau_ma_hoa, ho_va_ten, email_lien_he, dia_chi, gioi_tinh, ngay_sinh, ma_vai_tro_id, chuc_danh_hien_thi, quyen_han, trang_thai_hoat_dong)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 5, 'Phụ huynh', ?, 1)",
-                [$uname, $phone, $secondaryPhone, $relation, $cccd, BoKiemTraDuLieu::ma_hoa_mat_khau($password), $name, $email, $address, $parentGenderDb, $parentDobIso, $permsJson]
+                "INSERT INTO nguoi_dung (ten_dang_nhap, so_dien_thoai, moi_quan_he, so_cccd, mat_khau_ma_hoa, ho_va_ten, email_lien_he, dia_chi, gioi_tinh, ngay_sinh, ma_vai_tro_id, chuc_danh_hien_thi, quyen_han, trang_thai_hoat_dong)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 5, 'Phụ huynh', ?, 1)",
+                [$uname, $phone, $relation, $cccd, BoKiemTraDuLieu::ma_hoa_mat_khau($password), $name, $email, $address, $parentGenderDb, $parentDobIso, $permsJson]
             );
             WorkflowStore::setMeta('wf_user_' . (int)$newId, [
                 'dob' => (string)($parentDobIso ?? ''),
                 'relation' => $relation,
-                'secondary_phone' => (string)($secondaryPhone ?? ''),
                 'cccd' => (string)($cccd ?? ''),
                 'address' => (string)($address ?? ''),
             ]);
@@ -883,7 +876,6 @@ class ClinicService
                     'guardian_phone' => $phone,
                     'parent_user_id' => (int)$newId,
                     'relation' => $relation,
-                    'secondary_phone' => (string)($secondaryPhone ?? ''),
                     'email' => (string)($email ?? ''),
                     'address' => (string)($address ?? ''),
                     'parent_cccd' => (string)($cccd ?? ''),
@@ -2358,9 +2350,9 @@ class ClinicService
                 'age_text' => self::calcAge($r['ngay_thang_nam_sinh']),
                 'dob' => self::toVnDate($r['ngay_thang_nam_sinh']),
                 'blood_type' => $r['nhom_mau'] ?? 'O+',
-                'weight' => (string)(float)$r['can_nang_thuc_te_kg'],
-                'height' => (string)(float)($r['chieu_cao_cm'] ?? 85),
-                'temp' => (string)(float)$r['than_nhiet_do_c'],
+                'weight' => ($r['can_nang_thuc_te_kg'] !== null && (float)$r['can_nang_thuc_te_kg'] > 0) ? (string)(float)$r['can_nang_thuc_te_kg'] : '',
+                'height' => ($r['chieu_cao_cm'] !== null && (float)$r['chieu_cao_cm'] > 0) ? (string)(float)$r['chieu_cao_cm'] : '',
+                'temp' => ($r['than_nhiet_do_c'] !== null && (float)$r['than_nhiet_do_c'] > 0) ? (string)(float)$r['than_nhiet_do_c'] : '',
                 'spo2' => (string)(int)($r['spo2'] ?? 98),
                 'nhip_tho' => (string)(int)($r['nhip_tho'] ?? 28),
                 'chi_so_mo_rong' => $chiSoMoRong,
@@ -2505,10 +2497,10 @@ class ClinicService
         $docProf = self::resolveDoctorProfile($hint['doctor'] ?? '');
         $roomId = self::getRoomIdByLabel($hint['room'] ?? $docProf['room']);
         $code = self::makeEmrCode($patientId, (int)$docProf['id']);
-        $weightVal = !empty($hint['weight']) ? (float)$hint['weight'] : (float)($pat['can_nang_kg'] ?? 12.0);
-        $heightVal = !empty($hint['height']) ? (float)$hint['height'] : (float)($pat['chieu_cao_cm'] ?? 85.0);
-        $tempVal = !empty($hint['temp']) ? (float)$hint['temp'] : 37.0;
-        $symVal = trim((string)($hint['symptoms'] ?? ($hint['reason'] ?? 'Đang chờ thăm khám')));
+        $weightVal = !empty($hint['weight']) ? (float)$hint['weight'] : (array_key_exists('weight', $hint) ? null : (!empty($pat['can_nang_kg']) ? (float)$pat['can_nang_kg'] : null));
+        $heightVal = !empty($hint['height']) ? (float)$hint['height'] : (array_key_exists('height', $hint) ? null : (!empty($pat['chieu_cao_cm']) ? (float)$pat['chieu_cao_cm'] : null));
+        $tempVal = !empty($hint['temp']) ? (float)$hint['temp'] : null;
+        $symVal = trim((string)($hint['symptoms'] ?? ($hint['reason'] ?? '')));
         $prioReason = trim((string)($hint['priority_reason'] ?? ''));
         $rawStaffNote = trim((string)($hint['reception_note'] ?? ($hint['staff_note'] ?? '')));
         $staffNote = $prioReason !== '' ? ('Ưu tiên Triage: ' . $prioReason . ($rawStaffNote !== '' ? ' | ' . $rawStaffNote : '')) : $rawStaffNote;
@@ -2666,7 +2658,7 @@ class ClinicService
         }
 
         $roomId = self::getRoomIdByLabel($hint['room'] ?? $docProf['room']);
-        $symVal = trim((string)($hint['symptoms'] ?? ($hint['reason'] ?? ''))) ?: 'Đang chờ thăm khám';
+        $symVal = trim((string)($hint['symptoms'] ?? ($hint['reason'] ?? '')));
         $staffNote = trim((string)($hint['reception_note'] ?? ($hint['staff_note'] ?? '')));
         $custNote = trim((string)($hint['customer_note'] ?? ''));
         $chiSoJson = is_string($hint['chi_so_mo_rong'] ?? null)
@@ -2682,12 +2674,12 @@ class ClinicService
                 $patientId,
                 $docProf['id'],
                 $roomId,
-                !empty($hint['weight']) ? (float)$hint['weight'] : (float)($pat['can_nang_kg'] ?? 12.0),
-                !empty($hint['height']) ? (float)$hint['height'] : (float)($pat['chieu_cao_cm'] ?? 85.0),
-                !empty($hint['temp']) ? (float)$hint['temp'] : 37.0,
+                !empty($hint['weight']) ? (float)$hint['weight'] : (array_key_exists('weight', $hint) ? null : (!empty($pat['can_nang_kg']) ? (float)$pat['can_nang_kg'] : null)),
+                !empty($hint['height']) ? (float)$hint['height'] : (array_key_exists('height', $hint) ? null : (!empty($pat['chieu_cao_cm']) ? (float)$pat['chieu_cao_cm'] : null)),
+                !empty($hint['temp']) ? (float)$hint['temp'] : null,
                 $chiSoJson,
-                $symVal,
-                $symVal,
+                $symVal ?: 'Đang chờ thăm khám',
+                $symVal ?: null,
                 $staffNote !== '' ? $staffNote : null,
                 $custNote !== '' ? $custNote : null,
                 $groupCode,
@@ -2756,9 +2748,9 @@ class ClinicService
                 continue;
             }
             $sibSymptoms = trim((string)($sib['trieu_chung_lam_sang'] ?? ''));
-            $patient['weight'] = (string)(float)$sib['can_nang_thuc_te_kg'];
-            $patient['height'] = (string)(float)($sib['chieu_cao_cm'] ?? 85);
-            $patient['temp'] = (string)(float)$sib['than_nhiet_do_c'];
+            $patient['weight'] = ($sib['can_nang_thuc_te_kg'] !== null && (float)$sib['can_nang_thuc_te_kg'] > 0) ? (string)(float)$sib['can_nang_thuc_te_kg'] : '';
+            $patient['height'] = ($sib['chieu_cao_cm'] !== null && (float)$sib['chieu_cao_cm'] > 0) ? (string)(float)$sib['chieu_cao_cm'] : '';
+            $patient['temp'] = ($sib['than_nhiet_do_c'] !== null && (float)$sib['than_nhiet_do_c'] > 0) ? (string)(float)$sib['than_nhiet_do_c'] : '';
             $patient['spo2'] = (string)(int)($sib['spo2'] ?? 98);
             $patient['nhip_tho'] = (string)(int)($sib['nhip_tho'] ?? 28);
             if ($sibSymptoms !== '') {
@@ -2997,10 +2989,10 @@ class ClinicService
             $rawMoRong['nhip_tho'] = trim((string)$data['nhip_tho']);
         }
         $ktSinhHieu = BoKiemTraDuLieu::kiem_tra_chi_so_sinh_hieu([
-            'can_nang_kg' => $data['weight'] ?? ($pat['can_nang_kg'] ?? ''),
-            'chieu_cao_cm' => $data['height'] ?? ($pat['chieu_cao_cm'] ?? ''),
-            'than_nhiet_do_c' => $data['temp'] ?? ($emr['than_nhiet_do_c'] ?? 37.0),
-            'trieu_chung_hom_nay' => trim((string)($data['clinical_symptoms'] ?? ($emr['trieu_chung_lam_sang'] ?? 'Khám nhi khoa'))) ?: 'Khám nhi khoa',
+            'can_nang_kg' => $data['weight'] ?? ($emr['can_nang_thuc_te_kg'] ?? ''),
+            'chieu_cao_cm' => $data['height'] ?? ($emr['chieu_cao_cm'] ?? ''),
+            'than_nhiet_do_c' => $data['temp'] ?? ($emr['than_nhiet_do_c'] ?? ''),
+            'trieu_chung_hom_nay' => trim((string)($data['clinical_symptoms'] ?? ($emr['trieu_chung_lam_sang'] ?? ''))),
             'chi_so_mo_rong' => $rawMoRong,
         ], $cauHinhMoRong);
         if (!$ktSinhHieu['hop_le']) {
@@ -3008,9 +3000,9 @@ class ClinicService
             return ['ok' => false, 'error' => (string)($firstErr ?: 'Chỉ số sinh hiệu không hợp lệ.'), 'field_errors' => $ktSinhHieu['loi']];
         }
         $chiSo = $ktSinhHieu['du_lieu'];
-        $weight = (float)$chiSo['can_nang_kg'];
-        $height = $chiSo['chieu_cao_cm'] !== null ? (float)$chiSo['chieu_cao_cm'] : ($pat['chieu_cao_cm'] !== null ? (float)$pat['chieu_cao_cm'] : null);
-        $temp = (float)$chiSo['than_nhiet_do_c'];
+        $weight = $chiSo['can_nang_kg'] !== null ? (float)$chiSo['can_nang_kg'] : null;
+        $height = $chiSo['chieu_cao_cm'] !== null ? (float)$chiSo['chieu_cao_cm'] : null;
+        $temp = $chiSo['than_nhiet_do_c'] !== null ? (float)$chiSo['than_nhiet_do_c'] : null;
         $chiSoMoRongJson = !empty($chiSo['chi_so_mo_rong'])
             ? json_encode($chiSo['chi_so_mo_rong'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
             : ($emr['chi_so_mo_rong'] ?? null);
@@ -3021,7 +3013,7 @@ class ClinicService
             ? (trim((string)$data['national_id']) ?: null)
             : ($pat['so_dinh_danh_ca_nhan'] ?? null);
         Database::execute(
-            "UPDATE ho_so_benh_nhi SET can_nang_kg=?, chieu_cao_cm=?, so_dinh_danh_ca_nhan=? WHERE ma_benh_nhi_id=?",
+            "UPDATE ho_so_benh_nhi SET can_nang_kg=COALESCE(?, can_nang_kg), chieu_cao_cm=COALESCE(?, chieu_cao_cm), so_dinh_danh_ca_nhan=? WHERE ma_benh_nhi_id=?",
             [$weight, $height, $nationalId, $patientId]
         );
 
@@ -3167,8 +3159,8 @@ class ClinicService
                 'parent_name' => (string)($r['ho_ten_nguoi_giam_ho'] ?? ''),
                 'phone' => (string)($r['so_dien_thoai_tra_cuu'] ?? ''),
                 'allergy' => trim((string)($r['co_do_tien_su_di_ung'] ?? '')),
-                'weight' => (string)(float)($r['can_nang_thuc_te_kg'] ?? 0),
-                'temp' => (string)(float)($r['than_nhiet_do_c'] ?? 0),
+                'weight' => ($r['can_nang_thuc_te_kg'] !== null && (float)$r['can_nang_thuc_te_kg'] > 0) ? (string)(float)$r['can_nang_thuc_te_kg'] : '',
+                'temp' => ($r['than_nhiet_do_c'] !== null && (float)$r['than_nhiet_do_c'] > 0) ? (string)(float)$r['than_nhiet_do_c'] : '',
                 'service_id' => (int)$r['ma_dich_vu_id'],
                 'service_name' => (string)$r['ten_dich_vu_ky_thuat'],
                 'service_category' => (string)($r['nhom_dich_vu'] ?? ''),
@@ -3670,7 +3662,7 @@ class ClinicService
             [
                 $docIdToSave,
                 $roomId,
-                (float)($data['temp'] ?? $emr['than_nhiet_do_c'] ?? 37.5),
+                (isset($data['temp']) && $data['temp'] !== '' ? (float)$data['temp'] : ($emr['than_nhiet_do_c'] !== null ? (float)$emr['than_nhiet_do_c'] : null)),
                 $data['diagnosis'] ?? 'Khám nhi khoa',
                 !empty($data['symptoms']) ? $data['symptoms'] : null,
                 trim((string)($data['doctor_note'] ?? ($emr['ghi_chu_kham'] ?? ''))),
@@ -3829,7 +3821,7 @@ class ClinicService
             'phone' => $meta['phone'] ?? $row['so_dien_thoai_tra_cuu'],
             'doctor' => $meta['doctor'] ?? $row['doctor_name'],
             'room' => $meta['room'] ?? $row['ma_dinh_danh_buong'],
-            'temp' => (string)(float)$row['than_nhiet_do_c'],
+            'temp' => ($row['than_nhiet_do_c'] !== null && (float)$row['than_nhiet_do_c'] > 0) ? (string)(float)$row['than_nhiet_do_c'] : '',
             'symptoms' => $meta['symptoms'] ?? ($row['ghi_chu_kham'] ?? ''),
             'diagnosis' => $meta['diagnosis'] ?? $row['ket_luan_chan_doan'],
             'services' => $services,
@@ -3925,9 +3917,9 @@ class ClinicService
                 'visit_datetime' => self::formatVnDateTime($r['thoi_diem_kham']),
                 'doctor' => $r['doctor_name'],
                 'room' => $r['room_code'],
-                'weight' => (string)(float)$r['can_nang_thuc_te_kg'],
-                'height' => (string)(float)($r['chieu_cao_cm'] ?? 85),
-                'temp' => (string)(float)$r['than_nhiet_do_c'],
+                'weight' => ($r['can_nang_thuc_te_kg'] !== null && (float)$r['can_nang_thuc_te_kg'] > 0) ? (string)(float)$r['can_nang_thuc_te_kg'] : '',
+                'height' => ($r['chieu_cao_cm'] !== null && (float)$r['chieu_cao_cm'] > 0) ? (string)(float)$r['chieu_cao_cm'] : '',
+                'temp' => ($r['than_nhiet_do_c'] !== null && (float)$r['than_nhiet_do_c'] > 0) ? (string)(float)$r['than_nhiet_do_c'] : '',
                 'spo2' => (string)(int)($r['spo2'] ?? 98),
                 'symptoms' => $r['trieu_chung_lam_sang'] ?? '',
                 'diagnosis' => $r['ket_luan_chan_doan'],
@@ -4341,7 +4333,6 @@ class ClinicService
                 'email' => $p['email_lien_he'] ?? '',
                 'address' => $uMeta['address'] ?? ($p['dia_chi'] ?? ''),
                 'relation' => $uMeta['relation'] ?? 'Cha/Mẹ',
-                'secondary_phone' => $uMeta['secondary_phone'] ?? '',
                 'cccd' => $uMeta['cccd'] ?? '',
                 'lock_reason' => $uMeta['lock_reason'] ?? '',
                 'dob' => trim((string)($p['ngay_sinh'] ?? '')) ?: ($uMeta['dob'] ?? ''),
@@ -4509,7 +4500,6 @@ class ClinicService
             'guardian' => trim((string)($post['guardian'] ?? ($parent['ho_va_ten'] ?? ''))),
             'parent_relation' => trim((string)($post['parent_relation'] ?? 'Cha/Mẹ')),
             'guardian_phone' => trim((string)($post['phone'] ?? ($parent['so_dien_thoai'] ?? ''))),
-            'secondary_phone' => trim((string)($post['secondary_phone'] ?? '')),
             'email' => trim((string)($post['email'] ?? ($parent['email_lien_he'] ?? ''))),
             'address' => trim((string)($post['address'] ?? ($parent['dia_chi'] ?? ''))),
         ]);
@@ -4531,7 +4521,6 @@ class ClinicService
             'guardian' => trim((string)($post['guardian'] ?? '')),
             'parent_relation' => trim((string)($post['parent_relation'] ?? 'Cha/Mẹ')),
             'guardian_phone' => trim((string)($post['phone'] ?? '')),
-            'secondary_phone' => trim((string)($post['secondary_phone'] ?? '')),
             'email' => trim((string)($post['email'] ?? '')),
             'address' => trim((string)($post['address'] ?? '')),
         ]);
@@ -4595,7 +4584,7 @@ class ClinicService
             );
             $medList = array_map(fn($m) => [
                 'name' => $m['ten_biet_duoc_thuong_mai'],
-                'dosage' => $m['lieu_uong_mot_lan_tinh_ml'] . ' (theo cân nặng ' . (float)$r['can_nang_thuc_te_kg'] . ' kg)',
+                'dosage' => $m['lieu_uong_mot_lan_tinh_ml'] . (!empty($r['can_nang_thuc_te_kg']) ? ' (theo cân nặng ' . (float)$r['can_nang_thuc_te_kg'] . ' kg)' : ''),
                 'usage' => $m['tan_suat_uong_trong_ngay'],
                 'qty' => $m['so_luong_cap_phat'] . ' ' . $m['don_vi_tinh'],
             ], $medRows);
@@ -4620,10 +4609,10 @@ class ClinicService
                 'specialty' => $r['ten_chuyen_khoa'],
                 'room' => $r['ten_buong_kham'],
                 'vitals' => [
-                    'weight' => (float)$r['can_nang_thuc_te_kg'],
-                    'height' => (float)($r['chieu_cao_cm'] ?? $r['chieu_cao_cm'] ?? 85),
-                    'temp' => (float)$r['than_nhiet_do_c'],
-                    'spo2' => (int)($r['spo2'] ?? 98),
+                    'weight' => $r['can_nang_thuc_te_kg'] !== null ? (float)$r['can_nang_thuc_te_kg'] : null,
+                    'height' => $r['chieu_cao_cm'] !== null ? (float)$r['chieu_cao_cm'] : null,
+                    'temp' => $r['than_nhiet_do_c'] !== null ? (float)$r['than_nhiet_do_c'] : null,
+                    'spo2' => $r['spo2'] !== null ? (int)$r['spo2'] : null,
                 ],
                 'symptoms' => $r['trieu_chung_ban_dau'] ?: ($r['ghi_chu_kham'] ?: 'Khám nhi chuyên khoa'),
                 'diagnosis' => $r['ket_luan_chan_doan'],

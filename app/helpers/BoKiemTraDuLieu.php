@@ -568,10 +568,12 @@ class BoKiemTraDuLieu
         $loi = [];
         $du_lieu_sach = [];
 
-        // 1. Cân nặng lần khám này (*)
+        // 1. Cân nặng lần khám này (Tùy chọn)
         $can_nang_tho = $du_lieu_do['can_nang_kg'] ?? '';
-        if ($can_nang_tho === '' || $can_nang_tho === null || !is_numeric($can_nang_tho)) {
-            $loi['can_nang_kg'] = 'Vui lòng nhập cân nặng hợp lệ (kg) cho lần khám này.';
+        if ($can_nang_tho === '' || $can_nang_tho === null) {
+            $du_lieu_sach['can_nang_kg'] = null;
+        } elseif (!is_numeric($can_nang_tho)) {
+            $loi['can_nang_kg'] = 'Vui lòng nhập cân nặng hợp lệ (kg).';
         } else {
             $can_nang = round((float)$can_nang_tho, 2);
             if ($can_nang < 0.5 || $can_nang > 120.0) {
@@ -591,10 +593,12 @@ class BoKiemTraDuLieu
             $du_lieu_sach['chieu_cao_cm'] = round((float)$chieu_cao_tho, 1);
         }
 
-        // 3. Thân nhiệt (*) 34 - 43 độ C
+        // 3. Thân nhiệt (Tùy chọn) 34 - 43 độ C
         $than_nhiet_tho = $du_lieu_do['than_nhiet_do_c'] ?? '';
-        if ($than_nhiet_tho === '' || $than_nhiet_tho === null || !is_numeric($than_nhiet_tho)) {
-            $loi['than_nhiet_do_c'] = 'Vui lòng nhập thân nhiệt thực tế của bé (độ C).';
+        if ($than_nhiet_tho === '' || $than_nhiet_tho === null) {
+            $du_lieu_sach['than_nhiet_do_c'] = null;
+        } elseif (!is_numeric($than_nhiet_tho)) {
+            $loi['than_nhiet_do_c'] = 'Vui lòng nhập thân nhiệt hợp lệ (độ C).';
         } else {
             $than_nhiet = round((float)$than_nhiet_tho, 1);
             if ($than_nhiet < 34.0 || $than_nhiet > 43.0) {
@@ -604,12 +608,10 @@ class BoKiemTraDuLieu
             }
         }
 
-        // 4. Triệu chứng hôm nay (*)
+        // 4. Ghi chú / Triệu chứng ban đầu (Tùy chọn)
         $trieu_chung = trim((string)($du_lieu_do['trieu_chung_hom_nay'] ?? ''));
-        if ($trieu_chung === '') {
-            $loi['trieu_chung_hom_nay'] = 'Vui lòng nhập triệu chứng lần khám hôm nay.';
-        } elseif (mb_strlen($trieu_chung, 'UTF-8') > 500) {
-            $loi['trieu_chung_hom_nay'] = 'Mô tả triệu chứng tối đa 500 ký tự.';
+        if (mb_strlen($trieu_chung, 'UTF-8') > 500) {
+            $loi['trieu_chung_hom_nay'] = 'Ghi chú tối đa 500 ký tự.';
         } else {
             $du_lieu_sach['trieu_chung_hom_nay'] = $trieu_chung;
         }

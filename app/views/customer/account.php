@@ -380,9 +380,8 @@ $bookableDoctors = $doctors ?? [];
 
                                     <div class="text-[11px] text-slate-600 bg-white/80 p-3 rounded-xl border border-dominant-border space-y-1">
                                         <div><strong>Người giám hộ:</strong> <?= htmlspecialchars($c['guardian'] ?? '') ?> (<?= htmlspecialchars($c['parent_relation'] ?? 'Cha/Mẹ') ?>) · SĐT: <strong><?= htmlspecialchars($c['guardian_phone'] ?? '') ?></strong></div>
-                                        <?php if (!empty($c['secondary_phone']) || !empty($c['parent_cccd']) || !empty($c['address'])): ?>
+                                        <?php if (!empty($c['parent_cccd']) || !empty($c['address'])): ?>
                                             <div class="text-slate-500">
-                                                <?= !empty($c['secondary_phone']) ? 'SĐT phụ: ' . htmlspecialchars($c['secondary_phone']) . ' · ' : '' ?>
                                                 <?= !empty($c['parent_cccd']) ? 'CCCD: ' . htmlspecialchars($c['parent_cccd']) . ' · ' : '' ?>
                                                 <?= !empty($c['address']) ? 'Địa chỉ: ' . htmlspecialchars($c['address']) : '' ?>
                                             </div>
@@ -495,7 +494,7 @@ $bookableDoctors = $doctors ?? [];
                                     </select>
                                 </div>
                             </div>
-                            <div class="grid sm:grid-cols-3 gap-4">
+                            <div class="grid sm:grid-cols-2 gap-4">
                                 <div>
                                     <label class="block text-xs font-bold text-slate-700 mb-1.5">Quan hệ với bé</label>
                                     <select name="relation" class="w-full px-4 py-3 rounded-xl border border-dominant-border text-sm bg-white">
@@ -503,10 +502,6 @@ $bookableDoctors = $doctors ?? [];
                                             <option value="<?= $rel ?>" <?= ($parent['relation'] ?? 'Cha/Mẹ') === $rel ? 'selected' : '' ?>><?= $rel ?></option>
                                         <?php endforeach; ?>
                                     </select>
-                                </div>
-                                <div>
-                                    <label class="block text-xs font-bold text-slate-700 mb-1.5">SĐT phụ liên hệ (10 số)</label>
-                                    <input type="tel" name="secondary_phone" pattern="0[0-9]{9}" value="<?= htmlspecialchars($parent['secondary_phone'] ?? '') ?>" placeholder="09xxxxxxxx" class="w-full px-4 py-3 rounded-xl border border-dominant-border text-sm">
                                 </div>
                                 <div>
                                     <label class="block text-xs font-bold text-slate-700 mb-1.5">Số CCCD (12 số)</label>

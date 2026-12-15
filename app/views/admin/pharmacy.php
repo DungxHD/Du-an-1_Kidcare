@@ -44,9 +44,6 @@
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <h2 class="font-display font-bold text-base text-secondary">Danh Mục Thuốc &amp; Lô Nhập</h2>
                 <div class="flex flex-wrap items-center gap-2">
-                    <?php if (!empty($dispensingQueue)): ?>
-                        <a href="#dispensing-queue" class="px-3.5 py-2 rounded-xl bg-accent-teal hover:bg-teal-700 text-white text-xs font-bold cursor-pointer">Đơn chờ cấp phát (<?= count($dispensingQueue) ?>)</a>
-                    <?php endif; ?>
                     <button type="button" <?= ClinicService::permLockAttr('adm_pharmacy_add', 'Thêm thuốc mới') ?> onclick="openModal('modal-add-med')" class="px-3.5 py-2 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold cursor-pointer">+ Thêm thuốc mới</button>
                     <button type="button" <?= ClinicService::permLockAttr('adm_pharmacy_import', 'Nhập lô thuốc') ?> onclick="kcOpenImportModalDefault()" class="px-4 py-2 rounded-xl bg-secondary hover:bg-secondary-dark text-white text-xs font-bold cursor-pointer">+ Nhập Lô Mới</button>
                 </div>
@@ -159,51 +156,6 @@
                 <button type="button" id="med-next-btn" onclick="kcMedPage(1)" class="kc-page-btn">Sau →</button>
             </div>
         </div>
-    </div>
-
-    <!-- Pending Prescription Dispensing Queue -->
-    <div id="dispensing-queue" class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-                <h3 class="font-display font-bold text-base text-secondary">Đơn Thuốc Chờ Cấp Phát Tại Quầy</h3>
-                <p class="text-xs text-slate-500 mt-0.5">Các đơn đã thanh toán xong — ưu tiên xuất theo lô có hạn sử dụng gần nhất (FEFO).</p>
-            </div>
-            <span class="px-3 py-1 rounded-full bg-accent-tealLight text-accent-teal text-xs font-bold"><?= count($dispensingQueue ?? []) ?> đơn sẵn sàng</span>
-        </div>
-        <?php if (empty($dispensingQueue)): ?>
-            <div class="p-6 rounded-2xl bg-dominant-bg text-center text-xs text-slate-500">Hiện không còn đơn thuốc nào chờ cấp phát.</div>
-        <?php else: ?>
-            <div class="grid md:grid-cols-2 gap-4">
-                <?php foreach ($dispensingQueue as $ord): ?>
-                    <div class="p-4 rounded-3xl bg-dominant-bg/50 border border-dominant-border space-y-3 flex flex-col justify-between">
-                        <div class="space-y-2">
-                            <div class="flex items-start justify-between gap-2">
-                                <div>
-                                    <span class="px-2.5 py-0.5 rounded-full bg-secondary text-white text-[11px] font-bold"><?= htmlspecialchars($ord['code']) ?></span>
-                                    <div class="font-bold text-sm text-slate-900 mt-1"><?= htmlspecialchars($ord['patient_name']) ?></div>
-                                    <div class="text-[11px] text-slate-500"><?= htmlspecialchars($ord['phone']) ?> · <?= htmlspecialchars($ord['doctor']) ?></div>
-                                </div>
-                                <span class="px-2.5 py-1 rounded-full bg-orange-100 text-accent text-[11px] font-bold">Chờ phát</span>
-                            </div>
-                            <div class="space-y-1.5 pt-2 border-t border-dominant-border">
-                                <?php foreach (($ord['items'] ?? []) as $it): ?>
-                                    <div class="p-2.5 rounded-xl bg-white border border-dominant-border text-xs flex justify-between items-center gap-2">
-                                        <div>
-                                            <div class="font-bold text-slate-800"><?= htmlspecialchars($it['name']) ?></div>
-                                            <div class="text-[11px] text-slate-500">Số lô: <strong><?= htmlspecialchars($it['lot']) ?></strong> (HSD: <?= htmlspecialchars($it['expiry']) ?>) · <?= htmlspecialchars($it['dose_guide']) ?></div>
-                                        </div>
-                                        <span class="font-bold text-secondary whitespace-nowrap">x<?= (int)$it['qty'] ?> <?= htmlspecialchars($it['unit']) ?></span>
-                                    </div>
-                                <?php endforeach; ?>
-                            </div>
-                        </div>
-                        <button type="button" <?= ClinicService::permLockAttr('adm_pharmacy_dispense', 'Cấp phát đơn thuốc') ?> onclick="kcDispenseOrderFromPharmacy('<?= htmlspecialchars($ord['id']) ?>')" class="w-full py-2.5 rounded-2xl bg-accent-teal hover:bg-teal-700 text-white text-xs font-bold shadow-md transition cursor-pointer">
-                            Xác Nhận Cấp Phát Thuốc
-                        </button>
-                    </div>
-                <?php endforeach; ?>
-            </div>
-        <?php endif; ?>
     </div>
 
     <!-- Disposal Audit Logs -->
@@ -442,14 +394,6 @@ function kcSelectLotVariant(medId, idx) {
     document.querySelectorAll('.med-var-panel-' + medId).forEach((p, i) => {
         p.classList.toggle('hidden', i !== idx);
     });
-}
-
-async function kcDispenseOrderFromPharmacy(id) {
-    try {
-        const res = await kcPost('index.php?page=admin&action=dispense_order', { id });
-        kcToast(res.message, 'success');
-        setTimeout(() => location.reload(), 600);
-    } catch (e) {}
 }
 
 document.addEventListener('DOMContentLoaded', () => {
