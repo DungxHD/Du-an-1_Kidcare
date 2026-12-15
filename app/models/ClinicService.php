@@ -2383,7 +2383,6 @@ class ClinicService
                 'weight' => ($r['can_nang_thuc_te_kg'] !== null && (float)$r['can_nang_thuc_te_kg'] > 0) ? (string)(float)$r['can_nang_thuc_te_kg'] : '',
                 'height' => ($r['chieu_cao_cm'] !== null && (float)$r['chieu_cao_cm'] > 0) ? (string)(float)$r['chieu_cao_cm'] : '',
                 'temp' => ($r['than_nhiet_do_c'] !== null && (float)$r['than_nhiet_do_c'] > 0) ? (string)(float)$r['than_nhiet_do_c'] : '',
-                'spo2' => (string)(int)($r['spo2'] ?? 98),
                 'nhip_tho' => (string)(int)($r['nhip_tho'] ?? 28),
                 'chi_so_mo_rong' => $chiSoMoRong,
                 'parent_name' => $r['ho_ten_nguoi_giam_ho'],
@@ -2781,7 +2780,6 @@ class ClinicService
             $patient['weight'] = ($sib['can_nang_thuc_te_kg'] !== null && (float)$sib['can_nang_thuc_te_kg'] > 0) ? (string)(float)$sib['can_nang_thuc_te_kg'] : '';
             $patient['height'] = ($sib['chieu_cao_cm'] !== null && (float)$sib['chieu_cao_cm'] > 0) ? (string)(float)$sib['chieu_cao_cm'] : '';
             $patient['temp'] = ($sib['than_nhiet_do_c'] !== null && (float)$sib['than_nhiet_do_c'] > 0) ? (string)(float)$sib['than_nhiet_do_c'] : '';
-            $patient['spo2'] = (string)(int)($sib['spo2'] ?? 98);
             $patient['nhip_tho'] = (string)(int)($sib['nhip_tho'] ?? 28);
             if ($sibSymptoms !== '') {
                 $patient['clinical_symptoms'] = $sibSymptoms;
@@ -3009,12 +3007,10 @@ class ClinicService
         }
 
         // Validate 3 chỉ số nền + chỉ số mở rộng động theo cấu hình Admin (Quy ước 5 & 10)
-        // Đồng thời tương thích 100% với input trực tiếp spo2, nhip_tho, clinical_symptoms từ giao diện Bước 1 nguyên bản
+        // Đồng thời tương thích với input trực tiếp nhip_tho, clinical_symptoms từ giao diện Bước 1 (đã gỡ spo2)
         $cauHinhMoRong = [];
         $rawMoRong = is_array($data['chi_so_mo_rong'] ?? null) ? $data['chi_so_mo_rong'] : [];
-        if (isset($data['spo2']) && trim((string)$data['spo2']) !== '' && !isset($rawMoRong['spo2'])) {
-            $rawMoRong['spo2'] = trim((string)$data['spo2']);
-        }
+        unset($rawMoRong['spo2']);
         if (isset($data['nhip_tho']) && trim((string)$data['nhip_tho']) !== '' && !isset($rawMoRong['nhip_tho'])) {
             $rawMoRong['nhip_tho'] = trim((string)$data['nhip_tho']);
         }
@@ -3048,11 +3044,7 @@ class ClinicService
         );
 
         if ($emr) {
-            $spo2Input = $data['spo2'] ?? ($rawMoRong['spo2'] ?? null);
             $nhipThoInput = $data['nhip_tho'] ?? ($rawMoRong['nhip_tho'] ?? null);
-            $spo2 = ($spo2Input !== null && $spo2Input !== '' && is_numeric($spo2Input))
-                ? max(50, min(100, (int)$spo2Input))
-                : ($emr['spo2'] ?? null);
             $nhipTho = ($nhipThoInput !== null && $nhipThoInput !== '' && is_numeric($nhipThoInput))
                 ? max(10, min(90, (int)$nhipThoInput))
                 : ($emr['nhip_tho'] ?? null);
@@ -3065,10 +3057,10 @@ class ClinicService
 
             Database::execute(
                 "UPDATE benh_an_dien_tu_emr
-                 SET can_nang_thuc_te_kg=?, chieu_cao_cm=?, than_nhiet_do_c=?, spo2=?, nhip_tho=?,
+                 SET can_nang_thuc_te_kg=?, chieu_cao_cm=?, than_nhiet_do_c=?, nhip_tho=?,
                      chi_so_mo_rong=?, trieu_chung_lam_sang=?, ghi_chu_kham=?
                  WHERE ma_benh_an_id=?",
-                [$weight, $height, $temp, $spo2, $nhipTho, $chiSoMoRongJson, $clinicalSym !== '' ? $clinicalSym : null, $doctorNote, (int)$emr['ma_benh_an_id']]
+                [$weight, $height, $temp, $nhipTho, $chiSoMoRongJson, $clinicalSym !== '' ? $clinicalSym : null, $doctorNote, (int)$emr['ma_benh_an_id']]
             );
             Database::execute(
                 "UPDATE hang_doi_kham_benh SET chi_so_mo_rong=? WHERE ma_benh_an_id=?",
@@ -3950,7 +3942,6 @@ class ClinicService
                 'weight' => ($r['can_nang_thuc_te_kg'] !== null && (float)$r['can_nang_thuc_te_kg'] > 0) ? (string)(float)$r['can_nang_thuc_te_kg'] : '',
                 'height' => ($r['chieu_cao_cm'] !== null && (float)$r['chieu_cao_cm'] > 0) ? (string)(float)$r['chieu_cao_cm'] : '',
                 'temp' => ($r['than_nhiet_do_c'] !== null && (float)$r['than_nhiet_do_c'] > 0) ? (string)(float)$r['than_nhiet_do_c'] : '',
-                'spo2' => (string)(int)($r['spo2'] ?? 98),
                 'symptoms' => $r['trieu_chung_lam_sang'] ?? '',
                 'diagnosis' => $r['ket_luan_chan_doan'],
                 'doctor_note' => $r['ghi_chu_kham'] ?? '',
@@ -4595,7 +4586,7 @@ class ClinicService
         foreach ($rows as $r) {
             $emrId = (int)$r['ma_benh_an_id'];
             $testsRows = Database::fetchAll(
-                "SELECT c.*, d.ten_dich_vu_ky_thuat, d.nhom_dich_vu FROM chi_dinh_dich_vu c JOIN danh_muc_dich_vu d ON d.ma_dich_vu_id=c.ma_dich_vu_id WHERE c.ma_benh_an_id=?",
+                "SELECT c.*, d.ten_dich_vu_ky_thuat, d.nhom_dich_vu FROM chi_dinh_dich_vu c JOIN danh_muc_dich_vu d ON d.ma_dich_vu_id=c.ma_dich_vu_id WHERE c.ma_benh_an_id=? AND c.trang_thai_thuc_hien <> 'DA_HUY'",
                 [$emrId]
             );
             $tests = array_map(fn($t) => [
@@ -4603,30 +4594,53 @@ class ClinicService
                 'result' => $t['ket_qua_xet_nghiem_test'] ?: 'Đã thực hiện',
                 'status' => stripos((string)$t['ket_qua_xet_nghiem_test'], 'dương tính') !== false ? 'positive' : 'normal',
                 'normal' => $t['nhom_dich_vu'] === 'Cận lâm sàng' ? 'Âm tính / Bình thường' : 'Hoàn tất',
+                'unit_price' => (float)($t['don_gia_tai_thoi_diem_kham'] ?? 0),
+                'price' => (float)($t['thanh_tien_dich_vu'] ?? 0),
+                'qty' => max(1, (int)($t['so_luong_thuc_hien'] ?? 1)),
             ], $testsRows);
 
             $medRows = Database::fetchAll(
-                "SELECT c.*, t.ten_biet_duoc_thuong_mai, t.don_vi_tinh FROM chi_tiet_don_thuoc c
+                "SELECT c.*, t.ten_biet_duoc_thuong_mai, t.don_vi_tinh, t.gia_ban_le_niem_yet FROM chi_tiet_don_thuoc c
                  JOIN don_thuoc_dien_tu d ON d.ma_don_thuoc_id=c.ma_don_thuoc_id
                  JOIN danh_muc_thuoc t ON t.ma_thuoc_id=c.ma_thuoc_id
                  WHERE d.ma_benh_an_id=?",
                 [$emrId]
             );
-            $medList = array_map(fn($m) => [
-                'name' => $m['ten_biet_duoc_thuong_mai'],
-                'dosage' => $m['lieu_uong_mot_lan_tinh_ml'] . (!empty($r['can_nang_thuc_te_kg']) ? ' (theo cân nặng ' . (float)$r['can_nang_thuc_te_kg'] . ' kg)' : ''),
-                'usage' => $m['tan_suat_uong_trong_ngay'],
-                'qty' => $m['so_luong_cap_phat'] . ' ' . $m['don_vi_tinh'],
-            ], $medRows);
+            $medList = array_map(function ($m) use ($r) {
+                $qtyNum = max(1, (int)($m['so_luong_cap_phat'] ?? 1));
+                $linePrice = (float)($m['thanh_tien_dong_thuoc'] ?? 0);
+                $unitPrice = (float)($m['don_gia_tai_thoi_diem_ke'] ?? 0);
+                if ($unitPrice <= 0) {
+                    $unitPrice = $linePrice > 0 ? round($linePrice / $qtyNum) : (float)($m['gia_ban_le_niem_yet'] ?? 0);
+                }
+                if ($linePrice <= 0 && $unitPrice > 0) {
+                    $linePrice = $unitPrice * $qtyNum;
+                }
+                return [
+                    'name' => $m['ten_biet_duoc_thuong_mai'],
+                    'dosage' => $m['lieu_uong_mot_lan_tinh_ml'] . (!empty($r['can_nang_thuc_te_kg']) ? ' (theo cân nặng ' . (float)$r['can_nang_thuc_te_kg'] . ' kg)' : ''),
+                    'usage' => $m['tan_suat_uong_trong_ngay'],
+                    'qty' => $qtyNum . ' ' . $m['don_vi_tinh'],
+                    'raw_qty' => $qtyNum,
+                    'unit' => (string)$m['don_vi_tinh'],
+                    'unit_price' => $unitPrice,
+                    'price' => $linePrice,
+                    'selected' => !empty($m['duoc_chon_mua']),
+                ];
+            }, $medRows);
 
             $visitGroup = trim((string)($r['ma_nhom_kham'] ?? ''));
-            $isInvoicePaid = (bool)Database::fetchOne(
-                "SELECT ma_hoa_don_id FROM hoa_don_vien_phi
-                 WHERE trang_thai_thanh_toan = 'DA_THANH_TOAN'
+            $invIdRow = Database::fetchOne(
+                "SELECT ma_dinh_danh_hoa_don, trang_thai_thanh_toan FROM hoa_don_vien_phi
+                 WHERE trang_thai_thanh_toan != 'DA_HUY'
                    AND (ma_benh_an_id = ?" . ($visitGroup !== '' ? " OR ma_nhom_kham = ?" : "") . ")
-                 LIMIT 1",
+                 ORDER BY ma_hoa_don_id DESC LIMIT 1",
                 $visitGroup !== '' ? [$emrId, $visitGroup] : [$emrId]
             );
+            $invObj = ($invIdRow && !empty($invIdRow['ma_dinh_danh_hoa_don']))
+                ? InvoiceModel::find($invIdRow['ma_dinh_danh_hoa_don'])
+                : null;
+            $isInvoicePaid = ($invIdRow && ($invIdRow['trang_thai_thanh_toan'] ?? '') === 'DA_THANH_TOAN');
 
             $records[] = [
                 'id' => $r['ma_dinh_danh_dot_kham'],
@@ -4642,12 +4656,12 @@ class ClinicService
                     'weight' => $r['can_nang_thuc_te_kg'] !== null ? (float)$r['can_nang_thuc_te_kg'] : null,
                     'height' => $r['chieu_cao_cm'] !== null ? (float)$r['chieu_cao_cm'] : null,
                     'temp' => $r['than_nhiet_do_c'] !== null ? (float)$r['than_nhiet_do_c'] : null,
-                    'spo2' => $r['spo2'] !== null ? (int)$r['spo2'] : null,
                 ],
                 'symptoms' => $r['trieu_chung_ban_dau'] ?: ($r['ghi_chu_kham'] ?: 'Khám nhi chuyên khoa'),
                 'diagnosis' => $r['ket_luan_chan_doan'],
                 'tests' => $tests,
                 'medications' => $medList,
+                'invoice' => $invObj,
                 'advice' => $r['loi_dan_do_bac_si'] ?: 'Theo dõi nhiệt độ và uống đủ nước.',
                 'invoice_paid' => $isInvoicePaid,
                 're_visit' => ($isInvoicePaid && $r['ngay_hen_tai_kham']) ? self::toVnDate($r['ngay_hen_tai_kham']) : 'Không hẹn tái khám',

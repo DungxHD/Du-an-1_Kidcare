@@ -430,9 +430,6 @@ class StaffController
             if ($wfKey === 'cho_kham' && empty($ap['vitals_completed'])) {
                 $wfKey = 'chua_den';
             }
-            if ($wfKey === 'da_huy') {
-                continue; // Lịch đã hủy trước giờ khám nằm ở Tab "Lịch đã hủy" (Trang 3), không lẫn vào Danh sách khám
-            }
             $timeShort = substr((string)($ap['time'] ?? '08:00'), 0, 5);
             $shiftKey = (string)($ap['shift_key'] ?? WorkflowStore::detectShiftKey($timeShort));
             $sections = ['all'];
@@ -442,7 +439,7 @@ class StaffController
                 $sections[] = 'waiting';
             } elseif (in_array($wfKey, ['cho_thanh_toan', 'da_thanh_toan'], true)) {
                 $sections[] = 'paid';
-            } elseif (in_array($wfKey, ['da_huy_luot', 'khach_vang_mat'], true)) {
+            } elseif (in_array($wfKey, ['da_huy', 'da_huy_luot', 'khach_vang_mat'], true)) {
                 $sections[] = 'cancelled';
             }
             $rawSearch = trim(
@@ -1093,8 +1090,8 @@ class StaffController
         if (isset($_POST['chi_so_mo_rong']) && is_array($_POST['chi_so_mo_rong'])) {
             $chiSoMoRongInput = $_POST['chi_so_mo_rong'];
         } else {
-            // Tương thích nếu form gửi trực tiếp theo mã chỉ số (nhip_tim, spo2, huyet_ap, nhip_tho...)
-            foreach (['nhip_tim', 'spo2', 'huyet_ap', 'nhip_tho', 'pulse', 'resp'] as $legacyKey) {
+            // Tương thích nếu form gửi trực tiếp theo mã chỉ số (nhip_tim, huyet_ap, nhip_tho...)
+            foreach (['nhip_tim', 'huyet_ap', 'nhip_tho', 'pulse', 'resp'] as $legacyKey) {
                 if (isset($_POST[$legacyKey]) && trim((string)$_POST[$legacyKey]) !== '') {
                     $mapped = match ($legacyKey) {
                         'pulse' => 'nhip_tim',
@@ -1198,15 +1195,49 @@ class StaffController
     public function walkin_no_show_recheck()
     {
         $ma_lich = trim((string)($_POST['id'] ?? ''));
-        $lich_hen = AppointmentModel::find($ma_lich);
-        if (!$lich_hen) {
-            jsonResponse(['success' => false, 'message' => 'Không tìm thấy lịch hẹn vắng mặt.'], 404);
+        $queueRef = trim((string)($_POST['queue_id'] ?? ($_POST['queue_number'] ?? '')));
+        $qRow = $queueRef !== '' ? QueueModel::find($queueRef) : null;
+        if ($ma_lich === '' && $qRow && !empty($qRow['appointment_id'])) {
+            $ma_lich = (string)$qRow['appointment_id'];
         }
-        if (($lich_hen['workflow_status'] ?? '') !== 'khach_vang_mat') {
-            jsonResponse(['success' => false, 'message' => 'Chỉ có thể Tiếp nhận lại đối với lịch đang ở trạng thái [Khách vắng mặt].'], 422);
-        }
+
         $ngay_hom_nay = date('Y-m-d');
         $thoi_diem_hien_tai = date('Y-m-d H:i:s');
+
+        // Trường hợp 1: Hủy lượt vãng lai thuần túy (không gắn ma_phieu_hen_id)
+        if ($ma_lich === '' && $qRow) {
+            if (($qRow['status'] ?? '') !== 'cancelled') {
+                jsonResponse(['success' => false, 'message' => 'Chỉ có thể Tiếp nhận lại lượt đang ở trạng thái [Đã hủy lượt].'], 422);
+            }
+            Database::execute(
+                "DELETE FROM hang_doi_kham_benh WHERE ma_hang_doi_id=? AND trang_thai='cancelled'",
+                [(int)$qRow['id']]
+            );
+            $ho_so_be = PatientModel::find($qRow['patient_id'] ?? 0);
+            WorkflowStore::bumpSyncTick('no_show_recheck');
+            jsonResponse([
+                'success' => true,
+                'message' => 'Đã khôi phục lượt đã hủy sang bước Tiếp nhận & đo sinh hiệu.',
+                'appointment' => [
+                    'db_id' => 0,
+                    'doctor' => (string)($qRow['doctor'] ?? ''),
+                    'doctors_list' => $qRow['doctors_list'] ?? (!empty($qRow['doctor']) ? [$qRow['doctor']] : []),
+                    'reason' => (string)($qRow['symptoms'] ?? ''),
+                    'notes' => (string)($qRow['notes'] ?? ''),
+                ],
+                'patient' => $ho_so_be,
+                'needs_lt08' => empty($ho_so_be) || !WorkflowStore::isChildProfileComplete($ho_so_be),
+            ]);
+        }
+
+        // Trường hợp 2: Lịch hẹn (Vắng mặt / Đã hủy / Đã hủy lượt)
+        $lich_hen = AppointmentModel::find($ma_lich);
+        if (!$lich_hen) {
+            jsonResponse(['success' => false, 'message' => 'Không tìm thấy lịch hẹn cần tiếp nhận lại.'], 404);
+        }
+        if (!in_array($lich_hen['workflow_status'] ?? '', ['khach_vang_mat', 'da_huy_luot', 'da_huy'], true)) {
+            jsonResponse(['success' => false, 'message' => 'Chỉ có thể Tiếp nhận lại đối với lịch ở trạng thái [Vắng mặt], [Đã hủy lượt] hoặc [Đã hủy].'], 422);
+        }
         $ds_id_nhom = $this->lay_danh_sach_id_nhom_lich_hen((int)$lich_hen['db_id']);
 
         foreach ($ds_id_nhom as $id_phieu_con) {
@@ -1214,19 +1245,30 @@ class StaffController
                 "UPDATE phieu_hen_kham SET ngay_hen_kham=?, trang_thai_lich_hen='DA_XAC_NHAN', ly_do_huy=NULL, thoi_diem_huy=NULL, thoi_diem_cap_nhat=? WHERE ma_phieu_hen_id=?",
                 [$ngay_hom_nay, $thoi_diem_hien_tai, $id_phieu_con]
             );
+            Database::execute(
+                "DELETE FROM hang_doi_kham_benh WHERE ma_phieu_hen_id=? AND trang_thai='cancelled'",
+                [$id_phieu_con]
+            );
             WorkflowStore::patchMeta('wf_appt_' . $id_phieu_con, [
                 'no_show' => false,
+                'cancelled_from_queue' => false,
                 'arrived_at' => '',
                 'rechecked_at' => $thoi_diem_hien_tai,
                 'vitals_completed' => false,
             ]);
+        }
+        if ($qRow && !empty($qRow['id'])) {
+            Database::execute(
+                "DELETE FROM hang_doi_kham_benh WHERE ma_hang_doi_id=? AND trang_thai='cancelled'",
+                [(int)$qRow['id']]
+            );
         }
         WorkflowStore::bumpSyncTick('no_show_recheck');
         $lich_sau_cap_nhat = AppointmentModel::find($lich_hen['db_id']);
         $ho_so_be = PatientModel::find($lich_sau_cap_nhat['patient_id'] ?? 0);
         jsonResponse([
             'success' => true,
-            'message' => 'Đã khôi phục khách vắng mặt sang bước Tiếp nhận quầy.',
+            'message' => 'Đã khôi phục lượt đã hủy sang bước Tiếp nhận quầy.',
             'appointment' => $lich_sau_cap_nhat,
             'patient' => $ho_so_be,
             'needs_lt08' => empty($ho_so_be) || !WorkflowStore::isChildProfileComplete($ho_so_be),

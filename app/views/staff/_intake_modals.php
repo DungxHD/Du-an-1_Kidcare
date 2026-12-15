@@ -211,6 +211,19 @@ async function kcReopenNoShow(id) {
     } catch (err) { showToast('Lỗi', err.message, 'error'); }
 }
 
+async function kcReopenCancelledTurn(queueId, apptId = 0) {
+    try {
+        const payload = apptId > 0 ? { id: apptId, queue_id: queueId } : { queue_id: queueId };
+        const res = await kcPost('index.php?page=staff&action=walkin_no_show_recheck', payload);
+        showToast('Đã khôi phục lượt tiếp nhận', res.message, 'info');
+        if (res.needs_lt08) {
+            kcOpenLt08Modal('edit', res.patient, res.appointment);
+        } else {
+            kcOpenLt09Modal(res.patient, res.appointment);
+        }
+    } catch (err) { showToast('Lỗi', err.message, 'error'); }
+}
+
 function kcPreviewAgeText(dobIso, targetId) {
     const el = document.getElementById(targetId);
     if (!el) return;

@@ -238,6 +238,8 @@ $medCatalog = array_map(fn($m) => [
                                                 <button type="button" <?= ClinicService::permLockAttr('stf_reception_queue_ops', 'Điều phối lượt chờ') ?> onclick="kcOpenCancelTurnModal(<?= json_attr($q) ?>)" class="px-2.5 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold cursor-pointer">Hủy lượt</button>
                                             <?php elseif ($st === 'in-progress'): ?>
                                                 <span class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-400 text-[11px] font-semibold border border-slate-200" title="Bác sĩ đang khám">🔒 Đang khám</span>
+                                            <?php elseif ($st === 'cancelled' || $wfKey === 'da_huy_luot'): ?>
+                                                <button type="button" <?= ClinicService::permLockAttr('stf_reception_checkin', 'Tiếp nhận lại') ?> onclick="kcReopenCancelledTurn(<?= (int)($q['id'] ?? 0) ?>, <?= (int)($q['appointment_id'] ?? 0) ?>)" class="px-3 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold cursor-pointer">Tiếp nhận lại</button>
                                             <?php endif; ?>
 
                                             <?php if ($st !== 'cancelled' && ($wfKey === 'cho_thanh_toan' || $invSt === 'pending')): ?>
@@ -300,7 +302,7 @@ $medCatalog = array_map(fn($m) => [
                                                 <button type="button" <?= ClinicService::permLockAttr('stf_reception_checkin', 'Tiếp nhận & đo sinh hiệu') ?> onclick="kcContinueIncompleteAppt(<?= json_attr($ap) ?>)" class="px-3 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-sm cursor-pointer">
                                                     <?= $missLt08 ? 'Bổ sung hồ sơ bé' : 'Đo chỉ số khám' ?>
                                                 </button>
-                                            <?php elseif ($wfKey === 'khach_vang_mat'): ?>
+                                            <?php elseif (in_array($wfKey, ['khach_vang_mat', 'da_huy_luot', 'da_huy'], true)): ?>
                                                 <button type="button" <?= ClinicService::permLockAttr('stf_reception_checkin', 'Tiếp nhận lại') ?> onclick="kcReopenNoShow(<?= (int)$ap['db_id'] ?>)" class="px-3 py-1.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold cursor-pointer">Tiếp nhận lại</button>
                                             <?php elseif ($wfKey === 'cho_thanh_toan' || ($ap['invoice_status'] ?? '') === 'pending'):
                                                 $apPayPayload = ['patient_name' => $ap['patient'] ?? '', 'phone' => $ap['phone'] ?? '', 'doctor' => $ap['doctor'] ?? '', 'invoice_id' => $ap['invoice_id'] ?? '', 'emr_id' => (int)($ap['emr_id'] ?? 0)];
