@@ -173,6 +173,40 @@ class PatientModel
     }
 
     /**
+     * Chỉ trả về các hồ sơ bệnh nhi ĐÃ KHÁM XONG VÀ ĐÃ THANH TOÁN HÓA ĐƠN.
+     * Nếu bác sĩ mới kết thúc ca nhưng nhân viên chưa thanh toán xong, hồ sơ bé mới chưa hiển thị ở Hồ sơ Bệnh nhi.
+     */
+    public static function completedChildrenOf(string $phone, int $parentUserId = 0): array
+    {
+        $all = self::childrenOf($phone, $parentUserId);
+        if (empty($all)) {
+            return [];
+        }
+        $ids = array_values(array_filter(array_map(fn($c) => (int)($c['id'] ?? 0), $all), fn($v) => $v > 0));
+        $doneMap = [];
+        if (!empty($ids)) {
+            $ph = implode(',', array_fill(0, count($ids), '?'));
+            foreach (Database::fetchAll(
+                "SELECT DISTINCT e.ma_benh_nhi_id
+                 FROM benh_an_dien_tu_emr e
+                 JOIN hoa_don_vien_phi h
+                   ON (h.ma_benh_an_id = e.ma_benh_an_id
+                       OR (e.ma_nhom_kham IS NOT NULL AND e.ma_nhom_kham <> '' AND h.ma_nhom_kham = e.ma_nhom_kham))
+                 WHERE e.ma_benh_nhi_id IN ({$ph})
+                   AND e.trang_thai_ca = 'HOAN_TAT'
+                   AND h.trang_thai_thanh_toan IN ('DA_THANH_TOAN', 'CHO_DUYET_HOAN', 'DA_HOAN_TIEN')",
+                $ids
+            ) as $er) {
+                $doneMap[(int)$er['ma_benh_nhi_id']] = true;
+            }
+        }
+        return array_values(array_filter(
+            $all,
+            fn($c) => !empty($doneMap[(int)($c['id'] ?? 0)])
+        ));
+    }
+
+    /**
      * Form LT-05: Thanh tra cứu hồ sơ thống nhất theo Tên bé (không dấu) & Số điện thoại (chính/phụ, tự đổi +84).
      * Hỗ trợ đồng thời Live Search (LIMIT 15) và bảng Danh sách khách hàng phân trang chuẩn 15 dòng/trang.
      */

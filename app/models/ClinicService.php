@@ -4578,7 +4578,7 @@ class ClinicService
              JOIN chuyen_khoa ck ON ck.ma_chuyen_khoa_id = bs.ma_chuyen_khoa_id
              JOIN buong_kham pk ON pk.ma_buong_kham_id = e.ma_buong_kham_id
              LEFT JOIN phieu_hen_kham ph ON ph.ma_phieu_hen_id = e.ma_phieu_hen_id
-             WHERE b.so_dien_thoai_tra_cuu = ? AND e.la_du_thao_nhap = 0
+             WHERE b.so_dien_thoai_tra_cuu = ? AND e.la_du_thao_nhap = 0 AND e.trang_thai_ca = 'HOAN_TAT'
              ORDER BY e.thoi_diem_kham DESC, e.ma_benh_an_id DESC",
             [$phone]
         );
@@ -4637,10 +4637,14 @@ class ClinicService
                  ORDER BY ma_hoa_don_id DESC LIMIT 1",
                 $visitGroup !== '' ? [$emrId, $visitGroup] : [$emrId]
             );
-            $invObj = ($invIdRow && !empty($invIdRow['ma_dinh_danh_hoa_don']))
+            $invStRaw = (string)($invIdRow['trang_thai_thanh_toan'] ?? '');
+            if (!$invIdRow || !in_array($invStRaw, ['DA_THANH_TOAN', 'CHO_DUYET_HOAN', 'DA_HOAN_TIEN'], true)) {
+                continue;
+            }
+            $invObj = !empty($invIdRow['ma_dinh_danh_hoa_don'])
                 ? InvoiceModel::find($invIdRow['ma_dinh_danh_hoa_don'])
                 : null;
-            $isInvoicePaid = ($invIdRow && ($invIdRow['trang_thai_thanh_toan'] ?? '') === 'DA_THANH_TOAN');
+            $isInvoicePaid = true;
 
             $records[] = [
                 'id' => $r['ma_dinh_danh_dot_kham'],

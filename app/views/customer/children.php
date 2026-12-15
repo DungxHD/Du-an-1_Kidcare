@@ -16,16 +16,14 @@
         <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
                 <h1 class="font-display font-extrabold text-2xl text-secondary">Hồ Sơ Bệnh Nhi</h1>
-                <p class="text-xs sm:text-sm text-slate-500 mt-1">Quản lý thông tin các bé. Chỉ số cân nặng và chiều cao được cập nhật sau mỗi lần khám.</p>
+                <p class="text-xs sm:text-sm text-slate-500 mt-1">Hồ sơ chỉ được xem (không thể thêm, sửa hoặc xóa). Hồ sơ bé sẽ tự động xuất hiện sau khi bé đến khám và khám xong.</p>
             </div>
-            <button type="button" onclick="openModal('modal-add-child')" class="px-5 py-2.5 rounded-2xl bg-accent hover:bg-accent-hover text-white text-xs sm:text-sm font-bold shadow-md transition flex items-center gap-2">
-                <i data-lucide="plus" class="w-4 h-4"></i> Thêm hồ sơ bé
-            </button>
+            <span class="px-3.5 py-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-600 text-xs font-bold">Chế độ chỉ xem</span>
         </div>
 
         <div class="grid lg:grid-cols-2 gap-6">
             <?php if (empty($children)): ?>
-                <div class="col-span-full bg-white rounded-3xl p-8 border border-dominant-border text-center text-sm text-slate-500">Chưa có hồ sơ bé. Nhấn "Thêm hồ sơ bé" để tạo mới (hoặc đặt lịch trước và bổ sung sau tại quầy).</div>
+                <div class="col-span-full bg-white rounded-3xl p-8 border border-dominant-border text-center text-sm text-slate-500">Chưa có hồ sơ bệnh nhi nào hoàn tất khám. Phụ huynh vui lòng nhập thông tin bé trực tiếp tại mục Đặt lịch.</div>
             <?php else: foreach ($children as $c): ?>
                 <div class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-4">
                     <div class="flex items-start justify-between gap-3">
@@ -36,10 +34,7 @@
                                 <div class="text-xs text-slate-500 mt-0.5"><?= htmlspecialchars($c['gender']) ?> · Sinh <?= htmlspecialchars($c['dob']) ?> (<?= htmlspecialchars($c['age']) ?>)</div>
                             </div>
                         </div>
-                        <div class="flex gap-1.5">
-                            <button type="button" onclick="kcEditChild(<?= json_attr($c) ?>)" class="px-3 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold text-secondary hover:bg-secondary-light">Sửa</button>
-                            <button type="button" onclick="kcDeleteChild(<?= (int)$c['id'] ?>)" class="px-3 py-1.5 rounded-xl border border-red-200 text-xs font-semibold text-red-600 hover:bg-red-50">Xóa</button>
-                        </div>
+                        <span class="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold shrink-0">Đã hoàn tất khám</span>
                     </div>
 
                     <div class="grid grid-cols-3 gap-3 text-center text-xs">
@@ -73,115 +68,7 @@
         </div>
     </main>
 
-    <!-- Add Child Modal (KH-04 cố định, không cho nhập cân nặng/chiều cao) -->
-    <div id="modal-add-child" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
-        <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-dominant-border">
-            <div class="flex items-center justify-between">
-                <h3 class="font-display font-bold text-lg text-secondary">Thêm Hồ Sơ Bệnh Nhi</h3>
-                <button type="button" data-modal-close="modal-add-child" class="p-1 rounded-xl hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
-            </div>
-            <form id="form-add-child" class="space-y-3 text-xs">
-                <div class="p-3 rounded-2xl bg-dominant-bg border border-dominant-border space-y-1">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="font-bold text-secondary">Thông tin Người giám hộ (từ tài khoản)</span>
-                        <a href="index.php?page=customer&action=account&tab=info" class="text-[11px] font-bold text-accent hover:underline">Cập nhật →</a>
-                    </div>
-                    <div class="text-slate-700"><strong><?= htmlspecialchars($parent['name'] ?? '') ?></strong> · <?= htmlspecialchars($parent['phone'] ?? '') ?><?= !empty($parent['relation']) ? ' (' . htmlspecialchars($parent['relation']) . ')' : '' ?></div>
-                    <?php if (!empty($parent['email']) || !empty($parent['address']) || !empty($parent['cccd'])): ?>
-                        <div class="text-[11px] text-slate-500">
-                            <?= !empty($parent['cccd']) ? 'CCCD: ' . htmlspecialchars($parent['cccd']) . ' · ' : '' ?>
-                            <?= !empty($parent['address']) ? htmlspecialchars($parent['address']) : '' ?>
-                        </div>
-                    <?php endif; ?>
-                </div>
-                <div><label class="font-bold block mb-1">Họ tên bé *</label><input type="text" name="name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div><label class="font-bold block mb-1">Ngày sinh *</label><input type="date" name="dob" required max="<?= date('Y-m-d') ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                    <div><label class="font-bold block mb-1">Giới tính *</label><select name="gender" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select></div>
-                </div>
-                <div><label class="font-bold block mb-1">Mã định danh / Giấy khai sinh (tùy chọn)</label><input type="text" name="national_id" placeholder="Tùy chọn" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Lưu ý sức khỏe (Dị ứng, bệnh nền — tùy chọn)</label><textarea name="ghi_chu_ho_so" rows="3" placeholder="VD: Dị ứng Penicillin, hen phế quản nhẹ, bé sợ kim tiêm..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></textarea></div>
-                <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-[11px] text-sky-800">
-                    Cân nặng &amp; Chiều cao sẽ được đo và cập nhật thực tế tại mỗi lần khám.
-                </div>
-                <button type="submit" class="w-full py-3 rounded-2xl bg-accent text-white font-bold text-sm mt-2">Lưu hồ sơ bé</button>
-            </form>
-        </div>
-    </div>
-
-    <!-- Edit Child Modal (Khóa Weight/Height chỉ đọc) -->
-    <div id="modal-edit-child" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
-        <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-dominant-border">
-            <div class="flex items-center justify-between">
-                <h3 class="font-display font-bold text-lg text-secondary">Cập Nhật Hồ Sơ Bé</h3>
-                <button type="button" data-modal-close="modal-edit-child" class="p-1 rounded-xl hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
-            </div>
-            <form id="form-edit-child" class="space-y-3 text-xs">
-                <input type="hidden" name="id" id="edit-child-id">
-                <div class="p-3 rounded-2xl bg-dominant-bg border border-dominant-border space-y-1">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="font-bold text-secondary">Thông tin người giám hộ</span>
-                        <a href="index.php?page=customer&action=account&tab=info" class="text-[11px] font-bold text-accent hover:underline">Sửa ở Hồ sơ cá nhân →</a>
-                    </div>
-                    <div class="text-slate-700"><strong><?= htmlspecialchars($parent['name'] ?? '') ?></strong> · <?= htmlspecialchars($parent['phone'] ?? '') ?><?= !empty($parent['relation']) ? ' (' . htmlspecialchars($parent['relation']) . ')' : '' ?></div>
-                </div>
-                <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-[11px] text-slate-600">
-                    <span>Chỉ số lần khám gần nhất:</span>
-                    <strong id="edit-child-vitals-readonly" class="text-secondary">Chưa đo</strong>
-                </div>
-                <div><label class="font-bold block mb-1">Họ tên bé *</label><input type="text" name="name" id="edit-child-name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div><label class="font-bold block mb-1">Ngày sinh</label><input type="date" name="dob" id="edit-child-dob" max="<?= date('Y-m-d') ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                    <div><label class="font-bold block mb-1">Giới tính</label><select name="gender" id="edit-child-gender" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select></div>
-                </div>
-                <div><label class="font-bold block mb-1">Mã định danh / Giấy khai sinh</label><input type="text" name="national_id" id="edit-child-nid" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Lưu ý sức khỏe (Dị ứng, bệnh nền)</label><textarea name="ghi_chu_ho_so" id="edit-child-notes" rows="3" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></textarea></div>
-                <button type="submit" class="w-full py-3 rounded-2xl bg-secondary text-white font-bold text-sm">Cập nhật thông tin</button>
-            </form>
-        </div>
-    </div>
-
     <?php include VIEW_PATH . '/partials/customer_footer.php'; ?>
     <?php include VIEW_PATH . '/partials/ai_widget.php'; ?>
-
-    <script>
-    document.getElementById('form-add-child')?.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        try {
-            await kcPost('index.php?page=customer&action=add_child', new FormData(e.target));
-            showToast('Thành công', 'Đã thêm hồ sơ bé vào hệ thống.', 'success');
-            setTimeout(() => location.reload(), 600);
-        } catch (err) { showToast('Lỗi', err.message, 'error'); }
-    });
-    function kcEditChild(c) {
-        document.getElementById('edit-child-id').value = c.id;
-        document.getElementById('edit-child-name').value = c.name;
-        document.getElementById('edit-child-dob').value = c.dob_iso || '';
-        document.getElementById('edit-child-gender').value = c.gender === 'Nữ' ? 'Nữ' : 'Nam';
-        document.getElementById('edit-child-nid').value = c.national_id || '';
-        document.getElementById('edit-child-notes').value = c.ghi_chu_ho_so || c.fixed_notes || '';
-        const vr = document.getElementById('edit-child-vitals-readonly');
-        if (vr) {
-            vr.textContent = `${c.weight ? c.weight + ' kg' : 'Chưa đo'} · ${c.height ? c.height + ' cm' : 'Chưa đo'}`;
-        }
-        openModal('modal-edit-child');
-    }
-    document.getElementById('form-edit-child')?.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        try {
-            await kcPost('index.php?page=customer&action=update_child', new FormData(e.target));
-            showToast('Thành công', 'Đã cập nhật hồ sơ của bé.', 'success');
-            setTimeout(() => location.reload(), 600);
-        } catch (err) { showToast('Lỗi', err.message, 'error'); }
-    });
-    async function kcDeleteChild(id) {
-        if (!confirm('Xác nhận xóa hồ sơ bệnh nhi này? (Chỉ xóa được khi bé chưa từng khám và chưa có lịch hẹn mở)')) return;
-        try {
-            await kcPost('index.php?page=customer&action=delete_child', { id });
-            showToast('Đã xóa', 'Hồ sơ bé đã được xóa.', 'success');
-            setTimeout(() => location.reload(), 600);
-        } catch (err) { showToast('Không thể xóa', err.message, 'error'); }
-    }
-    </script>
 </body>
 </html>
