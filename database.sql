@@ -633,7 +633,8 @@ INSERT INTO `chi_tiet_don_thuoc` (`ma_don_thuoc_id`, `ma_thuoc_id`, `ma_lo_kho_i
 
 INSERT INTO `hoa_don_vien_phi` (`ma_hoa_don_id`, `ma_dinh_danh_hoa_don`, `ma_benh_an_id`, `ma_thu_ngan_nguoi_dung_id`, `tien_kham_bac_si`, `tien_dich_vu_ky_thuat`, `tien_vat_tu_tieu_hao`, `tien_thuoc_phong_kham`, `tong_tien_phai_thanh_toan`, `hinh_thuc_thanh_toan`, `trang_thai_thanh_toan`, `thoi_diem_xac_nhan_thu_tien`) VALUES
 (1, 'INV-2026-002', 2, NULL, 220000.00, 120000.00, 0.00, 315000.00, 655000.00, 'VIETQR_CHUYEN_KHOAN', 'CHO_THANH_TOAN', NULL),
-(2, 'INV-2026-003', 3, 6, 200000.00, 0.00, 0.00, 90000.00, 290000.00, 'VIETQR_CHUYEN_KHOAN', 'DA_THANH_TOAN', CURRENT_TIMESTAMP);
+(2, 'INV-2026-003', 3, 6, 200000.00, 0.00, 0.00, 90000.00, 290000.00, 'VIETQR_CHUYEN_KHOAN', 'DA_THANH_TOAN', CURRENT_TIMESTAMP),
+(3, 'INV-2026-000', 4, 6, 200000.00, 250000.00, 0.00, 315000.00, 765000.00, 'TIEN_MAT_TAI_QUAY', 'DA_THANH_TOAN', DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 14 DAY));
 
 INSERT INTO `hang_doi_kham_benh` (`so_thu_tu`, `ma_benh_nhi_id`, `ma_phieu_hen_id`, `ma_benh_an_id`, `ma_bac_si_id`, `ma_buong_kham_id`, `loai_tiep_nhan`, `gio_hen_goc`, `gio_tiep_nhan`, `muc_do_uu_tien`, `ly_do_uu_tien`, `da_xac_nhan`, `trang_thai`, `hien_thi_ben_bac_si`, `ngay_hang_doi`) VALUES
 ('Q-01', 1, 1, 1, 1, 1, 'Cổng Phụ huynh', '09:00', '08:55:00', 1, 'Sốt cao 38.6°C', 1, 'waiting', 1, CURRENT_DATE),

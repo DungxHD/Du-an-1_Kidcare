@@ -2094,9 +2094,14 @@ class StaffController
 
         $queueCount = 0;
         if ($actionMode === 'reassign') {
-            // Chỉ đổi BS cho các lượt đang CHỜ KHÁM (giữ nguyên các bác sĩ đồng khám khác nếu lượt khám nhiều BS)
+            $allSelected = empty($selectedIds) || count($targetAppts) === count($matchedCandidates);
+            // Chỉ đổi BS cho các lượt đang CHỜ KHÁM thuộc lịch đã chọn (giữ nguyên các bác sĩ đồng khám khác nếu lượt khám nhiều BS)
             $ly_do_chuyen_hang_doi = $absentReason !== '' ? "BS nghỉ đột xuất: {$absentReason}" : 'BS nghỉ đột xuất';
             foreach (QueueModel::all(['status' => 'waiting']) as $luot_cho) {
+                $qApptId = (int)($luot_cho['appointment_id'] ?? 0);
+                if (!empty($selectedIds) && $qApptId > 0 && !in_array($qApptId, $selectedIds, true)) {
+                    continue;
+                }
                 $ds_bs_cua_luot = !empty($luot_cho['doctors_list']) && is_array($luot_cho['doctors_list'])
                     ? $luot_cho['doctors_list']
                     : [$luot_cho['doctor'] ?? ''];

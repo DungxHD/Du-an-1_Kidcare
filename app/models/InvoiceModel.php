@@ -523,13 +523,13 @@ class InvoiceModel
         try {
             Database::execute(
                 "UPDATE hoa_don_vien_phi SET trang_thai_thanh_toan='DA_THANH_TOAN', hinh_thuc_thanh_toan=?, ma_thu_ngan_nguoi_dung_id=?, thoi_diem_xac_nhan_thu_tien=? WHERE ma_hoa_don_id=?",
-                [$dbMethod, $cashierId, date('Y-m-d H:i:s'), $inv['db_id']]
+                [$phuong_thuc_db, $ma_thu_ngan, date('Y-m-d H:i:s'), $hoa_don['db_id']]
             );
-            $dispRes = DispensingModel::dispenseByInvoice($inv['id'], (array)($inv['medications'] ?? []), $staff);
+            $dispRes = DispensingModel::dispenseByInvoice($hoa_don['id'], (array)($hoa_don['medications'] ?? []), $nhan_su);
             if (!empty($dispRes['error'])) {
                 throw new RuntimeException((string)$dispRes['error']);
             }
-            ClinicService::materializeFollowUpAppointmentsForInvoice((int)$inv['db_id']);
+            ClinicService::materializeFollowUpAppointmentsForInvoice((int)$hoa_don['db_id']);
             if ($startedTx) {
                 Database::commit();
             }

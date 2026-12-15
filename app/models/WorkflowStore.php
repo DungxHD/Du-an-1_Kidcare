@@ -1035,9 +1035,15 @@ class WorkflowStore
         $where = '(' . implode(' OR ', $cond) . ')';
 
         $rows = Database::fetchAll(
-            "SELECT bn.ma_benh_nhi_id, bn.so_lan_kham,
-                    (SELECT COUNT(*) FROM benh_an_dien_tu_emr e WHERE e.ma_benh_nhi_id = bn.ma_benh_nhi_id AND e.trang_thai_ca = 'HOAN_TAT') AS done_emr,
-                    (SELECT COUNT(*) FROM phieu_hen_kham ph WHERE ph.ma_benh_nhi_id = bn.ma_benh_nhi_id AND ph.trang_thai_lich_hen = 'HOAN_TAT') AS done_appt
+            "SELECT bn.ma_benh_nhi_id,
+                    (SELECT COUNT(*)
+                     FROM benh_an_dien_tu_emr e
+                     JOIN hoa_don_vien_phi h
+                       ON (h.ma_benh_an_id = e.ma_benh_an_id
+                           OR (e.ma_nhom_kham IS NOT NULL AND e.ma_nhom_kham <> '' AND h.ma_nhom_kham = e.ma_nhom_kham))
+                     WHERE e.ma_benh_nhi_id = bn.ma_benh_nhi_id
+                       AND e.trang_thai_ca = 'HOAN_TAT'
+                       AND h.trang_thai_thanh_toan IN ('DA_THANH_TOAN', 'CHO_DUYET_HOAN', 'DA_HOAN_TIEN')) AS paid_emr
              FROM ho_so_benh_nhi bn
              WHERE {$where}",
             $params
@@ -1047,7 +1053,7 @@ class WorkflowStore
             if (!empty($placeholders[$id])) {
                 continue;
             }
-            if ((int)$r['so_lan_kham'] > 0 || (int)$r['done_emr'] > 0 || (int)$r['done_appt'] > 0) {
+            if ((int)$r['paid_emr'] > 0) {
                 return true;
             }
         }
@@ -1286,26 +1292,44 @@ class WorkflowStore
         int $minMinutes = 60
     ): array {
         self::ensureTimezone();
+        if (in_array($workflowKey, ['dang_kham', 'cho_thanh_toan', 'da_thanh_toan'], true)) {
+            return [
+                'allowed' => false,
+                'minutes_left' => 0,
+                'in_exam_process' => true,
+                'reason' => 'Bạn đang trong quy trình khám, không thể hủy hoặc đổi lịch.',
+            ];
+        }
+        if ($workflowKey === 'cho_kham') {
+            return [
+                'allowed' => true,
+                'minutes_left' => 0,
+                'in_exam_process' => false,
+                'reason' => '',
+            ];
+        }
         if (!in_array($workflowKey, ['da_dat_lich', 'chua_den'], true)) {
             return [
                 'allowed' => false,
                 'minutes_left' => 0,
-                'reason' => 'Lịch hẹn đã được tiếp nhận tại quầy hoặc đã kết thúc, không thể tự đổi/hủy online.',
+                'in_exam_process' => false,
+                'reason' => 'Lịch hẹn đã hủy hoặc không còn hiệu lực để đổi/hủy online.',
             ];
         }
         $slotTs = strtotime($dateIso . ' ' . substr($timeShort, 0, 5) . ':00');
         if ($slotTs === false) {
-            return ['allowed' => false, 'minutes_left' => 0, 'reason' => 'Không xác định được giờ hẹn.'];
+            return ['allowed' => false, 'minutes_left' => 0, 'in_exam_process' => false, 'reason' => 'Không xác định được giờ hẹn.'];
         }
         $diffMinutes = (int)floor(($slotTs - time()) / 60);
         if ($diffMinutes < $minMinutes) {
             return [
                 'allowed' => false,
                 'minutes_left' => max(0, $diffMinutes),
+                'in_exam_process' => false,
                 'reason' => "Đã cận giờ khám (còn dưới {$minMinutes} phút). Quý khách vui lòng gọi hotline phòng khám hoặc báo trực tiếp quầy Lễ tân.",
             ];
         }
-        return ['allowed' => true, 'minutes_left' => $diffMinutes, 'reason' => ''];
+        return ['allowed' => true, 'minutes_left' => $diffMinutes, 'in_exam_process' => false, 'reason' => ''];
     }
 
     public static function resolveAppointmentWorkflowStatus(

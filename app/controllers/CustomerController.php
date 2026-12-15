@@ -12,6 +12,52 @@ class CustomerController
         'submit_feedback', 'submit_complaint',
     ];
 
+    /**
+     * Chỉ giữ các lịch hẹn hợp lệ hiển thị cho Khách hàng (Đã đặt lịch & Đã hủy).
+     * Toàn bộ lịch chưa thanh toán xong (da_dat_lich, chua_den, cho_kham, dang_kham, cho_thanh_toan)
+     * được hiển thị với nhãn "Đã đặt lịch"; chỉ khi Nhân viên thu tiền xong mới chuyển sang Lịch sử khám.
+     * Bắt trạng thái gốc để quyết định quyền bấm Đổi lịch / Hủy (khóa khi dang_kham / cho_thanh_toan).
+     */
+    private function filterAppointmentsForCustomer(array $allAppts): array
+    {
+        $out = [];
+        foreach ($allAppts as $a) {
+            $wf = strtolower(trim((string)($a['workflow_status'] ?? '')));
+            if (in_array($wf, ['da_dat_lich', 'chua_den', 'cho_kham', 'dang_kham', 'cho_thanh_toan', 'pending', 'waiting'], true)) {
+                $inExamProcess = in_array($wf, ['dang_kham', 'cho_thanh_toan'], true);
+                $a['raw_workflow_status'] = $wf;
+                $a['in_exam_process'] = $inExamProcess;
+                $a['workflow_status'] = 'da_dat_lich';
+                $a['workflow_status_label'] = 'Đã đặt lịch';
+                $a['status_text'] = 'Đã đặt lịch';
+                $a['workflow_badge_class'] = 'bg-teal-50 text-teal-700 border-teal-200';
+                $a['invoice_id'] = '';
+                $a['invoice_status'] = '';
+                if ($inExamProcess) {
+                    $a['can_customer_modify'] = false;
+                    $a['modify_lock_reason'] = 'Bạn đang trong quy trình khám, không thể hủy hoặc đổi lịch.';
+                }
+                $out[] = $a;
+                continue;
+            }
+            if (in_array($wf, ['da_huy', 'da_huy_luot', 'khach_vang_mat', 'cancelled'], true)) {
+                $a['raw_workflow_status'] = $wf;
+                $a['in_exam_process'] = false;
+                $a['workflow_status'] = 'da_huy';
+                $a['workflow_status_label'] = 'Đã hủy';
+                $a['status_text'] = 'Đã hủy';
+                $a['workflow_badge_class'] = 'bg-rose-50 text-rose-700 border-rose-200';
+                $a['can_customer_modify'] = false;
+                $a['modify_lock_reason'] = '';
+                $a['invoice_id'] = '';
+                $a['invoice_status'] = '';
+                $out[] = $a;
+                continue;
+            }
+        }
+        return $out;
+    }
+
     public function __construct()
     {
         $action = str_replace('-', '_', $_GET['action'] ?? 'index');
@@ -77,16 +123,16 @@ class CustomerController
     {
         $haystack = mb_strtolower(($n['title'] ?? '') . ' ' . ($n['content'] ?? ''), 'UTF-8');
         if (str_contains($haystack, 'lịch') || str_contains($haystack, 'hẹn') || str_contains($haystack, 'tái khám')) {
-            return ['category' => 'appointment', 'icon' => 'calendar-check', 'color' => 'primary', 'action_url' => 'index.php?page=customer&action=home_appointments', 'action_label' => 'Xem chi tiết lịch hẹn'];
+            return ['category' => 'appointment', 'icon' => 'calendar-check', 'color' => 'primary', 'action_url' => 'index.php?page=customer&action=account&tab=appointments', 'action_label' => 'Xem chi tiết lịch hẹn'];
         }
         if (str_contains($haystack, 'kết quả') || str_contains($haystack, 'test') || str_contains($haystack, 'bệnh án')) {
-            return ['category' => 'result', 'icon' => 'flask-conical', 'color' => 'danger', 'action_url' => 'index.php?page=customer&action=medical_records', 'action_label' => 'Xem kết quả & Đơn thuốc'];
+            return ['category' => 'result', 'icon' => 'flask-conical', 'color' => 'danger', 'action_url' => 'index.php?page=customer&action=account&tab=history', 'action_label' => 'Xem kết quả & Đơn thuốc'];
         }
         if (str_contains($haystack, 'hóa đơn') || str_contains($haystack, 'thanh toán') || str_contains($haystack, 'viện phí')) {
-            return ['category' => 'payment', 'icon' => 'receipt', 'color' => 'success', 'action_url' => 'index.php?page=customer&action=payments', 'action_label' => 'Xem hóa đơn'];
+            return ['category' => 'payment', 'icon' => 'receipt', 'color' => 'success', 'action_url' => 'index.php?page=customer&action=account&tab=history', 'action_label' => 'Xem lịch sử khám & hóa đơn'];
         }
         if (str_contains($haystack, 'thuốc') || str_contains($haystack, 'dược')) {
-            return ['category' => 'medicine', 'icon' => 'pill', 'color' => 'warning', 'action_url' => 'index.php?page=customer&action=medical_records', 'action_label' => 'Xem đơn thuốc'];
+            return ['category' => 'medicine', 'icon' => 'pill', 'color' => 'warning', 'action_url' => 'index.php?page=customer&action=account&tab=history', 'action_label' => 'Xem đơn thuốc'];
         }
         return ['category' => 'system', 'icon' => 'bell', 'color' => 'info', 'action_url' => 'index.php?page=customer&action=home_notifications', 'action_label' => 'Xem thêm'];
     }
@@ -495,6 +541,9 @@ class CustomerController
         if (!$appt || $appt['phone'] !== $this->phone()) {
             jsonResponse(['error' => 'Không tìm thấy lịch hẹn.'], 404);
         }
+        if (in_array($appt['workflow_status'] ?? '', ['dang_kham', 'cho_thanh_toan', 'da_thanh_toan'], true)) {
+            jsonResponse(['error' => 'Bạn đang trong quy trình khám, không thể hủy hoặc đổi lịch.', 'ma_ket_qua' => 'KHOA_HUY_LICH'], 400);
+        }
         $reason = trim((string)($_POST['reason'] ?? ''));
         if ($reason === '') {
             jsonResponse(['error' => 'Vui lòng nhập Lý do hủy lịch hẹn (*).'], 422);
@@ -521,7 +570,7 @@ class CustomerController
         $data = [
             'pageTitle' => 'Đặt lịch khám trực tuyến',
             'parent' => $parent,
-            'children' => PatientModel::childrenOf($phone),
+            'children' => PatientModel::completedChildrenOf($phone, (int)($parent['id'] ?? 0)),
             'upcomingAppts' => $upcomingAppts,
             'doctors' => DoctorModel::all(),
             'specialties' => ClinicService::getSpecialties(),
@@ -600,70 +649,17 @@ class CustomerController
 
     public function add_child()
     {
-        $parent = ProfileModel::customer();
-        // KH-04: Tuyệt đối KHÔNG nhận cân nặng / chiều cao từ phụ huynh (chỉ đo tại quầy ở Form LT-09)
-        $ghiChuHoSo = trim((string)($_POST['ghi_chu_ho_so'] ?? ($_POST['fixed_notes'] ?? ($_POST['notes'] ?? ''))));
-        $result = PatientModel::create([
-            'name' => trim((string)($_POST['name'] ?? '')),
-            'dob' => trim((string)($_POST['dob'] ?? '')),
-            'gender' => in_array($_POST['gender'] ?? 'Nam', ['female', 'Nữ', 'NU'], true) ? 'Nữ' : 'Nam',
-            'national_id' => trim((string)($_POST['national_id'] ?? '')),
-            'ghi_chu_ho_so' => $ghiChuHoSo,
-            'guardian' => trim((string)($_POST['guardian'] ?? '')) ?: ($parent['name'] ?? ''),
-            'guardian_phone' => $this->phone(),
-            'parent_relation' => trim((string)($_POST['parent_relation'] ?? ($parent['relation'] ?? 'Cha/Mẹ'))),
-            'email' => trim((string)($_POST['email'] ?? ($parent['email'] ?? ''))),
-            'address' => trim((string)($_POST['address'] ?? ($parent['address'] ?? ''))),
-            'parent_cccd' => trim((string)($_POST['parent_cccd'] ?? ($parent['cccd'] ?? ''))),
-            'parent_user_id' => (int)($parent['id'] ?? 0),
-        ], false);
-        if (isset($result['error'])) {
-            jsonResponse($result, 400);
-        }
-        WorkflowStore::bumpSyncTick('customer_child_added');
-        jsonResponse(['success' => true, 'message' => 'Đã thêm hồ sơ bệnh nhi thành công.', 'child' => $result]);
+        jsonResponse(['success' => false, 'error' => 'Hồ sơ Bệnh nhi chỉ được xem. Phụ huynh vui lòng nhập thông tin bé mới trực tiếp trên biểu mẫu Đặt lịch; hồ sơ sẽ tự động hiển thị sau khi bé khám xong.'], 403);
     }
 
     public function update_child()
     {
-        $id = trim((string)($_POST['id'] ?? ''));
-        if (!$this->ownsChild($id)) {
-            jsonResponse(['error' => 'Không tìm thấy hồ sơ bệnh nhi.'], 404);
-        }
-        // KH-04: Phụ huynh KHÔNG được sửa cân nặng / chiều cao; trường Ghi chú hợp nhất về 1 ô ghi_chu_ho_so
-        $data = [];
-        $nullableFields = ['ghi_chu_ho_so', 'fixed_notes', 'national_id', 'parent_relation', 'email', 'address', 'parent_cccd'];
-        foreach (array_merge(['name', 'dob', 'gender', 'guardian'], $nullableFields) as $field) {
-            if (array_key_exists($field, $_POST)) {
-                $val = trim((string)$_POST[$field]);
-                if ($val !== '' || in_array($field, $nullableFields, true)) {
-                    $data[$field] = $val;
-                }
-            }
-        }
-        if (isset($data['fixed_notes']) && !isset($data['ghi_chu_ho_so'])) {
-            $data['ghi_chu_ho_so'] = $data['fixed_notes'];
-        }
-        $result = PatientModel::update($id, $data, false);
-        if (isset($result['error'])) {
-            jsonResponse($result, 400);
-        }
-        WorkflowStore::bumpSyncTick('customer_child_updated');
-        jsonResponse(['success' => true, 'message' => 'Đã cập nhật hồ sơ bệnh nhi thành công.', 'child' => $result]);
+        jsonResponse(['success' => false, 'error' => 'Hồ sơ Bệnh nhi chỉ được xem, khách hàng không thể tự chỉnh sửa. Vui lòng liên hệ quầy Lễ tân nếu cần điều chỉnh.'], 403);
     }
 
     public function delete_child()
     {
-        $id = trim($_POST['id'] ?? '');
-        if (!$this->ownsChild($id)) {
-            jsonResponse(['error' => 'Không tìm thấy hồ sơ bệnh nhi.'], 404);
-        }
-        $res = PatientModel::deleteWithReason($id);
-        if (empty($res['ok'])) {
-            jsonResponse(['error' => $res['error'] ?? 'Không thể xóa hồ sơ bé.'], 400);
-        }
-        WorkflowStore::bumpSyncTick('customer_child_deleted');
-        jsonResponse(['success' => true]);
+        jsonResponse(['success' => false, 'error' => 'Hồ sơ Bệnh nhi chỉ được xem, khách hàng không thể xóa.'], 403);
     }
 
     public function add_vaccine()
@@ -693,20 +689,37 @@ class CustomerController
             jsonResponse(['error' => $locked['reason']], 403);
         }
 
-        $children = PatientModel::childrenOf($phone);
+        $completedChildren = PatientModel::completedChildrenOf($phone, $parentId);
+        $completedIds = array_map(fn($c) => (int)($c['id'] ?? 0), $completedChildren);
         $rawChildId = trim((string)($_POST['child_id'] ?? ''));
         $allowPlaceholder = false;
         $child = null;
+        $newChildName = trim((string)($_POST['new_child_name'] ?? ($_POST['child_name'] ?? '')));
+        $newChildDobRaw = trim((string)($_POST['new_child_dob'] ?? ($_POST['child_dob'] ?? '')));
+        $newChildGenderRaw = trim((string)($_POST['new_child_gender'] ?? ($_POST['child_gender'] ?? 'Nam')));
+        $newChildNationalId = trim((string)($_POST['new_child_national_id'] ?? ($_POST['child_national_id'] ?? '')));
+        $newChildDobIso = '';
 
-        if ($rawChildId === '' || $rawChildId === '0') {
-            if (!empty($children)) {
-                jsonResponse(['error' => 'Vui lòng chọn bé cần đặt lịch.'], 400);
+        if ($rawChildId === 'new' || $rawChildId === '' || $rawChildId === '0') {
+            if ($newChildName !== '' || $rawChildId === 'new' || empty($completedChildren)) {
+                if ($newChildName === '') {
+                    jsonResponse(['error' => 'Vui lòng nhập Họ tên bé cần đặt lịch.'], 400);
+                }
+                if ($newChildDobRaw === '') {
+                    jsonResponse(['error' => 'Vui lòng nhập Ngày sinh của bé.'], 400);
+                }
+                $newChildDobIso = ClinicService::toIsoDate($newChildDobRaw) ?: '';
+                if ($newChildDobIso === '' || $newChildDobIso > date('Y-m-d')) {
+                    jsonResponse(['error' => 'Ngày sinh của bé không hợp lệ.'], 400);
+                }
+                $newChildGenderRaw = (str_contains(mb_strtolower($newChildGenderRaw, 'UTF-8'), 'nữ') || strcasecmp($newChildGenderRaw, 'NU') === 0) ? 'Nữ' : 'Nam';
+            } else {
+                jsonResponse(['error' => 'Vui lòng chọn bé đã khám xong hoặc chọn nhập thông tin bé mới.'], 400);
             }
-            $allowPlaceholder = true;
         } else {
             $child = $this->ownsChild($rawChildId);
-            if (!$child) {
-                jsonResponse(['error' => 'Vui lòng chọn hồ sơ bệnh nhi hợp lệ.'], 400);
+            if (!$child || !in_array((int)$child['id'], $completedIds, true)) {
+                jsonResponse(['error' => 'Vui lòng chọn hồ sơ bé đã từng khám xong hoặc nhập thông tin bé mới.'], 400);
             }
         }
 
@@ -769,7 +782,7 @@ class CustomerController
                 $existing = $openAppts[0];
                 if (!empty($existing['is_checked_in'])) {
                     jsonResponse([
-                        'error' => "Bé {$child['name']} hiện đã có mặt / đang chờ khám tại phòng khám hôm nay. Không thể tạo thêm lịch hẹn mới.",
+                        'error' => "Bé {$child['name']} hiện đã có mặt tại phòng khám hôm nay. Không thể tạo thêm lịch hẹn mới.",
                         'ma_ket_qua' => 'BE_DANG_TAI_PHONG_KHAM',
                     ], 400);
                 }
@@ -837,10 +850,10 @@ class CustomerController
         $result = AppointmentModel::createBookingGroup([
             'patient_id' => $child ? (int)$child['id'] : 0,
             'allow_placeholder' => $allowPlaceholder,
-            'patient' => $child ? $child['name'] : 'Chưa có thông tin bé',
-            'dob' => $child ? ($child['dob_iso'] ?? '') : '',
-            'gender' => $child ? ($child['gender'] ?? 'Nam') : 'Nam',
-            'national_id' => $child ? ($child['national_id'] ?? '') : '',
+            'patient' => $child ? $child['name'] : $newChildName,
+            'dob' => $child ? ($child['dob_iso'] ?? '') : $newChildDobIso,
+            'gender' => $child ? ($child['gender'] ?? 'Nam') : $newChildGenderRaw,
+            'national_id' => $child ? ($child['national_id'] ?? '') : $newChildNationalId,
             'parent_name' => $parent['name'] ?? '',
             'parent_user_id' => $parentId,
             'phone' => $phone,
@@ -870,57 +883,14 @@ class CustomerController
 
     public function appointments()
     {
-        header('Location: index.php?page=customer&action=home_appointments');
+        header('Location: index.php?page=customer&action=account&tab=appointments');
         exit;
     }
 
     public function home_appointments()
     {
-        $phone = $this->phone();
-        $childFilter = (int)($_GET['child_id'] ?? 0);
-        $statusFilter = trim((string)($_GET['status_filter'] ?? 'all'));
-        $trangHienTai = max(1, (int)($_GET['trang'] ?? 1));
-        $soDongMoiTrang = max(1, min(50, (int)($_GET['so_dong_moi_trang'] ?? 15)));
-
-        $appointments = AppointmentModel::byPhone($phone);
-        if ($childFilter > 0) {
-            $appointments = array_values(array_filter($appointments, fn($a) => (int)($a['patient_id'] ?? 0) === $childFilter));
-        }
-
-        $upcomingAppts = array_values(array_filter($appointments, fn($a) => !in_array($a['workflow_status'] ?? '', ['da_thanh_toan', 'da_huy', 'da_huy_luot', 'khach_vang_mat'], true)));
-        $pastAppts = array_values(array_filter($appointments, fn($a) => in_array($a['workflow_status'] ?? '', ['da_thanh_toan'], true)));
-        $cancelledAppts = array_values(array_filter($appointments, fn($a) => in_array($a['workflow_status'] ?? '', ['da_huy', 'da_huy_luot', 'khach_vang_mat'], true)));
-
-        $listForPaging = match ($statusFilter) {
-            'past' => $pastAppts,
-            'cancelled' => $cancelledAppts,
-            'upcoming' => $upcomingAppts,
-            default => $appointments,
-        };
-        $pt = BoKiemTraDuLieu::chuan_hoa_phan_trang($trangHienTai, $soDongMoiTrang, count($listForPaging));
-        $pagedAppointments = array_slice($listForPaging, $pt['vi_tri_bat_dau'], $pt['so_dong_moi_trang']);
-        foreach ($pagedAppointments as $idx => &$item) {
-            $item['stt_dong'] = $pt['vi_tri_bat_dau'] + $idx + 1;
-        }
-        unset($item);
-
-        $data = [
-            'pageTitle' => 'Lịch hẹn khám của bé',
-            'parent' => ProfileModel::customer(),
-            'children' => PatientModel::childrenOf($phone),
-            'upcomingAppts' => $upcomingAppts,
-            'pastAppts' => $pastAppts,
-            'cancelledAppts' => $cancelledAppts,
-            'pagedAppointments' => $pagedAppointments,
-            'phanTrang' => $pt,
-            'childFilter' => $childFilter,
-            'statusFilter' => $statusFilter,
-            'specialties' => ClinicService::getSpecialties(),
-            'doctors' => DoctorModel::all(),
-            'syncTick' => WorkflowStore::getSyncTick(),
-        ];
-        extract($data);
-        require VIEW_PATH . '/customer/home-appointments.php';
+        header('Location: index.php?page=customer&action=account&tab=appointments');
+        exit;
     }
 
     public function home_doctors()
@@ -957,6 +927,9 @@ class CustomerController
         $appt = AppointmentModel::find($id);
         if (!$appt || $appt['phone'] !== $this->phone()) {
             jsonResponse(['error' => 'Không tìm thấy lịch hẹn.'], 404);
+        }
+        if (in_array($appt['workflow_status'] ?? '', ['dang_kham', 'cho_thanh_toan', 'da_thanh_toan'], true)) {
+            jsonResponse(['error' => 'Bạn đang trong quy trình khám, không thể hủy hoặc đổi lịch.', 'ma_ket_qua' => 'KHOA_DOI_LICH'], 400);
         }
         // Form KH-06: Phụ huynh chỉ tự đổi Ngày khám, Ca/Khung giờ và Ghi chú (khóa Loại lịch & Bác sĩ)
         $opts = [
@@ -1049,7 +1022,8 @@ class CustomerController
         $phone = $this->phone();
         $parent = ProfileModel::customer();
         $allAppts = AppointmentModel::byPhone($phone);
-        $upcomingAppts = array_values(array_filter($allAppts, fn($a) => !in_array($a['workflow_status'] ?? '', ['da_thanh_toan', 'da_huy', 'da_huy_luot', 'khach_vang_mat'], true)));
+        $customerAppts = $this->filterAppointmentsForCustomer($allAppts);
+        $upcomingAppts = array_values(array_filter($customerAppts, fn($a) => ($a['workflow_status'] ?? '') === 'da_dat_lich'));
         $records = ClinicService::getCustomerMedicalRecords($phone);
         $pastDoctorsByChild = [];
         foreach ($records as $rec) {
@@ -1060,15 +1034,14 @@ class CustomerController
         }
         $reexams = ClinicService::getCustomerFollowUpSchedules($phone, $records, $allAppts);
         $invoices = InvoiceModel::byPhone($phone);
-        $paidInvoices = array_values(array_filter($invoices, fn($i) => ($i['status'] ?? '') === 'paid'));
-        $pendingInvoices = array_values(array_filter($invoices, fn($i) => ($i['status'] ?? '') === 'pending'));
+        $paidInvoices = array_values(array_filter($invoices, fn($i) => in_array($i['status'] ?? '', ['paid', 'refunded'], true)));
         $totalSpent = array_sum(array_map(fn($i) => max(0.0, (float)($i['total'] ?? 0) - (float)($i['refund_amount'] ?? 0)), $paidInvoices));
 
         $data = [
             'pageTitle' => 'Cổng Phụ Huynh — KidCare',
             'parent' => $parent,
-            'children' => PatientModel::childrenOf($phone),
-            'appointments' => $allAppts,
+            'children' => PatientModel::completedChildrenOf($phone, (int)($parent['id'] ?? 0)),
+            'appointments' => $customerAppts,
             'upcomingAppts' => $upcomingAppts,
             'reexams' => $reexams,
             'pastVisits' => $records,
@@ -1078,9 +1051,9 @@ class CustomerController
             'shiftsConfig' => WorkflowStore::getShiftConfig(),
             'syncTick' => WorkflowStore::getSyncTick(),
             'medicalRecords' => $records,
-            'invoices' => $invoices,
+            'invoices' => $paidInvoices,
             'paidInvoices' => $paidInvoices,
-            'pendingInvoices' => $pendingInvoices,
+            'pendingInvoices' => [],
             'totalSpent' => $totalSpent,
             'doctors' => DoctorModel::all(),
             'aiHistory' => ClinicService::getAiChatHistory($this->aiSessionKey()),
@@ -1145,18 +1118,19 @@ class CustomerController
             'changed' => true,
             'tick' => $state['tick'],
             'updated_at' => $state['updated_at'],
-            'appointments' => $allAppts,
-            'children' => PatientModel::childrenOf($phone),
+            'appointments' => $this->filterAppointmentsForCustomer($allAppts),
+            'children' => PatientModel::completedChildrenOf($phone),
             'parent' => ProfileModel::customer(),
         ]);
     }
 
     public function children()
     {
+        $parent = ProfileModel::customer();
         $data = [
             'pageTitle' => $this->getPageTitle('children'),
-            'parent' => ProfileModel::customer(),
-            'children' => PatientModel::childrenOf($this->phone()),
+            'parent' => $parent,
+            'children' => PatientModel::completedChildrenOf($this->phone(), (int)($parent['id'] ?? 0)),
         ];
         extract($data);
         require VIEW_PATH . '/customer/children.php';
@@ -1170,36 +1144,13 @@ class CustomerController
 
     public function payments()
     {
-        $phone = $this->phone();
-        $invoices = InvoiceModel::byPhone($phone);
-        $pendingInvoices = array_values(array_filter($invoices, fn($i) => $i['status'] === 'pending'));
-        $paidInvoices = array_values(array_filter($invoices, fn($i) => $i['status'] === 'paid'));
-        $totalPaid = array_sum(array_map(fn($i) => max(0.0, $i['total'] - $i['refund_amount']), $paidInvoices));
-
-        $data = [
-            'pageTitle' => $this->getPageTitle('payments'),
-            'parent' => ProfileModel::customer(),
-            'invoices' => $invoices,
-            'pendingInvoices' => $pendingInvoices,
-            'totalPaid' => $totalPaid,
-            'settings' => ClinicService::getSettings(),
-        ];
-        extract($data);
-        require VIEW_PATH . '/customer/payments.php';
+        header('Location: index.php?page=customer&action=account&tab=history');
+        exit;
     }
 
     public function pay_invoice()
     {
-        $id = trim($_POST['id'] ?? '');
-        $invoice = InvoiceModel::find($id);
-        if (!$invoice || $invoice['phone'] !== $this->phone()) {
-            jsonResponse(['error' => 'Không tìm thấy hóa đơn.'], 404);
-        }
-        $result = InvoiceModel::pay($id, trim($_POST['method'] ?? 'vietqr'));
-        if (isset($result['error'])) {
-            jsonResponse($result, 400);
-        }
-        jsonResponse(['success' => true, 'invoice' => $result]);
+        jsonResponse(['error' => 'Việc thanh toán hóa đơn được thực hiện trực tiếp tại Quầy Thu ngân của phòng khám.'], 403);
     }
 
     public function notifications()

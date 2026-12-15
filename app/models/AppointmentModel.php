@@ -835,9 +835,22 @@ class AppointmentModel
             $cancelReason = !empty($options['no_show']) ? 'Khách vắng mặt' : 'Khách hàng / nhân viên hủy lịch';
         }
 
-        // Quy ước 3: Nếu lịch đã vào Hàng đợi [CHO_KHAM] -> gọi hủy lượt để KHÓA & ẨN bên Bác sĩ!
+        // Nếu lịch đã vào Hàng đợi [CHO_KHAM] -> gọi hủy lượt để KHÓA & ẨN bên Bác sĩ & đồng bộ phieu_hen_kham sang DA_HUY!
         if ($appt['workflow_status'] === 'cho_kham' && !empty($appt['queue_number'])) {
-            return QueueModel::cancel($appt['queue_number'], $cancelReason, (string)($options['staff_actor'] ?? 'Lễ tân'));
+            $actorLabel = !empty($options['is_customer']) ? 'Khách hàng (Online)' : (string)($options['staff_actor'] ?? 'Lễ tân');
+            $qRes = QueueModel::cancel($appt['queue_number'], $cancelReason, $actorLabel);
+            if (!empty($qRes['error'])) {
+                return $qRes;
+            }
+            if (!empty($options['is_customer'])) {
+                NotificationModel::create([
+                    'title' => 'Khách vừa tự hủy lịch hẹn Online (đang chờ khám)',
+                    'content' => "Phụ huynh {$appt['parent_name']} ({$appt['phone']}) đã hủy lịch ngày {$appt['date']} ({$appt['time_range']}). Lý do: {$cancelReason}",
+                    'role_target' => 'LE_TAN',
+                    'phone' => null,
+                ]);
+            }
+            return self::find($appt['db_id']) ?? $appt;
         }
 
         $targetIds = [(int)$appt['db_id']];
@@ -1025,7 +1038,8 @@ class AppointmentModel
                     if ($newNote !== null) {
                         Database::execute("UPDATE phieu_hen_kham SET ghi_chu_khach_hang=? WHERE ma_phieu_hen_id=?", [$newNote !== '' ? $newNote : null, $targetDbId]);
                     }
-                    Database::execute("UPDATE hang_doi_kham_benh SET ma_phieu_hen_id=NULL WHERE ma_phieu_hen_id=? AND trang_thai='cancelled'", [$targetDbId]);
+                    Database::execute("UPDATE hang_doi_kham_benh SET trang_thai='cancelled', hien_thi_ben_bac_si=0, ly_do_huy_luot=COALESCE(ly_do_huy_luot, 'Đổi sang lịch hẹn mới'), ma_phieu_hen_id=NULL WHERE ma_phieu_hen_id=? AND trang_thai IN ('waiting','cancelled')", [$targetDbId]);
+                    Database::execute("UPDATE benh_an_dien_tu_emr SET trang_thai_ca='DA_HUY', hien_thi_ben_bac_si=0, la_du_thao_nhap=0, ma_phieu_hen_id=NULL WHERE ma_phieu_hen_id=? AND trang_thai_ca='CHO_KHAM'", [$targetDbId]);
                     $activeTargetIds[] = $targetDbId;
                 } else {
                     // Đổi từ 1 BS lên >= 2 BS: chèn thêm chân lịch mới trong cùng nhóm (không làm rơi BS!)
