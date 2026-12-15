@@ -823,6 +823,9 @@ class AppointmentModel
         if (in_array($appt['workflow_status'], ['dang_kham', 'cho_thanh_toan', 'da_thanh_toan'], true)) {
             return ['error' => 'Ca khám đang diễn ra hoặc đã hoàn tất, không thể hủy lịch.', 'code' => 'KHOA_HUY_LICH'];
         }
+        if (in_array($appt['workflow_status'], ['da_huy', 'da_huy_luot', 'khach_vang_mat'], true)) {
+            return ['error' => 'Lịch hẹn này đã được hủy hoặc chuyển vắng mặt trước đó.', 'code' => 'LICH_DA_HUY'];
+        }
 
         $cancelReason = trim((string)$reason);
         if ($cancelReason === '') {
@@ -930,6 +933,8 @@ class AppointmentModel
             }
         } elseif (in_array($appt['workflow_status'], ['cho_kham', 'dang_kham', 'cho_thanh_toan', 'da_thanh_toan'], true)) {
             return ['error' => 'Lịch hẹn đã vào Hàng đợi Chờ khám hoặc đã khám, đã khóa đổi ngày/giờ hẹn.', 'code' => 'KHOA_DOI_LICH'];
+        } elseif (empty($options['allow_restore']) && in_array($appt['workflow_status'], ['da_huy', 'da_huy_luot', 'khach_vang_mat'], true)) {
+            return ['error' => 'Lịch hẹn đã hủy hoặc vắng mặt. Vui lòng dùng chức năng Hoàn tác / Đặt lại.', 'code' => 'LICH_DA_HUY'];
         }
 
         $groupIds = [(int)$appt['db_id']];
@@ -939,9 +944,18 @@ class AppointmentModel
                 "SELECT ma_phieu_hen_id, ma_bac_si_id FROM phieu_hen_kham WHERE ma_nhom_dat_lich=? AND trang_thai_lich_hen != 'DA_HUY' ORDER BY khung_gio_hen ASC, ma_phieu_hen_id ASC",
                 [$appt['booking_group']]
             );
+            // Khi khôi phục từ Tab Lịch đã hủy, toàn bộ chân lịch trong nhóm đều ở DA_HUY -> truy vấn lại đủ chân lịch của nhóm để không mất bác sĩ
+            if (empty($gRows) && !empty($options['allow_restore'])) {
+                $gRows = Database::fetchAll(
+                    "SELECT ma_phieu_hen_id, ma_bac_si_id FROM phieu_hen_kham WHERE ma_nhom_dat_lich=? ORDER BY khung_gio_hen ASC, ma_phieu_hen_id ASC",
+                    [$appt['booking_group']]
+                );
+            }
             if (!empty($gRows)) {
                 $groupIds = array_map(fn($x) => (int)$x['ma_phieu_hen_id'], $gRows);
                 $docIds = array_values(array_filter(array_map(fn($x) => (int)($x['ma_bac_si_id'] ?? 0), $gRows)));
+            } elseif (!empty($appt['doctor_id'])) {
+                $docIds = [(int)$appt['doctor_id']];
             }
         } elseif (!empty($appt['doctor_id'])) {
             $docIds = [(int)$appt['doctor_id']];
@@ -992,7 +1006,10 @@ class AppointmentModel
             $activeTargetIds = [];
             foreach ($legs as $idx => $leg) {
                 $targetDbId = $groupIds[$idx] ?? null;
-                $slotTimeDb = ($leg ? (string)$leg['time_start'] : substr((string)$time, 0, 5)) . ':00';
+                $gio_bat_dau_chuan = $leg
+                    ? (string)$leg['time_start']
+                    : (string)($planRes['slot']['time_start'] ?? substr((string)$time, 0, 5));
+                $slotTimeDb = $gio_bat_dau_chuan . ':00';
                 $docId = $leg ? (int)$leg['doctor_id'] : null;
                 $roomId = ($leg && !empty($leg['room'])) ? ClinicService::getRoomIdByLabel((string)$leg['room']) : null;
 
@@ -1135,6 +1152,7 @@ class AppointmentModel
         }
         $res = self::reschedule($appt['db_id'], $targetDate, $targetTime, array_merge($options, [
             'staff_actor' => $options['staff_actor'] ?? 'Lễ tân',
+            'allow_restore' => true,
         ]));
         if (!empty($res['error'])) {
             $res['code'] = 'SLOT_CU_KHONG_KHA_DUNG';
@@ -1144,63 +1162,82 @@ class AppointmentModel
     }
 
     /**
-     * Form LT-07: Xử lý khách đi nhầm ngày hẹn (DOI_VE_HOM_NAY hoặc GIU_LICH_CU)
+     * Tác dụng: Xử lý trường hợp khách đến quầy nhưng lịch hẹn thuộc ngày khác (Form LT-07).
+     * Logic chạy:
+     *   1. Kiểm tra lịch hẹn tồn tại và đang còn hiệu lực (chặn lịch đã hủy, vắng mặt, đã tiếp nhận hoặc đã hoàn tất).
+     *   2. Kiểm tra phương án xử lý hợp lệ: GIU_LICH_CU (giữ lịch cũ) hoặc DOI_HOM_NAY / DOI_VE_HOM_NAY (dời về hôm nay).
+     *   3. Nếu dời về hôm nay -> cập nhật ngày khám cho cả nhóm lịch (nếu nhiều bác sĩ), lưu ghi chú nội bộ và gửi thông báo sang Cổng Phụ huynh.
+     * Các biến chính:
+     *   - $id: Mã hoặc ID phiếu hẹn khám.
+     *   - $action: Phương án xử lý (doi_hom_nay / doi_ve_hom_nay / giu_lich_cu / keep).
+     *   - $reason: Lý do hoặc ghi chú lễ tân nhập.
+     *   - $lich_hen: Dữ liệu lịch hẹn hiện tại.
+     *   - $che_do_chuan: Chuỗi phương án đã chuẩn hóa in hoa.
+     *   - $ds_id_cap_nhat: Danh sách ID các chân lịch trong nhóm cần dời ngày.
      */
     public static function handleWrongDate($id, string $action, string $reason = ''): array
     {
-        $appt = self::find($id);
-        if (!$appt) {
+        $lich_hen = self::find($id);
+        if (!$lich_hen) {
             return ['error' => 'Không tìm thấy lịch hẹn.', 'code' => 'KHONG_TIM_THAY_LICH'];
         }
-        $act = strtoupper(trim($action));
-        if ($act === 'GIU_LICH_CU' || $act === 'KEEP') {
+        if (!in_array($lich_hen['workflow_status'], ['da_dat_lich', 'chua_den'], true)) {
+            return ['error' => 'Lịch hẹn đã được tiếp nhận, đã hủy hoặc đã hoàn tất nên không thể xử lý đi nhầm ngày.', 'code' => 'TRANG_THAI_KHONG_HOP_LE'];
+        }
+
+        $che_do_chuan = strtoupper(trim($action));
+        if (in_array($che_do_chuan, ['GIU_LICH_CU', 'KEEP'], true)) {
             return [
                 'ok' => true,
                 'code' => 'GIU_LICH_CU',
-                'message' => "Đã giữ nguyên lịch hẹn ngày {$appt['date']} ({$appt['time_range']}).",
-                'appointment' => $appt,
+                'message' => "Đã giữ nguyên lịch hẹn ngày {$lich_hen['date']} ({$lich_hen['time_range']}).",
+                'appointment' => $lich_hen,
             ];
         }
-        $todayIso = date('Y-m-d');
-        $nowTime = date('H:i');
-        $childDobInput = trim((string)($data['dob'] ?? ''));
-        $childDobIso = $childDobInput !== '' ? (ClinicService::toIsoDate($childDobInput) ?: '') : '';
-        $childGenderInput = trim((string)($data['gender'] ?? ''));
-        $childGenderNorm = $childGenderInput !== ''
-            ? (str_contains(mb_strtolower($childGenderInput, 'UTF-8'), 'nữ') || strcasecmp($childGenderInput, 'NU') === 0 ? 'Nữ' : 'Nam')
-            : '';
-        $childNationalIdInput = trim((string)($data['national_id'] ?? ''));
-
-        $nowStr = date('Y-m-d H:i:s');
-        $noteReason = trim($reason) !== '' ? trim($reason) : 'Khách đi nhầm ngày — dời lịch về hôm nay tại quầy';
-
-        $targetIds = [(int)$appt['db_id']];
-        if (!empty($appt['booking_group'])) {
-            foreach (Database::fetchAll("SELECT ma_phieu_hen_id FROM phieu_hen_kham WHERE ma_nhom_dat_lich=? AND trang_thai_lich_hen != 'DA_HUY'", [$appt['booking_group']]) as $r) {
-                $targetIds[] = (int)$r['ma_phieu_hen_id'];
-            }
-            $targetIds = array_values(array_unique($targetIds));
+        if (!in_array($che_do_chuan, ['DOI_HOM_NAY', 'DOI_VE_HOM_NAY', 'CONVERT_TO_TODAY'], true)) {
+            return ['error' => 'Phương án xử lý lịch đi nhầm ngày không hợp lệ.', 'code' => 'LOI_DU_LIEU'];
         }
 
-        foreach ($targetIds as $dbId) {
+        $ngay_hom_nay = date('Y-m-d');
+        if ($lich_hen['date_iso'] === $ngay_hom_nay) {
+            return [
+                'ok' => true,
+                'code' => 'DA_LA_HOM_NAY',
+                'message' => 'Lịch hẹn này đã thuộc ngày hôm nay, sẵn sàng tiếp nhận ngay.',
+                'appointment' => $lich_hen,
+            ];
+        }
+        $gio_hien_tai = date('H:i');
+        $thoi_diem_hien_tai = date('Y-m-d H:i:s');
+        $ly_do_ghi_nhan = trim($reason) !== '' ? trim($reason) : 'Khách đi nhầm ngày — dời lịch về hôm nay tại quầy';
+
+        $ds_id_cap_nhat = [(int)$lich_hen['db_id']];
+        if (!empty($lich_hen['booking_group'])) {
+            foreach (Database::fetchAll("SELECT ma_phieu_hen_id FROM phieu_hen_kham WHERE ma_nhom_dat_lich=? AND trang_thai_lich_hen != 'DA_HUY'", [$lich_hen['booking_group']]) as $r) {
+                $ds_id_cap_nhat[] = (int)$r['ma_phieu_hen_id'];
+            }
+            $ds_id_cap_nhat = array_values(array_unique($ds_id_cap_nhat));
+        }
+
+        foreach ($ds_id_cap_nhat as $dbId) {
             Database::execute(
                 "UPDATE phieu_hen_kham SET ngay_hen_kham=?, ghi_chu_noi_bo=?, thoi_diem_cap_nhat=? WHERE ma_phieu_hen_id=?",
-                [$todayIso, $noteReason, $nowStr, $dbId]
+                [$ngay_hom_nay, $ly_do_ghi_nhan, $thoi_diem_hien_tai, $dbId]
             );
             WorkflowStore::patchMeta('wf_appt_' . $dbId, [
-                'wrong_date_moved_from' => $appt['date_iso'],
-                'wrong_date_reason' => $noteReason,
-                'moved_to_today_at' => $nowStr,
+                'wrong_date_moved_from' => $lich_hen['date_iso'],
+                'wrong_date_reason' => $ly_do_ghi_nhan,
+                'moved_to_today_at' => $thoi_diem_hien_tai,
             ]);
         }
 
-        if (!empty($appt['phone'])) {
+        if (!empty($lich_hen['phone'])) {
             NotificationModel::create([
                 'title' => 'Lịch hẹn đã được dời về hôm nay',
-                'content' => "Lịch hẹn ngày {$appt['date']} của {$appt['patient']} đã được Lễ tân dời về hôm nay (" . ClinicService::toVnDate($todayIso) . ") lúc {$nowTime}. Lý do: {$noteReason}",
+                'content' => "Lịch hẹn ngày {$lich_hen['date']} của {$lich_hen['patient']} đã được Lễ tân dời về hôm nay (" . ClinicService::toVnDate($ngay_hom_nay) . ") lúc {$gio_hien_tai}. Lý do: {$ly_do_ghi_nhan}",
                 'role_target' => 'PHU_HUYNH',
-                'phone' => $appt['phone'],
-                'user_id' => $appt['parent_user_id'] ?: null,
+                'phone' => $lich_hen['phone'],
+                'user_id' => $lich_hen['parent_user_id'] ?: null,
             ]);
         }
         WorkflowStore::bumpSyncTick('wrong_date_moved_today');
@@ -1208,7 +1245,7 @@ class AppointmentModel
             'ok' => true,
             'code' => 'DOI_VE_HOM_NAY_THANH_CONG',
             'message' => 'Đã dời lịch hẹn về hôm nay và đồng bộ lên Cổng Phụ huynh.',
-            'appointment' => self::find($appt['db_id']) ?? $appt,
+            'appointment' => self::find($lich_hen['db_id']) ?? $lich_hen,
         ];
     }
 
@@ -1236,21 +1273,27 @@ class AppointmentModel
         $doctorRaw = trim((string)($data['doctor'] ?? ''));
         $isBlankDoc = ($doctorRaw === '' || strtolower($doctorRaw) === 'any' || str_contains(mb_strtolower($doctorRaw, 'UTF-8'), 'tự sắp xếp') || str_contains(mb_strtolower($doctorRaw, 'UTF-8'), 'chưa gán'));
 
+        $la_lich_tai_kham_goc = (($appt['hinh_thuc_kham'] ?? '') === 'TAI_KHAM');
         if (isset($data['appointment_type']) && trim((string)$data['appointment_type']) !== '') {
             $hinhThuc = self::mapHinhThucKham((string)$data['appointment_type']);
+        } elseif ($la_lich_tai_kham_goc) {
+            // Riêng Hẹn lịch tái khám luôn giữ nguyên loại gắn với ca khám gốc
+            $hinhThuc = 'TAI_KHAM';
         } elseif ($isBlankDoc) {
             $hinhThuc = 'KHAM_THUONG';
         } else {
-            $hinhThuc = (($appt['hinh_thuc_kham'] ?? '') === 'TAI_KHAM') ? 'TAI_KHAM' : 'DICH_DANH_BAC_SI';
+            $hinhThuc = 'DICH_DANH_BAC_SI';
         }
         $specialty = array_key_exists('specialty', $data) ? trim((string)$data['specialty']) : $appt['specialty'];
         $specialtyId = self::resolveSpecialtyId($specialty, (int)($data['specialty_id'] ?? $appt['specialty_id']));
 
         $isUnassignedDoc = $isBlankDoc;
-        if ($isUnassignedDoc) {
-            $hinhThuc = 'KHAM_THUONG';
-        } elseif ($hinhThuc === 'KHAM_THUONG') {
-            $hinhThuc = 'DICH_DANH_BAC_SI';
+        if (!$la_lich_tai_kham_goc) {
+            if ($isUnassignedDoc) {
+                $hinhThuc = 'KHAM_THUONG';
+            } elseif ($hinhThuc === 'KHAM_THUONG') {
+                $hinhThuc = 'DICH_DANH_BAC_SI';
+            }
         }
 
         $docId = $appt['doctor_id'] ?: null;
@@ -1276,7 +1319,17 @@ class AppointmentModel
 
         if ($slotChanged || $docChanged) {
             $checkDocs = ($docId && !$isUnassignedDoc) ? [$docId] : [];
-            $planRes = WorkflowStore::validateAndPlanBookingSlots($dateIso, $timeShort, $checkDocs, $specialty, (int)$appt['db_id']);
+            $ds_id_loai_tru_nhom = [(int)$appt['db_id']];
+            if (!empty($appt['booking_group'])) {
+                foreach (Database::fetchAll(
+                    "SELECT ma_phieu_hen_id FROM phieu_hen_kham WHERE ma_nhom_dat_lich = ? AND trang_thai_lich_hen != 'DA_HUY'",
+                    [$appt['booking_group']]
+                ) as $dong_nhom) {
+                    $ds_id_loai_tru_nhom[] = (int)$dong_nhom['ma_phieu_hen_id'];
+                }
+                $ds_id_loai_tru_nhom = array_values(array_unique($ds_id_loai_tru_nhom));
+            }
+            $planRes = WorkflowStore::validateAndPlanBookingSlots($dateIso, $timeShort, $checkDocs, $specialty, (int)$appt['db_id'], $ds_id_loai_tru_nhom);
             if (empty($planRes['ok'])) {
                 return ['error' => $planRes['error'] ?? 'Khung giờ hoặc bác sĩ không khả dụng.', 'code' => 'KHUNG_GIO_KHONG_KHA_DUNG'];
             }
@@ -1287,6 +1340,27 @@ class AppointmentModel
         $internalNote = array_key_exists('internal_note', $data) ? trim((string)$data['internal_note']) : $appt['internal_note'];
 
         $parName = trim((string)($data['parent_name'] ?? ''));
+        if ($parName !== '') {
+            $kt_ten_ph = BoKiemTraDuLieu::kiem_tra_ho_ten($parName, 'Họ tên phụ huynh', true);
+            if (!$kt_ten_ph['hop_le']) {
+                return ['error' => $kt_ten_ph['loi'], 'code' => 'LOI_DU_LIEU'];
+            }
+            $parName = (string)$kt_ten_ph['gia_tri'];
+        }
+        $patNameCheck = trim((string)($data['patient'] ?? ''));
+        if ($patNameCheck !== '' && !str_contains(mb_strtolower($patNameCheck, 'UTF-8'), 'chưa có thông tin bé')) {
+            $kt_ten_be = BoKiemTraDuLieu::kiem_tra_ho_ten($patNameCheck, 'Họ tên bé', false);
+            if (!$kt_ten_be['hop_le']) {
+                return ['error' => $kt_ten_be['loi'], 'code' => 'LOI_DU_LIEU'];
+            }
+        }
+        $dobCheck = trim((string)($data['dob'] ?? ''));
+        if ($dobCheck !== '') {
+            $kt_ngay_sinh = BoKiemTraDuLieu::kiem_tra_ngay_sinh_be($dobCheck);
+            if (!$kt_ngay_sinh['hop_le']) {
+                return ['error' => $kt_ngay_sinh['loi'], 'code' => 'LOI_DU_LIEU'];
+            }
+        }
         $phoneRaw = trim((string)($data['phone'] ?? ''));
         $phone = $appt['phone'];
         if ($phoneRaw !== '') {
@@ -1368,9 +1442,11 @@ class AppointmentModel
         }
 
         if (($slotChanged || $docChanged) && !empty($phone) && empty($data['is_customer'])) {
+            $ten_be_thong_bao = $patName !== '' ? $patName : $appt['patient'];
+            $ten_ph_thong_bao = $parName !== '' ? $parName : $appt['parent_name'];
             NotificationModel::create([
                 'title' => 'Lễ tân vừa cập nhật thông tin lịch hẹn',
-                'content' => 'Lịch hẹn ' . ($appt['patient'] !== 'Chưa có thông tin bé' ? 'bé ' . $appt['patient'] : $appt['parent_name']) . ' — ' . ClinicService::toVnDate($dateIso) . ' · ' . WorkflowStore::formatSlotLabel($timeShort) . '.',
+                'content' => 'Lịch hẹn ' . ($ten_be_thong_bao !== 'Chưa có thông tin bé' ? 'bé ' . $ten_be_thong_bao : $ten_ph_thong_bao) . ' — ' . ClinicService::toVnDate($dateIso) . ' · ' . WorkflowStore::formatSlotLabel($timeShort) . '.',
                 'role_target' => 'PHU_HUYNH',
                 'phone' => $phone,
                 'user_id' => $appt['parent_user_id'] ?: null,

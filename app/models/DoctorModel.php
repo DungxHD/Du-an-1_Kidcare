@@ -102,16 +102,26 @@ class DoctorModel
     }
 
     /**
-     * Kiểm tra bác sĩ có đang nghỉ vào đúng ngày (hoặc khung giờ) chỉ định không
+     * Tác dụng: Kiểm tra bác sĩ có đang nghỉ vào ngày/khung giờ chỉ định hay không.
+     * Logic chạy:
+     *   1. Nếu đầu vào là ID số nguyên thì tìm hồ sơ bác sĩ qua self::find().
+     *   2. Kiểm tra mốc thời gian đặt lịch có rơi vào khoảng nghỉ [nghi_tu, nghi_den] không.
+     *   3. Nếu là hôm nay và bác sĩ có đăng ký ca trực cụ thể thì chặn ca không trực.
+     *   4. Nếu không có khoảng nghỉ xác định thì xét theo trạng thái 'off'.
+     * Các biến chính:
+     *   - $doc: Mảng hồ sơ bác sĩ hoặc ID số nguyên của bác sĩ.
+     *   - $dateIso: Ngày khám dạng YYYY-MM-DD.
+     *   - $timeStart: Giờ bắt đầu khung khám dạng HH:MM (tùy chọn).
+     *   - $ho_so_tim_duoc: Hồ sơ bác sĩ tìm được từ CSDL khi truyền vào ID.
      */
     public static function isDoctorOffOnDate(array|int $doc, string $dateIso, ?string $timeStart = null): bool
     {
         if (is_int($doc)) {
-            $found = self::findById($doc);
-            if (!$found) {
+            $ho_so_tim_duoc = self::find($doc);
+            if (!$ho_so_tim_duoc) {
                 return false;
             }
-            $doc = $found;
+            $doc = $ho_so_tim_duoc;
         }
         $nghiTu = trim((string)($doc['nghi_tu'] ?? ''));
         $nghiDen = trim((string)($doc['nghi_den'] ?? ''));

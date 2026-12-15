@@ -264,37 +264,216 @@ class DispensingModel
         return $cnt > 0;
     }
 
+    /**
+     * Tác dụng: Đồng bộ danh sách thuốc khách chọn mua trên hóa đơn (bao gồm cả thuốc đổi số lượng hoặc thêm mới tại quầy thu ngân) sang đơn cấp phát Quầy Dược.
+     * Logic chạy:
+     *   1. Lấy danh sách bệnh án gắn với hóa đơn (hỗ trợ cả ca gộp nhiều bác sĩ).
+     *   2. Gom các thuốc được chọn mua theo mã thuốc và tên thuốc (kèm số lượng, giá, hướng dẫn).
+     *   3. Nếu chưa có đơn thuốc nào mà khách có mua thuốc tại quầy -> tự tạo mới đơn thuốc + chi tiết dòng thuốc để Quầy Dược cấp phát FEFO.
+     *   4. Nếu đã có đơn thuốc (chưa cấp phát) -> cập nhật chọn mua, số lượng, thành tiền các dòng đã có, thêm dòng thuốc mới bổ sung tại quầy và cập nhật lại tổng tiền & trạng thái đơn.
+     * Các biến chính:
+     *   - $invoiceId: Mã định danh hóa đơn (VD: INV-...).
+     *   - $medications: Mảng thuốc từ hóa đơn (mỗi phần tử gồm med_id, name, qty, price, selected...).
+     *   - $ds_benh_an_id: Danh sách ID bệnh án thuộc hóa đơn.
+     *   - $ds_don_thuoc: Danh sách bản ghi đơn thuốc hiện có của các bệnh án trên.
+     *   - $thuoc_duoc_chon: Danh sách các thuốc thực sự được chọn mua tại quầy.
+     *   - $hoa_don_da_thanh_toan: Cờ kiểm tra hóa đơn đã thanh toán hay chưa.
+     */
     public static function syncSelectedByInvoice(string $invoiceId, array $medications): void
     {
-        $emrIds = self::resolveGroupEmrIdsByInvoice($invoiceId);
-        if (empty($emrIds)) return;
-        $in = implode(',', array_fill(0, count($emrIds), '?'));
-        $presList = Database::fetchAll("SELECT * FROM don_thuoc_dien_tu WHERE ma_benh_an_id IN ({$in})", $emrIds);
-        if (empty($presList)) return;
+        $ds_benh_an_id = self::resolveGroupEmrIdsByInvoice($invoiceId);
+        if (empty($ds_benh_an_id)) {
+            return;
+        }
+        $chuoi_dau_hoi = implode(',', array_fill(0, count($ds_benh_an_id), '?'));
+        $ds_don_thuoc = Database::fetchAll("SELECT * FROM don_thuoc_dien_tu WHERE ma_benh_an_id IN ({$chuoi_dau_hoi}) ORDER BY ma_don_thuoc_id ASC", $ds_benh_an_id);
 
-        $selectedIds = [];
-        $selectedNames = [];
-        foreach ($medications as $m) {
-            if (!isset($m['selected']) || !empty($m['selected'])) {
-                if (!empty($m['med_id'])) $selectedIds[(int)$m['med_id']] = true;
-                if (!empty($m['name'])) $selectedNames[mb_strtolower(trim((string)$m['name']), 'UTF-8')] = true;
+        $thuoc_duoc_chon = [];
+        $ban_do_theo_id = [];
+        $ban_do_theo_ten = [];
+        foreach ($medications as $muc) {
+            if (!is_array($muc) || (isset($muc['selected']) && empty($muc['selected']))) {
+                continue;
+            }
+            $ma_thuoc = (int)($muc['med_id'] ?? 0);
+            $ten_thuoc = trim((string)($muc['name'] ?? ''));
+            if ($ma_thuoc <= 0 && $ten_thuoc === '') {
+                continue;
+            }
+            $so_luong = max(1, (int)($muc['qty'] ?? 1));
+            $muc_chuan = [
+                'med_id' => $ma_thuoc,
+                'name' => $ten_thuoc,
+                'qty' => $so_luong,
+                'price' => max(0.0, (float)($muc['price'] ?? 0)),
+                'usage' => trim((string)($muc['usage'] ?? ($muc['dose_guide'] ?? ''))),
+                'note' => trim((string)($muc['note'] ?? '')),
+            ];
+            $thuoc_duoc_chon[] = $muc_chuan;
+            if ($ma_thuoc > 0) {
+                $ban_do_theo_id[$ma_thuoc] = $muc_chuan;
+            }
+            if ($ten_thuoc !== '') {
+                $ban_do_theo_ten[mb_strtolower($ten_thuoc, 'UTF-8')] = $muc_chuan;
             }
         }
-        $invPaid = (string)Database::fetchValue("SELECT trang_thai_thanh_toan FROM hoa_don_vien_phi WHERE ma_dinh_danh_hoa_don = ?", [$invoiceId]) === 'DA_THANH_TOAN';
-        foreach ($presList as $pres) {
-            if ($pres['trang_thai_cap_phat'] === 'DA_CAP_PHAT') continue;
-            $rows = Database::fetchAll("SELECT c.*, t.ten_biet_duoc_thuong_mai FROM chi_tiet_don_thuoc c JOIN danh_muc_thuoc t ON t.ma_thuoc_id=c.ma_thuoc_id WHERE c.ma_don_thuoc_id=?", [$pres['ma_don_thuoc_id']]);
-            $anySel = false;
-            foreach ($rows as $r) {
-                $sel = isset($selectedIds[(int)$r['ma_thuoc_id']]) || isset($selectedNames[mb_strtolower($r['ten_biet_duoc_thuong_mai'], 'UTF-8')]);
-                if ($sel) $anySel = true;
-                Database::execute("UPDATE chi_tiet_don_thuoc SET duoc_chon_mua=? WHERE ma_chi_tiet_don_id=?", [$sel ? 1 : 0, $r['ma_chi_tiet_don_id']]);
+
+        $hoa_don_da_thanh_toan = (string)Database::fetchValue(
+            "SELECT trang_thai_thanh_toan FROM hoa_don_vien_phi WHERE ma_dinh_danh_hoa_don = ?",
+            [$invoiceId]
+        ) === 'DA_THANH_TOAN';
+
+        // Nếu bác sĩ chưa tạo đơn thuốc nhưng thu ngân thêm thuốc tại quầy -> tự tạo đơn cấp phát mới
+        if (empty($ds_don_thuoc)) {
+            if (empty($thuoc_duoc_chon)) {
+                return;
             }
-            if (!$anySel) {
-                Database::execute("UPDATE don_thuoc_dien_tu SET trang_thai_cap_phat='THIEU_THUOC', ghi_chu_duoc='Khách không mua tại phòng khám' WHERE ma_don_thuoc_id=?", [$pres['ma_don_thuoc_id']]);
-            } elseif ($pres['trang_thai_cap_phat'] === 'THIEU_THUOC') {
-                $reopenSt = $invPaid ? 'CHO_CAP_PHAT' : 'CHO_THANH_TOAN';
-                Database::execute("UPDATE don_thuoc_dien_tu SET trang_thai_cap_phat=?, ghi_chu_duoc=NULL WHERE ma_don_thuoc_id=?", [$reopenSt, $pres['ma_don_thuoc_id']]);
+            $ma_benh_an_chinh = (int)$ds_benh_an_id[0];
+            $ma_don_moi = 'PRES-' . date('Ymd') . '-' . $ma_benh_an_chinh;
+            while ((int)Database::fetchValue("SELECT COUNT(*) FROM don_thuoc_dien_tu WHERE ma_dinh_danh_don_thuoc = ?", [$ma_don_moi]) > 0) {
+                $ma_don_moi = 'PRES-' . date('Ymd') . '-' . $ma_benh_an_chinh . '-' . random_int(10, 99);
+            }
+            $trang_thai_moi = $hoa_don_da_thanh_toan ? 'CHO_CAP_PHAT' : 'CHO_THANH_TOAN';
+            $ma_don_id = (int)Database::insert(
+                "INSERT INTO don_thuoc_dien_tu (ma_dinh_danh_don_thuoc, ma_benh_an_id, tong_tien_thuoc_trong_don, trang_thai_cap_phat, thoi_diem_ke_don)
+                 VALUES (?, ?, 0, ?, ?)",
+                [$ma_don_moi, $ma_benh_an_chinh, $trang_thai_moi, date('Y-m-d H:i:s')]
+            );
+            $tong_tien_don = 0.0;
+            foreach ($thuoc_duoc_chon as $muc) {
+                $thong_tin_thuoc = $muc['med_id'] > 0
+                    ? MedicationModel::find($muc['med_id'])
+                    : MedicationModel::findByNameContains($muc['name']);
+                if (!$thong_tin_thuoc) {
+                    continue;
+                }
+                $don_gia = (float)($thong_tin_thuoc['price_sell'] ?? 0);
+                $thanh_tien = $muc['price'] > 0 ? $muc['price'] : ($don_gia * $muc['qty']);
+                $tong_tien_don += $thanh_tien;
+                Database::insert(
+                    "INSERT INTO chi_tiet_don_thuoc
+                        (ma_don_thuoc_id, ma_thuoc_id, ma_lo_kho_id, so_luong_cap_phat, don_gia_tai_thoi_diem_ke,
+                         lieu_uong_mot_lan_tinh_ml, tan_suat_uong_trong_ngay, so_ngay_uong_thuoc, duoc_chon_mua, thanh_tien_dong_thuoc)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, 5, 1, ?)",
+                    [
+                        $ma_don_id,
+                        (int)$thong_tin_thuoc['id'],
+                        $thong_tin_thuoc['lots'][0]['id'] ?? null,
+                        $muc['qty'],
+                        $don_gia,
+                        $muc['usage'] !== '' ? $muc['usage'] : 'Theo hướng dẫn dược sĩ',
+                        $muc['note'] !== '' ? $muc['note'] : 'Mua tại quầy',
+                        $thanh_tien,
+                    ]
+                );
+            }
+            Database::execute("UPDATE don_thuoc_dien_tu SET tong_tien_thuoc_trong_don = ? WHERE ma_don_thuoc_id = ?", [$tong_tien_don, $ma_don_id]);
+            return;
+        }
+
+        $da_khop_med_id = [];
+        $da_khop_ten = [];
+        $don_chua_cap_phat_dau_tien = null;
+
+        foreach ($ds_don_thuoc as $don) {
+            if ($don['trang_thai_cap_phat'] === 'DA_CAP_PHAT') {
+                continue;
+            }
+            if ($don_chua_cap_phat_dau_tien === null) {
+                $don_chua_cap_phat_dau_tien = $don;
+            }
+            $cac_dong_thuoc = Database::fetchAll(
+                "SELECT c.*, t.ten_biet_duoc_thuong_mai, t.gia_ban_le_niem_yet
+                 FROM chi_tiet_don_thuoc c
+                 JOIN danh_muc_thuoc t ON t.ma_thuoc_id = c.ma_thuoc_id
+                 WHERE c.ma_don_thuoc_id = ?",
+                [$don['ma_don_thuoc_id']]
+            );
+            $co_dong_chon = false;
+            $tong_don_nay = 0.0;
+            foreach ($cac_dong_thuoc as $dong) {
+                $id_thuoc = (int)$dong['ma_thuoc_id'];
+                $ten_thuong = mb_strtolower((string)$dong['ten_biet_duoc_thuong_mai'], 'UTF-8');
+                $khop = $ban_do_theo_id[$id_thuoc] ?? ($ban_do_theo_ten[$ten_thuong] ?? null);
+                if ($khop !== null) {
+                    $co_dong_chon = true;
+                    $da_khop_med_id[$id_thuoc] = true;
+                    $da_khop_ten[$ten_thuong] = true;
+                    $so_luong_moi = max(1, (int)$khop['qty']);
+                    $don_gia_dong = (float)($dong['don_gia_tai_thoi_diem_ke'] ?: ($dong['gia_ban_le_niem_yet'] ?? 0));
+                    $thanh_tien_moi = $khop['price'] > 0 ? (float)$khop['price'] : ($don_gia_dong * $so_luong_moi);
+                    $tong_don_nay += $thanh_tien_moi;
+                    Database::execute(
+                        "UPDATE chi_tiet_don_thuoc SET duoc_chon_mua = 1, so_luong_cap_phat = ?, thanh_tien_dong_thuoc = ? WHERE ma_chi_tiet_don_id = ?",
+                        [$so_luong_moi, $thanh_tien_moi, $dong['ma_chi_tiet_don_id']]
+                    );
+                } else {
+                    Database::execute("UPDATE chi_tiet_don_thuoc SET duoc_chon_mua = 0 WHERE ma_chi_tiet_don_id = ?", [$dong['ma_chi_tiet_don_id']]);
+                }
+            }
+            if (!$co_dong_chon) {
+                Database::execute(
+                    "UPDATE don_thuoc_dien_tu SET trang_thai_cap_phat='THIEU_THUOC', ghi_chu_duoc='Khách không mua tại phòng khám', tong_tien_thuoc_trong_don=0 WHERE ma_don_thuoc_id=?",
+                    [$don['ma_don_thuoc_id']]
+                );
+            } else {
+                $trang_thai_mo_lai = $don['trang_thai_cap_phat'] === 'THIEU_THUOC'
+                    ? ($hoa_don_da_thanh_toan ? 'CHO_CAP_PHAT' : 'CHO_THANH_TOAN')
+                    : $don['trang_thai_cap_phat'];
+                Database::execute(
+                    "UPDATE don_thuoc_dien_tu SET trang_thai_cap_phat=?, ghi_chu_duoc=NULL, tong_tien_thuoc_trong_don=? WHERE ma_don_thuoc_id=?",
+                    [$trang_thai_mo_lai, $tong_don_nay, $don['ma_don_thuoc_id']]
+                );
+            }
+        }
+
+        // Chèn thêm các thuốc mới do thu ngân tích thêm ngoài đơn gốc vào đơn đầu tiên chưa cấp phát
+        if ($don_chua_cap_phat_dau_tien !== null && !empty($thuoc_duoc_chon)) {
+            $ma_don_bo_sung = (int)$don_chua_cap_phat_dau_tien['ma_don_thuoc_id'];
+            $da_them_moi = false;
+            foreach ($thuoc_duoc_chon as $muc) {
+                $ten_thuong = mb_strtolower($muc['name'], 'UTF-8');
+                if (($muc['med_id'] > 0 && !empty($da_khop_med_id[$muc['med_id']])) || ($ten_thuong !== '' && !empty($da_khop_ten[$ten_thuong]))) {
+                    continue;
+                }
+                $thong_tin_thuoc = $muc['med_id'] > 0
+                    ? MedicationModel::find($muc['med_id'])
+                    : MedicationModel::findByNameContains($muc['name']);
+                if (!$thong_tin_thuoc || !empty($da_khop_med_id[(int)$thong_tin_thuoc['id']])) {
+                    continue;
+                }
+                $da_khop_med_id[(int)$thong_tin_thuoc['id']] = true;
+                $don_gia = (float)($thong_tin_thuoc['price_sell'] ?? 0);
+                $thanh_tien = $muc['price'] > 0 ? $muc['price'] : ($don_gia * $muc['qty']);
+                Database::insert(
+                    "INSERT INTO chi_tiet_don_thuoc
+                        (ma_don_thuoc_id, ma_thuoc_id, ma_lo_kho_id, so_luong_cap_phat, don_gia_tai_thoi_diem_ke,
+                         lieu_uong_mot_lan_tinh_ml, tan_suat_uong_trong_ngay, so_ngay_uong_thuoc, duoc_chon_mua, thanh_tien_dong_thuoc)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, 5, 1, ?)",
+                    [
+                        $ma_don_bo_sung,
+                        (int)$thong_tin_thuoc['id'],
+                        $thong_tin_thuoc['lots'][0]['id'] ?? null,
+                        $muc['qty'],
+                        $don_gia,
+                        $muc['usage'] !== '' ? $muc['usage'] : 'Theo hướng dẫn dược sĩ',
+                        $muc['note'] !== '' ? $muc['note'] : 'Mua bổ sung tại quầy',
+                        $thanh_tien,
+                    ]
+                );
+                $da_them_moi = true;
+            }
+            if ($da_them_moi) {
+                $tong_cap_nhat = (float)Database::fetchValue(
+                    "SELECT COALESCE(SUM(thanh_tien_dong_thuoc), 0) FROM chi_tiet_don_thuoc WHERE ma_don_thuoc_id = ? AND duoc_chon_mua = 1",
+                    [$ma_don_bo_sung],
+                    0
+                );
+                $trang_thai_bo_sung = $hoa_don_da_thanh_toan ? 'CHO_CAP_PHAT' : 'CHO_THANH_TOAN';
+                Database::execute(
+                    "UPDATE don_thuoc_dien_tu SET trang_thai_cap_phat=?, ghi_chu_duoc=NULL, tong_tien_thuoc_trong_don=? WHERE ma_don_thuoc_id=?",
+                    [$trang_thai_bo_sung, $tong_cap_nhat, $ma_don_bo_sung]
+                );
             }
         }
     }
@@ -316,6 +495,15 @@ class DispensingModel
         }
         if (empty($order['items'])) {
             return ['error' => 'Đơn thuốc không có dòng thuốc mua tại phòng khám nào cần cấp phát.'];
+        }
+        if (!empty($order['invoice_id'])) {
+            $trang_thai_hd = (string)Database::fetchValue(
+                "SELECT trang_thai_thanh_toan FROM hoa_don_vien_phi WHERE ma_dinh_danh_hoa_don = ? LIMIT 1",
+                [$order['invoice_id']]
+            );
+            if (in_array($trang_thai_hd, ['CHO_DUYET_HUY', 'DA_HUY', 'DA_HOAN_TIEN'], true)) {
+                return ['error' => 'Hóa đơn liên kết đang chờ hủy, đã hủy hoặc đã hoàn tiền nên không thể cấp phát thuốc.'];
+            }
         }
 
         // Giao dịch nguyên tử (atomic) theo Luồng TN-3: lỗi 1 thuốc sẽ rollback toàn bộ tồn kho lô FEFO

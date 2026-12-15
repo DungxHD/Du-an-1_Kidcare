@@ -1486,7 +1486,8 @@ class WorkflowStore
         foreach ($rows as $r) {
             $id = (int)$r['ma_phieu_hen_id'];
             $meta = $apptMetas[(string)$id] ?? [];
-            if (!empty($meta['arrived_at'])) {
+            $da_khoi_phuc_hom_nay = !empty($meta['rechecked_at']) && substr((string)$meta['rechecked_at'], 0, 10) === $todayIso;
+            if (!empty($meta['arrived_at']) || $da_khoi_phuc_hom_nay) {
                 continue;
             }
             $dateIso = (string)$r['ngay_hen_kham'];

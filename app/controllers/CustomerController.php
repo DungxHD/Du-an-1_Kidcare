@@ -150,26 +150,185 @@ class CustomerController
         ];
     }
 
+    /**
+     * Tác dụng: Chuyển đổi văn bản ngày phụ huynh nhập trong KidBot AI sang chuẩn dd/mm/yyyy.
+     * Logic chạy:
+     *   - Nhận diện từ khóa tự nhiên ("hôm nay", "ngày mai", "mai") và các định dạng dd/mm/yyyy, dd-mm-yyyy, yyyy-mm-dd.
+     *   - Kiểm tra ngày hợp lệ thực tế trên lịch bằng DateTime::createFromFormat().
+     * Các biến chính:
+     *   - $text: Chuỗi ngày người dùng nhắn trong khung chat.
+     *   - $van_ban_thuong: Chuỗi đã cắt khoảng trắng và đưa về chữ thường.
+     *   - $ngay_chuan: Ngày chuẩn dd/mm/yyyy sau khi xác thực.
+     */
     private function parseAiDate(string $text): ?string
     {
-        $t = mb_strtolower(trim($text), 'UTF-8');
-        if ($t === 'hôm nay' || $t === 'hom nay') return date('d/m/Y');
-        if ($t === 'ngày mai' || $t === 'ngay mai') return date('d/m/Y', strtotime('+1 day'));
-        if (preg_match('/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/', $t, $m)) {
-            $c = sprintf('%02d/%02d/%04d', $m[1], $m[2], $m[3]);
-            $d = DateTime::createFromFormat('d/m/Y', $c);
-            return ($d && $d->format('d/m/Y') === $c) ? $c : null;
+        $van_ban_thuong = mb_strtolower(trim($text), 'UTF-8');
+        if (in_array($van_ban_thuong, ['hôm nay', 'hom nay'], true)) {
+            return date('d/m/Y');
+        }
+        if (in_array($van_ban_thuong, ['ngày mai', 'ngay mai', 'mai'], true)) {
+            return date('d/m/Y', strtotime('+1 day'));
+        }
+        if (preg_match('/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/', $van_ban_thuong, $khop)) {
+            $ngay_chuan = sprintf('%02d/%02d/%04d', (int)$khop[1], (int)$khop[2], (int)$khop[3]);
+            $doi_tuong_ngay = DateTime::createFromFormat('d/m/Y', $ngay_chuan);
+            return ($doi_tuong_ngay && $doi_tuong_ngay->format('d/m/Y') === $ngay_chuan) ? $ngay_chuan : null;
+        }
+        if (preg_match('/^(\d{4})-(\d{1,2})-(\d{1,2})$/', $van_ban_thuong, $khop)) {
+            $ngay_chuan = sprintf('%02d/%02d/%04d', (int)$khop[3], (int)$khop[2], (int)$khop[1]);
+            $doi_tuong_ngay = DateTime::createFromFormat('d/m/Y', $ngay_chuan);
+            return ($doi_tuong_ngay && $doi_tuong_ngay->format('d/m/Y') === $ngay_chuan) ? $ngay_chuan : null;
         }
         return null;
     }
 
+    /**
+     * Tác dụng: Chuyển đổi giờ phụ huynh nhắn trong KidBot AI sang định dạng HH:MM chuẩn.
+     * Logic chạy:
+     *   - Hỗ trợ cả kiểu nhắn ngắn tự nhiên như "8h", "14h", "18 giờ", "14h30", "14:00".
+     *   - Chuyển sang số phút hợp lệ rồi định dạng lại thành HH:MM.
+     * Các biến chính:
+     *   - $text: Chuỗi giờ người dùng nhập.
+     *   - $chuoi_gio_sach: Chuỗi đã cắt khoảng trắng.
+     *   - $so_gio: Giá trị giờ (0..23) khi người dùng chỉ nhập giờ chẵn như "18h".
+     *   - $tong_phut: Tổng số phút tính từ 00:00.
+     */
     private function parseAiTime(string $text): ?string
     {
-        $min = WorkflowStore::parseTimeToMinutes($text);
-        if ($min === null) {
+        $chuoi_gio_sach = trim($text);
+        if (preg_match('/^(\d{1,2})\s*(?:h|giờ|gio)?$/iu', $chuoi_gio_sach, $khop)) {
+            $so_gio = (int)$khop[1];
+            if ($so_gio >= 0 && $so_gio <= 23) {
+                return sprintf('%02d:00', $so_gio);
+            }
             return null;
         }
-        return WorkflowStore::minutesToTime($min);
+        $tong_phut = WorkflowStore::parseTimeToMinutes($chuoi_gio_sach);
+        if ($tong_phut === null) {
+            return null;
+        }
+        return WorkflowStore::minutesToTime($tong_phut);
+    }
+
+    /**
+     * Tác dụng: Lấy đầy đủ danh sách ID phiếu hẹn và bác sĩ trong cùng nhóm lịch nhiều bác sĩ
+     *           khi phụ huynh mở form đổi lịch (exclude_id).
+     * Logic chạy:
+     *   1. Kiểm tra phiếu hẹn $ma_phieu_hen_loai_tru có thuộc ma_nhom_dat_lich nào không.
+     *   2. Nếu có, gom toàn bộ các chân lịch còn hiệu lực trong nhóm để loại trừ đồng thời
+     *      và bổ sung đủ danh sách bác sĩ của nhóm giúp tính khung giờ nối tiếp chính xác.
+     * Các biến chính:
+     *   - $ma_phieu_hen_loai_tru: ID phiếu hẹn đang được chọn để đổi giờ.
+     *   - $danh_sach_bac_si_gui_len: Mảng ID/tên bác sĩ frontend truyền lên.
+     *   - $phieu_hien_tai: Bản ghi phiếu hẹn hiện tại của khách hàng.
+     *   - $cac_chan_nhom: Danh sách các chân lịch đang mở cùng ma_nhom_dat_lich.
+     *   - $danh_sach_id_nhom: Danh sách ID phiếu hẹn cần loại trừ khi kiểm tra kín lịch.
+     *   - $danh_sach_bac_si_nhom: Danh sách ID bác sĩ thực tế của cả nhóm lịch.
+     */
+    private function lay_thong_tin_nhom_de_loai_tru(int $ma_phieu_hen_loai_tru, array $danh_sach_bac_si_gui_len): array
+    {
+        $ket_qua = [
+            'danh_sach_id_nhom' => [],
+            'danh_sach_bac_si' => $danh_sach_bac_si_gui_len,
+        ];
+        if ($ma_phieu_hen_loai_tru <= 0) {
+            return $ket_qua;
+        }
+        $phieu_hien_tai = AppointmentModel::find($ma_phieu_hen_loai_tru);
+        if (!$phieu_hien_tai || $phieu_hien_tai['phone'] !== $this->phone()) {
+            return $ket_qua;
+        }
+        $ma_nhom = trim((string)($phieu_hien_tai['booking_group'] ?? ''));
+        if ($ma_nhom === '') {
+            return $ket_qua;
+        }
+        $cac_chan_nhom = Database::fetchAll(
+            "SELECT ma_phieu_hen_id, ma_bac_si_id
+             FROM phieu_hen_kham
+             WHERE ma_nhom_dat_lich = ? AND trang_thai_lich_hen != 'DA_HUY'
+             ORDER BY khung_gio_hen ASC, ma_phieu_hen_id ASC",
+            [$ma_nhom]
+        );
+        if (empty($cac_chan_nhom)) {
+            return $ket_qua;
+        }
+        $ket_qua['danh_sach_id_nhom'] = array_map(static fn($dong) => (int)$dong['ma_phieu_hen_id'], $cac_chan_nhom);
+        $danh_sach_bac_si_nhom = array_values(array_filter(array_map(static fn($dong) => (int)($dong['ma_bac_si_id'] ?? 0), $cac_chan_nhom)));
+        if (count($danh_sach_bac_si_nhom) >= 2 && count($danh_sach_bac_si_gui_len) <= 1) {
+            $ket_qua['danh_sach_bac_si'] = $danh_sach_bac_si_nhom;
+        }
+        return $ket_qua;
+    }
+
+    /**
+     * Tác dụng: Lấy toàn bộ các chân lịch còn hiệu lực trong cùng nhóm đặt nhiều bác sĩ
+     *           để trả về cho popup xác nhận đặt/đổi lịch trên giao diện.
+     * Logic chạy:
+     *   - Nếu phiếu hẹn không có booking_group thì trả mảng 1 phần tử chính nó.
+     *   - Nếu có booking_group thì đọc tất cả chân lịch chưa hủy trong nhóm theo thứ tự giờ.
+     * Các biến chính:
+     *   - $phieu_hen_chinh: Mảng dữ liệu phiếu hẹn đã định dạng từ AppointmentModel.
+     *   - $ma_nhom: Mã nhóm đặt lịch nhiều bác sĩ (ma_nhom_dat_lich).
+     *   - $danh_sach_chan: Mảng đầy đủ các chân lịch trong nhóm.
+     */
+    private function lay_tat_ca_chan_lich_trong_nhom(array $phieu_hen_chinh): array
+    {
+        $ma_nhom = trim((string)($phieu_hen_chinh['booking_group'] ?? ''));
+        if ($ma_nhom === '') {
+            return [$phieu_hen_chinh];
+        }
+        $cac_dong_id = Database::fetchAll(
+            "SELECT ma_phieu_hen_id
+             FROM phieu_hen_kham
+             WHERE ma_nhom_dat_lich = ? AND trang_thai_lich_hen != 'DA_HUY'
+             ORDER BY khung_gio_hen ASC, ma_phieu_hen_id ASC",
+            [$ma_nhom]
+        );
+        $danh_sach_chan = [];
+        foreach ($cac_dong_id as $dong) {
+            $chan = AppointmentModel::find((int)$dong['ma_phieu_hen_id']);
+            if ($chan) {
+                $danh_sach_chan[] = $chan;
+            }
+        }
+        return !empty($danh_sach_chan) ? $danh_sach_chan : [$phieu_hen_chinh];
+    }
+
+    /**
+     * Tác dụng: Gộp hoặc cập nhật ghi chú khách hàng thông minh, chống lặp nội dung cũ
+     *           khi giao diện điền sẵn ghi chú cũ vào ô nhập liệu.
+     * Logic chạy:
+     *   1. Nếu chưa có ghi chú cũ -> gắn mốc thời gian [HH:mm dd/mm] vào nội dung mới.
+     *   2. Nếu nội dung gửi lên giống hệt ghi chú cũ -> giữ nguyên, không lặp lại.
+     *   3. Nếu nội dung gửi lên bắt đầu bằng toàn bộ ghi chú cũ -> tách đúng phần viết thêm
+     *      ở phía sau rồi nối xuống dòng kèm mốc thời gian mới.
+     *   4. Nếu phụ huynh chủ động xóa/chỉnh lại nội dung trong ô -> lưu thẳng nội dung đã sửa.
+     * Các biến chính:
+     *   - $ghi_chu_cu: Ghi chú hiện đang lưu trong CSDL.
+     *   - $ghi_chu_gui_len: Chuỗi ghi chú người dùng vừa gửi từ form.
+     *   - $moc_thoi_gian: Chuỗi thời điểm gắn đầu ghi chú mới (VD: [10:15 15/12] ).
+     *   - $phan_bo_sung: Phần chữ mới viết thêm sau ghi chú cũ.
+     */
+    private function gop_ghi_chu_khach_hang_thong_minh(string $ghi_chu_cu, string $ghi_chu_gui_len): string
+    {
+        $cu = trim($ghi_chu_cu);
+        $moi = trim($ghi_chu_gui_len);
+        $moc_thoi_gian = '[' . date('H:i d/m') . '] ';
+
+        if ($cu === '') {
+            return str_starts_with($moi, '[') ? $moi : ($moc_thoi_gian . $moi);
+        }
+        if ($moi === $cu) {
+            return $cu;
+        }
+        if (str_starts_with($moi, $cu)) {
+            $phan_bo_sung = trim(ltrim(substr($moi, strlen($cu)), " \t\n\r,;-:"));
+            if ($phan_bo_sung === '') {
+                return $cu;
+            }
+            return $cu . "\n" . $moc_thoi_gian . $phan_bo_sung;
+        }
+        return $moi;
     }
 
     private function continueAiBooking(string $message): array
@@ -386,7 +545,15 @@ class CustomerController
         }
         $specialty = trim((string)($_GET['specialty'] ?? $_POST['specialty'] ?? ''));
         $excludeId = (int)($_GET['exclude_id'] ?? $_POST['exclude_id'] ?? 0);
-        $payload = WorkflowStore::buildShiftSchedule($date, (array)$rawDocs, $specialty, $excludeId);
+        $thong_tin_nhom = $this->lay_thong_tin_nhom_de_loai_tru($excludeId, (array)$rawDocs);
+        $payload = WorkflowStore::buildShiftSchedule(
+            $date,
+            $thong_tin_nhom['danh_sach_bac_si'],
+            $specialty,
+            $excludeId,
+            null,
+            $thong_tin_nhom['danh_sach_id_nhom']
+        );
         jsonResponse(['success' => true] + $payload);
     }
 
@@ -404,7 +571,15 @@ class CustomerController
         $specialty = trim((string)($_GET['specialty'] ?? $_POST['specialty'] ?? ''));
         $excludeId = (int)($_GET['exclude_id'] ?? $_POST['exclude_id'] ?? 0);
 
-        $schedule = WorkflowStore::buildShiftSchedule($date, (array)$rawDocs, $specialty, $excludeId);
+        $thong_tin_nhom = $this->lay_thong_tin_nhom_de_loai_tru($excludeId, (array)$rawDocs);
+        $schedule = WorkflowStore::buildShiftSchedule(
+            $date,
+            $thong_tin_nhom['danh_sach_bac_si'],
+            $specialty,
+            $excludeId,
+            null,
+            $thong_tin_nhom['danh_sach_id_nhom']
+        );
         $flatSlots = [];
         foreach ($schedule['shifts'] as $sh) {
             foreach ($sh['slots'] as $sl) {
@@ -592,6 +767,19 @@ class CustomerController
             $openAppts = WorkflowStore::findOpenAppointmentsForChild((int)$child['id']);
             if (!empty($openAppts)) {
                 $existing = $openAppts[0];
+                if (!empty($existing['is_checked_in'])) {
+                    jsonResponse([
+                        'error' => "Bé {$child['name']} hiện đã có mặt / đang chờ khám tại phòng khám hôm nay. Không thể tạo thêm lịch hẹn mới.",
+                        'ma_ket_qua' => 'BE_DANG_TAI_PHONG_KHAM',
+                    ], 400);
+                }
+                $lich_cu_chi_tiet = AppointmentModel::find((int)$existing['id']);
+                if ($lich_cu_chi_tiet && empty($lich_cu_chi_tiet['can_customer_modify'])) {
+                    jsonResponse([
+                        'error' => (string)($lich_cu_chi_tiet['modify_lock_reason'] ?: 'Lịch hẹn hiện tại của bé đã khóa thao tác đổi/hủy online.'),
+                        'ma_ket_qua' => 'KHOA_DOI_LICH',
+                    ], 400);
+                }
                 $confirmReplace = !empty($_POST['confirm_replace']);
                 if (!$confirmReplace) {
                     $docText = !empty($existing['doctors']) ? implode(', ', $existing['doctors']) : 'Nhân viên tự sắp xếp';
@@ -610,6 +798,7 @@ class CustomerController
 
                 $res = AppointmentModel::reschedule((int)$existing['id'], $bookingDate, $slotTime, [
                     'is_customer' => true,
+                    'allow_change_doctors' => true,
                     'doctors' => ($hinhThucDb === 'KHAM_THUONG') ? [] : $doctorIds,
                     'appointment_type' => $hinhThucLabel,
                     'specialty' => $specialty,
@@ -619,21 +808,28 @@ class CustomerController
                     jsonResponse(['error' => $res['error']], 400);
                 }
                 if ($reason !== '') {
-                    $grpCode = trim((string)($res['group_code'] ?? ''));
-                    if ($grpCode !== '') {
-                        Database::execute("UPDATE phieu_hen_kham SET trieu_chung_ban_dau=? WHERE ma_nhom_dat_lich=?", [$reason, $grpCode]);
+                    $ma_nhom_cap_nhat = trim((string)($res['booking_group'] ?? ''));
+                    if ($ma_nhom_cap_nhat !== '') {
+                        Database::execute(
+                            "UPDATE phieu_hen_kham SET trieu_chung_ban_dau=? WHERE ma_nhom_dat_lich=? AND trang_thai_lich_hen != 'DA_HUY'",
+                            [$reason, $ma_nhom_cap_nhat]
+                        );
                     } else {
-                        Database::execute("UPDATE phieu_hen_kham SET trieu_chung_ban_dau=? WHERE ma_phieu_hen_id=?", [$reason, (int)$res['db_id']]);
+                        Database::execute(
+                            "UPDATE phieu_hen_kham SET trieu_chung_ban_dau=? WHERE ma_phieu_hen_id=?",
+                            [$reason, (int)$res['db_id']]
+                        );
                     }
                     $res = AppointmentModel::find((int)$res['db_id']) ?? $res;
                 }
+                $danh_sach_chan_moi = $this->lay_tat_ca_chan_lich_trong_nhom($res);
                 jsonResponse([
                     'success' => true,
                     'replaced' => true,
                     'ma_ket_qua' => 'THANH_CONG',
                     'message' => 'Đã cập nhật lịch hẹn mới thành công!',
                     'appointment' => $res,
-                    'appointments' => [$res],
+                    'appointments' => $danh_sach_chan_moi,
                 ]);
             }
         }
@@ -776,6 +972,20 @@ class CustomerController
         jsonResponse(['success' => true, 'message' => 'Đã đổi lịch hẹn thành công.', 'appointment' => $result]);
     }
 
+    /**
+     * Tác dụng: Lưu bổ sung / cập nhật ghi chú gửi bác sĩ và lễ tân trước giờ khám (Form KH-06).
+     * Logic chạy:
+     *   1. Kiểm tra quyền sở hữu lịch hẹn và điều kiện khóa trước 60 phút / chưa tiếp nhận.
+     *   2. Gộp ghi chú thông minh bằng gop_ghi_chu_khach_hang_thong_minh() để không bị lặp chữ.
+     *   3. Đồng bộ ghi chú cho toàn bộ các chân lịch trong cùng nhóm nhiều bác sĩ (booking_group).
+     *   4. Gửi thông báo nội bộ về vai trò LE_TAN (không gắn SĐT khách để tránh lộ sang chuông khách).
+     * Các biến chính:
+     *   - $id: Mã phiếu hẹn cần cập nhật ghi chú.
+     *   - $note: Nội dung ghi chú phụ huynh gửi lên.
+     *   - $ghi_chu_gop: Nội dung ghi chú chuẩn sau khi xử lý chống lặp.
+     *   - $ma_nhom_dat_lich: Mã nhóm lịch nếu là lịch đặt nhiều bác sĩ.
+     *   - $danh_sach_id_cap_nhat: Danh sách ID phiếu hẹn cần đồng bộ ghi chú.
+     */
     public function update_booking_note()
     {
         $id = trim((string)($_POST['id'] ?? ''));
@@ -791,28 +1001,31 @@ class CustomerController
         if (!$guard['allowed']) {
             jsonResponse(['error' => $guard['reason']], 400);
         }
-        $stamp = '[' . date('H:i d/m') . '] ';
-        $oldNote = trim((string)($appt['notes'] ?? ''));
-        $mergedNote = $oldNote !== '' ? ($oldNote . "\n" . $stamp . $note) : ($stamp . $note);
 
-        $grpCode = trim((string)($appt['group_code'] ?? ''));
+        $ghi_chu_cu = trim((string)($appt['notes'] ?? ''));
+        $ghi_chu_gop = $this->gop_ghi_chu_khach_hang_thong_minh($ghi_chu_cu, $note);
+
+        $ma_nhom_dat_lich = trim((string)($appt['booking_group'] ?? ''));
         $nowSql = date('Y-m-d H:i:s');
-        if ($grpCode !== '') {
-            $sibIds = array_map(
-                fn($r) => (int)$r['ma_phieu_hen_id'],
-                Database::fetchAll("SELECT ma_phieu_hen_id FROM phieu_hen_kham WHERE ma_nhom_dat_lich=?", [$grpCode])
+        if ($ma_nhom_dat_lich !== '') {
+            $danh_sach_id_cap_nhat = array_map(
+                static fn($r) => (int)$r['ma_phieu_hen_id'],
+                Database::fetchAll(
+                    "SELECT ma_phieu_hen_id FROM phieu_hen_kham WHERE ma_nhom_dat_lich=? AND trang_thai_lich_hen != 'DA_HUY'",
+                    [$ma_nhom_dat_lich]
+                )
             );
         } else {
-            $sibIds = [(int)$appt['db_id']];
+            $danh_sach_id_cap_nhat = [(int)$appt['db_id']];
         }
-        foreach ($sibIds as $sid) {
+        foreach ($danh_sach_id_cap_nhat as $sid) {
             Database::execute(
                 "UPDATE phieu_hen_kham SET ghi_chu_khach_hang=?, co_khach_vua_cap_nhat=1, thoi_diem_cap_nhat=? WHERE ma_phieu_hen_id=?",
-                [$mergedNote, $nowSql, $sid]
+                [$ghi_chu_gop, $nowSql, $sid]
             );
             Database::execute(
                 "UPDATE benh_an_dien_tu_emr SET ghi_chu_khach_hang=? WHERE ma_phieu_hen_id=? AND trang_thai_ca!='HOAN_TAT'",
-                [$mergedNote, $sid]
+                [$ghi_chu_gop, $sid]
             );
             WorkflowStore::patchMeta('wf_appt_' . $sid, [
                 'customer_updated_at' => date('d/m/Y H:i'),
@@ -821,13 +1034,14 @@ class CustomerController
         }
         NotificationModel::create([
             'title' => 'Phụ huynh vừa bổ sung ghi chú lịch hẹn',
-            'content' => 'Phụ huynh bé ' . ($appt['patient'] ?? '') . ' (' . ($appt['date'] ?? '') . ' ' . ($appt['time'] ?? '') . ') vừa bổ sung ghi chú: ' . $note,
+            'content' => 'Phụ huynh bé ' . ($appt['patient'] ?? '') . ' (' . ($appt['phone'] ?? '') . ' · ' . ($appt['date'] ?? '') . ' ' . ($appt['time'] ?? '') . ') vừa bổ sung ghi chú: ' . $note,
             'channel' => 'Hệ thống',
-            'role_target' => 'STAFF',
-            'phone' => $appt['phone'] ?? '',
+            'role_target' => 'LE_TAN',
+            'phone' => null,
+            'user_id' => null,
         ]);
         WorkflowStore::bumpSyncTick('customer_note_updated');
-        jsonResponse(['success' => true, 'message' => 'Đã lưu ghi chú gửi bác sĩ & lễ tân.', 'notes' => $mergedNote]);
+        jsonResponse(['success' => true, 'message' => 'Đã lưu ghi chú gửi bác sĩ & lễ tân.', 'notes' => $ghi_chu_gop]);
     }
 
     public function account()
@@ -994,11 +1208,31 @@ class CustomerController
         exit;
     }
 
+    /**
+     * Tác dụng: Đánh dấu đã đọc 1 thông báo thuộc về phụ huynh đang đăng nhập (chống IDOR).
+     * Logic chạy:
+     *   1. Tìm thông báo theo ID.
+     *   2. Xác minh thông báo đúng thuộc SĐT/ID của phụ huynh và có vai trò nhận là khách hàng.
+     *   3. Cập nhật trạng thái da_doc = 1 trong CSDL.
+     * Các biến chính:
+     *   - $id: ID thông báo cần đánh dấu đã đọc.
+     *   - $thong_bao: Bản ghi thông báo tìm được.
+     *   - $thuoc_khach_hang: Cờ kiểm tra thông báo có đúng của phụ huynh hiện tại không.
+     *   - $vai_tro_hop_le: Cờ kiểm tra không phải thông báo nội bộ ADMIN/LE_TAN.
+     */
     public function mark_notification_read()
     {
         $id = trim($_POST['id'] ?? '');
-        $notif = NotificationModel::find($id);
-        if (!$notif || ($notif['phone'] !== '' && $notif['phone'] !== $this->phone())) {
+        $thong_bao = NotificationModel::find($id);
+        $ma_khach_hang = getActiveCustomerId();
+        $thuoc_khach_hang = $thong_bao
+            && (
+                ($thong_bao['phone'] !== '' && $thong_bao['phone'] === $this->phone())
+                || ($ma_khach_hang > 0 && (int)($thong_bao['user_id'] ?? 0) === $ma_khach_hang)
+            );
+        $vai_tro_nhan = strtoupper((string)($thong_bao['role_target'] ?? 'ALL'));
+        $vai_tro_hop_le = in_array($vai_tro_nhan, ['', 'ALL', 'PHU_HUYNH', 'CUSTOMER'], true);
+        if (!$thuoc_khach_hang || !$vai_tro_hop_le) {
             jsonResponse(['error' => 'Không tìm thấy thông báo.'], 404);
         }
         NotificationModel::markRead($id);
@@ -1007,7 +1241,7 @@ class CustomerController
 
     public function mark_all_notifications_read()
     {
-        NotificationModel::markAllRead($this->phone());
+        NotificationModel::markAllRead($this->phone(), getActiveCustomerId());
         jsonResponse(['success' => true]);
     }
 
@@ -1015,11 +1249,13 @@ class CustomerController
     {
         $viewFile = VIEW_PATH . '/customer/ai-assistant.php';
         if (file_exists($viewFile)) {
+            $lich_su_chat = ClinicService::getAiChatHistory($this->aiSessionKey());
             $data = [
                 'pageTitle' => $this->getPageTitle('ai_assistant'),
                 'parent' => ProfileModel::customer(),
                 'children' => PatientModel::childrenOf($this->phone()),
-                'aiHistory' => ClinicService::getAiChatHistory($this->aiSessionKey()),
+                'chatHistory' => $lich_su_chat,
+                'aiHistory' => $lich_su_chat,
                 'shiftsConfig' => WorkflowStore::getShiftConfig(),
             ];
             extract($data);
@@ -1127,28 +1363,50 @@ class CustomerController
         jsonResponse(['success' => true, 'feedback' => $result]);
     }
 
+    /**
+     * Tác dụng: Tiếp nhận phiếu khiếu nại bảo mật từ phụ huynh và gửi cảnh báo cho Quản trị viên.
+     * Logic chạy:
+     *   1. Kiểm tra nội dung khiếu nại không được bỏ trống.
+     *   2. Nếu phụ huynh chọn hóa đơn liên kết (invoice_ref) mà chưa gửi số tiền thì tự tra cứu
+     *      đúng tổng tiền hóa đơn thuộc SĐT phụ huynh đó.
+     *   3. Lưu khiếu nại vào CSDL và gửi thông báo nội bộ riêng cho ADMIN (không gắn SĐT khách).
+     * Các biến chính:
+     *   - $parent: Thông tin tài khoản phụ huynh hiện tại.
+     *   - $ma_hoa_don: Mã hóa đơn được phụ huynh chọn liên kết (tùy chọn).
+     *   - $so_tien_hoa_don: Tổng tiền của hóa đơn liên kết (nếu có).
+     *   - $row: Bản ghi khiếu nại vừa được tạo.
+     */
     public function submit_complaint()
     {
         $parent = ProfileModel::customer();
-        $phone = trim($_POST['phone'] ?? $this->phone());
+        $phone = trim($_POST['phone'] ?? $this->phone()) ?: $this->phone();
         $topic = trim($_POST['topic'] ?? 'Lĩnh vực khác');
         $content = trim($_POST['content'] ?? '');
         if ($content === '') {
             jsonResponse(['error' => 'Vui lòng mô tả chi tiết nội dung phản ánh / khiếu nại.'], 400);
         }
+        $ma_hoa_don = trim((string)($_POST['invoice_ref'] ?? ''));
+        $so_tien_hoa_don = (float)($_POST['invoice_amount'] ?? 0);
+        if ($ma_hoa_don !== '' && $so_tien_hoa_don <= 0) {
+            $hoa_don_lien_ket = InvoiceModel::find($ma_hoa_don);
+            if ($hoa_don_lien_ket && ($hoa_don_lien_ket['phone'] ?? '') === $this->phone()) {
+                $so_tien_hoa_don = (float)($hoa_don_lien_ket['total'] ?? 0);
+            }
+        }
         $row = ClinicService::createComplaint([
-            'phone' => $phone ?: $this->phone(),
+            'phone' => $phone,
             'topic' => $topic,
             'content' => $content,
-            'invoice_ref' => trim($_POST['invoice_ref'] ?? ''),
-            'invoice_amount' => (float)($_POST['invoice_amount'] ?? 0),
+            'invoice_ref' => $ma_hoa_don,
+            'invoice_amount' => $so_tien_hoa_don,
         ]);
         NotificationModel::create([
             'title' => 'Phiếu khiếu nại mới (' . $row['code'] . ')',
-            'content' => ($parent['name'] ?? 'Phụ huynh') . ' phản ánh về "' . $topic . '".',
+            'content' => ($parent['name'] ?? 'Phụ huynh') . ' (' . $row['phone'] . ') phản ánh về "' . $topic . '".',
             'channel' => 'Hệ thống',
             'role_target' => 'ADMIN',
-            'phone' => $row['phone'],
+            'phone' => null,
+            'user_id' => null,
         ]);
         jsonResponse(['success' => true, 'complaint' => $row]);
     }
