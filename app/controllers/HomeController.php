@@ -244,10 +244,20 @@ class HomeController
     }
 
     /**
-     * Chatbot KidBot AI cho khách truy cập Landing Page (lưu lịch sử theo session_id)
+     * Tác dụng: Xử lý hội thoại Chatbot KidBot AI cho khách vãng lai trên Trang chủ.
+     * Logic chạy:
+     *   1. Kiểm tra CSRF token cho yêu cầu POST để đảm bảo bảo mật đồng bộ.
+     *   2. Chuẩn hóa nội dung tiếng Việt không dấu để nhận diện từ khóa (giờ khám, sốt, ho...).
+     *   3. Lưu tin nhắn người dùng và phản hồi của trợ lý vào lịch sử chat theo phiên.
+     * Các biến chính:
+     *   - $message: Câu hỏi hoặc mô tả triệu chứng khách vãng lai gửi lên.
+     *   - $sessKey: Khóa phiên lưu hội thoại trong bảng lich_su_chat_ai.
+     *   - $norm: Chuỗi không dấu chữ thường dùng bắt từ khóa nhanh.
+     *   - $reply: Câu trả lời phản hồi gửi lại giao diện chat.
      */
     public function guest_ai_chat()
     {
+        require_csrf_for_post(true);
         $message = trim((string)($_POST['message'] ?? ''));
         if ($message === '') {
             jsonResponse(['success' => false, 'message' => 'Vui lòng nhập triệu chứng hoặc câu hỏi của phụ huynh.'], 400);

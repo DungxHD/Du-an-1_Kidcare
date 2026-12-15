@@ -454,39 +454,58 @@ class InvoiceModel
         return self::find($inv['id']) ?? $inv;
     }
 
+    /**
+     * Tác dụng: Xác nhận thanh toán hóa đơn tại quầy thu ngân (Tiền mặt / VietQR / Thẻ) và kích hoạt đơn thuốc FEFO.
+     * Logic chạy:
+     *   1. Kiểm tra hóa đơn tồn tại và đang ở trạng thái chờ thanh toán (chặn đã thanh toán, chờ hủy, đã hủy, đã hoàn tiền).
+     *   2. Quy đổi phương thức thanh toán sang mã chuẩn DB và ghi nhận thu ngân, thời điểm thu tiền.
+     *   3. Đồng bộ danh sách thuốc chọn mua sang Quầy Dược, kích hoạt trạng thái CHO_CAP_PHAT và sinh lịch tái khám (nếu có).
+     *   4. Gửi thông báo cho phụ huynh và tăng sync tick.
+     * Các biến chính:
+     *   - $id: Mã hóa đơn (VD: INV-...) hoặc ID số nguyên.
+     *   - $method: Phương thức thanh toán gửi từ quầy (cash / vietqr / card).
+     *   - $hoa_don: Thông tin hóa đơn tìm được.
+     *   - $phuong_thuc_db: Mã phương thức lưu CSDL.
+     *   - $ma_thu_ngan: ID nhân viên thu ngân thực hiện.
+     */
     public static function pay($id, $method): array
     {
-        $inv = self::find($id);
-        if (!$inv) return ['error' => 'Không tìm thấy hóa đơn.'];
-        if ($inv['status'] === 'paid') return ['error' => 'Hóa đơn này đã được thanh toán trước đó.'];
-        if ($inv['status'] === 'cancel_pending' || $inv['status'] === 'cancelled') return ['error' => 'Hóa đơn đang chờ hủy hoặc đã hủy.'];
+        $hoa_don = self::find($id);
+        if (!$hoa_don) return ['error' => 'Không tìm thấy hóa đơn.'];
+        if ($hoa_don['status'] === 'paid') return ['error' => 'Hóa đơn này đã được thanh toán trước đó.'];
+        if (in_array($hoa_don['status'], ['cancel_pending', 'cancelled', 'refunded'], true)) {
+            return ['error' => 'Hóa đơn đang chờ hủy, đã hủy hoặc đã hoàn tiền nên không thể thanh toán.'];
+        }
         if (empty($method)) return ['error' => 'Vui lòng chọn hình thức thanh toán.'];
 
-        $mNorm = mb_strtolower(trim((string)$method), 'UTF-8');
-        if (in_array($mNorm, ['cash', 'tien_mat', 'tien_mat_tai_quay', 'tiền mặt', 'tien mat'], true)) {
-            $dbMethod = 'TIEN_MAT_TAI_QUAY';
-        } elseif (in_array($mNorm, ['card', 'the', 'thẻ', 'thẻ ngân hàng', 'the_ngan_hang', 'pos'], true)) {
-            $dbMethod = 'THE_NGAN_HANG';
+        $phuong_thuc_chuan = mb_strtolower(trim((string)$method), 'UTF-8');
+        if (in_array($phuong_thuc_chuan, ['cash', 'tien_mat', 'tien_mat_tai_quay', 'tiền mặt', 'tien mat'], true)) {
+            $phuong_thuc_db = 'TIEN_MAT_TAI_QUAY';
+        } elseif (in_array($phuong_thuc_chuan, ['card', 'the', 'thẻ', 'thẻ ngân hàng', 'the_ngan_hang', 'pos'], true)) {
+            $phuong_thuc_db = 'THE_NGAN_HANG';
         } else {
-            $dbMethod = 'VIETQR_CHUYEN_KHOAN';
+            $phuong_thuc_db = 'VIETQR_CHUYEN_KHOAN';
         }
-        $staff = ClinicService::getCurrentStaff();
-        $cashierId = ($staff && $staff['role'] !== 'customer') ? $staff['id'] : null;
+        $nhan_su = ClinicService::getCurrentStaff();
+        $ma_thu_ngan = ($nhan_su && $nhan_su['role'] !== 'customer') ? $nhan_su['id'] : null;
 
         Database::execute(
             "UPDATE hoa_don_vien_phi SET trang_thai_thanh_toan='DA_THANH_TOAN', hinh_thuc_thanh_toan=?, ma_thu_ngan_nguoi_dung_id=?, thoi_diem_xac_nhan_thu_tien=? WHERE ma_hoa_don_id=?",
-            [$dbMethod, $cashierId, date('Y-m-d H:i:s'), $inv['db_id']]
+            [$phuong_thuc_db, $ma_thu_ngan, date('Y-m-d H:i:s'), $hoa_don['db_id']]
         );
-        DispensingModel::activateByInvoice($inv['id']);
-        ClinicService::materializeFollowUpAppointmentsForInvoice((int)$inv['db_id']);
+        if (!empty($hoa_don['medications'])) {
+            DispensingModel::syncSelectedByInvoice($hoa_don['id'], $hoa_don['medications']);
+        }
+        DispensingModel::activateByInvoice($hoa_don['id']);
+        ClinicService::materializeFollowUpAppointmentsForInvoice((int)$hoa_don['db_id']);
         NotificationModel::create([
-            'title' => 'Thanh toán hóa đơn ' . $inv['id'] . ' thành công',
-            'content' => 'Đã ghi nhận thanh toán ' . formatMoney($inv['total']) . ' cho bé ' . $inv['patient'] . '.',
+            'title' => 'Thanh toán hóa đơn ' . $hoa_don['id'] . ' thành công',
+            'content' => 'Đã ghi nhận thanh toán ' . formatMoney($hoa_don['total']) . ' cho bé ' . $hoa_don['patient'] . '.',
             'channel' => 'Website',
-            'phone' => $inv['phone'],
+            'phone' => $hoa_don['phone'],
         ]);
         WorkflowStore::bumpSyncTick('invoice_paid');
-        return self::find($inv['id']) ?? $inv;
+        return self::find($hoa_don['id']) ?? $hoa_don;
     }
 
     public static function totalPendingAmount(): float
@@ -503,6 +522,9 @@ class InvoiceModel
         }
         if ($inv['status'] === 'cancel_pending') {
             return ['error' => 'Hóa đơn này đã có yêu cầu hủy đang chờ Admin duyệt.'];
+        }
+        if ($inv['status'] === 'cancelled') {
+            return ['error' => 'Hóa đơn này đã bị hủy trước đó.'];
         }
         if (DispensingModel::hasDispensedByInvoice($inv['id'])) {
             return ['error' => 'Đơn thuốc đã cấp phát, không thể hủy hóa đơn.'];

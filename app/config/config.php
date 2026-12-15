@@ -26,7 +26,10 @@ if (file_exists(__DIR__ . '/Database.php')) {
 }
 
 // Nạp bộ chuẩn hóa, validate, bảo mật mật khẩu, 3 ca động & chỉ số đo động chuẩn TV1+TV2
-$boKiemTraPath = ROOT_PATH . '/Phan_cong_nhom/Backend_TV1_TV2/BoKiemTraDuLieu.php';
+$boKiemTraPath = APP_PATH . '/helpers/BoKiemTraDuLieu.php';
+if (!file_exists($boKiemTraPath)) {
+    $boKiemTraPath = ROOT_PATH . '/Phan_cong_nhom/Backend_TV1_TV2/BoKiemTraDuLieu.php';
+}
 if (file_exists($boKiemTraPath)) {
     require_once $boKiemTraPath;
 }

@@ -20,22 +20,37 @@ class NotificationModel
         ];
     }
 
+    /**
+     * Tác dụng: Lấy danh sách thông báo; khi lọc theo SĐT/ID phụ huynh thì tự động ẩn thông báo nội bộ (Admin/Lễ tân).
+     * Logic chạy:
+     *   1. Nếu có $phone hoặc $userId, ghép điều kiện lọc theo người nhận.
+     *   2. Chỉ lấy các thông báo dành cho phụ huynh (vai_tro_nhan là PHU_HUYNH, ALL, CUSTOMER hoặc NULL)
+     *      nhằm tránh lộ thông báo nội bộ của Lễ tân/Admin sang chuông thông báo Khách hàng.
+     * Các biến chính:
+     *   - $phone: Số điện thoại phụ huynh cần xem thông báo.
+     *   - $userId: ID tài khoản phụ huynh (tùy chọn).
+     *   - $dieu_kien_nguoi_nhan: Mảng điều kiện SQL lọc theo SĐT hoặc ID tài khoản.
+     *   - $tham_so: Mảng giá trị bind an toàn cho PDO.
+     */
     public static function all(?string $phone = null, int $userId = 0): array
     {
-        $cond = [];
-        $params = [];
+        $dieu_kien_nguoi_nhan = [];
+        $tham_so = [];
         if ($phone !== null && trim($phone) !== '') {
-            $cond[] = "so_dien_thoai_nhan = ?";
-            $params[] = trim($phone);
+            $dieu_kien_nguoi_nhan[] = "so_dien_thoai_nhan = ?";
+            $tham_so[] = trim($phone);
         }
         if ($userId > 0) {
-            $cond[] = "ma_tai_khoan_nhan = ?";
-            $params[] = $userId;
+            $dieu_kien_nguoi_nhan[] = "ma_tai_khoan_nhan = ?";
+            $tham_so[] = $userId;
         }
-        if (!empty($cond)) {
+        if (!empty($dieu_kien_nguoi_nhan)) {
             $rows = Database::fetchAll(
-                "SELECT * FROM thong_bao WHERE (" . implode(' OR ', $cond) . ") ORDER BY ma_thong_bao_id DESC",
-                $params
+                "SELECT * FROM thong_bao
+                 WHERE (" . implode(' OR ', $dieu_kien_nguoi_nhan) . ")
+                   AND (vai_tro_nhan IS NULL OR vai_tro_nhan IN ('PHU_HUYNH', 'ALL', 'CUSTOMER'))
+                 ORDER BY ma_thong_bao_id DESC",
+                $tham_so
             );
         } else {
             $rows = Database::fetchAll("SELECT * FROM thong_bao ORDER BY ma_thong_bao_id DESC");
@@ -65,16 +80,35 @@ class NotificationModel
         return self::find($idInt) ?? $row;
     }
 
+    /**
+     * Tác dụng: Đánh dấu đã đọc toàn bộ thông báo của phụ huynh (không đụng vào thông báo nội bộ Admin/Lễ tân).
+     * Logic chạy:
+     *   - Cập nhật da_doc = 1 theo SĐT/ID tài khoản kèm bộ lọc vai_tro_nhan dành cho khách hàng.
+     * Các biến chính:
+     *   - $phone: Số điện thoại phụ huynh.
+     *   - $userId: ID tài khoản phụ huynh.
+     *   - $dieu_kien_vai_tro: Điều kiện giới hạn chỉ đánh dấu thông báo phía khách hàng.
+     */
     public static function markAllRead(?string $phone = null, int $userId = 0): array
     {
+        $dieu_kien_vai_tro = "(vai_tro_nhan IS NULL OR vai_tro_nhan IN ('PHU_HUYNH', 'ALL', 'CUSTOMER'))";
         if ($phone !== null && trim($phone) !== '') {
             if ($userId > 0) {
-                Database::execute("UPDATE thong_bao SET da_doc = 1 WHERE so_dien_thoai_nhan = ? OR ma_tai_khoan_nhan = ?", [trim($phone), $userId]);
+                Database::execute(
+                    "UPDATE thong_bao SET da_doc = 1 WHERE (so_dien_thoai_nhan = ? OR ma_tai_khoan_nhan = ?) AND {$dieu_kien_vai_tro}",
+                    [trim($phone), $userId]
+                );
             } else {
-                Database::execute("UPDATE thong_bao SET da_doc = 1 WHERE so_dien_thoai_nhan = ?", [trim($phone)]);
+                Database::execute(
+                    "UPDATE thong_bao SET da_doc = 1 WHERE so_dien_thoai_nhan = ? AND {$dieu_kien_vai_tro}",
+                    [trim($phone)]
+                );
             }
         } elseif ($userId > 0) {
-            Database::execute("UPDATE thong_bao SET da_doc = 1 WHERE ma_tai_khoan_nhan = ?", [$userId]);
+            Database::execute(
+                "UPDATE thong_bao SET da_doc = 1 WHERE ma_tai_khoan_nhan = ? AND {$dieu_kien_vai_tro}",
+                [$userId]
+            );
         } else {
             Database::execute("UPDATE thong_bao SET da_doc = 1");
         }

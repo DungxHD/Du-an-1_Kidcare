@@ -28,7 +28,7 @@ class QueueModel
         $wfKey = match ($st) {
             'in-progress' => 'dang_kham',
             'cancelled' => 'da_huy_luot',
-            'done' => ($invStatus === 'DA_THANH_TOAN') ? 'da_thanh_toan' : 'cho_thanh_toan',
+            'done' => in_array($invStatus, ['DA_THANH_TOAN', 'CHO_DUYET_HOAN', 'DA_HOAN_TIEN'], true) ? 'da_thanh_toan' : 'cho_thanh_toan',
             default => 'cho_kham',
         };
         $stText = match ($wfKey) {
@@ -323,8 +323,8 @@ class QueueModel
             ];
         }
 
-        // Validate 4 chỉ số cơ bản & chỉ số mở rộng (nếu có)
-        $cauHinhMoRong = [];
+        // Validate 4 chỉ số cơ bản & chỉ số mở rộng động (nếu Admin có cấu hình trong cau_hinh_chi_so_do)
+        $cauHinhMoRong = BoKiemTraDuLieu::lay_cau_hinh_chi_so_do(Database::pdo(), true);
         $ktSinhHieu = BoKiemTraDuLieu::kiem_tra_chi_so_sinh_hieu([
             'can_nang_kg' => $data['weight'] ?? ($data['can_nang_kg'] ?? ''),
             'chieu_cao_cm' => $data['height'] ?? ($data['chieu_cao_cm'] ?? ''),
@@ -366,7 +366,7 @@ class QueueModel
             $resolvedDocs = [$availDocs[0]];
         }
         foreach ($resolvedDocs as $dCheck) {
-            if (DoctorModel::isDoctorOffOnDate($dCheck, $today)) {
+            if (DoctorModel::isDoctorOffOnDate($dCheck, $today, date('H:i'))) {
                 return ['error' => "Bác sĩ {$dCheck['name']} hiện đang tạm nghỉ. Vui lòng chọn bác sĩ khác đang làm việc.", 'code' => 'BAC_SI_DANG_NGHI'];
             }
         }
@@ -486,16 +486,41 @@ class QueueModel
             ], fn($v) => $v !== null), true);
 
             if ($apptDbId) {
+                $thoi_diem_hien_tai = date('Y-m-d H:i:s');
+                $ma_nhom_dat_lich = trim((string)Database::fetchValue(
+                    "SELECT ma_nhom_dat_lich FROM phieu_hen_kham WHERE ma_phieu_hen_id = ?",
+                    [$apptDbId]
+                ));
+                $ds_phieu_hen_dong_bo = [$apptDbId];
+                if ($ma_nhom_dat_lich !== '') {
+                    foreach (Database::fetchAll(
+                        "SELECT ma_phieu_hen_id FROM phieu_hen_kham WHERE ma_nhom_dat_lich = ? AND ngay_hen_kham = ? AND trang_thai_lich_hen NOT IN ('DA_HUY','HOAN_TAT')",
+                        [$ma_nhom_dat_lich, $today]
+                    ) as $dong_nhom) {
+                        $ds_phieu_hen_dong_bo[] = (int)$dong_nhom['ma_phieu_hen_id'];
+                    }
+                    $ds_phieu_hen_dong_bo = array_values(array_unique($ds_phieu_hen_dong_bo));
+                }
+
                 Database::execute(
                     "UPDATE phieu_hen_kham SET trang_thai_lich_hen='DA_CHECK_IN', ma_benh_nhi_id=?, ma_bac_si_id=?, ma_buong_kham_id=?, thoi_diem_cap_nhat=? WHERE ma_phieu_hen_id=?",
-                    [$pid, (int)$docProf['id'], $roomId, date('Y-m-d H:i:s'), $apptDbId]
+                    [$pid, (int)$docProf['id'], $roomId, $thoi_diem_hien_tai, $apptDbId]
                 );
-                WorkflowStore::patchMeta('wf_appt_' . $apptDbId, [
-                    'arrived_at' => WorkflowStore::getMeta('wf_appt_' . $apptDbId, [])['arrived_at'] ?? date('Y-m-d H:i:s'),
-                    'vitals_completed' => true,
-                    'queue_number' => $dailyNum,
-                    'no_show' => false,
-                ]);
+                foreach ($ds_phieu_hen_dong_bo as $id_phieu_con) {
+                    if ($id_phieu_con !== $apptDbId) {
+                        Database::execute(
+                            "UPDATE phieu_hen_kham SET trang_thai_lich_hen='DA_CHECK_IN', ma_benh_nhi_id=?, thoi_diem_cap_nhat=? WHERE ma_phieu_hen_id=?",
+                            [$pid, $thoi_diem_hien_tai, $id_phieu_con]
+                        );
+                    }
+                    $meta_cu = WorkflowStore::getMeta('wf_appt_' . $id_phieu_con, []);
+                    WorkflowStore::patchMeta('wf_appt_' . $id_phieu_con, [
+                        'arrived_at' => !empty($meta_cu['arrived_at']) ? $meta_cu['arrived_at'] : $thoi_diem_hien_tai,
+                        'vitals_completed' => true,
+                        'queue_number' => $dailyNum,
+                        'no_show' => false,
+                    ]);
+                }
             }
 
             if ($startedTx) {
@@ -623,16 +648,29 @@ class QueueModel
         return self::find($row['id']) ?? $row;
     }
 
+    /**
+     * Tác dụng: Đánh dấu hoàn tất một lượt khám trong hàng đợi (chặn hoàn tất lượt đã hủy hoặc đã xong).
+     * Logic chạy:
+     *   1. Tìm lượt khám theo mã số thứ tự hoặc ID.
+     *   2. Kiểm tra trạng thái hiện tại phải là waiting hoặc in-progress.
+     *   3. Cập nhật bảng hang_doi_kham_benh sang completed và đồng bộ trạng thái bệnh án/phiếu hẹn.
+     * Các biến chính:
+     *   - $number: Mã lượt hàng đợi hoặc ID bản ghi.
+     *   - $luot_kham: Dữ liệu lượt khám tìm được.
+     */
     public static function complete($number): array
     {
-        $row = self::find($number);
-        if (!$row) {
+        $luot_kham = self::find($number);
+        if (!$luot_kham) {
             return ['error' => 'Không tìm thấy lượt khám này.'];
         }
-        Database::execute("UPDATE hang_doi_kham_benh SET trang_thai='completed' WHERE ma_hang_doi_id=?", [$row['id']]);
-        ClinicService::updateAppointmentStatus($row['patient_id'], 'completed', null, $row['emr_id']);
+        if (!in_array($luot_kham['status'], ['waiting', 'in-progress'], true)) {
+            return ['error' => 'Lượt khám đã kết thúc hoặc đã bị hủy, không thể đánh dấu hoàn tất.'];
+        }
+        Database::execute("UPDATE hang_doi_kham_benh SET trang_thai='completed' WHERE ma_hang_doi_id=?", [$luot_kham['id']]);
+        ClinicService::updateAppointmentStatus($luot_kham['patient_id'], 'completed', null, (int)($luot_kham['emr_id'] ?? 0));
         WorkflowStore::bumpSyncTick('queue_completed');
-        return self::find($row['id']) ?? $row;
+        return self::find($luot_kham['id']) ?? $luot_kham;
     }
 
     /**
@@ -676,17 +714,31 @@ class QueueModel
                 );
             }
 
-            // Đồng bộ lịch hẹn gốc sang DA_HUY (cancelled_from_queue = true)
+            // Đồng bộ lịch hẹn gốc (và toàn bộ chân lịch cùng nhóm nếu khám nhiều BS) sang DA_HUY (cancelled_from_queue = true)
             if (!empty($row['appointment_id'])) {
                 $aid = (int)$row['appointment_id'];
-                Database::execute(
-                    "UPDATE phieu_hen_kham SET trang_thai_lich_hen='DA_HUY', ly_do_huy=?, thoi_diem_huy=?, thoi_diem_cap_nhat=? WHERE ma_phieu_hen_id=?",
-                    [$cancelReason, date('Y-m-d H:i:s'), date('Y-m-d H:i:s'), $aid]
-                );
-                WorkflowStore::patchMeta('wf_appt_' . $aid, [
-                    'cancelled_from_queue' => true,
-                    'cancelled_at' => date('Y-m-d H:i:s'),
-                ]);
+                $thoi_diem_huy = date('Y-m-d H:i:s');
+                $ds_phieu_can_huy = [$aid];
+                $ma_nhom_lich = trim((string)Database::fetchValue("SELECT ma_nhom_dat_lich FROM phieu_hen_kham WHERE ma_phieu_hen_id = ?", [$aid]));
+                if ($ma_nhom_lich !== '') {
+                    foreach (Database::fetchAll(
+                        "SELECT ma_phieu_hen_id FROM phieu_hen_kham WHERE ma_nhom_dat_lich = ? AND trang_thai_lich_hen IN ('DA_CHECK_IN','DA_XAC_NHAN','CHO_XAC_NHAN')",
+                        [$ma_nhom_lich]
+                    ) as $dong_nhom) {
+                        $ds_phieu_can_huy[] = (int)$dong_nhom['ma_phieu_hen_id'];
+                    }
+                    $ds_phieu_can_huy = array_values(array_unique($ds_phieu_can_huy));
+                }
+                foreach ($ds_phieu_can_huy as $id_phieu_huy) {
+                    Database::execute(
+                        "UPDATE phieu_hen_kham SET trang_thai_lich_hen='DA_HUY', ly_do_huy=?, thoi_diem_huy=?, thoi_diem_cap_nhat=? WHERE ma_phieu_hen_id=?",
+                        [$cancelReason, $thoi_diem_huy, $thoi_diem_huy, $id_phieu_huy]
+                    );
+                    WorkflowStore::patchMeta('wf_appt_' . $id_phieu_huy, [
+                        'cancelled_from_queue' => true,
+                        'cancelled_at' => $thoi_diem_huy,
+                    ]);
+                }
             }
 
             if ($startedTx) {
@@ -765,7 +817,10 @@ class QueueModel
             $exDocId = (int)$ex['ma_bac_si_id'];
             if (isset($targetById[$exDocId]) && empty($keptDocIds[$exDocId])) {
                 $rId = ClinicService::getRoomIdByLabel($targetById[$exDocId]['current_room']);
-                Database::execute("UPDATE benh_an_dien_tu_emr SET ma_nhom_kham=?, ma_buong_kham_id=? WHERE ma_benh_an_id=?", [$groupCode, $rId, $exId]);
+                Database::execute(
+                    "UPDATE benh_an_dien_tu_emr SET ma_nhom_kham=?, ma_buong_kham_id=?, chi_phi_kham_bac_si=? WHERE ma_benh_an_id=?",
+                    [$groupCode, $rId, (float)($targetById[$exDocId]['price'] ?? 200000), $exId]
+                );
                 $keptDocIds[$exDocId] = true;
                 if ($exDocId === $primaryDocId) {
                     $primaryEmrId = $exId;
@@ -786,10 +841,33 @@ class QueueModel
             $seq++;
             $rId = ClinicService::getRoomIdByLabel($td['current_room']);
             $code = 'EMR-' . date('YmdHis') . '-' . $did . '-' . $pid . '-' . $seq . random_int(10, 99);
+            $chi_so_json_sao_chep = !empty($row['chi_so_mo_rong'])
+                ? json_encode($row['chi_so_mo_rong'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+                : null;
+            $trieu_chung_sao_chep = trim((string)($row['symptoms'] ?? '')) ?: 'Đang chờ thăm khám';
+            $ghi_chu_bs_sao_chep = trim((string)($row['ghi_chu_gui_bac_si'] ?? '')) ?: null;
             $newEmrId = Database::insert(
-                "INSERT INTO benh_an_dien_tu_emr (ma_dinh_danh_dot_kham, ma_benh_nhi_id, ma_bac_si_id, ma_buong_kham_id, ma_nhom_kham, can_nang_thuc_te_kg, chieu_cao_cm, than_nhiet_do_c, ket_luan_chan_doan, trang_thai_ca, hien_thi_ben_bac_si, la_du_thao_nhap, thoi_diem_kham)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Đang chờ thăm khám', 'CHO_KHAM', 1, 1, ?)",
-                [$code, $pid, $did, $rId, $groupCode, (float)($row['visit_weight'] ?: 0), $row['visit_height'] !== '' ? (float)$row['visit_height'] : null, (float)($row['visit_temp'] ?: 37.0), date('Y-m-d H:i:s')]
+                "INSERT INTO benh_an_dien_tu_emr
+                    (ma_dinh_danh_dot_kham, ma_phieu_hen_id, ma_benh_nhi_id, ma_bac_si_id, ma_buong_kham_id, ma_nhom_kham,
+                     chi_phi_kham_bac_si, can_nang_thuc_te_kg, chieu_cao_cm, than_nhiet_do_c, chi_so_mo_rong,
+                     trieu_chung_lam_sang, ghi_chu_tiep_don, ket_luan_chan_doan, trang_thai_ca, hien_thi_ben_bac_si, la_du_thao_nhap, thoi_diem_kham)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Đang chờ thăm khám', 'CHO_KHAM', 1, 1, ?)",
+                [
+                    $code,
+                    $row['appointment_id'] ?: null,
+                    $pid,
+                    $did,
+                    $rId,
+                    $groupCode,
+                    (float)($td['price'] ?? 200000),
+                    (float)($row['visit_weight'] ?: 0),
+                    $row['visit_height'] !== '' ? (float)$row['visit_height'] : null,
+                    (float)($row['visit_temp'] ?: 37.0),
+                    $chi_so_json_sao_chep,
+                    $trieu_chung_sao_chep,
+                    $ghi_chu_bs_sao_chep,
+                    date('Y-m-d H:i:s'),
+                ]
             );
             if ($did === $primaryDocId) {
                 $primaryEmrId = (int)$newEmrId;
@@ -869,8 +947,8 @@ class QueueModel
 
         if ($keepEmrId > 0) {
             Database::execute(
-                "UPDATE benh_an_dien_tu_emr SET ma_bac_si_id=?, ma_buong_kham_id=?, ma_nhom_kham=NULL WHERE ma_benh_an_id=? AND trang_thai_ca='CHO_KHAM'",
-                [$targetDocId, $roomId, $keepEmrId]
+                "UPDATE benh_an_dien_tu_emr SET ma_bac_si_id=?, ma_buong_kham_id=?, chi_phi_kham_bac_si=?, ma_nhom_kham=NULL WHERE ma_benh_an_id=? AND trang_thai_ca='CHO_KHAM'",
+                [$targetDocId, $roomId, (float)($docProf['price'] ?? 200000), $keepEmrId]
             );
             foreach ($openEmrs as $ex) {
                 $exId = (int)$ex['ma_benh_an_id'];
@@ -884,10 +962,30 @@ class QueueModel
         } else {
             $pid = (int)$row['patient_id'];
             $code = 'EMR-' . date('YmdHis') . '-' . $targetDocId . '-' . $pid . '-' . random_int(10, 99);
+            $chi_so_json_moi = !empty($row['chi_so_mo_rong'])
+                ? json_encode($row['chi_so_mo_rong'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+                : null;
             $keepEmrId = (int)Database::insert(
-                "INSERT INTO benh_an_dien_tu_emr (ma_dinh_danh_dot_kham, ma_benh_nhi_id, ma_bac_si_id, ma_buong_kham_id, can_nang_thuc_te_kg, chieu_cao_cm, than_nhiet_do_c, ket_luan_chan_doan, trang_thai_ca, hien_thi_ben_bac_si, la_du_thao_nhap, thoi_diem_kham)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, 'Đang chờ thăm khám', 'CHO_KHAM', 1, 1, ?)",
-                [$code, $pid, $targetDocId, $roomId, (float)($row['visit_weight'] ?: 0), $row['visit_height'] !== '' ? (float)$row['visit_height'] : null, (float)($row['visit_temp'] ?: 37.0), date('Y-m-d H:i:s')]
+                "INSERT INTO benh_an_dien_tu_emr
+                    (ma_dinh_danh_dot_kham, ma_phieu_hen_id, ma_benh_nhi_id, ma_bac_si_id, ma_buong_kham_id, chi_phi_kham_bac_si,
+                     can_nang_thuc_te_kg, chieu_cao_cm, than_nhiet_do_c, chi_so_mo_rong, trieu_chung_lam_sang, ghi_chu_tiep_don,
+                     ket_luan_chan_doan, trang_thai_ca, hien_thi_ben_bac_si, la_du_thao_nhap, thoi_diem_kham)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Đang chờ thăm khám', 'CHO_KHAM', 1, 1, ?)",
+                [
+                    $code,
+                    $row['appointment_id'] ?: null,
+                    $pid,
+                    $targetDocId,
+                    $roomId,
+                    (float)($docProf['price'] ?? 200000),
+                    (float)($row['visit_weight'] ?: 0),
+                    $row['visit_height'] !== '' ? (float)$row['visit_height'] : null,
+                    (float)($row['visit_temp'] ?: 37.0),
+                    $chi_so_json_moi,
+                    trim((string)($row['symptoms'] ?? '')) ?: 'Đang chờ thăm khám',
+                    trim((string)($row['ghi_chu_gui_bac_si'] ?? '')) ?: null,
+                    date('Y-m-d H:i:s'),
+                ]
             );
         }
 

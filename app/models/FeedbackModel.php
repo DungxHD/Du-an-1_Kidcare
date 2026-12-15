@@ -29,11 +29,15 @@ class FeedbackModel
         if ($comment === '') {
             return ['error' => 'Vui lòng nhập nội dung góp ý.'];
         }
-        $phone = trim((string)($data['phone'] ?? getActiveCustomerPhone()));
-        $userId = Database::fetchValue("SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE so_dien_thoai = ? LIMIT 1", [$phone]);
-        if (!$userId) {
-            $userId = Database::fetchValue("SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE ma_vai_tro_id = 5 ORDER BY ma_nguoi_dung_id ASC LIMIT 1", [], 8);
+        $so_dien_thoai = trim((string)($data['phone'] ?? getActiveCustomerPhone()));
+        $ma_nguoi_dung = getActiveCustomerId();
+        if ($ma_nguoi_dung <= 0 && $so_dien_thoai !== '') {
+            $ma_nguoi_dung = (int)Database::fetchValue("SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE so_dien_thoai = ? LIMIT 1", [$so_dien_thoai], 0);
         }
+        if ($ma_nguoi_dung <= 0) {
+            $ma_nguoi_dung = (int)Database::fetchValue("SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE ma_vai_tro_id = 5 ORDER BY ma_nguoi_dung_id ASC LIMIT 1", [], 8);
+        }
+        $userId = $ma_nguoi_dung;
         $docName = trim((string)($data['doctor'] ?? ''));
         $docId = null;
         if ($docName !== '' && stripos($docName, 'Dịch vụ') === false) {

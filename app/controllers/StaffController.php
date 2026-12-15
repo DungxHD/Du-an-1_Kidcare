@@ -173,6 +173,9 @@ class StaffController
 
         $lowSupplies = Database::fetchAll("SELECT ten_vat_tu AS name, don_vi_tinh AS unit, ton_kho AS stock FROM vat_tu_y_te WHERE ton_kho <= 25 ORDER BY ton_kho ASC LIMIT 5");
 
+        $nhan_su_hien_tai = ClinicService::getCurrentStaff();
+        $ma_nhan_su = (int)($nhan_su_hien_tai['id'] ?? ($_SESSION['auth_staff_id'] ?? 0));
+
         renderDashboard('staff', 'dashboard', [
             'pageTitle' => $this->getPageTitle('dashboard'),
             'stats' => [
@@ -191,25 +194,85 @@ class StaffController
             'cashierSummary' => ['cash' => $cashTotal, 'vietqr' => $vietqrTotal, 'total' => $cashTotal + $vietqrTotal],
             'lowStockMeds' => array_slice(MedicationModel::lowStockList(), 0, 5),
             'lowSupplies' => $lowSupplies,
-            'todayAttendance' => null,
-            'todayRoster' => [],
+            'todayAttendance' => $ma_nhan_su > 0 ? AttendanceModel::getForUser($ma_nhan_su) : null,
+            'todayRoster' => AttendanceModel::getTodayRoster(),
         ]);
     }
 
     /**
-     * Luồng LT-0 / Form LT-11: Lưu / cập nhật Điểm danh & Chọn ca làm việc trong ngày của Nhân viên
+     * Tác dụng: Lưu hoặc cập nhật điểm danh và chọn ca làm việc trong ngày của Nhân sự nội bộ (Form LT-11).
+     * Logic chạy:
+     *   1. Kiểm tra tài khoản đang đăng nhập thuộc khối nội bộ (chặn vai trò Phụ huynh/customer).
+     *   2. Trích xuất danh sách ca làm từ POST và gọi AttendanceModel::saveToday().
+     *   3. Trả về JSON kết quả điểm danh kèm thông tin ca làm đã ghi nhận.
+     * Các biến chính:
+     *   - $nhan_su: Thông tin tài khoản đang đăng nhập.
+     *   - $ma_nguoi_dung: ID người dùng thực hiện điểm danh.
+     *   - $vai_tro: Vai trò hiện tại (staff / doctor / admin).
+     *   - $ds_ca_chon: Mảng mã ca làm đã chuẩn hóa (morning / afternoon / evening).
+     *   - $ghi_chu: Ghi chú điểm danh (tùy chọn).
      */
     public function save_attendance()
     {
-        $actor = ClinicService::getCurrentStaff();
-        $uid = (int)($actor['id'] ?? ($_SESSION['auth_staff_id'] ?? 0));
-        $rawShifts = AttendanceModel::extractShiftInput($_POST);
-        $note = trim((string)($_POST['note'] ?? ($_POST['ghi_chu'] ?? '')));
-        $res = AttendanceModel::saveToday($uid, 'staff', (array)$rawShifts, $note);
-        if (!empty($res['error'])) {
-            jsonResponse(['success' => false, 'code' => $res['code'] ?? 'LOI_DU_LIEU', 'message' => $res['error']], 422);
+        $nhan_su = ClinicService::getCurrentStaff();
+        $vai_tro = (string)($nhan_su['role'] ?? getCurrentRole() ?? '');
+        if (!$nhan_su || $vai_tro === 'customer') {
+            jsonResponse(['success' => false, 'ma_ket_qua' => 'KHONG_CO_QUYEN', 'message' => 'Chỉ tài khoản nhân sự phòng khám mới được điểm danh ca làm.'], 403);
         }
-        jsonResponse(['success' => true, 'message' => $res['message'], 'attendance' => $res['attendance']]);
+        $ma_nguoi_dung = (int)($nhan_su['id'] ?? ($_SESSION['auth_staff_id'] ?? 0));
+        $ds_ca_chon = AttendanceModel::extractShiftInput($_POST);
+        $ghi_chu = trim((string)($_POST['note'] ?? ($_POST['ghi_chu'] ?? '')));
+        $ket_qua = AttendanceModel::saveToday($ma_nguoi_dung, $vai_tro === 'doctor' ? 'doctor' : 'staff', (array)$ds_ca_chon, $ghi_chu);
+        if (!empty($ket_qua['error'])) {
+            jsonResponse(['success' => false, 'code' => $ket_qua['code'] ?? 'LOI_DU_LIEU', 'message' => $ket_qua['error']], 422);
+        }
+        jsonResponse(['success' => true, 'message' => $ket_qua['message'], 'attendance' => $ket_qua['attendance']]);
+    }
+
+    /**
+     * Tác dụng: Trả về tiến độ khám thực tế theo từng bác sĩ của một ca/nhóm khám (API JSON visit_progress).
+     * Logic chạy:
+     *   1. Nhận mã nhóm khám, số lượt hàng đợi hoặc ID bệnh án từ GET/POST.
+     *   2. Nếu chưa có mã nhóm thì tự dò theo lượt hàng đợi hoặc bệnh án.
+     *   3. Trả danh sách bác sĩ trong nhóm kèm trạng thái khám, chẩn đoán và số bác sĩ đã hoàn tất.
+     * Các biến chính:
+     *   - $ma_nhom_kham: Mã nhóm khám nhiều bác sĩ (VD: Q-1215-01).
+     *   - $so_thu_tu: Số lượt hàng đợi cần tra cứu.
+     *   - $ma_benh_an_id: ID bệnh án điện tử (tùy chọn).
+     *   - $tien_do_nhom: Mảng tiến độ từng bác sĩ từ ClinicService::getVisitGroupProgress().
+     */
+    public function visit_progress()
+    {
+        $ma_nhom_kham = trim((string)($_GET['visit_group'] ?? $_POST['visit_group'] ?? ''));
+        $so_thu_tu = trim((string)($_GET['number'] ?? $_POST['number'] ?? ''));
+        $ma_benh_an_id = (int)($_GET['emr_id'] ?? $_POST['emr_id'] ?? 0);
+
+        if ($ma_nhom_kham === '' && $so_thu_tu !== '') {
+            $luot = QueueModel::find($so_thu_tu);
+            if ($luot) {
+                $ma_nhom_kham = (string)($luot['visit_group'] ?: $luot['number']);
+                if ($ma_benh_an_id <= 0 && !empty($luot['emr_id'])) {
+                    $ma_benh_an_id = (int)$luot['emr_id'];
+                }
+            }
+        }
+        if ($ma_nhom_kham === '' && $ma_benh_an_id > 0) {
+            $ma_nhom_kham = ClinicService::getVisitGroupOfEmr($ma_benh_an_id);
+        }
+        if ($ma_nhom_kham === '') {
+            jsonResponse(['success' => false, 'message' => 'Thiếu mã nhóm khám hoặc số lượt cần xem tiến độ.'], 422);
+        }
+
+        $tien_do_nhom = ClinicService::getVisitGroupProgress($ma_nhom_kham);
+        $so_da_xong = count(array_filter($tien_do_nhom, fn($muc) => ($muc['status'] ?? '') === 'done'));
+        jsonResponse([
+            'success' => true,
+            'visit_group' => $ma_nhom_kham,
+            'total_count' => count($tien_do_nhom),
+            'done_count' => $so_da_xong,
+            'all_done' => count($tien_do_nhom) > 0 && $so_da_xong === count($tien_do_nhom),
+            'doctors' => $tien_do_nhom,
+        ]);
     }
 
     /**
@@ -261,7 +324,7 @@ class StaffController
         $noShowList = array_values(array_filter($allAppts, fn($a) => ($a['workflow_status'] ?? '') === 'khach_vang_mat'));
         $unifiedPack = $this->buildUnifiedReceptionCases($queueAll, $todayAppointments, $noShowList);
         $settings = ClinicService::getSettings();
-        $dynamicVitals = [];
+        $dynamicVitals = BoKiemTraDuLieu::lay_cau_hinh_chi_so_do(Database::pdo(), true);
         $activeApptsTabCount = count(array_filter($allAppts, fn($a) => in_array($a['workflow_status'] ?? 'da_dat_lich', ['da_dat_lich', 'chua_den'], true)));
         renderDashboard('staff', 'reception', [
             'pageTitle' => $this->getPageTitle('reception'),
@@ -293,7 +356,7 @@ class StaffController
     public function new_visit()
     {
         $settings = ClinicService::getSettings();
-        $dynamicVitals = [];
+        $dynamicVitals = BoKiemTraDuLieu::lay_cau_hinh_chi_so_do(Database::pdo(), true);
         renderDashboard('staff', 'new_visit', [
             'pageTitle' => $this->getPageTitle('new_visit'),
             'doctors' => DoctorModel::all(),
@@ -482,7 +545,7 @@ class StaffController
                 $q['status_text'] = 'Chờ thanh toán';
                 $q['workflow_status'] = 'cho_thanh_toan';
                 $q['workflow_status_label'] = 'Chờ thanh toán';
-            } elseif (($q['status'] ?? '') === 'done' && ($q['invoice_status'] ?? '') === 'paid') {
+            } elseif (($q['status'] ?? '') === 'done' && in_array($q['invoice_status'] ?? '', ['paid', 'refunded'], true)) {
                 $q['status'] = 'paid';
                 $q['status_text'] = 'Đã thanh toán';
                 $q['workflow_status'] = 'da_thanh_toan';
@@ -587,11 +650,14 @@ class StaffController
             $msg = '';
             if ($ssAct === 'restock_supply') {
                 $this->requirePerm('stf_services_supplies_restock', false);
-                $supId = (int)($_POST['supply_id'] ?? 0);
-                $addQty = max(1, (int)($_POST['add_qty'] ?? 0));
-                if ($supId > 0 && $addQty > 0) {
-                    Database::execute("UPDATE vat_tu_y_te SET ton_kho = ton_kho + ? WHERE ma_vat_tu_id = ?", [$addQty, $supId]);
-                    $msg = 'supply_restocked';
+                $ma_vat_tu = (int)($_POST['supply_id'] ?? 0);
+                $so_luong_nhap = (int)($_POST['add_qty'] ?? 0);
+                if ($ma_vat_tu > 0 && $so_luong_nhap >= 1 && $so_luong_nhap <= 5000) {
+                    $ton_tai_vat_tu = (int)Database::fetchValue("SELECT COUNT(*) FROM vat_tu_y_te WHERE ma_vat_tu_id = ?", [$ma_vat_tu]);
+                    if ($ton_tai_vat_tu > 0) {
+                        Database::execute("UPDATE vat_tu_y_te SET ton_kho = ton_kho + ? WHERE ma_vat_tu_id = ?", [$so_luong_nhap, $ma_vat_tu]);
+                        $msg = 'supply_restocked';
+                    }
                 }
             }
             $tab = ($_GET['tab'] ?? 'supplies') === 'services' ? 'services' : 'supplies';
@@ -635,7 +701,7 @@ class StaffController
         $trang = max(1, (int)($_GET['trang'] ?? $_POST['trang'] ?? 1));
         $soDong = max(1, min(50, (int)($_GET['so_dong_moi_trang'] ?? $_POST['so_dong_moi_trang'] ?? 15)));
 
-        $searchRes = PatientModel::searchUnified($query, $trang, $soDong, $isLive);
+        $searchRes = PatientModel::searchUnified($query, $isLive, $trang, $soDong);
         $patients = $searchRes['items'];
 
         $todayIso = date('Y-m-d');
@@ -730,17 +796,64 @@ class StaffController
         ]);
     }
 
+    /**
+     * Tác dụng: Lấy danh sách toàn bộ ID phiếu hẹn thuộc cùng một nhóm đặt lịch để loại trừ khỏi kiểm tra trùng giờ.
+     * Logic chạy:
+     *   1. Nếu ID phiếu hẹn <= 0 thì trả mảng rỗng.
+     *   2. Tra cột ma_nhom_dat_lich của phiếu hẹn; nếu thuộc nhóm nhiều bác sĩ thì lấy tất cả ID cùng nhóm.
+     * Các biến chính:
+     *   - $ma_phieu_hen_id: ID phiếu hẹn đang sửa hoặc khôi phục.
+     *   - $ma_nhom: Mã nhóm đặt lịch (ma_nhom_dat_lich).
+     *   - $ds_id_nhom: Mảng các ID phiếu hẹn cần loại trừ.
+     */
+    private function lay_danh_sach_id_nhom_lich_hen(int $ma_phieu_hen_id): array
+    {
+        if ($ma_phieu_hen_id <= 0) {
+            return [];
+        }
+        $ma_nhom = trim((string)Database::fetchValue(
+            "SELECT ma_nhom_dat_lich FROM phieu_hen_kham WHERE ma_phieu_hen_id = ?",
+            [$ma_phieu_hen_id]
+        ));
+        if ($ma_nhom === '') {
+            return [$ma_phieu_hen_id];
+        }
+        $cac_dong = Database::fetchAll(
+            "SELECT ma_phieu_hen_id FROM phieu_hen_kham WHERE ma_nhom_dat_lich = ?",
+            [$ma_nhom]
+        );
+        $ds_id_nhom = array_map(fn($dong) => (int)$dong['ma_phieu_hen_id'], $cac_dong);
+        if (!in_array($ma_phieu_hen_id, $ds_id_nhom, true)) {
+            $ds_id_nhom[] = $ma_phieu_hen_id;
+        }
+        return array_values(array_unique($ds_id_nhom));
+    }
+
+    /**
+     * Tác dụng: Trả về ma trận khung giờ 3 ca còn trống cho nhân viên khi tạo/sửa/khôi phục lịch hẹn.
+     * Logic chạy:
+     *   1. Nhận ngày khám, danh sách bác sĩ, chuyên khoa và ID lịch cần loại trừ.
+     *   2. Tự mở rộng ID lịch loại trừ sang cả nhóm nhiều bác sĩ (nếu có) để không báo kín giả khung giờ cũ.
+     *   3. Gọi WorkflowStore::buildShiftSchedule() và trả về JSON.
+     * Các biến chính:
+     *   - $ngay_kham: Ngày muốn xem khung giờ.
+     *   - $ds_bac_si: Mảng tên/ID bác sĩ được chọn.
+     *   - $chuyen_khoa: Chuyên khoa lọc (tùy chọn).
+     *   - $ma_loai_tru: ID lịch hẹn đang sửa hoặc khôi phục.
+     *   - $ds_id_loai_tru_nhom: Toàn bộ ID chân lịch cùng nhóm cần loại trừ.
+     */
     public function slots_schedule()
     {
-        $date = trim((string)($_GET['date'] ?? $_POST['date'] ?? date('Y-m-d')));
-        $rawDocs = $_GET['doctors'] ?? $_POST['doctors'] ?? [];
-        if (is_string($rawDocs)) {
-            $rawDocs = array_filter(array_map('trim', explode(',', $rawDocs)));
+        $ngay_kham = trim((string)($_GET['date'] ?? $_POST['date'] ?? date('Y-m-d')));
+        $ds_bac_si = $_GET['doctors'] ?? $_POST['doctors'] ?? [];
+        if (is_string($ds_bac_si)) {
+            $ds_bac_si = array_filter(array_map('trim', explode(',', $ds_bac_si)));
         }
-        $specialty = trim((string)($_GET['specialty'] ?? $_POST['specialty'] ?? ''));
-        $excludeId = (int)($_GET['exclude_id'] ?? $_POST['exclude_id'] ?? 0);
-        $payload = WorkflowStore::buildShiftSchedule($date, (array)$rawDocs, $specialty, $excludeId);
-        jsonResponse(['success' => true] + $payload);
+        $chuyen_khoa = trim((string)($_GET['specialty'] ?? $_POST['specialty'] ?? ''));
+        $ma_loai_tru = (int)($_GET['exclude_id'] ?? $_POST['exclude_id'] ?? 0);
+        $ds_id_loai_tru_nhom = $this->lay_danh_sach_id_nhom_lich_hen($ma_loai_tru);
+        $ket_qua_lich = WorkflowStore::buildShiftSchedule($ngay_kham, (array)$ds_bac_si, $chuyen_khoa, $ma_loai_tru, null, $ds_id_loai_tru_nhom);
+        jsonResponse(['success' => true] + $ket_qua_lich);
     }
 
     public function mark_arrived()
@@ -840,16 +953,25 @@ class StaffController
         $parentUserRow = Database::fetchOne("SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE so_dien_thoai = ? AND ma_vai_tro_id = 5 LIMIT 1", [$phone]);
         $parentUserId = (int)($parentUserRow['ma_nguoi_dung_id'] ?? 0);
         $accountCreated = false;
+        $canh_bao_tai_khoan = '';
         $wantCreateAcc = !empty($_POST['tao_tai_khoan_phu_huynh']);
         if ($parentUserId === 0 && $wantCreateAcc) {
-            $username = 'ph_' . $phone;
-            $passHash = BoKiemTraDuLieu::ma_hoa_mat_khau('123456');
-            $parentUserId = Database::insert(
-                "INSERT INTO nguoi_dung (ma_vai_tro_id, ten_dang_nhap, mat_khau_ma_hoa, ho_va_ten, so_dien_thoai, so_dien_thoai_phu, moi_quan_he, so_cccd, email_lien_he, dia_chi, trang_thai_hoat_dong)
-                 VALUES (5, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
-                [$username, $passHash, $parentName, $phone, $secondaryPhone ?: null, $relation ?: 'Cha/Mẹ', $parentCccd ?: null, $email ?: null, $address ?: null]
-            );
-            $accountCreated = true;
+            $ton_tai_sdt_khac = (int)Database::fetchValue("SELECT COUNT(*) FROM nguoi_dung WHERE so_dien_thoai = ?", [$phone]);
+            if ($ton_tai_sdt_khac > 0) {
+                $canh_bao_tai_khoan = ' (Lưu ý: SĐT này đã thuộc tài khoản khác trên hệ thống nên chưa cấp thêm tài khoản Phụ huynh mới.)';
+            } else {
+                $ten_dang_nhap_moi = 'ph_' . $phone;
+                while ((int)Database::fetchValue("SELECT COUNT(*) FROM nguoi_dung WHERE ten_dang_nhap = ?", [$ten_dang_nhap_moi]) > 0) {
+                    $ten_dang_nhap_moi = 'ph_' . $phone . '_' . random_int(10, 99);
+                }
+                $mat_khau_bam = BoKiemTraDuLieu::ma_hoa_mat_khau('123456');
+                $parentUserId = Database::insert(
+                    "INSERT INTO nguoi_dung (ma_vai_tro_id, ten_dang_nhap, mat_khau_ma_hoa, ho_va_ten, so_dien_thoai, so_dien_thoai_phu, moi_quan_he, so_cccd, email_lien_he, dia_chi, trang_thai_hoat_dong)
+                     VALUES (5, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
+                    [$ten_dang_nhap_moi, $mat_khau_bam, $parentName, $phone, $secondaryPhone ?: null, $relation ?: 'Cha/Mẹ', $parentCccd ?: null, $email ?: null, $address ?: null]
+                );
+                $accountCreated = true;
+            }
         } elseif ($parentUserId > 0) {
             Database::execute(
                 "UPDATE nguoi_dung SET ho_va_ten=COALESCE(NULLIF(?, ''), ho_va_ten), so_dien_thoai_phu=COALESCE(NULLIF(?, ''), so_dien_thoai_phu), moi_quan_he=COALESCE(NULLIF(?, ''), moi_quan_he), so_cccd=COALESCE(NULLIF(?, ''), so_cccd), email_lien_he=COALESCE(NULLIF(?, ''), email_lien_he), dia_chi=COALESCE(NULLIF(?, ''), dia_chi) WHERE ma_nguoi_dung_id=?",
@@ -916,16 +1038,38 @@ class StaffController
         }
 
         if (!empty($savedPatient['error'])) {
-            jsonResponse(['success' => false, 'message' => $savedPatient['error']], 422);
+            jsonResponse([
+                'success' => false,
+                'code' => $savedPatient['code'] ?? 'LOI_DU_LIEU',
+                'message' => $savedPatient['error'],
+                'duplicates' => $savedPatient['duplicates'] ?? [],
+            ], 422);
         }
         if ($apptId > 0) {
-            WorkflowStore::patchMeta('wf_appt_' . $apptId, ['is_placeholder_child' => false]);
+            $ds_id_nhom = $this->lay_danh_sach_id_nhom_lich_hen($apptId);
+            foreach ($ds_id_nhom as $id_lich_nhom) {
+                Database::execute(
+                    "UPDATE phieu_hen_kham SET ho_ten_nguoi_giam_ho = ?, so_dien_thoai_dat = ?, ma_tai_khoan_phu_huynh = COALESCE(?, ma_tai_khoan_phu_huynh), thoi_diem_cap_nhat = ? WHERE ma_phieu_hen_id = ?",
+                    [$parentName, $phone, $parentUserId > 0 ? $parentUserId : null, date('Y-m-d H:i:s'), $id_lich_nhom]
+                );
+                WorkflowStore::patchMeta('wf_appt_' . $id_lich_nhom, [
+                    'is_placeholder_child' => false,
+                    'guest_parent_name' => $parentName,
+                    'guest_phone' => $phone,
+                    'guest_child_name' => $childName,
+                    'guest_child_dob' => $dobIso,
+                    'guest_child_gender' => $gender,
+                    'guest_child_national_id' => $nationalId,
+                ]);
+            }
         }
         WorkflowStore::bumpSyncTick('fixed_profile_saved');
 
         jsonResponse([
             'success' => true,
-            'message' => 'Đã lưu hồ sơ cố định thành công!' . ($accountCreated ? ' Đã cấp kèm tài khoản Phụ huynh (SĐT ' . $phone . ' / mật khẩu mặc định 123456).' : ''),
+            'message' => 'Đã lưu hồ sơ cố định thành công!'
+                . ($accountCreated ? ' Đã cấp kèm tài khoản Phụ huynh (SĐT ' . $phone . ' / mật khẩu mặc định 123456).' : '')
+                . $canh_bao_tai_khoan,
             'patient' => $savedPatient,
             'account_created' => $accountCreated,
         ]);
@@ -989,9 +1133,12 @@ class StaffController
                 $pickedDoctors[] = $dRaw;
             }
         }
+        $ngay_hom_nay = date('Y-m-d');
+        $gio_hien_tai = date('H:i');
         foreach ($pickedDoctors as $dn) {
-            if (ClinicService::isDoctorOff($dn)) {
-                jsonResponse(['success' => false, 'doctor_off' => true, 'message' => "Bác sĩ {$dn} đang tạm nghỉ trực. Vui lòng chọn bác sĩ thay thế."], 422);
+            $ho_so_bs = AppointmentModel::resolveDoctorProfile($dn);
+            if ($ho_so_bs && DoctorModel::isDoctorOffOnDate($ho_so_bs, $ngay_hom_nay, $gio_hien_tai)) {
+                jsonResponse(['success' => false, 'doctor_off' => true, 'message' => "Bác sĩ {$ho_so_bs['name']} đang tạm nghỉ trực. Vui lòng chọn bác sĩ thay thế."], 422);
             }
         }
         if (empty($pickedDoctors)) {
@@ -1047,28 +1194,54 @@ class StaffController
         ]);
     }
 
+    /**
+     * Tác dụng: Khôi phục lịch hẹn ở trạng thái Khách vắng mặt quay lại bước tiếp nhận tại quầy (Form LT-08/LT-09).
+     * Logic chạy:
+     *   1. Tìm lịch hẹn và kiểm tra bắt buộc đang ở trạng thái khach_vang_mat (chặn ghi đè lịch đang khám / đã hoàn tất).
+     *   2. Đổi ngày hẹn về hôm nay, đưa trang_thai_lich_hen về DA_XAC_NHAN, xóa lý do hủy và gắn cờ rechecked_at để bộ quét vắng mặt không quét ngược lại trong ngày.
+     *   3. Đồng bộ cho cả nhóm lịch (nếu lịch nhiều bác sĩ) và trả về thông tin hồ sơ bé để Frontend mở đúng Form LT-08 hoặc LT-09.
+     * Các biến chính:
+     *   - $ma_lich: ID hoặc mã phiếu hẹn cần tiếp nhận lại.
+     *   - $lich_hen: Thông tin lịch hẹn tìm được.
+     *   - $ds_id_nhom: Danh sách ID chân lịch cùng nhóm (nếu có).
+     *   - $lich_sau_cap_nhat: Lịch hẹn sau khi khôi phục.
+     *   - $ho_so_be: Hồ sơ bệnh nhi gắn với lịch hẹn.
+     */
     public function walkin_no_show_recheck()
     {
-        $id = trim((string)($_POST['id'] ?? ''));
-        $appt = AppointmentModel::find($id);
-        if (!$appt) {
+        $ma_lich = trim((string)($_POST['id'] ?? ''));
+        $lich_hen = AppointmentModel::find($ma_lich);
+        if (!$lich_hen) {
             jsonResponse(['success' => false, 'message' => 'Không tìm thấy lịch hẹn vắng mặt.'], 404);
         }
-        Database::execute("UPDATE phieu_hen_kham SET ngay_hen_kham=?, trang_thai_lich_hen='DA_XAC_NHAN', ly_do_huy=NULL WHERE ma_phieu_hen_id=?", [date('Y-m-d'), $appt['db_id']]);
-        WorkflowStore::patchMeta('wf_appt_' . (int)$appt['db_id'], [
-            'no_show' => false,
-            'arrived_at' => '',
-            'vitals_completed' => false,
-        ]);
+        if (($lich_hen['workflow_status'] ?? '') !== 'khach_vang_mat') {
+            jsonResponse(['success' => false, 'message' => 'Chỉ có thể Tiếp nhận lại đối với lịch đang ở trạng thái [Khách vắng mặt].'], 422);
+        }
+        $ngay_hom_nay = date('Y-m-d');
+        $thoi_diem_hien_tai = date('Y-m-d H:i:s');
+        $ds_id_nhom = $this->lay_danh_sach_id_nhom_lich_hen((int)$lich_hen['db_id']);
+
+        foreach ($ds_id_nhom as $id_phieu_con) {
+            Database::execute(
+                "UPDATE phieu_hen_kham SET ngay_hen_kham=?, trang_thai_lich_hen='DA_XAC_NHAN', ly_do_huy=NULL, thoi_diem_huy=NULL, thoi_diem_cap_nhat=? WHERE ma_phieu_hen_id=?",
+                [$ngay_hom_nay, $thoi_diem_hien_tai, $id_phieu_con]
+            );
+            WorkflowStore::patchMeta('wf_appt_' . $id_phieu_con, [
+                'no_show' => false,
+                'arrived_at' => '',
+                'rechecked_at' => $thoi_diem_hien_tai,
+                'vitals_completed' => false,
+            ]);
+        }
         WorkflowStore::bumpSyncTick('no_show_recheck');
-        $updated = AppointmentModel::find($appt['db_id']);
-        $pat = PatientModel::find($updated['patient_id'] ?? 0);
+        $lich_sau_cap_nhat = AppointmentModel::find($lich_hen['db_id']);
+        $ho_so_be = PatientModel::find($lich_sau_cap_nhat['patient_id'] ?? 0);
         jsonResponse([
             'success' => true,
             'message' => 'Đã khôi phục khách vắng mặt sang bước Tiếp nhận quầy.',
-            'appointment' => $updated,
-            'patient' => $pat,
-            'needs_lt08' => empty($pat) || !WorkflowStore::isChildProfileComplete($pat),
+            'appointment' => $lich_sau_cap_nhat,
+            'patient' => $ho_so_be,
+            'needs_lt08' => empty($ho_so_be) || !WorkflowStore::isChildProfileComplete($ho_so_be),
         ]);
     }
 
@@ -1168,10 +1341,12 @@ class StaffController
 
     public function patient_history()
     {
-        $phone = trim($_GET['phone'] ?? $_POST['phone'] ?? '');
-        if ($phone === '') {
+        $sdt_tho = trim((string)($_GET['phone'] ?? $_POST['phone'] ?? ''));
+        if ($sdt_tho === '') {
             jsonResponse(['success' => false, 'message' => 'Thiếu số điện thoại để tra cứu.'], 422);
         }
+        $kt_sdt = BoKiemTraDuLieu::chuan_hoa_va_kiem_tra_sdt($sdt_tho, false);
+        $phone = ($kt_sdt['hop_le'] && !empty($kt_sdt['gia_tri'])) ? (string)$kt_sdt['gia_tri'] : $sdt_tho;
         $invoices = InvoiceModel::byPhone($phone);
         $dispensing = DispensingModel::byPhone($phone);
         $visitCount = count($invoices);
@@ -1309,13 +1484,45 @@ class StaffController
         jsonResponse(['success' => true, 'message' => 'Đã phân công ' . $doctorName . ' cho ' . ($result['name'] ?? ('phòng ' . $roomId)), 'data' => $result]);
     }
 
+    /**
+     * Tác dụng: Cập nhật trạng thái trực của bác sĩ (sẵn sàng / đang khám / tạm nghỉ kèm khoảng thời gian nghỉ).
+     * Logic chạy:
+     *   1. Đọc mã bác sĩ, trạng thái mới và thông tin thời gian/lý do nghỉ (nếu chuyển sang tạm nghỉ).
+     *   2. Chuẩn hóa ngày nghỉ YYYY-MM-DD sang DATETIME trọn ngày (00:00:00 -> 23:59:59).
+     *   3. Gọi DoctorModel::setStatus() và trả kết quả JSON.
+     * Các biến chính:
+     *   - $ma_bac_si: ID bác sĩ cần đổi trạng thái.
+     *   - $trang_thai: Trạng thái đích (available / busy / off).
+     *   - $nghi_tu, $nghi_den: Mốc bắt đầu và kết thúc nghỉ dạng DATETIME (tùy chọn).
+     *   - $ly_do_nghi: Lý do nghỉ ca (tùy chọn).
+     */
     public function set_doctor_status()
     {
-        $result = DoctorModel::setStatus(trim($_POST['doctor_id'] ?? ''), trim($_POST['status'] ?? ''));
-        if (isset($result['error'])) {
-            jsonResponse(['success' => false, 'message' => $result['error']], 422);
+        $ma_bac_si = trim((string)($_POST['doctor_id'] ?? ''));
+        $trang_thai = trim((string)($_POST['status'] ?? ''));
+        $nghi_tu_tho = trim((string)($_POST['nghi_tu'] ?? $_POST['date_from'] ?? ''));
+        $nghi_den_tho = trim((string)($_POST['nghi_den'] ?? $_POST['date_to'] ?? ''));
+        $ly_do_nghi = trim((string)($_POST['ly_do_nghi'] ?? $_POST['reason'] ?? ''));
+
+        $nghi_tu = null;
+        $nghi_den = null;
+        if ($nghi_tu_tho !== '') {
+            $ngay_tu = ClinicService::toIsoDate($nghi_tu_tho);
+            $nghi_tu = str_contains($nghi_tu_tho, ':') ? $nghi_tu_tho : ($ngay_tu ? ($ngay_tu . ' 00:00:00') : null);
         }
-        jsonResponse(['success' => true, 'message' => 'Đã cập nhật trạng thái: ' . $result['status_text'], 'data' => $result]);
+        if ($nghi_den_tho !== '') {
+            $ngay_den = ClinicService::toIsoDate($nghi_den_tho);
+            $nghi_den = str_contains($nghi_den_tho, ':') ? $nghi_den_tho : ($ngay_den ? ($ngay_den . ' 23:59:59') : null);
+        } elseif ($nghi_tu !== null) {
+            $nghi_den = substr($nghi_tu, 0, 10) . ' 23:59:59';
+        }
+
+        $ket_qua = DoctorModel::setStatus($ma_bac_si, $trang_thai, $nghi_tu, $nghi_den, $ly_do_nghi !== '' ? $ly_do_nghi : null);
+        if (isset($ket_qua['error'])) {
+            jsonResponse(['success' => false, 'message' => $ket_qua['error']], 422);
+        }
+        WorkflowStore::bumpSyncTick('doctor_status_changed');
+        jsonResponse(['success' => true, 'message' => 'Đã cập nhật trạng thái: ' . $ket_qua['status_text'], 'data' => $ket_qua]);
     }
 
     public function create_appointment()
@@ -1339,6 +1546,31 @@ class StaffController
 
         $patientId = !empty($_POST['patient_id']) ? (int)$_POST['patient_id'] : 0;
         $childName = trim((string)($_POST['patient'] ?? ''));
+        $dobInput = trim((string)($_POST['dob'] ?? ''));
+        if ($childName !== '' && !str_contains(mb_strtolower($childName, 'UTF-8'), 'chưa có thông tin bé')) {
+            $kt_ten_be = BoKiemTraDuLieu::kiem_tra_ho_ten($childName, 'Họ tên bé', false);
+            if (!$kt_ten_be['hop_le']) {
+                jsonResponse(['success' => false, 'message' => $kt_ten_be['loi']], 422);
+            }
+            $childName = (string)$kt_ten_be['gia_tri'];
+        }
+        if ($dobInput !== '') {
+            $kt_ngay_sinh = BoKiemTraDuLieu::kiem_tra_ngay_sinh_be($dobInput);
+            if (!$kt_ngay_sinh['hop_le']) {
+                jsonResponse(['success' => false, 'message' => $kt_ngay_sinh['loi']], 422);
+            }
+            $dobInput = (string)$kt_ngay_sinh['gia_tri'];
+        }
+        // Tự khớp hồ sơ bé theo SĐT + Tên bé nếu nhân viên gõ tay thay vì bấm chọn từ danh sách tìm kiếm
+        if ($patientId <= 0 && $childName !== '' && !str_contains(mb_strtolower($childName, 'UTF-8'), 'chưa có thông tin bé')) {
+            $ten_be_kd = BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau($childName);
+            foreach (PatientModel::childrenOf($phone) as $be_da_co) {
+                if (BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau((string)$be_da_co['name']) === $ten_be_kd) {
+                    $patientId = (int)$be_da_co['id'];
+                    break;
+                }
+            }
+        }
         $specialty = trim((string)($_POST['specialty'] ?? ''));
         $date = trim((string)($_POST['date'] ?? ''));
         $time = trim((string)($_POST['time'] ?? ''));
@@ -1384,11 +1616,18 @@ class StaffController
             ], 422);
         }
 
-        // Nếu bé đã có hồ sơ thật và đang có lịch mở: bật popup xác nhận đổi lịch trừ phi confirm_replace=1
+        // Nếu bé đã có hồ sơ thật và đang có lịch mở: chặn ngay nếu đã tiếp nhận, ngược lại bật popup xác nhận đổi lịch
         if ($patientId > 0 && !WorkflowStore::isPlaceholderPatient($patientId)) {
             $open = WorkflowStore::findOpenAppointmentsForChild($patientId);
             if (!empty($open)) {
                 $existing = $open[0];
+                if (!empty($existing['is_checked_in'])) {
+                    jsonResponse([
+                        'success' => false,
+                        'ma_ket_qua' => 'BE_DANG_TAI_PHONG_KHAM',
+                        'message' => "Bé {$existing['child_name']} hiện đã được tiếp nhận / đang chờ khám tại phòng khám hôm nay. Không thể tạo hoặc đổi lịch hẹn mới.",
+                    ], 422);
+                }
                 if (empty($_POST['confirm_replace'])) {
                     jsonResponse([
                         'success' => false,
@@ -1426,7 +1665,7 @@ class StaffController
             'patient' => $childName,
             'parent_name' => $parentName,
             'phone' => $phone,
-            'dob' => trim((string)($_POST['dob'] ?? '')),
+            'dob' => $dobInput,
             'gender' => trim((string)($_POST['gender'] ?? 'Nam')),
             'national_id' => trim((string)($_POST['national_id'] ?? '')),
             'ghi_chu_ho_so' => trim((string)($_POST['ghi_chu_ho_so'] ?? '')),
@@ -1483,6 +1722,12 @@ class StaffController
             'actor' => 'staff',
             'staff_actor' => $this->staffActorName(),
         ]);
+        if (empty($res['ok']) || (int)($res['count'] ?? 0) === 0) {
+            jsonResponse([
+                'success' => false,
+                'message' => $res['error'] ?? 'Không có lịch hẹn hợp lệ nào có thể hủy trong danh sách đã chọn.',
+            ], 422);
+        }
         jsonResponse(['success' => true, 'message' => "Đã hủy {$res['count']} lịch hẹn đã chọn.", 'count' => $res['count']]);
     }
 
@@ -1515,39 +1760,60 @@ class StaffController
         jsonResponse(['success' => true, 'message' => 'Đã dời lịch hẹn sang ' . ($result['date'] ?? $date) . ' ' . ($result['time_range'] ?? $time), 'data' => $result]);
     }
 
+    /**
+     * Tác dụng: Cập nhật thông tin lịch hẹn từ Modal Chỉnh Sửa tại quầy Lễ tân (Form LT-02).
+     * Logic chạy:
+     *   1. Kiểm tra bác sĩ đích theo đúng ngày/giờ hẹn mới (dùng isDoctorOffOnDate thay vì trạng thái cố định hôm nay).
+     *   2. Chỉ gửi appointment_type khi Frontend truyền rõ; để trống cho AppointmentModel::update() tự bảo toàn loại lịch Tái khám (TAI_KHAM).
+     *   3. Lưu cập nhật và trả JSON phản hồi.
+     * Các biến chính:
+     *   - $ma_lich: ID hoặc mã phiếu hẹn cần sửa.
+     *   - $bac_si: Tên bác sĩ được chọn (hoặc 'any' nếu tự sắp xếp).
+     *   - $ngay_hen, $gio_hen: Ngày và giờ khám mới gửi lên từ form.
+     *   - $du_lieu_cap_nhat: Mảng dữ liệu gửi sang AppointmentModel::update().
+     */
     public function update_appointment()
     {
-        $id = trim($_POST['id'] ?? '');
-        $doctor = trim($_POST['doctor'] ?? '');
-        if ($doctor !== '' && !str_contains(mb_strtolower($doctor), 'tự sắp xếp') && !str_contains(mb_strtolower($doctor), 'chưa gán') && ClinicService::isDoctorOff($doctor)) {
-            jsonResponse(['success' => false, 'message' => 'Bác sĩ ' . $doctor . ' hiện đang tạm nghỉ.'], 422);
+        $ma_lich = trim((string)($_POST['id'] ?? ''));
+        $bac_si = trim((string)($_POST['doctor'] ?? ''));
+        $ngay_hen = trim((string)($_POST['date'] ?? ''));
+        $gio_hen = trim((string)($_POST['time'] ?? ''));
+
+        $bo_trong_bac_si = ($bac_si === '' || strtolower($bac_si) === 'any' || str_contains(mb_strtolower($bac_si, 'UTF-8'), 'tự sắp xếp') || str_contains(mb_strtolower($bac_si, 'UTF-8'), 'chưa gán'));
+        if (!$bo_trong_bac_si) {
+            $ho_so_bs = AppointmentModel::resolveDoctorProfile($bac_si);
+            $ngay_kiem_tra = ClinicService::toIsoDate($ngay_hen) ?: date('Y-m-d');
+            if ($ho_so_bs && DoctorModel::isDoctorOffOnDate($ho_so_bs, $ngay_kiem_tra, $gio_hen !== '' ? $gio_hen : null)) {
+                jsonResponse(['success' => false, 'message' => 'Bác sĩ ' . $ho_so_bs['name'] . ' hiện đang tạm nghỉ vào ngày/ca này.'], 422);
+            }
         }
-        $apptTypeRaw = trim((string)($_POST['appointment_type'] ?? ''));
-        $isBlankDoc = ($doctor === '' || strtolower($doctor) === 'any' || str_contains(mb_strtolower($doctor, 'UTF-8'), 'tự sắp xếp') || str_contains(mb_strtolower($doctor, 'UTF-8'), 'chưa gán'));
-        $resolvedApptType = $apptTypeRaw !== '' ? $apptTypeRaw : ($isBlankDoc ? 'Khám thường' : 'Đích danh BS');
-        $updPayload = [
-            'patient' => trim($_POST['patient'] ?? ''),
-            'parent_name' => trim($_POST['parent_name'] ?? ''),
-            'phone' => trim($_POST['phone'] ?? ''),
-            'dob' => trim($_POST['dob'] ?? ''),
-            'gender' => trim($_POST['gender'] ?? ''),
-            'appointment_type' => $resolvedApptType,
-            'specialty' => trim($_POST['specialty'] ?? ''),
-            'doctor' => $doctor,
-            'date' => trim($_POST['date'] ?? ''),
-            'time' => trim($_POST['time'] ?? ''),
-            'reason' => trim($_POST['reason'] ?? ''),
-            'notes' => trim($_POST['notes'] ?? ''),
+
+        $loai_lich_gui_len = trim((string)($_POST['appointment_type'] ?? ''));
+        $du_lieu_cap_nhat = [
+            'patient' => trim((string)($_POST['patient'] ?? '')),
+            'parent_name' => trim((string)($_POST['parent_name'] ?? '')),
+            'phone' => trim((string)($_POST['phone'] ?? '')),
+            'dob' => trim((string)($_POST['dob'] ?? '')),
+            'gender' => trim((string)($_POST['gender'] ?? '')),
+            'specialty' => trim((string)($_POST['specialty'] ?? '')),
+            'doctor' => $bac_si,
+            'date' => $ngay_hen,
+            'time' => $gio_hen,
+            'reason' => trim((string)($_POST['reason'] ?? '')),
+            'notes' => trim((string)($_POST['notes'] ?? '')),
             'staff_actor' => $this->staffActorName(),
         ];
+        if ($loai_lich_gui_len !== '') {
+            $du_lieu_cap_nhat['appointment_type'] = $loai_lich_gui_len;
+        }
         if (array_key_exists('national_id', $_POST)) {
-            $updPayload['national_id'] = trim((string)$_POST['national_id']);
+            $du_lieu_cap_nhat['national_id'] = trim((string)$_POST['national_id']);
         }
-        $result = AppointmentModel::update($id, $updPayload);
-        if (isset($result['error'])) {
-            jsonResponse(['success' => false, 'code' => $result['code'] ?? null, 'message' => $result['error']], ($result['code'] ?? '') === 'SLOT_CONFLICT' ? 409 : 422);
+        $ket_qua = AppointmentModel::update($ma_lich, $du_lieu_cap_nhat);
+        if (isset($ket_qua['error'])) {
+            jsonResponse(['success' => false, 'code' => $ket_qua['code'] ?? null, 'message' => $ket_qua['error']], ($ket_qua['code'] ?? '') === 'SLOT_CONFLICT' ? 409 : 422);
         }
-        jsonResponse(['success' => true, 'message' => 'Đã cập nhật lịch hẹn thành công.', 'data' => $result]);
+        jsonResponse(['success' => true, 'message' => 'Đã cập nhật lịch hẹn thành công.', 'data' => $ket_qua]);
     }
 
     public function assign_appointment_doctor()
@@ -1568,7 +1834,7 @@ class StaffController
     {
         $id = trim($_POST['id'] ?? '');
         $appt = AppointmentModel::find($id);
-        if ($appt && !empty($appt['doctor_id']) && ClinicService::isDoctorOff($appt['doctor'] ?? '')) {
+        if ($appt && !empty($appt['doctor_id']) && DoctorModel::isDoctorOffOnDate((int)$appt['doctor_id'], $appt['date_iso'] ?: date('Y-m-d'), $appt['time'] ?: null)) {
             jsonResponse(['success' => false, 'doctor_off' => true, 'message' => 'Bác sĩ ' . $appt['doctor'] . ' đang tạm nghỉ. Vui lòng đổi bác sĩ trước khi check-in.'], 422);
         }
         $result = AppointmentModel::markArrived($id, ['staff_actor' => $this->staffActorName()]);
@@ -1670,21 +1936,42 @@ class StaffController
 
         $queueCount = 0;
         if ($actionMode === 'reassign') {
-            // Chỉ đổi BS cho các lượt đang CHỜ KHÁM (tuyệt đối không đụng ĐANG KHÁM)
-            foreach (QueueModel::all(['status' => 'waiting']) as $q) {
-                if (ClinicService::isSameDoctor($q['doctor'] ?? '', $absentDoctor)) {
-                    $qRes = QueueModel::reassignDoctor($q['number'], $replacementDoctor, $absentReason !== '' ? "BS nghỉ đột xuất: {$absentReason}" : 'BS nghỉ đột xuất');
-                    if (!isset($qRes['error'])) $queueCount++;
+            // Chỉ đổi BS cho các lượt đang CHỜ KHÁM (giữ nguyên các bác sĩ đồng khám khác nếu lượt khám nhiều BS)
+            $ly_do_chuyen_hang_doi = $absentReason !== '' ? "BS nghỉ đột xuất: {$absentReason}" : 'BS nghỉ đột xuất';
+            foreach (QueueModel::all(['status' => 'waiting']) as $luot_cho) {
+                $ds_bs_cua_luot = !empty($luot_cho['doctors_list']) && is_array($luot_cho['doctors_list'])
+                    ? $luot_cho['doctors_list']
+                    : [$luot_cho['doctor'] ?? ''];
+                $co_bac_si_nghi = false;
+                $ds_bs_moi = [];
+                foreach ($ds_bs_cua_luot as $ten_bs_trong_luot) {
+                    if (ClinicService::isSameDoctor((string)$ten_bs_trong_luot, $absentDoctor)) {
+                        $co_bac_si_nghi = true;
+                        $ds_bs_moi[] = $replacementDoctor;
+                    } elseif (trim((string)$ten_bs_trong_luot) !== '') {
+                        $ds_bs_moi[] = (string)$ten_bs_trong_luot;
+                    }
+                }
+                if (!$co_bac_si_nghi) {
+                    continue;
+                }
+                $ds_bs_moi = array_values(array_unique($ds_bs_moi));
+                $ket_qua_chuyen_q = count($ds_bs_moi) >= 2
+                    ? QueueModel::reassignDoctors($luot_cho['number'], $ds_bs_moi, $ly_do_chuyen_hang_doi)
+                    : QueueModel::reassignDoctor($luot_cho['number'], $replacementDoctor, $ly_do_chuyen_hang_doi);
+                if (!isset($ket_qua_chuyen_q['error'])) {
+                    $queueCount++;
                 }
             }
             ClinicService::reassignOpenClinicalCases($absentDoctor, $replacementDoctor);
         }
         if ($absentDoctorId !== '') {
-            DoctorModel::setStatus($absentDoctorId, 'off', [
-                'nghi_tu' => $dateFrom ?: $todayIso,
-                'nghi_den' => $dateTo ?: ($dateFrom ?: $todayIso),
-                'ly_do_nghi' => $absentReason !== '' ? $absentReason : 'Bác sĩ báo nghỉ đột xuất',
-            ]);
+            $ngay_nghi_bat_dau = $dateFrom ?: $todayIso;
+            $ngay_nghi_ket_thuc = $dateTo ?: $ngay_nghi_bat_dau;
+            $moc_nghi_tu = $ngay_nghi_bat_dau . ' 00:00:00';
+            $moc_nghi_den = $ngay_nghi_ket_thuc . ' 23:59:59';
+            $ly_do_nghi_chuan = $absentReason !== '' ? $absentReason : 'Bác sĩ báo nghỉ đột xuất';
+            DoctorModel::setStatus($absentDoctorId, 'off', $moc_nghi_tu, $moc_nghi_den, $ly_do_nghi_chuan);
         }
         WorkflowStore::bumpSyncTick('doctor_absent_handled');
         $msgVerb = match ($actionMode) {
@@ -1746,12 +2033,18 @@ class StaffController
             jsonResponse(['success' => false, 'message' => 'Thiếu thông tin bệnh nhi để tạo hóa đơn.'], 422);
         }
 
-        $pendingByPhone = InvoiceModel::all(['phone' => $phone, 'status' => 'pending']);
-        $matchedPending = $pendingByPhone[0] ?? null;
-        if (!$matchedPending) {
-            $cancelPend = InvoiceModel::all(['phone' => $phone, 'status' => 'cancel_pending']);
-            $matchedPending = $cancelPend[0] ?? null;
-        }
+        // Khi fallback theo SĐT, ưu tiên khớp đúng tên bé (tránh mở nhầm hóa đơn của anh/chị em dùng chung SĐT phụ huynh)
+        $ten_be_kd = BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau($patient);
+        $tim_hoa_don_khop_be = static function (array $ds_hoa_don) use ($ten_be_kd): ?array {
+            foreach ($ds_hoa_don as $hd) {
+                if (BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau((string)($hd['patient'] ?? '')) === $ten_be_kd) {
+                    return $hd;
+                }
+            }
+            return null;
+        };
+        $matchedPending = $tim_hoa_don_khop_be(InvoiceModel::all(['phone' => $phone, 'status' => 'pending']))
+            ?? $tim_hoa_don_khop_be(InvoiceModel::all(['phone' => $phone, 'status' => 'cancel_pending']));
         if ($matchedPending) {
             jsonResponse(['success' => true, 'data' => $matchedPending]);
         }
@@ -1780,6 +2073,7 @@ class StaffController
                 'patient' => $patient,
                 'phone' => $phone,
                 'doctor' => $docProf['name'],
+                'emr_id' => $emrId > 0 ? $emrId : null,
                 'exam_fee' => $docProf['price'],
                 'medications' => [],
             ]);
@@ -1800,32 +2094,73 @@ class StaffController
         jsonResponse(['success' => true, 'message' => 'Đã cập nhật danh sách thuốc.', 'data' => $result]);
     }
 
+    /**
+     * Tác dụng: Tạo hóa đơn lẻ tại Quầy Thu ngân sau khi kiểm tra hợp lệ tên bé, SĐT và phí khám.
+     * Logic chạy:
+     *   1. Kiểm tra họ tên bé và SĐT phụ huynh theo chuẩn BoKiemTraDuLieu.
+     *   2. Kiểm tra tiền khám phải >= 0 (chặn số âm).
+     *   3. Gọi InvoiceModel::create() và trả về JSON hóa đơn vừa tạo.
+     * Các biến chính:
+     *   - $kt_ten_be, $kt_sdt: Kết quả kiểm tra tên bé và số điện thoại.
+     *   - $tien_kham: Phí khám nhập từ biểu mẫu (VNĐ).
+     *   - $ket_qua: Bản ghi hóa đơn vừa tạo.
+     */
     public function invoice_create()
     {
-        $result = InvoiceModel::create([
-            'patient' => trim($_POST['patient'] ?? ''),
-            'phone' => trim($_POST['phone'] ?? ''),
-            'doctor' => trim($_POST['doctor'] ?? ''),
-            'exam_fee' => (float)($_POST['exam_fee'] ?? 200000),
-        ]);
-        if (isset($result['error'])) {
-            jsonResponse(['success' => false, 'message' => $result['error']], 422);
+        $kt_ten_be = BoKiemTraDuLieu::kiem_tra_ho_ten((string)($_POST['patient'] ?? ''), 'Họ tên bé', true);
+        if (!$kt_ten_be['hop_le']) {
+            jsonResponse(['success' => false, 'message' => $kt_ten_be['loi']], 422);
         }
-        jsonResponse(['success' => true, 'message' => 'Đã tạo hóa đơn ' . $result['id'], 'data' => $result]);
+        $kt_sdt = BoKiemTraDuLieu::chuan_hoa_va_kiem_tra_sdt((string)($_POST['phone'] ?? ''), true);
+        if (!$kt_sdt['hop_le']) {
+            jsonResponse(['success' => false, 'message' => $kt_sdt['loi']], 422);
+        }
+        $tien_kham = (float)($_POST['exam_fee'] ?? 200000);
+        if ($tien_kham < 0) {
+            jsonResponse(['success' => false, 'message' => 'Tiền khám không được là số âm.'], 422);
+        }
+        $ket_qua = InvoiceModel::create([
+            'patient' => $kt_ten_be['gia_tri'],
+            'phone' => $kt_sdt['gia_tri'],
+            'doctor' => trim((string)($_POST['doctor'] ?? '')),
+            'exam_fee' => $tien_kham,
+        ]);
+        if (isset($ket_qua['error'])) {
+            jsonResponse(['success' => false, 'message' => $ket_qua['error']], 422);
+        }
+        jsonResponse(['success' => true, 'message' => 'Đã tạo hóa đơn ' . $ket_qua['id'], 'data' => $ket_qua]);
     }
 
+    /**
+     * Tác dụng: Thêm một dịch vụ kỹ thuật (CLS) vào hóa đơn đang chờ thanh toán.
+     * Logic chạy:
+     *   1. Kiểm tra tên dịch vụ không rỗng và đơn giá >= 0.
+     *   2. Gọi InvoiceModel::addService() và trả về JSON hóa đơn đã cập nhật.
+     * Các biến chính:
+     *   - $ten_dich_vu: Tên dịch vụ cần thêm.
+     *   - $don_gia: Đơn giá dịch vụ (VNĐ).
+     *   - $dich_vu: Mảng thông tin dịch vụ truyền sang InvoiceModel.
+     */
     public function invoice_add_service()
     {
-        $service = [
-            'name' => trim($_POST['name'] ?? ''),
-            'price' => (float)($_POST['price'] ?? 0),
-            'result' => trim($_POST['result'] ?? 'Đã thực hiện'),
-        ];
-        $result = InvoiceModel::addService(trim($_POST['id'] ?? ''), $service);
-        if (isset($result['error'])) {
-            jsonResponse(['success' => false, 'message' => $result['error']], 422);
+        $ten_dich_vu = trim((string)($_POST['name'] ?? ''));
+        $don_gia = (float)($_POST['price'] ?? 0);
+        if ($ten_dich_vu === '') {
+            jsonResponse(['success' => false, 'message' => 'Vui lòng nhập tên dịch vụ kỹ thuật.'], 422);
         }
-        jsonResponse(['success' => true, 'message' => 'Đã thêm dịch vụ "' . $service['name'] . '" vào hóa đơn.', 'data' => $result]);
+        if ($don_gia < 0) {
+            jsonResponse(['success' => false, 'message' => 'Đơn giá dịch vụ không được là số âm.'], 422);
+        }
+        $dich_vu = [
+            'name' => $ten_dich_vu,
+            'price' => $don_gia,
+            'result' => trim((string)($_POST['result'] ?? 'Đã thực hiện')),
+        ];
+        $ket_qua = InvoiceModel::addService(trim((string)($_POST['id'] ?? '')), $dich_vu);
+        if (isset($ket_qua['error'])) {
+            jsonResponse(['success' => false, 'message' => $ket_qua['error']], 422);
+        }
+        jsonResponse(['success' => true, 'message' => 'Đã thêm dịch vụ "' . $dich_vu['name'] . '" vào hóa đơn.', 'data' => $ket_qua]);
     }
 
     public function invoice_set_med_choice()
@@ -1914,6 +2249,7 @@ class StaffController
             'content' => 'Thuốc "' . $med['name'] . '" chỉ còn ' . (int)$med['stock'] . ' ' . ($med['unit'] ?? '') . '. Đề nghị Admin nhập lô bổ sung.',
             'channel' => 'Hệ thống',
             'role_target' => 'ADMIN',
+            'phone' => null,
         ]);
         jsonResponse(['success' => true, 'message' => 'Đã gửi cảnh báo thiếu thuốc "' . $med['name'] . '" tới Admin & Bác sĩ.']);
     }

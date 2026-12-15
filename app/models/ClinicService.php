@@ -577,6 +577,27 @@ class ClinicService
             if (!array_key_exists('doc_cls_execute', $raw) && !empty($raw['doc_exam'])) {
                 $normalized['doc_cls_execute'] = true;
             }
+
+            // Kế thừa quyền Dược sĩ cũ (stf_pharmacy / stf_dispense) sang nhóm quyền adm_pharmacy_* mới
+            $cac_quyen_duoc_moi = ['adm_pharmacy_view', 'adm_pharmacy_add', 'adm_pharmacy_import', 'adm_pharmacy_edit', 'adm_pharmacy_dispose', 'adm_pharmacy_dispense'];
+            $da_co_quyen_duoc_chi_tiet = false;
+            foreach ($cac_quyen_duoc_moi as $ma_quyen_duoc) {
+                if (array_key_exists($ma_quyen_duoc, $raw)) {
+                    $da_co_quyen_duoc_chi_tiet = true;
+                    break;
+                }
+            }
+            if (!$da_co_quyen_duoc_chi_tiet) {
+                if (!empty($raw['stf_pharmacy'])) {
+                    foreach (['adm_pharmacy_view', 'adm_pharmacy_add', 'adm_pharmacy_import', 'adm_pharmacy_edit', 'adm_pharmacy_dispose'] as $ma_quyen_kho) {
+                        $normalized[$ma_quyen_kho] = true;
+                    }
+                }
+                if (!empty($raw['stf_dispense'])) {
+                    $normalized['adm_pharmacy_view'] = true;
+                    $normalized['adm_pharmacy_dispense'] = true;
+                }
+            }
         }
 
         // Bảo vệ tuyệt đối các quyền độc quyền Admin (Dashboard Admin, Cấu hình, Phân quyền, Vào quyền)
@@ -3721,21 +3742,34 @@ class ClinicService
         );
     }
 
+    /**
+     * Tác dụng: Chuyển toàn bộ bệnh án đang ở trạng thái CHỜ KHÁM hôm nay của bác sĩ nghỉ sang bác sĩ thay thế.
+     * Logic chạy:
+     *   1. Xác định hồ sơ bác sĩ nghỉ và bác sĩ thay thế, cùng buồng khám và giá khám mới.
+     *   2. Cập nhật mã bác sĩ, buồng khám và chi phí khám bác sĩ cho các EMR đang CHO_KHAM trong ngày.
+     *   3. Tăng bộ đếm đồng bộ realtime (sync tick).
+     * Các biến chính:
+     *   - $absentDoctor: Tên bác sĩ đang nghỉ đột xuất.
+     *   - $replacementDoctor: Tên bác sĩ thay thế.
+     *   - $ho_so_bs_nghi, $ho_so_bs_thay_the: Hồ sơ bác sĩ nghỉ và bác sĩ thay thế.
+     *   - $ma_buong_kham: ID buồng khám của bác sĩ thay thế.
+     *   - $ngay_hom_nay: Ngày hiện tại dạng YYYY-MM-DD.
+     */
     public static function reassignOpenClinicalCases(string $absentDoctor, string $replacementDoctor): void
     {
-        $absProf = self::resolveDoctorProfile($absentDoctor);
-        $repProf = self::resolveDoctorProfile($replacementDoctor);
-        $roomId = self::getRoomIdByLabel($repProf['room']);
-        $todayIso = date('Y-m-d');
+        $ho_so_bs_nghi = self::resolveDoctorProfile($absentDoctor);
+        $ho_so_bs_thay_the = self::resolveDoctorProfile($replacementDoctor);
+        $ma_buong_kham = self::getRoomIdByLabel($ho_so_bs_thay_the['room']);
+        $ngay_hom_nay = date('Y-m-d');
         // Chỉ đổi bác sĩ cho các ca CHỜ KHÁM hôm nay đang hiển thị; tuyệt đối không đụng DANG_KHAM / HOAN_TAT / DA_HUY
         Database::execute(
             "UPDATE benh_an_dien_tu_emr
-             SET ma_bac_si_id = ?, ma_buong_kham_id = ?
+             SET ma_bac_si_id = ?, ma_buong_kham_id = ?, chi_phi_kham_bac_si = ?
              WHERE ma_bac_si_id = ?
                AND trang_thai_ca = 'CHO_KHAM'
                AND COALESCE(hien_thi_ben_bac_si, 1) = 1
                AND DATE(thoi_diem_kham) = ?",
-            [$repProf['id'], $roomId, $absProf['id'], $todayIso]
+            [$ho_so_bs_thay_the['id'], $ma_buong_kham, (float)($ho_so_bs_thay_the['price'] ?? 200000), $ho_so_bs_nghi['id'], $ngay_hom_nay]
         );
         WorkflowStore::bumpSyncTick('doctor_cases_reassigned');
     }
@@ -4056,10 +4090,13 @@ class ClinicService
 
     public static function createComplaint(array $data): array
     {
-        $phone = trim((string)($data['phone'] ?? getActiveCustomerPhone()));
-        $userId = Database::fetchValue("SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE so_dien_thoai=? LIMIT 1", [$phone]);
-        if (!$userId) {
-            $userId = Database::fetchValue("SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE ma_vai_tro_id=5 ORDER BY ma_nguoi_dung_id ASC LIMIT 1", [], 8);
+        $so_dien_thoai = trim((string)($data['phone'] ?? getActiveCustomerPhone()));
+        $ma_nguoi_dung = getActiveCustomerId();
+        if ($ma_nguoi_dung <= 0 && $so_dien_thoai !== '') {
+            $ma_nguoi_dung = (int)Database::fetchValue("SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE so_dien_thoai=? LIMIT 1", [$so_dien_thoai], 0);
+        }
+        if ($ma_nguoi_dung <= 0) {
+            $ma_nguoi_dung = (int)Database::fetchValue("SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE ma_vai_tro_id=5 ORDER BY ma_nguoi_dung_id ASC LIMIT 1", [], 8);
         }
         $metaJson = json_encode([
             'invoice_ref' => trim((string)($data['invoice_ref'] ?? '')),
@@ -4068,12 +4105,12 @@ class ClinicService
         $newId = Database::insert(
             "INSERT INTO danh_gia_va_phan_hoi (ma_phu_huynh_nguoi_dung_id, loai_phan_hoi, chu_de_khieu_nai, noi_dung_nhan_xet, thong_tin_bo_sung, trang_thai_kiem_duyet, thoi_diem_gui_phan_hoi)
              VALUES (?, 'KHIEU_NAI_BAO_MAT', ?, ?, ?, 'CHO_DUYET', ?)",
-            [$userId, trim((string)($data['topic'] ?? 'Lĩnh vực khác')), trim((string)($data['content'] ?? '')), $metaJson, date('Y-m-d H:i:s')]
+            [$ma_nguoi_dung, trim((string)($data['topic'] ?? 'Lĩnh vực khác')), trim((string)($data['content'] ?? '')), $metaJson, date('Y-m-d H:i:s')]
         );
         return [
             'id' => $newId,
             'code' => 'KN-' . date('Y') . '-' . sprintf('%02d', $newId),
-            'phone' => $phone,
+            'phone' => $so_dien_thoai,
             'topic' => $data['topic'] ?? 'Lĩnh vực khác',
             'content' => $data['content'] ?? '',
             'status' => 'new',
@@ -4763,7 +4800,9 @@ class ClinicService
                 'date' => $followUpDate,
                 'time' => $followUpTime,
                 'room' => $docProf['room'],
-                'type' => 'Tái khám',
+                'type' => 'Tại quầy',
+                'channel_label' => 'Tại quầy',
+                'booked_by_staff' => true,
                 'appointment_type' => 'TAI_KHAM',
                 'ma_luot_kham_truoc' => $curEmrId,
                 'source' => 'STAFF',
