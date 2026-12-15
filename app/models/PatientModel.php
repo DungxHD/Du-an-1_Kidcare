@@ -577,6 +577,13 @@ class PatientModel
         if (!empty($openAppts)) {
             return ['ok' => false, 'code' => 'BE_CON_LICH_HEN_MO', 'error' => 'Bé đang có lịch hẹn chưa hoàn tất. Vui lòng hủy lịch hẹn trước khi xóa hồ sơ bé.'];
         }
+        // Lich da huy van giu dong phieu_hen_kham noi toi be (FK o MySQL cu la RESTRICT,
+        // trong khi database.sql chuan khai ON DELETE SET NULL). Go lien ket cac lich DA_HUY
+        // truoc khi xoa de hanh vi khop schema chuan tren moi DB, dong phieu van ton tai de doi soat.
+        Database::execute(
+            "UPDATE phieu_hen_kham SET ma_benh_nhi_id = NULL WHERE ma_benh_nhi_id = ? AND trang_thai_lich_hen = 'DA_HUY'",
+            [$pat['id']]
+        );
         try {
             $deleted = Database::execute("DELETE FROM ho_so_benh_nhi WHERE ma_benh_nhi_id = ?", [$pat['id']]) > 0;
             if ($deleted) {

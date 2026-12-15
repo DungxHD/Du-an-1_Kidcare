@@ -117,6 +117,8 @@ class CustomerController
     private function aiReplyRuleBased(string $message): array
     {
         $text = mb_strtolower(trim($message), 'UTF-8');
+        // Chuan hoa khong dau de bat tu khoa ca khi phu huynh go khong dau ("be sot 38 do")
+        $norm = BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau($text);
         $bookingActions = [
             ['type' => 'self_booking', 'label' => 'Tự đặt lịch khám', 'url' => 'index.php?page=customer&action=booking'],
             ['type' => 'ai_booking', 'label' => 'Để AI đặt lịch giúp', 'trigger' => 'ai_booking_start'],
@@ -124,20 +126,20 @@ class CustomerController
         if ($text === '') {
             return ['reply' => 'Dạ anh/chị vui lòng nhập triệu chứng hoặc câu hỏi để em hỗ trợ nhé.', 'actions' => null, 'matched' => true];
         }
-        if (str_contains($text, 'mở cửa') || str_contains($text, 'giờ làm việc') || str_contains($text, 'mấy giờ')) {
+        if (str_contains($norm, 'mo cua') || str_contains($norm, 'gio lam viec') || str_contains($norm, 'may gio')) {
             $sh = WorkflowStore::getShiftConfig()['shifts'];
             return ['reply' => "Dạ phòng khám KidCare làm việc 3 ca mỗi ngày: Ca sáng ({$sh['morning']['range']}), Ca chiều ({$sh['afternoon']['range']}) và Ca tối ({$sh['evening']['range']}). Phụ huynh có thể đặt trước ở các ca chưa bắt đầu; nếu cần khám ngay trong ca đang diễn ra vui lòng đến trực tiếp quầy Lễ tân ạ.", 'actions' => $bookingActions, 'matched' => true];
         }
-        if (str_contains($text, 'sốt')) {
+        if (str_contains($norm, 'sot')) {
             return ['reply' => 'Dạ khi bé sốt ≥ 38.5°C, anh/chị có thể cho bé uống Paracetamol liều chuẩn 10-15 mg/kg/lần (cách 4-6 giờ), chườm ấm và bù nước. Nếu sốt cao liên tục > 48h, li bì, thở nhanh hoặc co giật cần đưa bé khám ngay với PGS.TS.BS Nguyễn Thị Thanh Hà (Nhi Tổng Quát).', 'actions' => $bookingActions, 'matched' => true];
         }
-        if (preg_match('/\bho\b/u', $text) || str_contains($text, 'ho đờm') || str_contains($text, 'khò khè')) {
+        if (preg_match('/\bho\b/u', $norm) || str_contains($norm, 'ho dom') || str_contains($norm, 'kho khe')) {
             return ['reply' => 'Dạ với triệu chứng ho/khò khè, anh/chị nên theo dõi nhịp thở và dấu hiệu rút lõm lồng ngực của bé. ThS.BS Trần Quốc Bảo (Hô hấp & Dinh dưỡng) sẽ giúp thăm khám phổi & nội soi mũi họng nhẹ nhàng cho bé.', 'actions' => $bookingActions, 'matched' => true];
         }
-        if (str_contains($text, 'tiêu chảy') || str_contains($text, 'nôn') || str_contains($text, 'đau bụng')) {
+        if (str_contains($norm, 'tieu chay') || preg_match('/\bnon\b/u', $norm) || str_contains($norm, 'dau bung')) {
             return ['reply' => 'Dạ với triệu chứng tiêu hóa (tiêu chảy/nôn/đau bụng), anh/chị cho bé uống Oresol pha đúng tỷ lệ từng ngụm nhỏ để chống mất nước và tránh đồ nhiều dầu mỡ. Nếu bé đi phân lỏng > 6 lần/ngày hoặc sốt cao, vui lòng đặt lịch khám sớm ạ.', 'actions' => $bookingActions, 'matched' => true];
         }
-        if (str_contains($text, 'đặt lịch') || str_contains($text, 'lịch khám') || str_contains($text, 'đặt hẹn')) {
+        if (str_contains($norm, 'dat lich') || str_contains($norm, 'lich kham') || str_contains($norm, 'dat hen')) {
             $slotMin = (int)(WorkflowStore::getShiftConfig()['slot_minutes'] ?? 60);
             return ['reply' => "Dạ anh/chị có thể chọn \"Tự đặt lịch khám\" để chọn khung giờ ({$slotMin} phút/khung), hoặc nhấn \"Để AI đặt lịch giúp\" để KidBot hỗ trợ nhanh qua 6 bước ngay bên dưới nhé!", 'actions' => $bookingActions, 'matched' => true];
         }
