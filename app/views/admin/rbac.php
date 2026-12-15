@@ -84,10 +84,10 @@ if (!$selectedObj && !empty($staffRows)) {
                          onclick="kcSelectRbacAccount(<?= $stId ?>)"
                          data-staff-id="<?= $stId ?>"
                          data-role="<?= htmlspecialchars($stRole) ?>"
-                         data-search="<?= htmlspecialchars(mb_strtolower(($st['full_name'] ?? '') . ' ' . ($st['username'] ?? '') . ' ' . ($st['title'] ?? '') . ' ' . $roleLabel)) ?>">
+                         data-search="<?= htmlspecialchars(mb_strtolower(($st['full_name'] ?? '') . ' ' . ($st['phone'] ?? '') . ' ' . $roleLabel)) ?>">
                         <div class="min-w-0">
                             <div class="font-bold text-sm text-slate-900 truncate"><?= htmlspecialchars($st['full_name'] ?? '') ?></div>
-                            <div class="text-[11px] text-slate-500 truncate">@<?= htmlspecialchars($st['username'] ?? '') ?> · <?= htmlspecialchars($st['title'] ?? '') ?></div>
+                            <div class="text-[11px] text-slate-500 truncate"><?= htmlspecialchars($st['phone'] ?? '') ?></div>
                             <div class="flex flex-wrap items-center gap-1.5 mt-1">
                                 <span class="px-2 py-0.5 rounded-full text-[10px] font-bold <?= $roleBadgeCls ?>"><?= $roleLabel ?></span>
                                 <span id="rbac-acct-badge-<?= $stId ?>" class="px-2 py-0.5 rounded-full text-[10px] font-semibold <?= $canEditThis ? 'bg-slate-100 text-slate-700' : 'bg-amber-50 text-amber-700 border border-amber-200' ?>">
@@ -115,7 +115,7 @@ if (!$selectedObj && !empty($staffRows)) {
                         <div class="text-[11px] uppercase tracking-wider font-bold text-slate-400">Đang phân quyền cho tài khoản</div>
                         <h3 class="font-display font-bold text-lg text-secondary mt-0.5 flex flex-wrap items-center gap-2">
                             <span id="rbac-sel-name"><?= htmlspecialchars($selectedObj['full_name'] ?? '') ?></span>
-                            <span id="rbac-sel-username" class="text-xs font-semibold text-slate-500">(@<?= htmlspecialchars($selectedObj['username'] ?? '') ?>)</span>
+                            <span id="rbac-sel-phone" class="text-xs font-semibold text-slate-500">(<?= htmlspecialchars($selectedObj['phone'] ?? '') ?>)</span>
                             <span id="rbac-sel-count-badge" class="px-2.5 py-0.5 rounded-full bg-secondary-light text-secondary text-xs font-bold">
                                 <?= (int)($selectedObj['perm_summary']['active_count'] ?? 0) ?>/<?= $totalAssignable ?> quyền
                             </span>
@@ -286,7 +286,7 @@ const _rbacStaffMap = {};
 _rbacStaffMap[<?= $srId ?>] = <?= json_encode([
     'id' => $srId,
     'full_name' => $sr['full_name'] ?? '',
-    'username' => $sr['username'] ?? '',
+    'phone' => $sr['phone'] ?? '',
     'is_admin' => $isAdmSr,
     'is_self' => $isSelfSr,
     'can_edit_perms' => (!$isAdmSr || $isSelfSr),
@@ -327,7 +327,7 @@ function kcSelectRbacAccount(staffId) {
 
     document.getElementById('rbac-sel-id').value = st.id;
     document.getElementById('rbac-sel-name').textContent = st.full_name;
-    document.getElementById('rbac-sel-username').textContent = '(@' + st.username + ')';
+    document.getElementById('rbac-sel-phone').textContent = st.phone ? ('(' + st.phone + ')') : '';
 
     const otherAdminEl = document.getElementById('rbac-otheradmin-notice');
     const selfAdminEl = document.getElementById('rbac-selfadmin-notice');
@@ -458,7 +458,7 @@ async function kcSaveRbacPermissionsAjax(event) {
             _rbacStaffMap[staffId] = {
                 id: Number(updated.id),
                 full_name: updated.full_name || '',
-                username: updated.username || '',
+                phone: updated.phone || '',
                 is_admin: isAdmUp,
                 is_self: isSelfUp,
                 can_edit_perms: (!isAdmUp || isSelfUp),

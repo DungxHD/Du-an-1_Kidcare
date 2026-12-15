@@ -31,8 +31,8 @@ $filteredStaff = array_values(array_filter($staffList, fn($s) => !ClinicService:
                 <table class="w-full text-left text-xs sm:text-sm">
                     <thead class="bg-dominant-bg text-slate-500 uppercase text-[11px] font-bold">
                         <tr>
-                            <th class="px-3.5 py-3">Nhân sự &amp; Tài khoản</th>
-                            <th class="px-3.5 py-3">Vai trò &amp; Buồng</th>
+                            <th class="px-3.5 py-3">Nhân sự</th>
+                            <th class="px-3.5 py-3">Vai trò</th>
                             <th class="px-3.5 py-3">Trạng thái</th>
                             <th class="px-3.5 py-3 text-right">Quản trị</th>
                         </tr>
@@ -40,15 +40,19 @@ $filteredStaff = array_values(array_filter($staffList, fn($s) => !ClinicService:
                     <tbody class="divide-y divide-dominant-border">
                         <?php foreach ($filteredStaff as $st):
                             $isAct = ($st['status'] ?? 'active') === 'active';
+                            $roleDisplay = match ($st['role'] ?? 'staff') {
+                                'admin' => 'Quản trị viên',
+                                'doctor' => 'Bác sĩ Nhi khoa',
+                                default => 'Nhân viên Lễ tân / Quầy',
+                            };
                         ?>
                             <tr class="hover:bg-dominant-bg/40 transition">
                                 <td class="px-3.5 py-3.5">
                                     <div class="font-bold text-slate-900"><?= htmlspecialchars($st['full_name']) ?></div>
-                                    <div class="text-xs text-slate-500">@<?= htmlspecialchars($st['username']) ?> · <?= htmlspecialchars($st['phone']) ?></div>
+                                    <div class="text-xs text-slate-500"><?= htmlspecialchars($st['phone']) ?></div>
                                 </td>
                                 <td class="px-3.5 py-3.5 text-xs">
-                                    <div class="font-semibold text-secondary"><?= htmlspecialchars($st['role_label']) ?></div>
-                                    <div class="text-slate-500"><?= htmlspecialchars($st['default_room'] ?: '—') ?></div>
+                                    <div class="font-semibold text-secondary"><?= htmlspecialchars($roleDisplay) ?></div>
                                 </td>
                                 <td class="px-3.5 py-3.5 whitespace-nowrap">
                                     <span class="px-2.5 py-1 rounded-full text-xs font-bold border <?= $isAct ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-red-50 text-red-700 border-red-200' ?>">
@@ -142,19 +146,12 @@ $filteredStaff = array_values(array_filter($staffList, fn($s) => !ClinicService:
         <form method="POST" action="index.php?page=admin&action=staff" class="space-y-3 text-xs">
             <input type="hidden" name="staff_action" value="add">
             <div><label class="font-bold block mb-1">Họ và Tên *</label><input type="text" name="full_name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-            <div class="grid grid-cols-2 gap-3">
-                <div><label class="font-bold block mb-1">Tên đăng nhập *</label><input type="text" name="username" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Số điện thoại *</label><input type="tel" name="phone" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-            </div>
+            <div><label class="font-bold block mb-1">Số điện thoại *</label><input type="tel" name="phone" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <div>
                 <label class="font-bold block mb-1">Mật khẩu <span class="font-normal text-slate-400">(tối thiểu 6 ký tự — bỏ trống mặc định 123456)</span></label>
                 <input type="password" name="password" minlength="6" placeholder="Để trống nếu dùng mặc định 123456" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm">
             </div>
-            <div class="grid grid-cols-2 gap-3">
-                <div><label class="font-bold block mb-1">Vai trò</label><select name="role" id="as-role" onchange="kcToggleStaffRoom('as')" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="doctor">Bác sĩ Nhi khoa</option><option value="staff">Nhân viên Lễ tân / Dược</option><option value="admin">Quản trị viên</option></select></div>
-                <div id="as-room-wrap"><label class="font-bold block mb-1">Phòng trực</label><input type="text" name="default_room" id="as-room" value="PK101" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-            </div>
-            <div><label class="font-bold block mb-1">Chuyên khoa / Chức danh</label><input type="text" name="specialty" placeholder="Nhi Tổng Quát / Dược sĩ Quầy thuốc" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+            <div><label class="font-bold block mb-1">Vai trò</label><select name="role" id="as-role" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="doctor">Bác sĩ Nhi khoa</option><option value="staff">Nhân viên Lễ tân / Dược</option><option value="admin">Quản trị viên</option></select></div>
             <button type="submit" class="w-full py-3 rounded-2xl bg-accent text-white font-bold text-sm cursor-pointer">Tạo Tài Khoản</button>
         </form>
     </div>
@@ -173,50 +170,24 @@ $filteredStaff = array_values(array_filter($staffList, fn($s) => !ClinicService:
             <div><label class="font-bold block mb-1">Họ và Tên</label><input type="text" name="full_name" id="es-name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <div class="grid grid-cols-2 gap-3">
                 <div><label class="font-bold block mb-1">Số điện thoại</label><input type="tel" name="phone" id="es-phone" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Vai trò</label><select name="role" id="es-role" onchange="kcToggleStaffRoom('es')" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="doctor">Bác sĩ Nhi khoa</option><option value="staff">Nhân viên Lễ tân / Dược</option><option value="admin">Quản trị viên</option></select></div>
+                <div><label class="font-bold block mb-1">Vai trò</label><select name="role" id="es-role" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="doctor">Bác sĩ Nhi khoa</option><option value="staff">Nhân viên Lễ tân / Dược</option><option value="admin">Quản trị viên</option></select></div>
             </div>
-            <div class="grid grid-cols-2 gap-3">
-                <div>
-                    <label class="font-bold block mb-1">Mật khẩu mới <span class="font-normal text-slate-400">(tùy chọn)</span></label>
-                    <input type="password" name="password" id="es-password" minlength="6" placeholder="Để trống nếu giữ nguyên" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm">
-                </div>
-                <div id="es-room-wrap"><label class="font-bold block mb-1">Phòng mặc định</label><input type="text" name="default_room" id="es-room" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+            <div>
+                <label class="font-bold block mb-1">Mật khẩu mới <span class="font-normal text-slate-400">(tùy chọn)</span></label>
+                <input type="password" name="password" id="es-password" minlength="6" placeholder="Để trống nếu giữ nguyên" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm">
             </div>
-            <div><label class="font-bold block mb-1">Chức danh / Chuyên khoa</label><input type="text" name="specialty" id="es-spec" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <button type="submit" class="w-full py-3 rounded-2xl bg-secondary text-white font-bold text-sm cursor-pointer">Lưu Cập Nhật</button>
         </form>
     </div>
 </div>
 
 <script>
-function kcToggleStaffRoom(prefix) {
-    const roleEl = document.getElementById(prefix + '-role');
-    const wrapEl = document.getElementById(prefix + '-room-wrap');
-    const roomEl = document.getElementById(prefix + '-room');
-    if (!roleEl || !wrapEl) return;
-    const isDoctor = roleEl.value === 'doctor';
-    wrapEl.classList.toggle('hidden', !isDoctor);
-    if (roomEl) {
-        roomEl.disabled = !isDoctor;
-        if (!isDoctor) {
-            roomEl.value = '';
-        } else if (prefix === 'as' && roomEl.value.trim() === '') {
-            roomEl.value = 'PK101';
-        }
-    }
-}
 function kcOpenEditStaff(st) {
     document.getElementById('es-id').value = st.id;
     document.getElementById('es-name').value = st.full_name;
     document.getElementById('es-phone').value = st.phone;
     document.getElementById('es-role').value = ['doctor', 'staff', 'admin'].includes(st.role) ? st.role : 'staff';
     document.getElementById('es-password').value = '';
-    document.getElementById('es-room').value = st.default_room || '';
-    document.getElementById('es-spec').value = st.specialty || '';
-    kcToggleStaffRoom('es');
     openModal('modal-edit-staff');
 }
-document.addEventListener('DOMContentLoaded', () => {
-    kcToggleStaffRoom('as');
-});
 </script>

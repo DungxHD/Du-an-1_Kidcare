@@ -35,14 +35,9 @@
                         <img src="<?= $photo ?>" alt="<?= htmlspecialchars($doc['name']) ?>" class="w-full h-72 sm:h-80 object-cover object-top">
                         <div class="px-6">
                             <h2 class="font-display font-bold text-base text-slate-900"><?= htmlspecialchars($doc['name']) ?></h2>
-                            <div class="text-xs font-semibold text-accent mt-0.5"><?= htmlspecialchars($doc['specialty'] ?? 'Nhi khoa Tổng quát') ?></div>
                         </div>
 
                         <div class="mx-6 space-y-2 text-xs text-slate-600 bg-dominant-bg rounded-2xl p-4 border border-dominant-border">
-                            <div class="flex items-center justify-between">
-                                <span class="text-slate-500">Phòng khám trực:</span>
-                                <strong class="text-secondary"><?= htmlspecialchars($doc['current_room'] ?? 'PK101') ?></strong>
-                            </div>
                             <div class="flex items-center justify-between">
                                 <span class="text-slate-500">Kinh nghiệm:</span>
                                 <strong class="text-slate-800"><?= htmlspecialchars($doc['experience'] ?? '10+ năm lâm sàng') ?></strong>

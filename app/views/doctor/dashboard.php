@@ -58,11 +58,6 @@
                 <div>
                     <div class="text-xs font-bold text-slate-900 flex flex-wrap items-center gap-2">
                         <span><?= htmlspecialchars($currentDoctor['name'] ?? 'Bác sĩ trực') ?></span>
-                        <?php if (!empty($currentDoctor['current_room'])): ?>
-                            <span class="px-2 py-0.5 rounded-full bg-teal-50 text-accent-teal border border-teal-200 text-[10px] font-bold">
-                                Buồng <?= htmlspecialchars($currentDoctor['current_room']) ?>
-                            </span>
-                        <?php endif; ?>
                     </div>
                     <div class="text-[11px] text-slate-500">Danh sách ca khám trong ngày</div>
                 </div>

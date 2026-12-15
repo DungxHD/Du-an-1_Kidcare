@@ -179,7 +179,7 @@ $bookableDoctors = $doctors ?? [];
                                             <input type="checkbox" name="doctor_ids[]" value="<?= (int)$doc['id'] ?>" data-doc-name="<?= htmlspecialchars($doc['name']) ?>" onchange="kcOnProfDoctorsChanged()" class="prof-book-doc w-4 h-4 accent-emerald-600">
                                             <span class="min-w-0">
                                                 <span class="block font-bold text-xs text-slate-900 truncate"><?= htmlspecialchars($doc['name']) ?></span>
-                                                <span class="block text-[11px] text-slate-500"><?= htmlspecialchars($doc['specialty']) ?> · <?= formatMoney($doc['price'] ?? 0) ?></span>
+                                                <span class="block text-[11px] text-slate-500">Phí khám: <?= formatMoney($doc['price'] ?? 0) ?></span>
                                             </span>
                                         </label>
                                     <?php endforeach; ?>
@@ -301,7 +301,7 @@ $bookableDoctors = $doctors ?? [];
                                             <span class="text-xs text-slate-500">· Ngày khám: <?= htmlspecialchars((string)($rec['date'] ?? '')) ?></span>
                                         </div>
                                         <div class="text-xs text-slate-600 mt-1 break-words">
-                                            BS: <strong><?= htmlspecialchars((string)($rec['doctor'] ?? '')) ?></strong> (<?= htmlspecialchars((string)($rec['specialty'] ?? '')) ?>)
+                                            BS: <strong><?= htmlspecialchars((string)($rec['doctor'] ?? '')) ?></strong>
                                             · Chẩn đoán: <strong class="text-secondary-dark"><?= htmlspecialchars((string)($rec['diagnosis'] ?? 'Chưa có kết luận')) ?></strong>
                                         </div>
                                         <div class="text-[11px] text-slate-500 mt-1">
@@ -1149,8 +1149,6 @@ $bookableDoctors = $doctors ?? [];
             <div class="grid sm:grid-cols-2 gap-2.5 p-3.5 rounded-2xl bg-dominant-bg border border-dominant-border text-slate-700">
                 <div><strong>Bệnh nhi:</strong> ${escapeHtml(rec.child_name || '')}</div>
                 <div><strong>Bác sĩ khám:</strong> ${escapeHtml(rec.doctor || '—')}</div>
-                <div><strong>Chuyên khoa:</strong> ${escapeHtml(rec.specialty || '—')}</div>
-                <div><strong>Buồng khám:</strong> ${escapeHtml(rec.room || '—')}</div>
             </div>
 
             <div class="p-3.5 rounded-2xl bg-sky-50 border border-sky-200">

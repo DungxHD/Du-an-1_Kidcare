@@ -351,7 +351,7 @@ $medCatalog = array_map(fn($m) => [
                 <div class="flex items-center gap-2">
                     <div class="relative flex-1">
                         <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                        <input type="text" id="rec-swap-doc-search" oninput="kcFilterSwapDoctors()" placeholder="Nhập tên bác sĩ, chuyên khoa, buồng..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-dominant-border text-sm bg-white focus:outline-none focus:border-secondary">
+                        <input type="text" id="rec-swap-doc-search" oninput="kcFilterSwapDoctors()" placeholder="Nhập tên bác sĩ..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-dominant-border text-sm bg-white focus:outline-none focus:border-secondary">
                     </div>
                     <button type="button" onclick="kcFilterSwapDoctors()" class="px-3.5 py-2 rounded-xl bg-secondary hover:bg-secondary-dark text-white font-bold text-xs cursor-pointer shrink-0">Tìm kiếm</button>
                 </div>
@@ -362,14 +362,14 @@ $medCatalog = array_map(fn($m) => [
                     <?php foreach ($doctors as $d):
                         $off = ($d['status'] ?? '') === 'off';
                         $wCnt = (int)($doctorWaitCounts[$d['name']] ?? 0);
-                        $docSearchRaw = trim(($d['name'] ?? '') . ' ' . ($d['current_room'] ?? '') . ' ' . ($d['specialty'] ?? ''));
+                        $docSearchRaw = trim((string)($d['name'] ?? ''));
                         $docSearchNorm = BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau($docSearchRaw);
                     ?>
                         <label data-doc-search="<?= htmlspecialchars($docSearchNorm . ' ' . mb_strtolower($docSearchRaw, 'UTF-8')) ?>" class="rec-swap-doc-item flex items-center gap-2.5 p-2.5 rounded-xl border border-dominant-border <?= $off ? 'opacity-50 cursor-not-allowed bg-slate-50' : 'bg-white hover:border-secondary cursor-pointer' ?>">
                             <input type="checkbox" name="doctors[]" value="<?= htmlspecialchars($d['name']) ?>" <?= $off ? 'disabled' : '' ?> class="rec-swap-doc-cb w-4 h-4 accent-emerald-600">
                             <span class="min-w-0 flex-1">
                                 <span class="block font-bold text-slate-900 truncate"><?= htmlspecialchars($d['name']) ?></span>
-                                <span class="block text-[11px] text-slate-500"><?= htmlspecialchars($d['current_room']) ?> · <?= htmlspecialchars($d['specialty']) ?> · <strong class="<?= $wCnt > 0 ? 'text-amber-700' : 'text-emerald-700' ?>">Chờ: <?= $wCnt ?> ca</strong><?= $off ? ' · Nghỉ ca' : '' ?></span>
+                                <span class="block text-[11px] text-slate-500"><strong class="<?= $wCnt > 0 ? 'text-amber-700' : 'text-emerald-700' ?>">Chờ: <?= $wCnt ?> ca</strong><?= $off ? ' · Nghỉ ca' : '' ?></span>
                             </span>
                         </label>
                     <?php endforeach; ?>

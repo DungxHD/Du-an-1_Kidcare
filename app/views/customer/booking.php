@@ -133,7 +133,7 @@
                                        onchange="kcOnDoctorPickChange()" class="cust-book-doctor-pick w-4 h-4 accent-emerald-600 cursor-pointer">
                                 <span class="flex-1 min-w-0">
                                     <span class="block font-bold text-sm text-slate-900 truncate"><?= htmlspecialchars($d['name']) ?></span>
-                                    <span class="block text-xs text-slate-500"><?= htmlspecialchars($d['specialty']) ?> · <?= formatMoney($d['price']) ?></span>
+                                    <span class="block text-xs text-slate-500">Phí khám: <?= formatMoney($d['price']) ?></span>
                                 </span>
                             </label>
                         <?php endforeach; ?>

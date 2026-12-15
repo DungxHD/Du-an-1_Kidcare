@@ -18,7 +18,6 @@
                             </span>
                         </div>
                         <h3 class="font-display font-bold text-sm text-slate-900 mt-2.5"><?= htmlspecialchars($r['name']) ?></h3>
-                        <div class="text-xs text-slate-500 mt-1">Chuyên khoa: <?= htmlspecialchars($r['specialty']) ?></div>
                         <div class="text-xs text-secondary font-bold mt-1"><?= htmlspecialchars($r['doctor']) ?></div>
                         <div class="text-xs text-slate-500 mt-1">Đang chờ tại buồng: <strong><?= (int)$r['waiting'] ?> bé</strong></div>
                     </div>
@@ -45,7 +44,7 @@
                         <span class="w-10 h-10 rounded-xl bg-secondary text-white font-bold flex items-center justify-center"><?= htmlspecialchars($d['avatar']) ?></span>
                         <div class="min-w-0">
                             <div class="font-bold text-slate-900 truncate"><?= htmlspecialchars($d['name']) ?></div>
-                            <div class="text-slate-500"><?= htmlspecialchars($d['current_room']) ?> · <?= htmlspecialchars($d['specialty']) ?></div>
+                            <div class="text-slate-500">Bác sĩ Nhi khoa</div>
                         </div>
                     </div>
                     <div class="flex gap-1.5">

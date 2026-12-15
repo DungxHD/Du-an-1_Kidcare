@@ -203,7 +203,7 @@ $hotline = $settings['phone'] ?? '1900 8668';
                                         <span class="w-9 h-9 rounded-xl bg-secondary text-white text-xs font-bold flex items-center justify-center shrink-0"><?= htmlspecialchars($st['avatar']) ?></span>
                                         <div class="min-w-0">
                                             <div class="font-bold text-xs text-slate-900 truncate"><?= htmlspecialchars($st['full_name']) ?></div>
-                                            <div class="text-[11px] text-slate-500 truncate"><?= htmlspecialchars($uIdent) ?> · <?= htmlspecialchars($st['default_room'] ?: $st['role_label']) ?></div>
+                                            <div class="text-[11px] text-slate-500 truncate"><?= htmlspecialchars($uIdent) ?> · <?= htmlspecialchars(match ($st['role'] ?? 'staff') { 'admin' => 'Quản trị viên', 'doctor' => 'Bác sĩ Nhi khoa', default => 'Nhân viên Quầy & Kho' }) ?></div>
                                         </div>
                                     </div>
                                     <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 <?= $isOff ? 'bg-red-50 text-red-700 border-red-200' : $meta['badge'] ?>">
