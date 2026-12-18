@@ -1,12 +1,12 @@
 <?php
 $actor = ClinicService::getActiveActor();
-$isImpersonating = ClinicService::isImpersonating();
 $currentPage = $_GET['page'] ?? ($role ?? 'staff');
 $currentAct = str_replace('-', '_', $_GET['action'] ?? ($currentView ?? 'dashboard'));
 $settings = ClinicService::getSettings();
-$pendingFeedbackBadge = ClinicService::getPendingFeedbackBadgeCount();
+$pendingRefundBadge = ClinicService::getPendingRefundBadgeCount();
 $medAlertsCount = count(ClinicService::getMedicationSummary()['alerts'] ?? []);
 $pendingBillingCount = count(InvoiceModel::all(['status' => 'pending']));
+$adminInvoiceBadge = $pendingRefundBadge > 0 ? $pendingRefundBadge : $pendingBillingCount;
 $pendingQueueCount = count(QueueModel::all(['status' => 'waiting']));
 $roleFilterCur = $_GET['role'] ?? '';
 $tabCur = $_GET['tab'] ?? '';
@@ -24,7 +24,7 @@ $adminGroups = [
     ['label' => 'Điều hành & Lịch khám', 'items' => [
         ['url' => 'index.php?page=admin&action=dashboard', 'portal' => 'admin', 'key' => 'dashboard', 'perm' => 'adm_dashboard', 'icon' => 'layout-dashboard', 'text' => 'Tổng quan'],
         ['url' => 'index.php?page=admin&action=schedules', 'portal' => 'admin', 'key' => 'schedules', 'perm' => 'adm_dashboard', 'icon' => 'calendar-days', 'text' => 'Quản lý Lịch khám'],
-        ['url' => 'index.php?page=admin&action=invoices', 'portal' => 'admin', 'key' => 'invoices', 'perm' => 'adm_dashboard', 'icon' => 'receipt', 'text' => 'Quản lý Hóa đơn', 'badge' => $pendingBillingCount],
+        ['url' => 'index.php?page=admin&action=invoices', 'portal' => 'admin', 'key' => 'invoices', 'perm' => 'adm_dashboard', 'icon' => 'receipt', 'text' => 'Quản lý Hóa đơn', 'badge' => $adminInvoiceBadge],
     ]],
     ['label' => 'Nhân sự & Bệnh nhi', 'items' => [
         ['url' => 'index.php?page=admin&action=staff&tab=list', 'portal' => 'admin', 'key' => 'staff_list', 'perm' => 'adm_staff', 'icon' => 'users', 'text' => 'Quản lý Nhân viên'],
@@ -33,10 +33,8 @@ $adminGroups = [
     ['label' => 'Thuốc, Dịch vụ & Vật tư', 'items' => [
         ['url' => 'index.php?page=admin&action=pharmacy', 'portal' => 'admin', 'key' => 'pharmacy', 'perm' => 'adm_pharmacy', 'icon' => 'pill', 'text' => 'Quản lý Thuốc', 'badge' => $medAlertsCount],
         ['url' => 'index.php?page=admin&action=services', 'portal' => 'admin', 'key' => 'services', 'perm' => 'adm_services', 'icon' => 'flask-conical', 'text' => 'Quản lý Dịch vụ & Vật tư'],
-        ['url' => 'index.php?page=admin&action=supplies', 'portal' => 'admin', 'key' => 'supplies', 'perm' => 'adm_supplies', 'icon' => 'package', 'text' => 'Kho Vật tư Y tế'],
     ]],
     ['label' => 'Hệ thống & Giám sát', 'items' => [
-        ['url' => 'index.php?page=admin&action=feedback', 'portal' => 'admin', 'key' => 'feedback', 'perm' => 'adm_feedback', 'icon' => 'message-square-warning', 'text' => 'Phản hồi & Duyệt hủy', 'badge' => $pendingFeedbackBadge],
         ['url' => 'index.php?page=admin&action=rbac', 'portal' => 'admin', 'key' => 'rbac', 'perm' => 'adm_rbac', 'icon' => 'shield-check', 'text' => 'Phân quyền nhân sự'],
         ['url' => 'index.php?page=admin&action=settings', 'portal' => 'admin', 'key' => 'settings', 'perm' => 'adm_settings', 'icon' => 'settings', 'text' => 'Cấu hình phòng khám'],
     ]],
@@ -52,7 +50,7 @@ $staffGroups = [
         ['url' => 'index.php?page=staff&action=dashboard', 'portal' => 'staff', 'key' => 'dashboard', 'perm' => 'stf_dashboard', 'icon' => 'layout-dashboard', 'text' => 'Trang Tổng quan'],
         ['url' => 'index.php?page=staff&action=reception', 'portal' => 'staff', 'key' => 'reception', 'perm' => ['stf_reception', 'stf_appointments'], 'icon' => 'calendar-check-2', 'text' => 'Quản lý Lịch khám', 'badge' => $pendingQueueCount],
         ['url' => 'index.php?page=staff&action=billing', 'portal' => 'staff', 'key' => 'billing', 'perm' => 'stf_cashier', 'icon' => 'receipt', 'text' => 'Quản lý Hóa đơn', 'badge' => $pendingBillingCount],
-        ['url' => 'index.php?page=staff&action=services_supplies', 'portal' => 'staff', 'key' => 'services_supplies', 'perm' => 'stf_services_supplies', 'exclude_if_perm' => ['adm_services', 'adm_supplies'], 'icon' => 'flask-conical', 'text' => 'Dịch vụ & Vật tư'],
+        ['url' => 'index.php?page=staff&action=services_supplies', 'portal' => 'staff', 'key' => 'services_supplies', 'perm' => 'stf_services_supplies', 'exclude_if_perm' => ['adm_services'], 'icon' => 'flask-conical', 'text' => 'Dịch vụ & Vật tư'],
     ]],
 ];
 $menuGroups = match ($actorRole) {
@@ -69,6 +67,9 @@ $isMenuActive = function (array $item) use ($currentAct, $currentPage, $roleFilt
     }
     if (strtolower((string)$currentPage) !== strtolower($portal)) {
         return false;
+    }
+    if ($portal === 'admin' && $currentAct === 'supplies') {
+        return $k === 'services';
     }
     if ($portal === 'admin' && $currentAct === 'staff') {
         if ($tabCur === 'shifts') return $k === 'staff_shifts';
@@ -177,7 +178,7 @@ $innerViewPath = !empty($contentView)
 
         <!-- Actor Footer Card -->
         <?php
-            $isAdminProfileEntry = $actor && ClinicService::isAdminAccount($actor) && !$isImpersonating;
+            $isAdminProfileEntry = $actor && ClinicService::isAdminAccount($actor);
             $curFromUrl = (!empty($_GET) && (($currentAct ?? '') !== 'profile'))
                 ? ('index.php?' . http_build_query($_GET))
                 : 'index.php?page=admin&action=dashboard';
@@ -215,16 +216,6 @@ $innerViewPath = !empty($contentView)
 
     <!-- Right Workspace -->
     <div class="flex-1 flex flex-col min-w-0 lg:pl-[275px]">
-        <?php if ($isImpersonating): ?>
-            <div class="bg-amber-500 text-white px-4 py-2 text-xs font-semibold flex flex-wrap items-center justify-between gap-2 no-print">
-                <div class="flex items-center gap-2">
-                    <i data-lucide="shield-alert" class="w-4 h-4"></i>
-                    <span>Đang xem dưới tài khoản: <strong><?= htmlspecialchars($actor['full_name'] ?? '') ?></strong></span>
-                </div>
-                <a href="index.php?page=admin&action=stopImpersonate" class="px-3 py-1 rounded-xl bg-white text-amber-700 font-bold hover:bg-amber-50 transition">Quay về Admin</a>
-            </div>
-        <?php endif; ?>
-
         <!-- Top Workspace Header -->
         <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-dominant-border px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 no-print">
             <div class="flex items-center gap-3 min-w-0">

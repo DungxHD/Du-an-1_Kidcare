@@ -391,11 +391,6 @@ class Database
             $addColIfMissing('hoa_don_vien_phi', 'chi_tiet_hoa_don', 'LONGTEXT NULL', 'TEXT NULL');
             $addColIfMissing('thong_bao', 'ma_tai_khoan_nhan', 'BIGINT NULL', 'INTEGER NULL');
 
-            // Nâng cấp don_thuoc_mau & danh_gia_va_phan_hoi
-            $addColIfMissing('don_thuoc_mau', 'danh_sach_thuoc', 'TEXT NULL', 'TEXT NULL');
-            $addColIfMissing('danh_gia_va_phan_hoi', 'tieu_chi_danh_gia', 'TEXT NULL', 'TEXT NULL');
-            $addColIfMissing('danh_gia_va_phan_hoi', 'thong_tin_bo_sung', 'LONGTEXT NULL', 'TEXT NULL');
-
             // Di trú dữ liệu từ các cột cũ đã đổi tên sang cột mới (chỉ copy các dòng cột mới còn rỗng,
             // tránh mất dữ liệu hóa đơn/chia sẻ chi phí bác sĩ/nháp khám bệnh đã lưu trước khi đổi tên cột).
             $migrateRenamedCol = function (string $tbl, string $oldCol, string $newCol) use ($pdo, $hasCol): void {
@@ -411,9 +406,6 @@ class Database
             $migrateRenamedCol('benh_an_dien_tu_emr', 'chi_tiet_thanh_toan_json', 'chi_tiet_thanh_toan');
             $migrateRenamedCol('benh_an_dien_tu_emr', 'du_thao_json', 'du_thao_kham_benh');
             $migrateRenamedCol('nguoi_dung', 'quyen_han_json', 'quyen_han');
-            $migrateRenamedCol('don_thuoc_mau', 'danh_sach_thuoc_json', 'danh_sach_thuoc');
-            $migrateRenamedCol('danh_gia_va_phan_hoi', 'tieu_chi_json', 'tieu_chi_danh_gia');
-            $migrateRenamedCol('danh_gia_va_phan_hoi', 'ghi_chu_json', 'thong_tin_bo_sung');
 
             // Đảm bảo bảng cấu hình ca khám động của Admin tồn tại (cau_hinh_ca_kham)
             $hasTable = function (string $t) use ($pdo, $driver): bool {

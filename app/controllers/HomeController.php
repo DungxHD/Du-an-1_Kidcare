@@ -9,7 +9,6 @@ class HomeController
         $doctors = DoctorModel::all();
         $stats = ClinicService::getDashboardStats();
         $services = ClinicService::getServices(true);
-        $reviews = FeedbackModel::publicReviews();
         $settings = ClinicService::getSettings();
         $parent = (isLoggedIn() && getCurrentRole() === 'customer') ? ProfileModel::customer() : null;
         $shiftsConfig = WorkflowStore::getShiftConfig($settings);
@@ -20,7 +19,6 @@ class HomeController
             'doctors' => $doctors,
             'stats' => $stats,
             'services' => $services,
-            'reviews' => $reviews,
             'settings' => $settings,
             'parent' => $parent,
             'shiftsConfig' => $shiftsConfig,

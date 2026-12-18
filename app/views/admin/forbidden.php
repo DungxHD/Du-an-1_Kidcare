@@ -16,9 +16,6 @@ $landing = $actor ? ClinicService::getLandingUrlForActor($actor) : 'index.php?pa
     </div>
     <div class="flex flex-wrap justify-center gap-3 pt-2">
         <a href="<?= htmlspecialchars($landing) ?>" class="px-5 py-2.5 rounded-xl bg-secondary text-white text-xs font-bold">Về trang được phép</a>
-        <?php if (ClinicService::isImpersonating()): ?>
-            <a href="index.php?page=admin&action=stopImpersonate" class="px-5 py-2.5 rounded-xl bg-amber-500 text-white text-xs font-bold">Quay về Admin</a>
-        <?php endif; ?>
         <a href="index.php?page=auth&action=login" class="px-5 py-2.5 rounded-xl border border-dominant-border text-xs font-bold text-slate-700">Đổi tài khoản</a>
     </div>
 </div>

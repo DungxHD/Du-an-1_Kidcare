@@ -6,7 +6,7 @@ if ($activeTab === 'reexams') {
 if ($activeTab === 'invoices') {
     $activeTab = 'history';
 }
-$validTabs = ['booking', 'appointments', 'history', 'children', 'feedback', 'info'];
+$validTabs = ['booking', 'appointments', 'history', 'children', 'info'];
 if (!in_array($activeTab, $validTabs, true)) {
     $activeTab = 'booking';
 }
@@ -15,7 +15,6 @@ $tabsConfig = [
     ['appointments', 'Lịch hẹn', 'calendar-check'],
     ['history', 'Lịch sử khám', 'clipboard-list'],
     ['children', 'Hồ sơ Bé', 'baby'],
-    ['feedback', 'Đánh giá', 'star'],
     ['info', 'Hồ sơ cá nhân', 'id-card'],
 ];
 $bookableDoctors = $doctors ?? [];
@@ -513,36 +512,6 @@ $bookableDoctors = $doctors ?? [];
                             <?php endforeach; ?>
                         </div>
                     <?php endif; ?>
-                </div>
-
-                <!-- TAB 5: ĐÁNH GIÁ -->
-                <div id="prof-panel-feedback" class="prof-panel <?= $activeTab === 'feedback' ? '' : 'hidden' ?> space-y-5">
-                    <h2 class="font-display font-bold text-lg text-secondary">Gửi Đánh Giá Dịch Vụ</h2>
-                    <form id="prof-feedback-form" class="space-y-4 max-w-2xl">
-                        <div class="grid sm:grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1.5">Bác sĩ phục vụ</label>
-                                <select name="doctor" class="w-full px-4 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
-                                    <?php foreach ($doctors ?? [] as $doc): ?>
-                                        <option value="<?= htmlspecialchars($doc['name']) ?>"><?= htmlspecialchars($doc['name']) ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1.5">Số sao hài lòng</label>
-                                <select name="rating" class="w-full px-4 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
-                                    <option value="5">5 Sao — Rất hài lòng</option>
-                                    <option value="4">4 Sao — Hài lòng</option>
-                                    <option value="3">3 Sao — Bình thường</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Nhận xét của phụ huynh *</label>
-                            <textarea name="comment" rows="3" required placeholder="Chia sẻ trải nghiệm khám của bé tại KidCare..." class="w-full px-4 py-2.5 rounded-xl border border-dominant-border text-sm"></textarea>
-                        </div>
-                        <button type="submit" class="px-5 py-2.5 rounded-2xl bg-secondary hover:bg-secondary-dark text-white font-bold text-sm cursor-pointer">Gửi Đánh Giá</button>
-                    </form>
                 </div>
 
                 <!-- TAB 10: HỒ SƠ CÁ NHÂN -->
@@ -1291,15 +1260,6 @@ $bookableDoctors = $doctors ?? [];
 
     document.addEventListener('DOMContentLoaded', () => {
         kcFilterProfAppts(true);
-    });
-
-    document.getElementById('prof-feedback-form')?.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        try {
-            await kcPost('index.php?page=customer&action=submit_feedback', new FormData(e.target));
-            showToast('Cảm ơn bạn!', 'Đánh giá đã được gửi thành công.', 'success');
-            e.target.reset();
-        } catch (err) { showToast('Lỗi', err.message, 'error'); }
     });
 
     // Đồng bộ 2 chiều real-time an toàn (hiện thanh thông báo nổi, không làm mất dữ liệu đang nhập)

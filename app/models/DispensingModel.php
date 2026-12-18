@@ -501,8 +501,8 @@ class DispensingModel
                 "SELECT trang_thai_thanh_toan FROM hoa_don_vien_phi WHERE ma_dinh_danh_hoa_don = ? LIMIT 1",
                 [$order['invoice_id']]
             );
-            if (in_array($trang_thai_hd, ['CHO_DUYET_HUY', 'DA_HUY', 'DA_HOAN_TIEN'], true)) {
-                return ['error' => 'Hóa đơn liên kết đang chờ hủy, đã hủy hoặc đã hoàn tiền nên không thể cấp phát thuốc.'];
+            if (in_array($trang_thai_hd, ['DA_HUY', 'DA_HOAN_TIEN'], true)) {
+                return ['error' => 'Hóa đơn liên kết đã hủy hoặc đã hoàn tiền nên không thể cấp phát thuốc.'];
             }
         }
 

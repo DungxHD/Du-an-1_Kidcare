@@ -9,7 +9,6 @@ class CustomerController
         'delete_child', 'add_vaccine', 'booking_submit', 'reschedule_appointment', 'update_booking_note',
         'update_account', 'change_password', 'sync_state', 'pay_invoice', 'mark_notification_read',
         'mark_all_notifications_read', 'ai_booking_start', 'ai_chat', 'ai_chat_clear',
-        'submit_feedback', 'submit_complaint',
     ];
 
     /**
@@ -99,7 +98,6 @@ class CustomerController
             'medical_records' => 'Bệnh án Điện tử & Đơn thuốc',
             'payments' => 'Hóa đơn & Thanh toán VietQR',
             'ai_assistant' => 'Trợ lý Nhi khoa KidBot AI',
-            'feedback' => 'Đánh giá & Hòm thư Khiếu nại',
         ];
         return $titles[$action] ?? 'Cổng Phụ huynh KidCare';
     }
@@ -1057,7 +1055,6 @@ class CustomerController
             'totalSpent' => $totalSpent,
             'doctors' => DoctorModel::all(),
             'aiHistory' => ClinicService::getAiChatHistory($this->aiSessionKey()),
-            'feedbacks' => FeedbackModel::publicReviews(),
             'settings' => ClinicService::getSettings(),
         ];
         extract($data);
@@ -1263,102 +1260,5 @@ class CustomerController
         ClinicService::clearAiChatHistory($this->aiSessionKey());
         $_SESSION['ai_booking'] = ['active' => false];
         jsonResponse(['success' => true]);
-    }
-
-    public function feedback()
-    {
-        $phone = $this->phone();
-        $parent = ProfileModel::customer();
-        $myFeedbacks = array_values(array_filter(FeedbackModel::all(), fn($f) => $f['phone'] === $phone));
-        $myComplaints = array_values(array_filter(ClinicService::getComplaints(), fn($c) => $c['phone'] === $phone));
-        $myAppointments = array_values(array_filter(AppointmentModel::byPhone($phone), fn($a) => $a['status'] === 'completed'));
-
-        $data = [
-            'pageTitle' => $this->getPageTitle('feedback'),
-            'parent' => $parent,
-            'myFeedbacks' => $myFeedbacks,
-            'myComplaints' => $myComplaints,
-            'myAppointments' => $myAppointments,
-            'doctors' => DoctorModel::all(),
-            'invoices' => InvoiceModel::byPhone($phone),
-            'averageRating' => FeedbackModel::averageRating(),
-        ];
-        extract($data);
-        require VIEW_PATH . '/customer/feedback.php';
-    }
-
-    public function submit_feedback()
-    {
-        $parent = ProfileModel::customer();
-        $apptId = trim($_POST['appointment_id'] ?? '');
-        $doctor = trim($_POST['doctor'] ?? '');
-        $patientName = '';
-        if ($apptId !== '') {
-            $appt = AppointmentModel::find($apptId);
-            if ($appt && $appt['phone'] === $this->phone()) {
-                $doctor = $appt['doctor'];
-                $patientName = $appt['patient'];
-            }
-        }
-        $result = FeedbackModel::create([
-            'patient' => $parent['name'],
-            'patient_name' => $patientName ?: 'Bệnh nhi',
-            'phone' => $this->phone(),
-            'doctor' => $doctor,
-            'rating' => (int)($_POST['rating'] ?? 0),
-            'comment' => trim($_POST['comment'] ?? ''),
-        ]);
-        if (isset($result['error'])) {
-            jsonResponse($result, 400);
-        }
-        jsonResponse(['success' => true, 'feedback' => $result]);
-    }
-
-    /**
-     * Tác dụng: Tiếp nhận phiếu khiếu nại bảo mật từ phụ huynh và gửi cảnh báo cho Quản trị viên.
-     * Logic chạy:
-     *   1. Kiểm tra nội dung khiếu nại không được bỏ trống.
-     *   2. Nếu phụ huynh chọn hóa đơn liên kết (invoice_ref) mà chưa gửi số tiền thì tự tra cứu
-     *      đúng tổng tiền hóa đơn thuộc SĐT phụ huynh đó.
-     *   3. Lưu khiếu nại vào CSDL và gửi thông báo nội bộ riêng cho ADMIN (không gắn SĐT khách).
-     * Các biến chính:
-     *   - $parent: Thông tin tài khoản phụ huynh hiện tại.
-     *   - $ma_hoa_don: Mã hóa đơn được phụ huynh chọn liên kết (tùy chọn).
-     *   - $so_tien_hoa_don: Tổng tiền của hóa đơn liên kết (nếu có).
-     *   - $row: Bản ghi khiếu nại vừa được tạo.
-     */
-    public function submit_complaint()
-    {
-        $parent = ProfileModel::customer();
-        $phone = trim($_POST['phone'] ?? $this->phone()) ?: $this->phone();
-        $topic = trim($_POST['topic'] ?? 'Lĩnh vực khác');
-        $content = trim($_POST['content'] ?? '');
-        if ($content === '') {
-            jsonResponse(['error' => 'Vui lòng mô tả chi tiết nội dung phản ánh / khiếu nại.'], 400);
-        }
-        $ma_hoa_don = trim((string)($_POST['invoice_ref'] ?? ''));
-        $so_tien_hoa_don = (float)($_POST['invoice_amount'] ?? 0);
-        if ($ma_hoa_don !== '' && $so_tien_hoa_don <= 0) {
-            $hoa_don_lien_ket = InvoiceModel::find($ma_hoa_don);
-            if ($hoa_don_lien_ket && ($hoa_don_lien_ket['phone'] ?? '') === $this->phone()) {
-                $so_tien_hoa_don = (float)($hoa_don_lien_ket['total'] ?? 0);
-            }
-        }
-        $row = ClinicService::createComplaint([
-            'phone' => $phone,
-            'topic' => $topic,
-            'content' => $content,
-            'invoice_ref' => $ma_hoa_don,
-            'invoice_amount' => $so_tien_hoa_don,
-        ]);
-        NotificationModel::create([
-            'title' => 'Phiếu khiếu nại mới (' . $row['code'] . ')',
-            'content' => ($parent['name'] ?? 'Phụ huynh') . ' (' . $row['phone'] . ') phản ánh về "' . $topic . '".',
-            'channel' => 'Hệ thống',
-            'role_target' => 'ADMIN',
-            'phone' => null,
-            'user_id' => null,
-        ]);
-        jsonResponse(['success' => true, 'complaint' => $row]);
     }
 }

@@ -70,9 +70,6 @@ $filteredStaff = array_values(array_filter($staffList, fn($s) => !ClinicService:
                                                     <?= $isAct ? 'Khóa' : 'Mở' ?>
                                                 </button>
                                             </form>
-                                            <?php if (ClinicService::can('adm_impersonate')): ?>
-                                                <a href="index.php?page=admin&action=impersonate&id=<?= (int)$st['id'] ?>" class="px-2.5 py-1.5 rounded-xl border border-purple-200 text-purple-700 text-xs font-bold">Vào quyền</a>
-                                            <?php endif; ?>
                                         <?php endif; ?>
                                     </div>
                                 </td>

@@ -8,7 +8,6 @@ class InvoiceModel
     {
         return match ($dbSt) {
             'DA_THANH_TOAN' => ['status' => 'paid', 'text' => 'Đã thanh toán'],
-            'CHO_DUYET_HUY' => ['status' => 'cancel_pending', 'text' => 'Chờ Admin duyệt hủy'],
             'DA_HUY' => ['status' => 'cancelled', 'text' => 'Đã hủy hóa đơn'],
             'DA_HOAN_TIEN' => ['status' => 'refunded', 'text' => 'Đã hoàn tiền'],
             default => ['status' => 'pending', 'text' => 'Chờ thanh toán tại quầy'],
@@ -125,6 +124,7 @@ class InvoiceModel
             'refund_amount' => $refundAmt,
             'refund_status' => $refundStatus,
             'refund_status_text' => $meta['refund_status_text'] ?? '',
+            'refund_request' => is_array($meta['refund_request'] ?? null) ? $meta['refund_request'] : null,
             'payment_method' => $payLabel,
             'status' => $mapped['status'],
             'status_text' => $mapped['text'],
@@ -328,7 +328,7 @@ class InvoiceModel
     {
         $inv = self::find($id);
         if (!$inv) return ['error' => 'Không tìm thấy hóa đơn.'];
-        if (in_array($inv['status'], ['paid', 'cancelled', 'cancel_pending', 'refunded'], true)) {
+        if (in_array($inv['status'], ['paid', 'cancelled', 'refunded'], true)) {
             return ['error' => 'Hóa đơn đã khóa/thanh toán, không thể sửa thuốc.'];
         }
         $meds = self::normalizeMedications($medications);
@@ -445,7 +445,7 @@ class InvoiceModel
     {
         $inv = self::find($id);
         if (!$inv) return ['error' => 'Không tìm thấy hóa đơn.'];
-        if (in_array($inv['status'], ['paid', 'cancelled', 'cancel_pending', 'refunded'], true)) {
+        if (in_array($inv['status'], ['paid', 'cancelled', 'refunded'], true)) {
             return ['error' => 'Hóa đơn đã khóa, không thể thêm dịch vụ.'];
         }
         $rawRow = Database::fetchOne("SELECT chi_tiet_hoa_don FROM hoa_don_vien_phi WHERE ma_hoa_don_id=?", [$inv['db_id']]);
@@ -466,7 +466,7 @@ class InvoiceModel
     {
         $inv = self::find($id);
         if (!$inv) return ['error' => 'Không tìm thấy hóa đơn.'];
-        if (in_array($inv['status'], ['paid', 'cancelled', 'cancel_pending', 'refunded'], true)) {
+        if (in_array($inv['status'], ['paid', 'cancelled', 'refunded'], true)) {
             return ['error' => 'Hóa đơn đã khóa, không thể cập nhật.'];
         }
         $medFee = ($choice === 'none') ? 0.0 : $fee;
@@ -503,8 +503,8 @@ class InvoiceModel
         $hoa_don = self::find($id);
         if (!$hoa_don) return ['error' => 'Không tìm thấy hóa đơn.'];
         if ($hoa_don['status'] === 'paid') return ['error' => 'Hóa đơn này đã được thanh toán trước đó.'];
-        if (in_array($hoa_don['status'], ['cancel_pending', 'cancelled', 'refunded'], true)) {
-            return ['error' => 'Hóa đơn đang chờ hủy, đã hủy hoặc đã hoàn tiền nên không thể thanh toán.'];
+        if (in_array($hoa_don['status'], ['cancelled', 'refunded'], true)) {
+            return ['error' => 'Hóa đơn đã hủy hoặc đã hoàn tiền nên không thể thanh toán.'];
         }
         if (empty($method)) return ['error' => 'Vui lòng chọn hình thức thanh toán.'];
 
@@ -557,36 +557,7 @@ class InvoiceModel
 
     public static function cancel($id, ?string $reason = null): array
     {
-        $inv = self::find($id);
-        if (!$inv) return ['error' => 'Không tìm thấy hóa đơn.'];
-        if (in_array($inv['status'], ['paid', 'refunded'], true)) {
-            return ['error' => 'Hóa đơn đã thanh toán, không thể hủy. Vui lòng yêu cầu hoàn tiền.'];
-        }
-        if ($inv['status'] === 'cancel_pending') {
-            return ['error' => 'Hóa đơn này đã có yêu cầu hủy đang chờ Admin duyệt.'];
-        }
-        if ($inv['status'] === 'cancelled') {
-            return ['error' => 'Hóa đơn này đã bị hủy trước đó.'];
-        }
-        if (DispensingModel::hasDispensedByInvoice($inv['id'])) {
-            return ['error' => 'Đơn thuốc đã cấp phát, không thể hủy hóa đơn.'];
-        }
-        $staff = ClinicService::getCurrentStaff();
-        $reasonText = $reason ?: 'Thu ngân đề nghị hủy hóa đơn';
-        $rawRow = Database::fetchOne("SELECT chi_tiet_hoa_don FROM hoa_don_vien_phi WHERE ma_hoa_don_id=?", [$inv['db_id']]);
-        $meta = json_decode((string)($rawRow['chi_tiet_hoa_don'] ?? ''), true) ?: [];
-        $meta['cancel_request'] = [
-            'requested_by' => $staff['full_name'] ?? 'Thu ngân',
-            'reason' => $reasonText,
-            'requested_at' => date('H:i d/m/Y'),
-            'status' => 'pending',
-        ];
-        Database::execute(
-            "UPDATE hoa_don_vien_phi SET trang_thai_thanh_toan='CHO_DUYET_HUY', ly_do_huy_hoan=?, chi_tiet_hoa_don=? WHERE ma_hoa_don_id=?",
-            [$reasonText, json_encode($meta, JSON_UNESCAPED_UNICODE), $inv['db_id']]
-        );
-        WorkflowStore::bumpSyncTick('invoice_cancel_requested');
-        return self::find($inv['id']) ?? $inv;
+        return ['error' => 'Chức năng hủy hóa đơn đã ngừng sử dụng. Chỉ hỗ trợ hoàn tiền thuốc đối với hóa đơn đã thanh toán.'];
     }
 
     public static function requestRefund($id, $amount, $method, ?string $reason = null, ?string $requestedBy = null): array

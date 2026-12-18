@@ -58,8 +58,6 @@ class StaffController
             'invoice_set_medications' => ['stf_cashier_pay', true],
             'invoice_pay' => ['stf_cashier_pay', true],
             'invoice_update_paid' => ['stf_cashier_pay', true],
-            'invoice_cancel' => ['stf_cashier_cancel_refund', true],
-            'invoice_request_cancel' => ['stf_cashier_cancel_refund', true],
             'invoice_refund' => ['stf_cashier_cancel_refund', true],
             'pharmacy' => ['adm_pharmacy', false],
             'dispensing' => ['adm_pharmacy', false],
@@ -2211,8 +2209,7 @@ class StaffController
             }
             return null;
         };
-        $matchedPending = $tim_hoa_don_khop_be(InvoiceModel::all(['phone' => $phone, 'status' => 'pending']))
-            ?? $tim_hoa_don_khop_be(InvoiceModel::all(['phone' => $phone, 'status' => 'cancel_pending']));
+        $matchedPending = $tim_hoa_don_khop_be(InvoiceModel::all(['phone' => $phone, 'status' => 'pending']));
         if ($matchedPending) {
             jsonResponse(['success' => true, 'data' => $matchedPending]);
         }
@@ -2359,19 +2356,6 @@ class StaffController
         }
         jsonResponse(['success' => true, 'message' => 'Đã cập nhật lại hóa đơn ' . $id . '!', 'data' => $result]);
     }
-
-    public function invoice_cancel()
-    {
-        $id = trim($_POST['id'] ?? '');
-        $reason = trim($_POST['reason'] ?? '');
-        $result = InvoiceModel::cancel($id, $reason !== '' ? $reason : null);
-        if (isset($result['error'])) {
-            jsonResponse(['success' => false, 'message' => $result['error']], 422);
-        }
-        jsonResponse(['success' => true, 'message' => 'Đã gửi yêu cầu hủy hóa đơn ' . $id . ', chờ Admin phê duyệt.', 'data' => $result]);
-    }
-
-    public function invoice_request_cancel() { $this->invoice_cancel(); }
 
     public function invoice_refund()
     {

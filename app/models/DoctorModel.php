@@ -68,9 +68,6 @@ class DoctorModel
              ORDER BY bs.ma_bac_si_id ASC"
         );
         $revCounts = [];
-        foreach (Database::fetchAll("SELECT ma_bac_si_id, COUNT(*) AS cnt FROM danh_gia_va_phan_hoi WHERE ma_bac_si_id IS NOT NULL GROUP BY ma_bac_si_id") as $rc) {
-            $revCounts[(int)$rc['ma_bac_si_id']] = (int)$rc['cnt'];
-        }
         $attMap = [];
         return array_map(
             fn($r) => self::formatRow($r, $revCounts[(int)$r['ma_bac_si_id']] ?? 0, $attMap[(int)$r['ma_nguoi_dung_id']] ?? null),

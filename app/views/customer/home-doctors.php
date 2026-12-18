@@ -36,7 +36,6 @@
                         <div class="text-xs text-slate-500 space-y-1 pt-2 border-t border-dominant-border">
                             <div>Buồng trực: <strong class="text-slate-800"><?= htmlspecialchars($doc['current_room']) ?></strong></div>
                             <div>Lịch làm việc: <?= htmlspecialchars($doc['work_days']) ?></div>
-                            <div>Đánh giá: <strong class="text-amber-600"><?= number_format((float)$doc['rating'], 1) ?> ★</strong> (<?= (int)$doc['reviews'] ?> đánh giá)</div>
                         </div>
                     </div>
                     <div class="flex items-center justify-between pt-3 border-t border-dominant-border">

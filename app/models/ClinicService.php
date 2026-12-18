@@ -234,7 +234,7 @@ class ClinicService
     /** Các mã quyền độc quyền chỉ dành cho Quản trị viên (Admin) — không hiển thị trong bảng phân quyền nhân sự */
     public static function getAdminOnlyPermissionKeys(): array
     {
-        return ['adm_dashboard', 'adm_settings', 'adm_rbac', 'adm_impersonate'];
+        return ['adm_dashboard', 'adm_settings', 'adm_rbac'];
     }
 
     /** Bản đồ kế thừa từ quyền trang cũ sang danh sách quyền con chi tiết */
@@ -243,11 +243,10 @@ class ClinicService
         return [
             'adm_pharmacy' => ['adm_pharmacy_view', 'adm_pharmacy_add', 'adm_pharmacy_import', 'adm_pharmacy_edit', 'adm_pharmacy_dispose'],
             'adm_services' => ['adm_services_view', 'adm_services_add', 'adm_services_edit', 'adm_services_delete'],
-            'adm_supplies' => ['adm_supplies_view', 'adm_supplies_add', 'adm_supplies_edit', 'adm_supplies_delete'],
+            'adm_supplies' => ['adm_services_view', 'adm_services_add', 'adm_services_edit', 'adm_services_delete'],
             'adm_staff' => ['adm_staff_view', 'adm_staff_add', 'adm_staff_edit', 'adm_staff_lock', 'adm_shifts'],
             'adm_doctors' => ['adm_staff_view', 'adm_staff_add', 'adm_staff_edit', 'adm_staff_lock'],
             'adm_customers' => ['adm_customers_view', 'adm_customers_account_add', 'adm_customers_account_edit', 'adm_customers_account_lock', 'adm_customers_profile_manage'],
-            'adm_feedback' => ['adm_feedback_view', 'adm_feedback_reply', 'adm_feedback_approve_cancel', 'adm_feedback_approve_refund'],
             'stf_reception' => ['stf_reception_view', 'stf_reception_checkin', 'stf_reception_queue_ops'],
             'stf_appointments' => ['stf_appointments_view', 'stf_appointments_create', 'stf_appointments_edit', 'stf_appointments_cancel'],
             'stf_cashier' => ['stf_cashier_view', 'stf_cashier_create', 'stf_cashier_pay', 'stf_cashier_cancel_refund'],
@@ -255,7 +254,7 @@ class ClinicService
         ];
     }
 
-    /** Danh sách 13 nhóm quyền chi tiết được phép phân quyền trên trang RBAC */
+    /** Danh sách nhóm quyền chi tiết được phép phân quyền trên trang RBAC */
     public static function getAssignablePermissionModules(): array
     {
         return [
@@ -269,7 +268,7 @@ class ClinicService
                 'items' => [
                     'adm_pharmacy_view' => ['label' => 'Xem danh mục thuốc & lô nhập', 'desc' => 'Xem danh sách thuốc, chọn biến thể lô, tồn kho và cảnh báo HSD'],
                     'adm_pharmacy_add' => ['label' => 'Thêm thuốc mới', 'desc' => 'Sử dụng nút + Thêm thuốc mới'],
-                    'adm_pharmacy_import' => ['label' => 'Nhập lô thuốc', 'desc' => 'Sử dụng nút + Nhập Lô Mới / + Nhập lô'],
+                    'adm_pharmacy_import' => ['label' => 'Nhập lô thuốc', 'desc' => 'Sử dụng nút + Nhập lô trên từng loại thuốc'],
                     'adm_pharmacy_edit' => ['label' => 'Sửa thuốc & lô', 'desc' => 'Sử dụng nút Sửa thông tin thuốc & lô nhập'],
                     'adm_pharmacy_dispose' => ['label' => 'Xuất hủy / Xóa lô', 'desc' => 'Sử dụng nút Hủy / xuất hủy hoặc xóa lô thuốc'],
                 ],
@@ -279,27 +278,13 @@ class ClinicService
                 'portal' => 'admin',
                 'portal_label' => 'Khối Quản trị (Admin)',
                 'color' => 'purple',
-                'label' => '2. Quản lý Dịch vụ & Đơn mẫu',
-                'desc' => 'Bảng giá dịch vụ lâm sàng/CLS và phác đồ đơn thuốc mẫu chuẩn',
+                'label' => '2. Quản lý Dịch vụ & Vật tư',
+                'desc' => 'Bảng giá dịch vụ lâm sàng/CLS, định mức và kho vật tư y tế tiêu hao',
                 'items' => [
-                    'adm_services_view' => ['label' => 'Xem dịch vụ & phác đồ mẫu', 'desc' => 'Xem Bảng giá Dịch vụ và Đơn thuốc mẫu chuẩn'],
-                    'adm_services_add' => ['label' => 'Thêm dịch vụ / đơn mẫu', 'desc' => 'Sử dụng nút + Thêm Dịch Vụ Mới và + Thêm Phác Đồ Mẫu'],
-                    'adm_services_edit' => ['label' => 'Sửa & bật/tắt dịch vụ', 'desc' => 'Sử dụng nút Sửa và bật/tắt trạng thái dịch vụ'],
-                    'adm_services_delete' => ['label' => 'Xóa dịch vụ / đơn mẫu', 'desc' => 'Sử dụng nút Xóa dịch vụ và Xóa phác đồ mẫu'],
-                ],
-            ],
-            [
-                'id' => 'mod_adm_supplies',
-                'portal' => 'admin',
-                'portal_label' => 'Khối Quản trị (Admin)',
-                'color' => 'purple',
-                'label' => '3. Kho Vật tư Y tế',
-                'desc' => 'Quản lý danh mục, tồn kho và vật tư tiêu hao đi kèm dịch vụ',
-                'items' => [
-                    'adm_supplies_view' => ['label' => 'Xem kho vật tư y tế', 'desc' => 'Xem danh mục, tồn kho và định mức vật tư y tế'],
-                    'adm_supplies_add' => ['label' => 'Thêm vật tư mới', 'desc' => 'Sử dụng nút + Thêm Vật Tư Mới'],
-                    'adm_supplies_edit' => ['label' => 'Sửa & bật/tắt vật tư', 'desc' => 'Sử dụng nút Sửa và đổi trạng thái hoạt động'],
-                    'adm_supplies_delete' => ['label' => 'Xóa vật tư', 'desc' => 'Sử dụng nút Xóa vật tư'],
+                    'adm_services_view' => ['label' => 'Xem dịch vụ & kho vật tư', 'desc' => 'Xem Bảng giá Dịch vụ, tồn kho và định mức Vật tư y tế'],
+                    'adm_services_add' => ['label' => 'Thêm dịch vụ / vật tư mới', 'desc' => 'Sử dụng nút + Thêm Dịch Vụ Mới và + Thêm Vật Tư Mới'],
+                    'adm_services_edit' => ['label' => 'Sửa & bật/tắt dịch vụ, vật tư', 'desc' => 'Sử dụng nút Sửa và bật/tắt trạng thái dịch vụ & vật tư'],
+                    'adm_services_delete' => ['label' => 'Xóa dịch vụ / vật tư', 'desc' => 'Sử dụng nút Xóa dịch vụ và Xóa vật tư y tế'],
                 ],
             ],
             [
@@ -307,7 +292,7 @@ class ClinicService
                 'portal' => 'admin',
                 'portal_label' => 'Khối Quản trị (Admin)',
                 'color' => 'purple',
-                'label' => '4. Quản lý Nhân viên & Phân ca trực',
+                'label' => '3. Quản lý Nhân viên & Phân ca trực',
                 'desc' => 'Thêm/sửa/khóa nhân viên và sắp xếp lịch ca trực tuần',
                 'items' => [
                     'adm_staff_view' => ['label' => 'Xem nhân viên & lịch trực', 'desc' => 'Xem danh sách nhân viên và lịch phân ca tuần'],
@@ -322,7 +307,7 @@ class ClinicService
                 'portal' => 'admin',
                 'portal_label' => 'Khối Quản trị (Admin)',
                 'color' => 'purple',
-                'label' => '5. Quản lý Khách hàng',
+                'label' => '4. Quản lý Khách hàng',
                 'desc' => 'Tài khoản phụ huynh và hồ sơ bệnh nhi liên kết',
                 'items' => [
                     'adm_customers_view' => ['label' => 'Xem khách hàng & hồ sơ bé', 'desc' => 'Xem danh sách tại tab Tài khoản và tab Hồ sơ'],
@@ -333,25 +318,11 @@ class ClinicService
                 ],
             ],
             [
-                'id' => 'mod_adm_feedback',
-                'portal' => 'admin',
-                'portal_label' => 'Khối Quản trị (Admin)',
-                'color' => 'purple',
-                'label' => '6. Phản hồi & Duyệt hủy',
-                'desc' => 'Đánh giá phụ huynh, khiếu nại, duyệt hủy HĐ và duyệt hoàn tiền',
-                'items' => [
-                    'adm_feedback_view' => ['label' => 'Xem đánh giá, khiếu nại & chờ duyệt', 'desc' => 'Xem danh sách cả 4 tab trong Phản hồi & Duyệt hủy'],
-                    'adm_feedback_reply' => ['label' => 'Xử lý đánh giá & khiếu nại', 'desc' => 'Duyệt/Ẩn, trả lời đánh giá sao và cập nhật khiếu nại'],
-                    'adm_feedback_approve_cancel' => ['label' => 'Duyệt / Từ chối hủy hóa đơn', 'desc' => 'Phê duyệt hoặc từ chối yêu cầu hủy hóa đơn'],
-                    'adm_feedback_approve_refund' => ['label' => 'Duyệt / Từ chối hoàn tiền thuốc', 'desc' => 'Phê duyệt hoặc từ chối yêu cầu hoàn tiền thuốc'],
-                ],
-            ],
-            [
                 'id' => 'mod_stf_dashboard',
                 'portal' => 'staff',
                 'portal_label' => 'Khối Nhân viên (Lễ tân / Thu ngân / Dược)',
                 'color' => 'blue',
-                'label' => '7. Tổng quan Nhân viên',
+                'label' => '5. Tổng quan Nhân viên',
                 'desc' => 'Thống kê nhanh lượt khám, lịch hẹn và thu ngân trong ngày',
                 'items' => [
                     'stf_dashboard' => ['label' => 'Xem Tổng quan nhân viên', 'desc' => 'Xem số liệu tổng quan ca trực, lượt tiếp nhận & hóa đơn hôm nay'],
@@ -362,7 +333,7 @@ class ClinicService
                 'portal' => 'staff',
                 'portal_label' => 'Khối Nhân viên (Lễ tân / Thu ngân / Dược)',
                 'color' => 'blue',
-                'label' => '8. Tiếp nhận & Hàng chờ khám',
+                'label' => '6. Tiếp nhận & Hàng chờ khám',
                 'desc' => 'Tiếp nhận bệnh nhi hôm nay, đo sinh hiệu và điều phối phòng',
                 'items' => [
                     'stf_reception_view' => ['label' => 'Xem danh sách tiếp nhận hôm nay', 'desc' => 'Xem hàng chờ, lọc trạng thái/bác sĩ và xem hồ sơ bé'],
@@ -375,7 +346,7 @@ class ClinicService
                 'portal' => 'staff',
                 'portal_label' => 'Khối Nhân viên (Lễ tân / Thu ngân / Dược)',
                 'color' => 'blue',
-                'label' => '9. Quản lý Lịch hẹn',
+                'label' => '7. Quản lý Lịch hẹn',
                 'desc' => 'Đặt lịch hộ, điều chỉnh ngày giờ và xử lý lịch hẹn',
                 'items' => [
                     'stf_appointments_view' => ['label' => 'Xem & lọc lịch hẹn', 'desc' => 'Xem tab lịch hoạt động và tab lịch đã hủy'],
@@ -389,13 +360,13 @@ class ClinicService
                 'portal' => 'staff',
                 'portal_label' => 'Khối Nhân viên (Lễ tân / Thu ngân / Dược)',
                 'color' => 'blue',
-                'label' => '10. Quản lý Hóa đơn & Thu ngân',
-                'desc' => 'Thu tiền dịch vụ/thuốc VietQR hoặc tiền mặt và gửi duyệt hủy/hoàn',
+                'label' => '8. Quản lý Hóa đơn & Thu ngân',
+                'desc' => 'Thu tiền dịch vụ/thuốc VietQR hoặc tiền mặt và gửi yêu cầu hoàn tiền thuốc',
                 'items' => [
                     'stf_cashier_view' => ['label' => 'Xem hóa đơn', 'desc' => 'Xem danh sách hóa đơn và mở popup Chi tiết / Xem hóa đơn'],
                     'stf_cashier_create' => ['label' => 'Tạo hóa đơn lẻ', 'desc' => 'Bấm + Tạo HĐ lẻ'],
                     'stf_cashier_pay' => ['label' => 'Thu tiền & chọn thuốc thanh toán', 'desc' => 'Bấm Thanh toán, Chọn thuốc, Tiền mặt/VietQR, In phiếu thu/hóa đơn'],
-                    'stf_cashier_cancel_refund' => ['label' => 'Gửi yêu cầu hủy & hoàn tiền thuốc', 'desc' => 'Bấm Yêu cầu Hủy hóa đơn và gửi Hoàn tiền thuốc'],
+                    'stf_cashier_cancel_refund' => ['label' => 'Gửi yêu cầu hoàn tiền thuốc', 'desc' => 'Bấm Hoàn tiền thuốc đối với hóa đơn đã thanh toán để Admin xác nhận'],
                 ],
             ],
             [
@@ -403,7 +374,7 @@ class ClinicService
                 'portal' => 'staff',
                 'portal_label' => 'Khối Nhân viên (Lễ tân / Thu ngân / Dược)',
                 'color' => 'blue',
-                'label' => '11. Dịch vụ & Vật tư quầy',
+                'label' => '9. Dịch vụ & Vật tư quầy',
                 'desc' => 'Tra cứu bảng giá dịch vụ và bổ sung vật tư y tế tiêu hao',
                 'items' => [
                     'stf_services_supplies_view' => ['label' => 'Xem dịch vụ & tồn kho vật tư', 'desc' => 'Xem danh mục dịch vụ khám/CLS và tồn kho vật tư y tế'],
@@ -415,14 +386,14 @@ class ClinicService
                 'portal' => 'doctor',
                 'portal_label' => 'Khối Bác sĩ (Khám chữa bệnh)',
                 'color' => 'teal',
-                'label' => '12. Quy trình Khám bệnh & CLS',
+                'label' => '10. Quy trình Khám bệnh & CLS',
                 'desc' => 'Hàng chờ khám, 3 bước khám chữa bệnh và thực hiện CLS',
                 'items' => [
                     'doc_queue' => ['label' => 'Hàng chờ khám & chọn phòng', 'desc' => 'Xem danh sách bệnh nhi trong ngày, chọn/đổi phòng và mở ca khám'],
                     'doc_patient_info' => ['label' => 'Bước 1 — Hồ sơ & Sinh hiệu', 'desc' => 'Xem và lưu cập nhật sinh hiệu, cân nặng, dị ứng, thông tin bé'],
                     'doc_exam' => ['label' => 'Bước 2 — Khám lâm sàng & Chỉ định CLS', 'desc' => 'Lưu triệu chứng, chẩn đoán ICD-10, chỉ định CLS và chuyển bác sĩ'],
                     'doc_cls_execute' => ['label' => 'Phòng CLS — Thực hiện & trả kết quả', 'desc' => 'Xem hàng chờ phòng CLS và nhập/trả kết quả CLS'],
-                    'doc_prescribe' => ['label' => 'Bước 3 — Kê đơn & Kết thúc ca', 'desc' => 'Kê đơn thuốc, nạp đơn mẫu, hẹn tái khám và kết thúc ca khám'],
+                    'doc_prescribe' => ['label' => 'Bước 3 — Kê đơn & Kết thúc ca', 'desc' => 'Kê đơn thuốc, hẹn tái khám và kết thúc ca khám'],
                 ],
             ],
         ];
@@ -484,7 +455,6 @@ class ClinicService
             'adm_dashboard' => ['label' => 'Tổng quan, Lịch khám & Hóa đơn Admin', 'desc' => 'Độc quyền Quản trị viên'],
             'adm_settings' => ['label' => 'Cấu hình phòng khám', 'desc' => 'Độc quyền Quản trị viên'],
             'adm_rbac' => ['label' => 'Phân quyền nhân sự', 'desc' => 'Độc quyền Quản trị viên'],
-            'adm_impersonate' => ['label' => 'Vào quyền tài khoản khác', 'desc' => 'Độc quyền Quản trị viên'],
         ];
         if (isset($adminOnlyMeta[$permKey])) {
             return array_merge($adminOnlyMeta[$permKey], ['group' => 'admin', 'group_label' => 'Độc quyền Admin']);
@@ -577,6 +547,16 @@ class ClinicService
                 $normalized['doc_cls_execute'] = true;
             }
 
+            // Kế thừa quyền Kho Vật tư cũ (adm_supplies / adm_supplies_*) sang nhóm quyền adm_services_* đã gộp
+            $supplyActionSuffixes = ['view', 'add', 'edit', 'delete'];
+            foreach ($supplyActionSuffixes as $sfx) {
+                $oldSupKey = 'adm_supplies_' . $sfx;
+                $newSrvKey = 'adm_services_' . $sfx;
+                if (!array_key_exists($newSrvKey, $raw) && (!empty($raw[$oldSupKey]) || !empty($raw['adm_supplies']))) {
+                    $normalized[$newSrvKey] = true;
+                }
+            }
+
             // Kế thừa quyền Dược sĩ cũ (stf_pharmacy / stf_dispense) sang nhóm quyền adm_pharmacy_* mới
             $cac_quyen_duoc_moi = ['adm_pharmacy_view', 'adm_pharmacy_add', 'adm_pharmacy_import', 'adm_pharmacy_edit', 'adm_pharmacy_dispose', 'adm_pharmacy_dispense'];
             $da_co_quyen_duoc_chi_tiet = false;
@@ -599,7 +579,7 @@ class ClinicService
             }
         }
 
-        // Bảo vệ tuyệt đối các quyền độc quyền Admin (Dashboard Admin, Cấu hình, Phân quyền, Vào quyền)
+        // Bảo vệ tuyệt đối các quyền độc quyền Admin (Dashboard Admin, Cấu hình, Phân quyền)
         $isAdm = self::isAdminAccount($staffMember);
         foreach (self::getAdminOnlyPermissionKeys() as $admOnlyKey) {
             $normalized[$admOnlyKey] = $isAdm;
@@ -974,12 +954,6 @@ class ClinicService
         return true;
     }
 
-    public static function isImpersonating(): bool
-    {
-        return !empty($_SESSION['impersonator_staff_id'])
-            && (int)$_SESSION['impersonator_staff_id'] !== (int)($_SESSION['auth_staff_id'] ?? 0);
-    }
-
     private static function checkActorPerm(array $actor, array $perms, string $permKey): bool
     {
         if (in_array($permKey, self::getAdminOnlyPermissionKeys(), true)) {
@@ -1050,8 +1024,6 @@ class ClinicService
                 'adm_customers' => 'index.php?page=admin&action=customers',
                 'adm_pharmacy' => 'index.php?page=admin&action=pharmacy',
                 'adm_services' => 'index.php?page=admin&action=services',
-                'adm_supplies' => 'index.php?page=admin&action=supplies',
-                'adm_feedback' => 'index.php?page=admin&action=feedback',
                 'adm_settings' => 'index.php?page=admin&action=settings',
             ],
             'doctor' => [
@@ -1774,75 +1746,6 @@ class ClinicService
         } catch (Throwable $e) {
             Database::execute("UPDATE vat_tu_y_te SET trang_thai_ap_dung=0 WHERE ma_vat_tu_id=?", [$id]);
         }
-    }
-
-    public static function getPrescriptionTemplates(): array
-    {
-        $rows = Database::fetchAll("SELECT * FROM don_thuoc_mau ORDER BY ma_mau_id ASC");
-        $medsById = [];
-        foreach (self::getMedications() as $m) {
-            $medsById[(int)$m['id']] = $m;
-        }
-        return array_map(function ($r) use ($medsById) {
-            $items = json_decode((string)$r['danh_sach_thuoc'], true) ?: [];
-            $enriched = [];
-            foreach ($items as $it) {
-                $mid = (int)($it['med_id'] ?? 0);
-                $m = $medsById[$mid] ?? null;
-                $enriched[] = [
-                    'med_id' => $mid,
-                    'name' => $it['name'] ?? ($m['name'] ?? ('Thuốc #' . $mid)),
-                    'qty' => max(1, (int)($it['qty'] ?? 1)),
-                    'unit' => $it['unit'] ?? ($m['default_unit'] ?? 'Gói'),
-                    'usage' => $it['usage'] ?? ($m['default_usage'] ?? 'Uống theo chỉ dẫn'),
-                ];
-            }
-            return [
-                'id' => (int)$r['ma_mau_id'],
-                'name' => $r['ten_phac_do'],
-                'disease_group' => $r['nhom_benh'],
-                'advice' => $r['loi_dan_mau'] ?? '',
-                'medications' => $enriched,
-            ];
-        }, $rows);
-    }
-
-    public static function addPrescriptionTemplate(array $post): bool
-    {
-        $name = trim((string)($post['name'] ?? ''));
-        if ($name === '') {
-            return false;
-        }
-        $items = [];
-        $medIds = (array)($post['med_ids'] ?? []);
-        $qtys = (array)($post['med_qtys'] ?? []);
-        $usages = (array)($post['med_usages'] ?? []);
-        foreach ($medIds as $idx => $mid) {
-            $midInt = (int)$mid;
-            if ($midInt > 0) {
-                $items[] = [
-                    'med_id' => $midInt,
-                    'qty' => max(1, (int)($qtys[$idx] ?? 1)),
-                    'usage' => trim((string)($usages[$idx] ?? 'Uống theo chỉ dẫn')),
-                ];
-            }
-        }
-        if (empty($items) && !empty($post['medications_json'])) {
-            $items = json_decode((string)$post['medications_json'], true) ?: [];
-        }
-        if (empty($items)) {
-            return false;
-        }
-        Database::insert(
-            "INSERT INTO don_thuoc_mau (ten_phac_do, nhom_benh, danh_sach_thuoc, loi_dan_mau) VALUES (?, ?, ?, ?)",
-            [$name, trim((string)($post['disease_group'] ?? 'Nhi tổng quát')), json_encode($items, JSON_UNESCAPED_UNICODE), trim((string)($post['advice'] ?? ''))]
-        );
-        return true;
-    }
-
-    public static function deletePrescriptionTemplate($id): void
-    {
-        Database::execute("DELETE FROM don_thuoc_mau WHERE ma_mau_id = ?", [(int)$id]);
     }
 
     /* =========================================================================
@@ -3977,230 +3880,8 @@ class ClinicService
     }
 
     /* =========================================================================
-     * 8. PHẢN HỒI, KHIẾU NẠI, DUYỆT HỦY / HOÀN HÓA ĐƠN
+     * 8. DUYỆT HOÀN TIỀN THUỐC TẠI QUẢN LÝ HÓA ĐƠN ADMIN
      * ========================================================================= */
-
-    public static function getFeedbacks(): array
-    {
-        $rows = Database::fetchAll(
-            "SELECT f.*, u.ho_va_ten AS parent_name, u.so_dien_thoai AS parent_phone,
-                    du.ho_va_ten AS doctor_name, b.ho_va_ten_cua_be AS child_name
-             FROM danh_gia_va_phan_hoi f
-             JOIN nguoi_dung u ON u.ma_nguoi_dung_id = f.ma_phu_huynh_nguoi_dung_id
-             LEFT JOIN ho_so_bac_si bs ON bs.ma_bac_si_id = f.ma_bac_si_id
-             LEFT JOIN nguoi_dung du ON du.ma_nguoi_dung_id = bs.ma_nguoi_dung_id
-             LEFT JOIN benh_an_dien_tu_emr e ON e.ma_benh_an_id = f.ma_benh_an_id
-             LEFT JOIN ho_so_benh_nhi b ON b.ma_benh_nhi_id = e.ma_benh_nhi_id
-             WHERE f.loai_phan_hoi = 'DANH_GIA_SAO_CONG_KHAI'
-             ORDER BY f.ma_phan_hoi_id DESC"
-        );
-        return array_map(function ($r) {
-            $stMap = ['CHO_DUYET' => 'pending', 'DA_DUYET' => 'approved', 'TU_CHOI_AN' => 'hidden'];
-            $doctor = $r['doctor_name'] ?: 'Dịch vụ phòng khám';
-            return [
-                'id' => (int)$r['ma_phan_hoi_id'],
-                'patient' => $r['parent_name'],
-                'parent_name' => $r['parent_name'],
-                'patient_name' => $r['child_name'] ?? 'Bệnh nhi',
-                'phone' => $r['parent_phone'],
-                'doctor' => $doctor,
-                'doctor_name' => $doctor,
-                'target_type' => $r['doctor_name'] ? 'Bác sĩ' : 'Dịch vụ',
-                'rating' => (int)($r['so_sao_danh_gia'] ?? 5),
-                'comment' => $r['noi_dung_nhan_xet'],
-                'content' => $r['noi_dung_nhan_xet'],
-                'reply' => $r['phan_hoi_quan_tri'] ?? '',
-                'status' => $stMap[$r['trang_thai_kiem_duyet'] ?? 'CHO_DUYET'] ?? 'pending',
-                'date' => self::toVnDate(substr((string)$r['thoi_diem_gui_phan_hoi'], 0, 10)),
-                'created_at' => self::formatVnDateTime($r['thoi_diem_gui_phan_hoi']),
-            ];
-        }, $rows);
-    }
-
-    public static function moderateFeedback(int $id, string $status, ?string $reply = null): void
-    {
-        $dbStatus = match ($status) {
-            'approved' => 'DA_DUYET',
-            'hidden' => 'TU_CHOI_AN',
-            default => 'CHO_DUYET',
-        };
-        if ($reply !== null) {
-            Database::execute("UPDATE danh_gia_va_phan_hoi SET trang_thai_kiem_duyet=?, phan_hoi_quan_tri=? WHERE ma_phan_hoi_id=?", [$dbStatus, trim($reply), $id]);
-        } else {
-            Database::execute("UPDATE danh_gia_va_phan_hoi SET trang_thai_kiem_duyet=? WHERE ma_phan_hoi_id=?", [$dbStatus, $id]);
-        }
-        $fb = Database::fetchOne(
-            "SELECT f.*, u.so_dien_thoai, du.ho_va_ten AS doctor_name FROM danh_gia_va_phan_hoi f
-             JOIN nguoi_dung u ON u.ma_nguoi_dung_id = f.ma_phu_huynh_nguoi_dung_id
-             LEFT JOIN ho_so_bac_si bs ON bs.ma_bac_si_id = f.ma_bac_si_id
-             LEFT JOIN nguoi_dung du ON du.ma_nguoi_dung_id = bs.ma_nguoi_dung_id
-             WHERE f.ma_phan_hoi_id = ?",
-            [$id]
-        );
-        if ($fb && !empty($reply)) {
-            NotificationModel::create([
-                'title' => 'Phòng khám đã phản hồi đánh giá của bạn',
-                'content' => 'KidCare phản hồi: "' . trim($reply) . '"',
-                'channel' => 'Website',
-                'phone' => $fb['so_dien_thoai'] ?? CUSTOMER_DEMO_PHONE,
-            ]);
-        }
-    }
-
-    public static function getComplaints(): array
-    {
-        $rows = Database::fetchAll(
-            "SELECT f.*, u.ho_va_ten AS parent_name, u.so_dien_thoai
-             FROM danh_gia_va_phan_hoi f
-             JOIN nguoi_dung u ON u.ma_nguoi_dung_id = f.ma_phu_huynh_nguoi_dung_id
-             WHERE f.loai_phan_hoi = 'KHIEU_NAI_BAO_MAT'
-             ORDER BY f.ma_phan_hoi_id DESC"
-        );
-        return array_map(function ($r) {
-            $meta = json_decode((string)($r['thong_tin_bo_sung'] ?? ''), true) ?: [];
-            $stMap = ['DANG_XU_LY' => 'processing', 'DA_GIAI_QUYET' => 'resolved', 'CHO_DUYET' => 'new'];
-            return [
-                'id' => (int)$r['ma_phan_hoi_id'],
-                'code' => 'KN-' . date('Y') . '-' . sprintf('%02d', (int)$r['ma_phan_hoi_id']),
-                'parent_name' => $r['parent_name'],
-                'phone' => $r['so_dien_thoai'],
-                'topic' => $r['chu_de_khieu_nai'] ?? 'Lĩnh vực khác',
-                'content' => $r['noi_dung_nhan_xet'],
-                'invoice_ref' => $meta['invoice_ref'] ?? '',
-                'invoice_amount' => (float)($meta['invoice_amount'] ?? 0),
-                'created_at' => self::formatVnDateTime($r['thoi_diem_gui_phan_hoi']),
-                'status' => $stMap[$r['trang_thai_kiem_duyet'] ?? 'CHO_DUYET'] ?? 'new',
-                'resolution_note' => $r['phan_hoi_quan_tri'] ?? '',
-            ];
-        }, $rows);
-    }
-
-    public static function updateComplaintStatus(int $id, string $status, string $note = ''): void
-    {
-        $dbStatus = match ($status) {
-            'processing' => 'DANG_XU_LY',
-            'resolved' => 'DA_GIAI_QUYET',
-            default => 'CHO_DUYET',
-        };
-        Database::execute(
-            "UPDATE danh_gia_va_phan_hoi SET trang_thai_kiem_duyet=?, phan_hoi_quan_tri=? WHERE ma_phan_hoi_id=?",
-            [$dbStatus, trim($note), $id]
-        );
-        $cp = Database::fetchOne(
-            "SELECT f.ma_phan_hoi_id, u.so_dien_thoai FROM danh_gia_va_phan_hoi f JOIN nguoi_dung u ON u.ma_nguoi_dung_id=f.ma_phu_huynh_nguoi_dung_id WHERE f.ma_phan_hoi_id=?",
-            [$id]
-        );
-        if ($cp) {
-            $stLabel = $status === 'resolved' ? 'đã giải quyết xong' : ($status === 'processing' ? 'đang xử lý' : 'đã tiếp nhận');
-            NotificationModel::create([
-                'title' => 'Cập nhật khiếu nại KN-' . date('Y') . '-' . sprintf('%02d', $id),
-                'content' => 'Phản ánh của gia đình hiện ' . $stLabel . (trim($note) !== '' ? ': ' . trim($note) : '.'),
-                'channel' => 'Zalo ZNS',
-                'phone' => $cp['so_dien_thoai'],
-            ]);
-        }
-    }
-
-    public static function createComplaint(array $data): array
-    {
-        $so_dien_thoai = trim((string)($data['phone'] ?? getActiveCustomerPhone()));
-        $ma_nguoi_dung = getActiveCustomerId();
-        if ($ma_nguoi_dung <= 0 && $so_dien_thoai !== '') {
-            $ma_nguoi_dung = (int)Database::fetchValue("SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE so_dien_thoai=? LIMIT 1", [$so_dien_thoai], 0);
-        }
-        if ($ma_nguoi_dung <= 0) {
-            $ma_nguoi_dung = (int)Database::fetchValue("SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE ma_vai_tro_id=5 ORDER BY ma_nguoi_dung_id ASC LIMIT 1", [], 8);
-        }
-        $metaJson = json_encode([
-            'invoice_ref' => trim((string)($data['invoice_ref'] ?? '')),
-            'invoice_amount' => (float)($data['invoice_amount'] ?? 0),
-        ], JSON_UNESCAPED_UNICODE);
-        $newId = Database::insert(
-            "INSERT INTO danh_gia_va_phan_hoi (ma_phu_huynh_nguoi_dung_id, loai_phan_hoi, chu_de_khieu_nai, noi_dung_nhan_xet, thong_tin_bo_sung, trang_thai_kiem_duyet, thoi_diem_gui_phan_hoi)
-             VALUES (?, 'KHIEU_NAI_BAO_MAT', ?, ?, ?, 'CHO_DUYET', ?)",
-            [$ma_nguoi_dung, trim((string)($data['topic'] ?? 'Lĩnh vực khác')), trim((string)($data['content'] ?? '')), $metaJson, date('Y-m-d H:i:s')]
-        );
-        return [
-            'id' => $newId,
-            'code' => 'KN-' . date('Y') . '-' . sprintf('%02d', $newId),
-            'phone' => $so_dien_thoai,
-            'topic' => $data['topic'] ?? 'Lĩnh vực khác',
-            'content' => $data['content'] ?? '',
-            'status' => 'new',
-            'created_at' => date('H:i d/m/Y'),
-        ];
-    }
-
-    public static function getCancelRequests(): array
-    {
-        $rows = Database::fetchAll(
-            "SELECT h.*, b.ho_va_ten_cua_be, b.ho_ten_nguoi_giam_ho, b.so_dien_thoai_tra_cuu
-             FROM hoa_don_vien_phi h
-             JOIN benh_an_dien_tu_emr e ON e.ma_benh_an_id = h.ma_benh_an_id
-             JOIN ho_so_benh_nhi b ON b.ma_benh_nhi_id = e.ma_benh_nhi_id
-             WHERE h.trang_thai_thanh_toan IN ('CHO_DUYET_HUY', 'DA_HUY') OR h.chi_tiet_hoa_don LIKE '%cancel_request%'
-             ORDER BY h.ma_hoa_don_id DESC"
-        );
-        $reqs = [];
-        foreach ($rows as $r) {
-            $meta = json_decode((string)($r['chi_tiet_hoa_don'] ?? ''), true) ?: [];
-            $cr = $meta['cancel_request'] ?? [];
-            $st = $r['trang_thai_thanh_toan'] === 'CHO_DUYET_HUY' ? 'pending' : ($r['trang_thai_thanh_toan'] === 'DA_HUY' ? 'approved' : ($cr['status'] ?? 'rejected'));
-            $reqs[] = [
-                'id' => (int)$r['ma_hoa_don_id'],
-                'invoice_code' => $r['ma_dinh_danh_hoa_don'],
-                'patient_name' => $r['ho_va_ten_cua_be'],
-                'parent_name' => $r['ho_ten_nguoi_giam_ho'],
-                'amount' => (int)round((float)$r['tong_tien_phai_thanh_toan']),
-                'requested_by' => $cr['requested_by'] ?? 'Thu ngân quầy',
-                'reason' => $r['ly_do_huy_hoan'] ?: ($cr['reason'] ?? 'Thu ngân đề nghị hủy hóa đơn'),
-                'requested_at' => $cr['requested_at'] ?? date('H:i d/m/Y'),
-                'status' => $st,
-                'admin_note' => $r['ghi_chu_quan_tri'] ?? '',
-                'decided_at' => $cr['decided_at'] ?? '',
-            ];
-        }
-        return $reqs;
-    }
-
-    public static function decideCancelRequest(int $id, string $decision, string $note = ''): string
-    {
-        $invRow = Database::fetchOne("SELECT * FROM hoa_don_vien_phi WHERE ma_hoa_don_id = ?", [$id]);
-        if (!$invRow) {
-            return 'cancel_not_found';
-        }
-        $invCode = $invRow['ma_dinh_danh_hoa_don'];
-        $isApprove = ($decision === 'approved');
-        if ($isApprove && DispensingModel::hasDispensedByInvoice($invCode)) {
-            return 'cancel_failed_dispensed';
-        }
-        $meta = json_decode((string)($invRow['chi_tiet_hoa_don'] ?? ''), true) ?: [];
-        $meta['cancel_request']['status'] = $isApprove ? 'approved' : 'rejected';
-        $meta['cancel_request']['decided_at'] = date('H:i d/m/Y');
-
-        if ($isApprove) {
-            Database::execute(
-                "UPDATE hoa_don_vien_phi SET trang_thai_thanh_toan='DA_HUY', ghi_chu_quan_tri=?, chi_tiet_hoa_don=? WHERE ma_hoa_don_id=?",
-                [trim($note), json_encode($meta, JSON_UNESCAPED_UNICODE), $id]
-            );
-            DispensingModel::cancelByInvoice($invCode, 'Đã hủy theo hóa đơn (Admin duyệt)');
-            $inv = InvoiceModel::find($invCode);
-            if ($inv) {
-                NotificationModel::create([
-                    'title' => 'Đã hủy hóa đơn ' . $invCode,
-                    'content' => 'Yêu cầu hủy hóa đơn cho bé ' . ($inv['patient'] ?? '') . ' đã được Quản lý phê duyệt.',
-                    'channel' => 'Website',
-                    'phone' => $inv['phone'] ?? CUSTOMER_DEMO_PHONE,
-                ]);
-            }
-        } else {
-            Database::execute(
-                "UPDATE hoa_don_vien_phi SET trang_thai_thanh_toan='CHO_THANH_TOAN', ghi_chu_quan_tri=?, chi_tiet_hoa_don=? WHERE ma_hoa_don_id=?",
-                [trim($note) ?: 'Admin từ chối hủy', json_encode($meta, JSON_UNESCAPED_UNICODE), $id]
-            );
-        }
-        return 'cancel_decided';
-    }
 
     public static function getRefundRequests(): array
     {
@@ -4296,22 +3977,13 @@ class ClinicService
         return 'refund_decided';
     }
 
-    public static function getPendingFeedbackBadgeCount(): int
+    public static function getPendingRefundBadgeCount(): int
     {
-        $cnt = 0;
-        foreach (self::getFeedbacks() as $fb) {
-            if ($fb['status'] === 'pending') $cnt++;
-        }
-        foreach (self::getComplaints() as $cp) {
-            if ($cp['status'] !== 'resolved') $cnt++;
-        }
-        foreach (self::getCancelRequests() as $cr) {
-            if ($cr['status'] === 'pending') $cnt++;
-        }
-        foreach (self::getRefundRequests() as $rr) {
-            if ($rr['status'] === 'pending') $cnt++;
-        }
-        return $cnt;
+        return (int)Database::fetchValue(
+            "SELECT COUNT(*) FROM hoa_don_vien_phi WHERE trang_thai_thanh_toan = 'CHO_DUYET_HOAN'",
+            [],
+            0
+        );
     }
 
     /* =========================================================================
@@ -4934,8 +4606,11 @@ class ClinicService
         $pendingInvCount = 0;
 
         $cashierSummary = ['paid_count' => 0, 'paid_total' => 0, 'vietqr_total' => 0, 'cash_total' => 0, 'pending_count' => 0, 'pending_total' => 0, 'cancel_pending_count' => 0, 'cancelled_count' => 0, 'refunded_count' => 0, 'refunded_total' => 0];
+        $periodInvoiceSummary = ['total_count' => 0, 'paid_count' => 0, 'paid_total' => 0, 'vietqr_total' => 0, 'cash_total' => 0, 'pending_count' => 0, 'pending_total' => 0, 'refunded_count' => 0, 'refunded_total' => 0, 'cancelled_count' => 0];
         $doctorAgg = [];
         $dailyBuckets = [];
+        $hourlyBuckets = [];
+        $monthlyBuckets = [];
 
         foreach ($allInvoices as $inv) {
             $isoDate = substr((string)($inv['created_at_iso'] ?? date('Y-m-d')), 0, 10);
@@ -4944,16 +4619,29 @@ class ClinicService
             $amt = (float)($inv['total'] ?? 0);
             $refund = (float)($inv['refund_amount'] ?? 0);
 
+            if ($inRange) {
+                $periodInvoiceSummary['total_count']++;
+            }
+
             if ($st === 'paid') {
                 $net = max(0, $amt - $refund);
                 $cashierSummary['paid_count']++;
                 $cashierSummary['paid_total'] += $net;
-                if (stripos((string)($inv['payment_method'] ?? ''), 'vietqr') !== false) {
+                $isVietQr = stripos((string)($inv['payment_method'] ?? ''), 'vietqr') !== false;
+                if ($isVietQr) {
                     $cashierSummary['vietqr_total'] += $net;
                 } else {
                     $cashierSummary['cash_total'] += $net;
                 }
                 if ($inRange) {
+                    $periodInvoiceSummary['paid_count']++;
+                    $periodInvoiceSummary['paid_total'] += $net;
+                    if ($isVietQr) {
+                        $periodInvoiceSummary['vietqr_total'] += $net;
+                    } else {
+                        $periodInvoiceSummary['cash_total'] += $net;
+                    }
+
                     $paidInvoices[] = $inv;
                     $eR = (float)($inv['exam_fee'] ?? 0);
                     $sR = (float)($inv['service_only_fee'] ?? ($inv['service_fee'] ?? 0));
@@ -4981,18 +4669,47 @@ class ClinicService
                     }
                     $dailyBuckets[$isoDate]['value'] += $net;
                     $dailyBuckets[$isoDate]['count']++;
+
+                    $ymKey = substr($isoDate, 0, 7);
+                    if (!isset($monthlyBuckets[$ymKey])) {
+                        $monthlyBuckets[$ymKey] = ['value' => 0, 'count' => 0];
+                    }
+                    $monthlyBuckets[$ymKey]['value'] += $net;
+                    $monthlyBuckets[$ymKey]['count']++;
+
+                    $hourNum = 9;
+                    if (preg_match('/\b(\d{2}):\d{2}/', (string)($inv['paid_at'] ?: ($inv['date'] ?? '')), $hm)) {
+                        $hourNum = (int)$hm[1];
+                    }
+                    $hourNum = max(8, min(20, $hourNum));
+                    $hKey = sprintf('%02d', $hourNum);
+                    if (!isset($hourlyBuckets[$hKey])) {
+                        $hourlyBuckets[$hKey] = ['value' => 0, 'count' => 0];
+                    }
+                    $hourlyBuckets[$hKey]['value'] += $net;
+                    $hourlyBuckets[$hKey]['count']++;
                 }
-            } elseif ($st === 'pending' || $st === 'cancel_pending') {
-                $pendingRev += $amt;
-                $pendingInvCount++;
-                if ($st === 'pending') $cashierSummary['pending_count']++;
-                else $cashierSummary['cancel_pending_count']++;
+            } elseif ($st === 'pending') {
+                if ($inRange) {
+                    $pendingRev += $amt;
+                    $pendingInvCount++;
+                    $periodInvoiceSummary['pending_count']++;
+                    $periodInvoiceSummary['pending_total'] += $amt;
+                }
+                $cashierSummary['pending_count']++;
                 $cashierSummary['pending_total'] += $amt;
             } elseif ($st === 'refunded') {
                 $cashierSummary['refunded_count']++;
                 $cashierSummary['refunded_total'] += ($refund ?: $amt);
+                if ($inRange) {
+                    $periodInvoiceSummary['refunded_count']++;
+                    $periodInvoiceSummary['refunded_total'] += ($refund ?: $amt);
+                }
             } else {
                 $cashierSummary['cancelled_count']++;
+                if ($inRange) {
+                    $periodInvoiceSummary['cancelled_count']++;
+                }
             }
         }
 
@@ -5088,24 +4805,359 @@ class ClinicService
             if (isset($dispSum[$dp['status']])) $dispSum[$dp['status']]++;
         }
 
+        $periodIsToday = ($period === 'today') || ($startStr === $todayStr && $endStr === $todayStr);
+
+        // Xây dựng cấu trúc Ca làm việc + Khoảng nghỉ động từ cau_hinh_ca_kham
+        $shiftCfg = WorkflowStore::getShiftConfig();
+        $slotMinutes = max(30, min(120, (int)($shiftCfg['slot_minutes'] ?? 60)));
+        $rawShifts = array_values((array)($shiftCfg['shifts'] ?? []));
+        usort($rawShifts, static fn($a, $b) => ((int)($a['start_min'] ?? 0)) <=> ((int)($b['start_min'] ?? 0)));
+
+        $buildSlotList = static function (int $sMin, int $eMin, int $step): array {
+            $list = [];
+            for ($m = $sMin; $m < $eMin; $m += $step) {
+                $mEnd = min($eMin, $m + $step);
+                $sH = sprintf('%02d:%02d', intdiv($m, 60), $m % 60);
+                $eH = sprintf('%02d:%02d', intdiv($mEnd, 60), $mEnd % 60);
+                $list[] = [
+                    'key' => $sH,
+                    'label' => sprintf('%02dh–%02dh', intdiv($m, 60), intdiv($mEnd, 60)),
+                    'full_label' => $sH . ' – ' . $eH,
+                    'start_min' => $m,
+                    'end_min' => $mEnd,
+                ];
+            }
+            return $list;
+        };
+
+        $shiftTemplateBlocks = [];
+        $prevEndMin = null;
+        foreach ($rawShifts as $sh) {
+            $sMin = (int)($sh['start_min'] ?? 480);
+            $eMin = (int)($sh['end_min'] ?? 660);
+            if ($prevEndMin !== null && $sMin > $prevEndMin) {
+                $bStartStr = sprintf('%02d:%02d', intdiv($prevEndMin, 60), $prevEndMin % 60);
+                $bEndStr = sprintf('%02d:%02d', intdiv($sMin, 60), $sMin % 60);
+                $bLabelShort = 'Nghỉ ' . intdiv($prevEndMin, 60) . '–' . intdiv($sMin, 60) . 'h';
+                $bTitle = ($prevEndMin <= 720 && $sMin >= 780) ? 'Nghỉ trưa' : 'Nghỉ giữa ca';
+                $shiftTemplateBlocks[] = [
+                    'key' => 'break_' . $prevEndMin . '_' . $sMin,
+                    'label' => $bLabelShort,
+                    'full_label' => $bTitle . ' (' . $bStartStr . ' – ' . $bEndStr . ')',
+                    'is_break' => true,
+                    'is_extra' => false,
+                    'start_min' => $prevEndMin,
+                    'end_min' => $sMin,
+                    'slots' => $buildSlotList($prevEndMin, $sMin, $slotMinutes),
+                ];
+            }
+            $sStr = (string)($sh['start_str'] ?? sprintf('%02d:%02d', intdiv($sMin, 60), $sMin % 60));
+            $eStr = (string)($sh['end_str'] ?? sprintf('%02d:%02d', intdiv($eMin, 60), $eMin % 60));
+            $shiftTemplateBlocks[] = [
+                'key' => (string)($sh['key'] ?? ('shift_' . $sMin)),
+                'label' => (string)($sh['label'] ?? 'Ca khám') . ' (' . intdiv($sMin, 60) . '–' . intdiv($eMin, 60) . 'h)',
+                'full_label' => (string)($sh['label'] ?? 'Ca khám') . ' (' . $sStr . ' – ' . $eStr . ')',
+                'is_break' => false,
+                'is_extra' => false,
+                'start_min' => $sMin,
+                'end_min' => $eMin,
+                'slots' => $buildSlotList($sMin, $eMin, $slotMinutes),
+            ];
+            $prevEndMin = $eMin;
+        }
+        $firstShiftStart = !empty($rawShifts) ? (int)$rawShifts[0]['start_min'] : 480;
+        $lastShiftEnd = !empty($rawShifts) ? (int)$rawShifts[count($rawShifts) - 1]['end_min'] : 1200;
+        $earlyBlockDef = [
+            'key' => 'early_hours',
+            'label' => 'Ngoài giờ (<' . intdiv($firstShiftStart, 60) . 'h)',
+            'full_label' => 'Ngoài giờ trước ' . sprintf('%02d:%02d', intdiv($firstShiftStart, 60), $firstShiftStart % 60),
+            'is_break' => true,
+            'is_extra' => true,
+            'start_min' => 0,
+            'end_min' => $firstShiftStart,
+            'slots' => $buildSlotList(0, $firstShiftStart, 60),
+        ];
+        $afterBlockDef = [
+            'key' => 'after_hours',
+            'label' => 'Ngoài giờ (>' . intdiv($lastShiftEnd, 60) . 'h)',
+            'full_label' => 'Ngoài giờ sau ' . sprintf('%02d:%02d', intdiv($lastShiftEnd, 60), $lastShiftEnd % 60),
+            'is_break' => true,
+            'is_extra' => true,
+            'start_min' => $lastShiftEnd,
+            'end_min' => 1440,
+            'slots' => $buildSlotList($lastShiftEnd, 1440, 60),
+        ];
+
+        // Tổng hợp chi tiết hóa đơn đã thanh toán theo Ngày -> Ca/Nghỉ -> Khung giờ (dữ liệu phục vụ Zoom đa tầng)
+        $drillDayMap = [];
+        foreach ($paidInvoices as $inv) {
+            $isoDate = substr((string)($inv['created_at_iso'] ?? $todayStr), 0, 10);
+            $net = max(0.0, (float)($inv['total'] ?? 0) - (float)($inv['refund_amount'] ?? 0));
+            $minOfDay = 9 * 60;
+            if (preg_match('/\b(\d{2}):(\d{2})/', (string)($inv['paid_at'] ?: ($inv['date'] ?? '')), $hmMatch)) {
+                $minOfDay = ((int)$hmMatch[1]) * 60 + ((int)$hmMatch[2]);
+            }
+            $matchedBlock = null;
+            foreach ($shiftTemplateBlocks as $blk) {
+                if ($minOfDay >= $blk['start_min'] && $minOfDay < $blk['end_min']) {
+                    $matchedBlock = $blk;
+                    break;
+                }
+            }
+            if ($matchedBlock === null) {
+                $matchedBlock = ($minOfDay < $firstShiftStart) ? $earlyBlockDef : $afterBlockDef;
+            }
+            $matchedSlotKey = $matchedBlock['slots'][0]['key'] ?? sprintf('%02d:00', intdiv($minOfDay, 60));
+            foreach ($matchedBlock['slots'] as $sl) {
+                if ($minOfDay >= $sl['start_min'] && $minOfDay < $sl['end_min']) {
+                    $matchedSlotKey = $sl['key'];
+                    break;
+                }
+            }
+            if (!isset($drillDayMap[$isoDate])) {
+                $drillDayMap[$isoDate] = ['value' => 0.0, 'count' => 0, 'blocks' => []];
+            }
+            $drillDayMap[$isoDate]['value'] += $net;
+            $drillDayMap[$isoDate]['count']++;
+            $bk = $matchedBlock['key'];
+            if (!isset($drillDayMap[$isoDate]['blocks'][$bk])) {
+                $drillDayMap[$isoDate]['blocks'][$bk] = ['value' => 0.0, 'count' => 0, 'slots' => []];
+            }
+            $drillDayMap[$isoDate]['blocks'][$bk]['value'] += $net;
+            $drillDayMap[$isoDate]['blocks'][$bk]['count']++;
+            if (!isset($drillDayMap[$isoDate]['blocks'][$bk]['slots'][$matchedSlotKey])) {
+                $drillDayMap[$isoDate]['blocks'][$bk]['slots'][$matchedSlotKey] = ['value' => 0.0, 'count' => 0];
+            }
+            $drillDayMap[$isoDate]['blocks'][$bk]['slots'][$matchedSlotKey]['value'] += $net;
+            $drillDayMap[$isoDate]['blocks'][$bk]['slots'][$matchedSlotKey]['count']++;
+        }
+
+        // Xây dựng danh sách cột khởi đầu theo kỳ lọc & gói JSON chart_drilldown
+        $diffDays = 999;
+        if ($period !== 'all') {
+            $ts1 = strtotime($startStr);
+            $ts2 = strtotime($endStr);
+            if ($ts1 !== false && $ts2 !== false && $ts2 >= $ts1) {
+                $diffDays = (int)floor(($ts2 - $ts1) / 86400) + 1;
+            }
+        }
+        $initialLevel = $periodIsToday ? 'day_shifts' : (($period !== 'all' && $diffDays <= 31) ? 'days_range' : 'months');
+
+        $continuousBuckets = [];
+        $monthsDrillList = [];
+        $chartSubtitle = 'Biến động doanh thu liên tục';
+
+        // Luôn dựng danh sách các tháng nếu initialLevel = months
+        $yrCur = (int)date('Y');
+        $minYm = $yrCur . '-01';
+        $maxYm = $yrCur . '-12';
+        if (!empty($monthlyBuckets)) {
+            $ymKeys = array_keys($monthlyBuckets);
+            sort($ymKeys);
+            if ($ymKeys[0] < $minYm) $minYm = $ymKeys[0];
+            if ($ymKeys[count($ymKeys) - 1] > $maxYm) $maxYm = $ymKeys[count($ymKeys) - 1];
+        }
+        if ($period === 'custom' && $startStr > '2000-01-01') {
+            $minYm = substr($startStr, 0, 7);
+            $maxYm = substr($endStr, 0, 7);
+        }
+        $curTs = strtotime($minYm . '-01');
+        $endMonthTs = strtotime($maxYm . '-01');
+        while ($curTs !== false && $endMonthTs !== false && $curTs <= $endMonthTs) {
+            $ymKey = date('Y-m', $curTs);
+            $b = $monthlyBuckets[$ymKey] ?? ['value' => 0, 'count' => 0];
+            $monthsDrillList[] = [
+                'key' => $ymKey,
+                'label' => 'T' . (int)date('m', $curTs),
+                'short_label' => 'T' . date('m/y', $curTs),
+                'full_label' => 'Tháng ' . date('m/Y', $curTs),
+                'days_in_month' => (int)date('t', $curTs),
+                'value' => (float)$b['value'],
+                'count' => (int)$b['count'],
+            ];
+            $curTs = strtotime('+1 month', $curTs);
+        }
+
+        if ($initialLevel === 'day_shifts') {
+            $chartSubtitle = 'Doanh thu theo Ca làm việc & Thời gian nghỉ (' . date('d/m/Y') . ') · Lăn chuột lên vào Ca để xem từng giờ';
+            $dayData = $drillDayMap[$todayStr] ?? ['blocks' => []];
+            $blocksToShow = $shiftTemplateBlocks;
+            if (!empty($dayData['blocks']['early_hours']['count'])) {
+                array_unshift($blocksToShow, $earlyBlockDef);
+            }
+            if (!empty($dayData['blocks']['after_hours']['count'])) {
+                $blocksToShow[] = $afterBlockDef;
+            }
+            foreach ($blocksToShow as $blk) {
+                $bd = $dayData['blocks'][$blk['key']] ?? ['value' => 0, 'count' => 0];
+                $continuousBuckets[] = [
+                    'key' => $blk['key'],
+                    'label' => $blk['label'],
+                    'short_label' => $blk['label'],
+                    'full_label' => $blk['full_label'],
+                    'is_break' => !empty($blk['is_break']),
+                    'value' => (float)$bd['value'],
+                    'count' => (int)$bd['count'],
+                ];
+            }
+        } elseif ($initialLevel === 'days_range') {
+            $chartSubtitle = ($diffDays <= 7 ? 'Doanh thu liên tục 7 ngày' : 'Doanh thu liên tục từng ngày')
+                . ' (' . date('d/m', strtotime($startStr)) . ' – ' . date('d/m', strtotime($endStr)) . ') · Lăn lên vào Ngày để xem các Ca';
+            $idxDay = 0;
+            for ($ts = strtotime($startStr); $ts <= strtotime($endStr); $ts += 86400) {
+                $dIso = date('Y-m-d', $ts);
+                $b = $dailyBuckets[$dIso] ?? ['value' => 0, 'count' => 0];
+                $showTick = ($diffDays <= 10) || ($idxDay === 0) || ($idxDay === $diffDays - 1) || ($idxDay % 5 === 0);
+                $continuousBuckets[] = [
+                    'key' => $dIso,
+                    'label' => $showTick ? date('d/m', $ts) : '',
+                    'short_label' => date('d/m', $ts),
+                    'full_label' => date('d/m/Y', $ts),
+                    'is_break' => false,
+                    'value' => (float)$b['value'],
+                    'count' => (int)$b['count'],
+                ];
+                $idxDay++;
+            }
+        } else {
+            $chartSubtitle = 'Doanh thu 12 tháng (' . substr($minYm, 5, 2) . '/' . substr($minYm, 0, 4) . ' – ' . substr($maxYm, 5, 2) . '/' . substr($maxYm, 0, 4) . ') · Lăn lên vào Tháng để xem 30 ngày';
+            $continuousBuckets = $monthsDrillList;
+        }
+
+        $chartMaxVal = 0.0;
+        $chartTotalVal = 0.0;
+        $chartPeakLabel = '—';
+        foreach ($continuousBuckets as $cb) {
+            $chartTotalVal += (float)$cb['value'];
+            if ((float)$cb['value'] > $chartMaxVal) {
+                $chartMaxVal = (float)$cb['value'];
+                $chartPeakLabel = (string)$cb['full_label'];
+            }
+        }
+        $chartCount = max(1, count($continuousBuckets));
+        $continuousChart = [
+            'mode' => $initialLevel,
+            'subtitle' => $chartSubtitle,
+            'buckets' => $continuousBuckets,
+            'max_value' => $chartMaxVal > 0 ? $chartMaxVal : 100000.0,
+            'avg_value' => $chartTotalVal / $chartCount,
+            'peak_label' => $chartMaxVal > 0 ? $chartPeakLabel : 'Chưa có phát sinh',
+            'peak_value' => $chartMaxVal,
+            'total_value' => $chartTotalVal,
+        ];
+        $chartDrilldown = [
+            'initial_level' => $initialLevel,
+            'period_label' => $periodLabel,
+            'today_iso' => $todayStr,
+            'range_start' => $startStr,
+            'range_end' => $endStr,
+            'months' => $monthsDrillList,
+            'shift_blocks' => $shiftTemplateBlocks,
+            'early_block' => $earlyBlockDef,
+            'after_block' => $afterBlockDef,
+            'day_map' => $drillDayMap,
+        ];
+
+        // Thống kê Lượt khám & Lượt hủy theo kỳ:
+        // - Hôm nay: gồm Chờ khám / Đang khám / Hoàn tất / Đã hủy
+        // - 7 ngày / 30 ngày / Tất cả / Tùy chọn: CHỈ gồm Đã khám hoàn tất & Đã hủy
+        $apptStats = [
+            'is_today' => $periodIsToday,
+            'total' => 0,
+            'waiting' => 0,
+            'in_progress' => 0,
+            'completed' => 0,
+            'cancelled' => 0,
+        ];
+        foreach ($appts as $a) {
+            $aDate = (string)($a['date_iso'] ?? '');
+            if ($period !== 'all' && ($aDate < $startStr || $aDate > $endStr)) {
+                continue;
+            }
+            $wfSt = strtolower((string)($a['workflow_status'] ?? ''));
+            if (in_array($wfSt, ['da_huy', 'da_huy_luot', 'khach_vang_mat'], true)) {
+                $apptStats['cancelled']++;
+                $apptStats['total']++;
+            } elseif (in_array($wfSt, ['cho_thanh_toan', 'da_thanh_toan'], true)) {
+                $apptStats['completed']++;
+                $apptStats['total']++;
+            } elseif ($periodIsToday) {
+                if (in_array($wfSt, ['da_dat_lich', 'chua_den', 'cho_kham'], true)) {
+                    $apptStats['waiting']++;
+                    $apptStats['total']++;
+                } elseif ($wfSt === 'dang_kham') {
+                    $apptStats['in_progress']++;
+                    $apptStats['total']++;
+                }
+            }
+        }
+
+        // Thống kê số bệnh nhân đã khám hoàn tất & Top 5 dịch vụ trong kỳ lọc
+        if ($period === 'all') {
+            $patExamRow = Database::fetchOne(
+                "SELECT COUNT(DISTINCT ma_benh_nhi_id) AS bn_cnt, COUNT(*) AS emr_cnt
+                 FROM benh_an_dien_tu_emr WHERE la_du_thao_nhap = 0 AND trang_thai_ca = 'HOAN_TAT'"
+            ) ?: ['bn_cnt' => 0, 'emr_cnt' => 0];
+            $topSrvPeriodRows = Database::fetchAll(
+                "SELECT d.ten_dich_vu_ky_thuat AS name, d.nhom_dich_vu AS category, COUNT(c.ma_chi_dinh_id) AS use_count, COALESCE(SUM(c.thanh_tien_dich_vu), 0) AS total_rev
+                 FROM chi_dinh_dich_vu c
+                 JOIN danh_muc_dich_vu d ON d.ma_dich_vu_id = c.ma_dich_vu_id
+                 JOIN benh_an_dien_tu_emr e ON e.ma_benh_an_id = c.ma_benh_an_id
+                 WHERE c.trang_thai_thuc_hien <> 'DA_HUY' AND e.la_du_thao_nhap = 0
+                 GROUP BY d.ma_dich_vu_id, d.ten_dich_vu_ky_thuat, d.nhom_dich_vu
+                 ORDER BY use_count DESC, total_rev DESC LIMIT 5"
+            );
+        } else {
+            $patExamRow = Database::fetchOne(
+                "SELECT COUNT(DISTINCT ma_benh_nhi_id) AS bn_cnt, COUNT(*) AS emr_cnt
+                 FROM benh_an_dien_tu_emr
+                 WHERE la_du_thao_nhap = 0 AND trang_thai_ca = 'HOAN_TAT' AND DATE(thoi_diem_kham) BETWEEN ? AND ?",
+                [$startStr, $endStr]
+            ) ?: ['bn_cnt' => 0, 'emr_cnt' => 0];
+            $topSrvPeriodRows = Database::fetchAll(
+                "SELECT d.ten_dich_vu_ky_thuat AS name, d.nhom_dich_vu AS category, COUNT(c.ma_chi_dinh_id) AS use_count, COALESCE(SUM(c.thanh_tien_dich_vu), 0) AS total_rev
+                 FROM chi_dinh_dich_vu c
+                 JOIN danh_muc_dich_vu d ON d.ma_dich_vu_id = c.ma_dich_vu_id
+                 JOIN benh_an_dien_tu_emr e ON e.ma_benh_an_id = c.ma_benh_an_id
+                 WHERE c.trang_thai_thuc_hien <> 'DA_HUY' AND e.la_du_thao_nhap = 0 AND DATE(e.thoi_diem_kham) BETWEEN ? AND ?
+                 GROUP BY d.ma_dich_vu_id, d.ten_dich_vu_ky_thuat, d.nhom_dich_vu
+                 ORDER BY use_count DESC, total_rev DESC LIMIT 5",
+                [$startStr, $endStr]
+            );
+        }
+        $topSrvTotalRev = max(1.0, array_sum(array_map(fn($r) => (float)($r['total_rev'] ?? 0), $topSrvPeriodRows)));
+        $topSrvTotalCnt = max(1, array_sum(array_map(fn($r) => (int)($r['use_count'] ?? 0), $topSrvPeriodRows)));
+        $topServicesPeriod = array_map(static function (array $r) use ($topSrvTotalRev, $topSrvTotalCnt): array {
+            $rev = (float)($r['total_rev'] ?? 0);
+            $cnt = (int)($r['use_count'] ?? 0);
+            return [
+                'name' => (string)$r['name'],
+                'category' => (string)$r['category'],
+                'use_count' => $cnt,
+                'total_rev' => $rev,
+                'pct_rev' => round(($rev / $topSrvTotalRev) * 100, 1),
+                'pct_cnt' => round(($cnt / $topSrvTotalCnt) * 100, 1),
+            ];
+        }, $topSrvPeriodRows);
+
         if (empty($dailyBuckets)) {
             $dailyBuckets[$todayStr] = ['key' => $todayStr, 'label' => date('d/m'), 'value' => 0, 'count' => 0];
         }
         ksort($dailyBuckets);
 
-        $pendingFb = count(array_filter(self::getFeedbacks(), fn($f) => $f['status'] === 'pending'));
-        $openCp = count(array_filter(self::getComplaints(), fn($c) => $c['status'] !== 'resolved'));
-        $pendCancels = count(array_filter(self::getCancelRequests(), fn($r) => $r['status'] === 'pending'));
-        $pendRefunds = count(array_filter(self::getRefundRequests(), fn($r) => $r['status'] === 'pending'));
+        $pendRefunds = self::getPendingRefundBadgeCount();
 
         return [
             'period' => $period,
+            'period_is_today' => $periodIsToday,
             'period_label' => $periodLabel,
             'from_date' => $startStr === '2000-01-01' ? date('Y-m-d') : $startStr,
             'to_date' => $endStr === '2099-12-31' ? date('Y-m-d') : $endStr,
-            'total_revenue' => $examRev + $srvOnlyRev + $supRev + $drugRev,
+            'total_revenue' => $periodInvoiceSummary['paid_total'],
             'exam_revenue' => $examRev,
             'exam_count' => count($paidInvoices),
+            'patients_examined_count' => (int)($patExamRow['bn_cnt'] ?? 0),
+            'examined_visits_count' => (int)($patExamRow['emr_cnt'] ?? 0),
             'service_only_revenue' => $srvOnlyRev,
             'supply_revenue' => $supRev,
             'service_revenue' => $srvOnlyRev + $supRev,
@@ -5116,7 +5168,12 @@ class ClinicService
             'pending_revenue' => $pendingRev,
             'pending_invoice_count' => $pendingInvCount,
             'total_visits' => count($paidInvoices),
-            'inv_cancelled_count' => $cashierSummary['cancelled_count'],
+            'inv_cancelled_count' => $periodInvoiceSummary['cancelled_count'],
+            'period_invoice_summary' => $periodInvoiceSummary,
+            'appointment_period_stats' => $apptStats,
+            'continuous_chart' => $continuousChart,
+            'chart_drilldown' => $chartDrilldown,
+            'top_services_period' => $topServicesPeriod,
             'daily_chart' => array_values($dailyBuckets),
             'services_usage' => $servicesUsage,
             'supplies_usage' => $suppliesUsage,
@@ -5146,11 +5203,8 @@ class ClinicService
             'channel_lists' => ['online' => $onlineList, 'offline' => $offlineList, 'cancel' => $cancelList, 'noshow' => $noshowList],
             'med_summary' => self::getMedicationSummary(),
             'action_counts' => [
-                'pending_reviews' => $pendingFb,
-                'open_complaints' => $openCp,
-                'pending_cancels' => $pendCancels,
                 'pending_refunds' => $pendRefunds,
-                'total_pending' => $pendingFb + $openCp + $pendCancels + $pendRefunds,
+                'total_pending' => $pendRefunds,
             ],
         ];
     }

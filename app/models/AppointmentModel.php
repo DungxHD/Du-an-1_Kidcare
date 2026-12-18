@@ -221,10 +221,10 @@ class AppointmentModel
             'emr_id' => (int)($invoiceRow['ma_benh_an_id'] ?? ($queueRow['ma_benh_an_id'] ?? 0)),
             'invoice_id' => $invoiceRow['ma_dinh_danh_hoa_don'] ?? null,
             'invoice_status' => match ((string)($invoiceRow['trang_thai_thanh_toan'] ?? '')) {
-                'DA_THANH_TOAN' => 'paid',
+                'DA_THANH_TOAN', 'CHO_DUYET_HOAN' => 'paid',
                 'DA_HUY' => 'cancelled',
                 'DA_HOAN_TIEN' => 'refunded',
-                'CHO_THANH_TOAN', 'CHO_DUYET_HUY', 'CHO_DUYET_HOAN' => 'pending',
+                'CHO_THANH_TOAN' => 'pending',
                 default => 'none',
             },
         ];

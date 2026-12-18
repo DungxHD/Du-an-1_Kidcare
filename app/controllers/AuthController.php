@@ -157,7 +157,7 @@ class AuthController
             'title' => (string)($u['title'] ?? ''),
             'role' => (string)($u['role'] ?? 'customer'),
         ];
-        unset($_SESSION['active_staff_id'], $_SESSION['impersonator_staff_id'], $_SESSION['impersonator_origin_role'], $_SESSION['impersonate_staff_id']);
+        unset($_SESSION['active_staff_id']);
         // Giữ ổn định CSRF token nếu đã có trong phiên để tránh làm lỗi các tab đang mở
         if (empty($_SESSION['kc_csrf_token']) || !is_string($_SESSION['kc_csrf_token'])) {
             $_SESSION['kc_csrf_token'] = bin2hex(random_bytes(32));

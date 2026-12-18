@@ -175,7 +175,7 @@ $draftFollowUpSlot = (string)($draft['follow_up_slot'] ?? '');
                 </div>
                 <div id="rx-rows" class="space-y-1.5 max-h-[320px] overflow-y-auto pr-1"></div>
                 <div id="rx-empty-hint" class="p-3 rounded-2xl border border-dashed border-dominant-border text-center text-[11px] text-slate-400">
-                    Chưa chọn thuốc nào. Nhấn <strong>+ Kê</strong> ở danh mục bên trái hoặc chọn đơn mẫu để thêm vào đơn.
+                    Chưa chọn thuốc nào. Nhấn <strong>+ Kê</strong> ở danh mục bên trái để thêm vào đơn.
                 </div>
             </div>
 

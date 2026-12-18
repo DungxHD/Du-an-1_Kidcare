@@ -5,7 +5,7 @@
             <h2 class="font-display font-bold text-lg text-secondary">Quản Trị Vật Tư Y Tế Tiêu Hao</h2>
             <p class="text-xs text-slate-500 mt-0.5">Quản lý danh mục, đơn giá và tồn kho vật tư y tế tiêu hao.</p>
         </div>
-        <button type="button" <?= ClinicService::permLockAttr('adm_supplies_add', 'Thêm vật tư mới') ?> onclick="openModal('modal-add-sup')" class="px-4 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-md">+ Thêm Vật Tư Mới</button>
+        <button type="button" <?= ClinicService::permLockAttr('adm_services_add', 'Thêm vật tư mới') ?> onclick="openModal('modal-add-sup')" class="px-4 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-md">+ Thêm Vật Tư Mới</button>
     </div>
 
     <div class="bg-white rounded-3xl border border-dominant-border shadow-sm overflow-hidden">
@@ -30,14 +30,14 @@
                             <td class="px-3.5 py-3.5 font-bold text-accent whitespace-nowrap"><?= formatMoney($sp['price']) ?></td>
                             <td class="px-3.5 py-3.5 whitespace-nowrap"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold whitespace-nowrap <?= $sp['active'] ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500' ?>"><?= $sp['active'] ? 'Đang dùng' : 'Ngưng dùng' ?></span></td>
                             <td class="px-4 py-3.5 text-right whitespace-nowrap space-x-1">
-                                <button type="button" <?= ClinicService::permLockAttr('adm_supplies_edit', 'Sửa & bật/tắt vật tư') ?> onclick='kcEditSupply(<?= json_encode($sp, JSON_UNESCAPED_UNICODE) ?>)' class="px-2.5 py-1 rounded-xl border border-dominant-border text-xs font-semibold">Sửa</button>
+                                <button type="button" <?= ClinicService::permLockAttr('adm_services_edit', 'Sửa & bật/tắt vật tư') ?> onclick='kcEditSupply(<?= json_encode($sp, JSON_UNESCAPED_UNICODE) ?>)' class="px-2.5 py-1 rounded-xl border border-dominant-border text-xs font-semibold">Sửa</button>
                                 <form method="POST" action="index.php?page=admin&action=supplies" class="inline">
                                     <input type="hidden" name="catalog_action" value="toggle_supply"><input type="hidden" name="id" value="<?= (int)$sp['id'] ?>">
-                                    <button type="submit" <?= ClinicService::permLockAttr('adm_supplies_edit', 'Sửa & bật/tắt vật tư') ?> class="px-2.5 py-1 rounded-xl border border-dominant-border text-xs font-semibold"><?= $sp['active'] ? 'Tắt' : 'Bật' ?></button>
+                                    <button type="submit" <?= ClinicService::permLockAttr('adm_services_edit', 'Sửa & bật/tắt vật tư') ?> class="px-2.5 py-1 rounded-xl border border-dominant-border text-xs font-semibold"><?= $sp['active'] ? 'Tắt' : 'Bật' ?></button>
                                 </form>
                                 <form method="POST" action="index.php?page=admin&action=supplies" class="inline" onsubmit="return confirm('Xóa vật tư này?')">
                                     <input type="hidden" name="catalog_action" value="delete_supply"><input type="hidden" name="id" value="<?= (int)$sp['id'] ?>">
-                                    <button type="submit" <?= ClinicService::permLockAttr('adm_supplies_delete', 'Xóa vật tư') ?> class="px-2.5 py-1 rounded-xl border border-red-200 text-red-600 text-xs font-bold">Xóa</button>
+                                    <button type="submit" <?= ClinicService::permLockAttr('adm_services_delete', 'Xóa vật tư') ?> class="px-2.5 py-1 rounded-xl border border-red-200 text-red-600 text-xs font-bold">Xóa</button>
                                 </form>
                             </td>
                         </tr>

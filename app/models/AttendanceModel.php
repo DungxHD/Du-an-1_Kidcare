@@ -127,23 +127,7 @@ class AttendanceModel
      */
     public static function getForUser(int $userId, ?string $dateIso = null): ?array
     {
-        if ($userId <= 0) {
-            return null;
-        }
-        $date = $dateIso ?: date('Y-m-d');
-        try {
-            $row = Database::fetchOne(
-                "SELECT d.*, u.ho_va_ten
-                 FROM diem_danh_ca_lam d
-                 LEFT JOIN nguoi_dung u ON u.ma_nguoi_dung_id = d.ma_nguoi_dung_id
-                 WHERE d.ma_nguoi_dung_id = ? AND d.ngay_lam_viec = ?
-                 LIMIT 1",
-                [$userId, $date]
-            );
-            return $row ? self::formatRow($row) : null;
-        } catch (Throwable $e) {
-            return null;
-        }
+        return null;
     }
 
     /**
@@ -163,74 +147,7 @@ class AttendanceModel
      */
     public static function saveToday(int $userId, string $role, array $rawShifts, string $note = ''): array
     {
-        if ($userId <= 0) {
-            return ['error' => 'Không xác định được tài khoản đang đăng nhập.', 'code' => 'CHUA_DANG_NHAP'];
-        }
-        $shifts = self::normalizeShiftInput($rawShifts);
-        if (empty($shifts)) {
-            return [
-                'error' => 'Vui lòng tích chọn ít nhất 1 ca làm việc cho hôm nay trước khi xác nhận điểm danh.',
-                'code' => 'THIEU_CA_LAM',
-            ];
-        }
-
-        $today = date('Y-m-d');
-        $nowStr = date('Y-m-d H:i:s');
-        $vaiTroDb = ($role === 'doctor') ? 'BAC_SI' : 'NHAN_VIEN';
-        $caSang = in_array('morning', $shifts, true) ? 1 : 0;
-        $caChieu = in_array('afternoon', $shifts, true) ? 1 : 0;
-        $caToi = in_array('evening', $shifts, true) ? 1 : 0;
-        $ghiChu = trim($note) !== '' ? mb_substr(trim($note), 0, 255, 'UTF-8') : null;
-
-        try {
-            $existing = Database::fetchOne(
-                "SELECT ma_diem_danh_id FROM diem_danh_ca_lam WHERE ma_nguoi_dung_id = ? AND ngay_lam_viec = ? LIMIT 1",
-                [$userId, $today]
-            );
-            if ($existing) {
-                Database::execute(
-                    "UPDATE diem_danh_ca_lam
-                     SET vai_tro = ?, ca_sang = ?, ca_chieu = ?, ca_toi = ?, ghi_chu = ?, thoi_diem_cap_nhat = ?
-                     WHERE ma_diem_danh_id = ?",
-                    [$vaiTroDb, $caSang, $caChieu, $caToi, $ghiChu, $nowStr, (int)$existing['ma_diem_danh_id']]
-                );
-            } else {
-                Database::insert(
-                    "INSERT INTO diem_danh_ca_lam
-                        (ma_nguoi_dung_id, vai_tro, ngay_lam_viec, ca_sang, ca_chieu, ca_toi, ghi_chu, thoi_diem_diem_danh, thoi_diem_cap_nhat)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    [$userId, $vaiTroDb, $today, $caSang, $caChieu, $caToi, $ghiChu, $nowStr, $nowStr]
-                );
-            }
-        } catch (Throwable $e) {
-            return ['error' => 'Tính năng điểm danh ca làm không còn hoạt động trên phiên bản hệ thống hiện tại.', 'code' => 'KHONG_HO_TRO'];
-        }
-
-        // Nếu là Bác sĩ điểm danh ca làm hôm nay -> đồng bộ trạng thái sẵn sàng trực nếu đang không bị khóa nghỉ dài ngày
-        if ($role === 'doctor') {
-            $docRow = Database::fetchOne(
-                "SELECT ma_bac_si_id, trang_thai_realtime, nghi_tu, nghi_den FROM ho_so_bac_si WHERE ma_nguoi_dung_id = ? LIMIT 1",
-                [$userId]
-            );
-            if ($docRow) {
-                $inFutureLeave = !empty($docRow['nghi_tu']) && !empty($docRow['nghi_den'])
-                    && $nowStr >= (string)$docRow['nghi_tu'] && $nowStr <= (string)$docRow['nghi_den'];
-                if (!$inFutureLeave && ($docRow['trang_thai_realtime'] ?? '') === 'NGHI_CA') {
-                    Database::execute(
-                        "UPDATE ho_so_bac_si SET trang_thai_realtime = 'SAN_SANG' WHERE ma_bac_si_id = ?",
-                        [(int)$docRow['ma_bac_si_id']]
-                    );
-                }
-            }
-        }
-
-        WorkflowStore::bumpSyncTick('attendance_saved');
-        $saved = self::getForUser($userId, $today);
-        return [
-            'ok' => true,
-            'message' => 'Đã ghi nhận điểm danh: ' . ($saved['summary_text'] ?? 'Hôm nay') . '.',
-            'attendance' => $saved,
-        ];
+        return ['error' => 'Tính năng điểm danh ca làm không còn hoạt động trên phiên bản hệ thống hiện tại.', 'code' => 'KHONG_HO_TRO'];
     }
 
     /**
@@ -238,25 +155,7 @@ class AttendanceModel
      */
     public static function getMapByDate(?string $dateIso = null): array
     {
-        $date = $dateIso ?: date('Y-m-d');
-        $cfg = WorkflowStore::getShiftConfig();
-        try {
-            $rows = Database::fetchAll(
-                "SELECT d.*, u.ho_va_ten
-                 FROM diem_danh_ca_lam d
-                 LEFT JOIN nguoi_dung u ON u.ma_nguoi_dung_id = d.ma_nguoi_dung_id
-                 WHERE d.ngay_lam_viec = ?
-                 ORDER BY d.thoi_diem_diem_danh ASC",
-                [$date]
-            );
-            $map = [];
-            foreach ($rows as $r) {
-                $map[(int)$r['ma_nguoi_dung_id']] = self::formatRow($r, $cfg);
-            }
-            return $map;
-        } catch (Throwable $e) {
-            return [];
-        }
+        return [];
     }
 
     /**

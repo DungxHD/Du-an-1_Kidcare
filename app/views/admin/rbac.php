@@ -32,7 +32,7 @@ if (!$selectedObj && !empty($staffRows)) {
         <div>
             <h2 class="font-display font-bold text-lg text-secondary">Phân Quyền Nhân Sự Chi Tiết</h2>
             <p class="text-xs text-slate-500 mt-1">
-                Cấp quyền tới từng nút chức năng trong <?= count($modules) ?> nhóm nghiệp vụ (<?= $totalAssignable ?> quyền). Các mục <strong>Tổng quan Admin</strong>, <strong>Phân quyền nhân sự</strong>, <strong>Cấu hình phòng khám</strong> và <strong>Vào quyền</strong> luôn độc quyền cho Quản trị viên.
+                Cấp quyền tới từng nút chức năng trong <?= count($modules) ?> nhóm nghiệp vụ (<?= $totalAssignable ?> quyền). Các mục <strong>Tổng quan Admin</strong>, <strong>Phân quyền nhân sự</strong> và <strong>Cấu hình phòng khám</strong> luôn độc quyền cho Quản trị viên.
             </p>
         </div>
         <div class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
@@ -128,11 +128,18 @@ if (!$selectedObj && !empty($staffRows)) {
                 </div>
 
                 <!-- Portal Filter Pills -->
+                <?php
+                $portalCounts = ['admin' => 0, 'staff' => 0, 'doctor' => 0];
+                foreach ($modules as $m) {
+                    $p = $m['portal'] ?? 'staff';
+                    $portalCounts[$p] = ($portalCounts[$p] ?? 0) + 1;
+                }
+                ?>
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="button" data-portal-tab="all" onclick="kcFilterRbacPortal('all')" class="rbac-portal-tab px-3.5 py-1.5 rounded-xl text-xs font-bold bg-secondary text-white cursor-pointer transition">Tất cả (<?= count($modules) ?> nhóm)</button>
-                    <button type="button" data-portal-tab="admin" onclick="kcFilterRbacPortal('admin')" class="rbac-portal-tab px-3.5 py-1.5 rounded-xl text-xs font-bold bg-dominant-bg text-slate-600 hover:bg-purple-50 cursor-pointer transition">Quản trị Admin (6)</button>
-                    <button type="button" data-portal-tab="staff" onclick="kcFilterRbacPortal('staff')" class="rbac-portal-tab px-3.5 py-1.5 rounded-xl text-xs font-bold bg-dominant-bg text-slate-600 hover:bg-sky-50 cursor-pointer transition">Nhân viên (6)</button>
-                    <button type="button" data-portal-tab="doctor" onclick="kcFilterRbacPortal('doctor')" class="rbac-portal-tab px-3.5 py-1.5 rounded-xl text-xs font-bold bg-dominant-bg text-slate-600 hover:bg-teal-50 cursor-pointer transition">Bác sĩ (1)</button>
+                    <button type="button" data-portal-tab="admin" onclick="kcFilterRbacPortal('admin')" class="rbac-portal-tab px-3.5 py-1.5 rounded-xl text-xs font-bold bg-dominant-bg text-slate-600 hover:bg-purple-50 cursor-pointer transition">Quản trị Admin (<?= $portalCounts['admin'] ?>)</button>
+                    <button type="button" data-portal-tab="staff" onclick="kcFilterRbacPortal('staff')" class="rbac-portal-tab px-3.5 py-1.5 rounded-xl text-xs font-bold bg-dominant-bg text-slate-600 hover:bg-sky-50 cursor-pointer transition">Nhân viên (<?= $portalCounts['staff'] ?>)</button>
+                    <button type="button" data-portal-tab="doctor" onclick="kcFilterRbacPortal('doctor')" class="rbac-portal-tab px-3.5 py-1.5 rounded-xl text-xs font-bold bg-dominant-bg text-slate-600 hover:bg-teal-50 cursor-pointer transition">Bác sĩ (<?= $portalCounts['doctor'] ?>)</button>
                 </div>
 
                 <div id="rbac-otheradmin-notice" class="hidden p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold flex items-start gap-2.5">
