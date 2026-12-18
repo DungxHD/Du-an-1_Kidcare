@@ -619,48 +619,27 @@ class WorkflowStore
 
                 if (!$shiftLocked) {
                     if (count($selectedDoctors) >= 2) {
-                        // Phân bổ các BS nối tiếp nhau trong cùng 1 ca từ khung giờ bắt đầu $idx
+                        // Phân bổ các BS nối tiếp nhau trong cùng 1 ca từ khung giờ bắt đầu $idx (đã bỏ giới hạn kín lịch)
                         $cursorIdx = $idx;
                         $allPlaced = true;
+                        $lastSlotIdx = max(0, count($rawSlots) - 1);
                         foreach ($selectedDoctors as $doc) {
                             if (DoctorModel::isDoctorOffOnDate($doc, $dateIso, $timeStart)) {
                                 $allPlaced = false;
                                 $slotReason = "Bác sĩ {$doc['name']} đang tạm nghỉ vào thời gian này.";
                                 break;
                             }
-                            $placed = false;
-                            while ($cursorIdx < count($rawSlots)) {
-                                $cand = $rawSlots[$cursorIdx];
-                                $cnt = self::countBookedForDoctorSlot(
-                                    $dateBookings,
-                                    (int)$doc['id'],
-                                    (string)$doc['name'],
-                                    $cand['time_start'],
-                                    $excludeApptId,
-                                    $excludeGroupIds
-                                );
-                                $cursorIdx++;
-                                if ($cnt < $cfg['max_per_slot']) {
-                                    $sequentialPlan[] = [
-                                        'doctor_id' => (int)$doc['id'],
-                                        'doctor_name' => (string)$doc['name'],
-                                        'specialty' => (string)$doc['specialty'],
-                                        'room' => (string)$doc['current_room'],
-                                        'time_start' => $cand['time_start'],
-                                        'time_end' => $cand['time_end'],
-                                        'slot_label' => $cand['label'],
-                                    ];
-                                    $placed = true;
-                                    break;
-                                }
-                            }
-                            if (!$placed) {
-                                $allPlaced = false;
-                                if ($slotReason === '') {
-                                    $slotReason = 'Không đủ khung giờ nối tiếp còn trống trong ca cho tất cả bác sĩ đã chọn.';
-                                }
-                                break;
-                            }
+                            $cand = $rawSlots[min($cursorIdx, $lastSlotIdx)];
+                            $cursorIdx++;
+                            $sequentialPlan[] = [
+                                'doctor_id' => (int)$doc['id'],
+                                'doctor_name' => (string)$doc['name'],
+                                'specialty' => (string)$doc['specialty'],
+                                'room' => (string)$doc['current_room'],
+                                'time_start' => $cand['time_start'],
+                                'time_end' => $cand['time_end'],
+                                'slot_label' => $cand['label'],
+                            ];
                         }
                         $slotAvailable = $allPlaced;
                         if (!$allPlaced) {
@@ -672,33 +651,23 @@ class WorkflowStore
                             $slotAvailable = false;
                             $slotReason = "Bác sĩ {$doc['name']} đang tạm nghỉ trực.";
                         } else {
-                            $cnt = self::countBookedForDoctorSlot(
-                                $dateBookings,
-                                (int)$doc['id'],
-                                (string)$doc['name'],
-                                $timeStart,
-                                $excludeApptId,
-                                $excludeGroupIds
-                            );
-                            if ($cnt >= $cfg['max_per_slot']) {
-                                $slotAvailable = false;
-                                $slotReason = "Bác sĩ {$doc['name']} đã kín lịch giờ {$slot['label']}.";
-                            } else {
-                                $sequentialPlan[] = [
-                                    'doctor_id' => (int)$doc['id'],
-                                    'doctor_name' => (string)$doc['name'],
-                                    'specialty' => (string)$doc['specialty'],
-                                    'room' => (string)$doc['current_room'],
-                                    'time_start' => $timeStart,
-                                    'time_end' => $slot['time_end'],
-                                    'slot_label' => $slot['label'],
-                                ];
-                            }
+                            $sequentialPlan[] = [
+                                'doctor_id' => (int)$doc['id'],
+                                'doctor_name' => (string)$doc['name'],
+                                'specialty' => (string)$doc['specialty'],
+                                'room' => (string)$doc['current_room'],
+                                'time_start' => $timeStart,
+                                'time_end' => $slot['time_end'],
+                                'slot_label' => $slot['label'],
+                            ];
                         }
                     } else {
-                        // Khám thường / Nhân viên tự sắp xếp theo chuyên khoa
+                        // Khám thường / Nhân viên tự sắp xếp (đã bỏ giới hạn kín lịch, chỉ loại BS đang tạm nghỉ)
                         $pool = !empty($specialtyDoctors) ? $specialtyDoctors : $activeDoctors;
                         foreach ($pool as $doc) {
+                            if (DoctorModel::isDoctorOffOnDate($doc, $dateIso, $timeStart)) {
+                                continue;
+                            }
                             $cnt = self::countBookedForDoctorSlot(
                                 $dateBookings,
                                 (int)$doc['id'],
@@ -707,19 +676,17 @@ class WorkflowStore
                                 $excludeApptId,
                                 $excludeGroupIds
                             );
-                            if ($cnt < $cfg['max_per_slot']) {
-                                $freeDoctors[] = [
-                                    'id' => (int)$doc['id'],
-                                    'name' => (string)$doc['name'],
-                                    'specialty' => (string)$doc['specialty'],
-                                    'room' => (string)$doc['current_room'],
-                                    'booked' => $cnt,
-                                ];
-                            }
+                            $freeDoctors[] = [
+                                'id' => (int)$doc['id'],
+                                'name' => (string)$doc['name'],
+                                'specialty' => (string)$doc['specialty'],
+                                'room' => (string)$doc['current_room'],
+                                'booked' => $cnt,
+                            ];
                         }
                         if (empty($freeDoctors)) {
                             $slotAvailable = false;
-                            $slotReason = 'Tất cả bác sĩ phù hợp đã kín lịch khung giờ này.';
+                            $slotReason = 'Hiện chưa có bác sĩ đang trực trong khung giờ này.';
                         }
                     }
                 }
@@ -826,7 +793,7 @@ class WorkflowStore
         }
         if (!$matchedSlot['available']) {
             if (!$forceOverrideSlot) {
-                return ['ok' => false, 'error' => $matchedSlot['reason'] ?: 'Khung giờ đã kín lịch hoặc bác sĩ nghỉ trực.'];
+                return ['ok' => false, 'error' => $matchedSlot['reason'] ?: 'Khung giờ không khả dụng hoặc bác sĩ đang tạm nghỉ trực.'];
             }
             $selectedDocs = self::resolveDoctorListFromInput($doctorInputs);
             foreach ($selectedDocs as $sd) {
@@ -1000,7 +967,6 @@ class WorkflowStore
             'promoted_at' => date('Y-m-d H:i:s'),
             'fixed_notes' => trim((string)($childData['fixed_notes'] ?? ($childData['notes'] ?? ''))),
             'national_id' => trim((string)($childData['national_id'] ?? '')),
-            'parent_relation' => trim((string)($childData['parent_relation'] ?? '')),
             'address' => trim((string)($childData['address'] ?? '')),
             'parent_cccd' => trim((string)($childData['parent_cccd'] ?? '')),
         ]);

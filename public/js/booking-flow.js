@@ -70,36 +70,43 @@
     }
 
     /**
-     * Tô mờ / vô hiệu hoá các bác sĩ KHÔNG trống lịch tại khung giờ đã chọn.
-     * `schedule` PHẢI là schedule lấy KHÔNG lọc theo bác sĩ (doctors: []) để free_doctors được tính cho từng BS.
-     * Trả về true nếu có checkbox bị bỏ chọn tự động (do BS vừa chọn hoá ra bận giờ mới).
+     * Đồng bộ trạng thái bác sĩ theo khung giờ đã chọn (đã bỏ cơ chế "Kín lịch", chỉ khóa BS đang tạm nghỉ trực).
+     * Khi chưa có khung giờ hợp lệ (!timeStart) sẽ tự bỏ chọn các checkbox để tránh trạng thái khóa chết.
      */
     function applyDoctorAvailability(checkboxSelector, schedule, timeStart) {
         const checkboxes = document.querySelectorAll(checkboxSelector);
-        const slotObj = timeStart ? findSlotInSchedule(schedule, timeStart) : null;
-        const freeIds = slotObj ? new Set((slotObj.free_doctors || []).map(d => Number(d.id))) : null;
+        if (!timeStart) {
+            checkboxes.forEach(cb => {
+                if (cb.checked) cb.checked = false;
+            });
+            return false;
+        }
+        const slotObj = findSlotInSchedule(schedule, timeStart);
+        const freeIds = slotObj && Array.isArray(slotObj.free_doctors)
+            ? new Set(slotObj.free_doctors.map(d => Number(d.id)))
+            : null;
         let unchecked = false;
         checkboxes.forEach(cb => {
-            if (cb.dataset.hardDisabled === '1') return; // BS tạm nghỉ/off cố định — không ghi đè
+            if (cb.dataset.hardDisabled === '1') return;
             const label = cb.closest('label');
             const docId = Number(cb.value);
-            const isFree = !freeIds || freeIds.has(docId);
-            cb.disabled = !isFree;
-            if (!isFree && cb.checked) {
+            const isAvailable = !freeIds || freeIds.has(docId);
+            cb.disabled = !isAvailable;
+            if (!isAvailable && cb.checked) {
                 cb.checked = false;
                 unchecked = true;
             }
             if (label) {
-                label.classList.toggle('opacity-40', !isFree);
-                label.classList.toggle('grayscale', !isFree);
-                label.classList.toggle('cursor-not-allowed', !isFree);
-                label.classList.toggle('cursor-pointer', isFree);
+                label.classList.toggle('opacity-40', !isAvailable);
+                label.classList.toggle('grayscale', !isAvailable);
+                label.classList.toggle('cursor-not-allowed', !isAvailable);
+                label.classList.toggle('cursor-pointer', isAvailable);
                 let tag = label.querySelector('.kc-doc-busy-tag');
-                if (!isFree) {
+                if (!isAvailable) {
                     if (!tag) {
                         tag = document.createElement('span');
-                        tag.className = 'kc-doc-busy-tag block text-[10px] font-bold text-rose-500 mt-0.5';
-                        tag.textContent = 'Bận lịch khung giờ này';
+                        tag.className = 'kc-doc-busy-tag block text-[10px] font-bold text-slate-500 mt-0.5';
+                        tag.textContent = 'Đang tạm nghỉ';
                         (label.querySelector('.min-w-0') || label).appendChild(tag);
                     }
                 } else if (tag) {
@@ -139,41 +146,10 @@
 
     function bindSelectLockHandler(selectEl, noteEl = null) {
         if (!selectEl) return;
-        if (noteEl) selectEl._kcNoteEl = noteEl;
-        if (selectEl.dataset.kcLockBound === '1') return;
-        selectEl.dataset.kcLockBound = '1';
-
-        const handleLockedCheck = (showToastAlert) => {
-            const targetNote = selectEl._kcNoteEl || null;
-            const opt = selectEl.selectedOptions && selectEl.selectedOptions[0];
-            if (!opt) {
-                if (targetNote) targetNote.classList.add('hidden');
-                return;
-            }
-            const lockedMsg = opt.getAttribute('data-locked-reason') || '';
-            const lockCode = opt.getAttribute('data-lock-code') || '';
-            if (isLockedOptionValue(opt.value) || lockedMsg) {
-                const isEnded = lockCode === 'CA_DA_KET_THUC';
-                const fallbackMsg = isEnded
-                    ? 'Ca khám này đã kết thúc. Vui lòng chọn các ca còn lại trong ngày hoặc chọn sang ngày mới.'
-                    : 'Bạn không thể đặt lịch khi ca đang diễn ra. Vui lòng chọn các ca còn lại hoặc chọn sang ngày mới, hoặc có thể đến trực tiếp tại phòng khám để khám.';
-                const msg = lockedMsg || selectEl.dataset.kcWalkinNotice || fallbackMsg;
-                showLockNoticeBanner(targetNote, msg);
-                if (showToastAlert && typeof window.showToast === 'function') {
-                    window.showToast(isEnded ? 'Ca khám đã kết thúc' : 'Không thể đặt lịch ca đang diễn ra', msg, 'warning');
-                }
-            } else if (targetNote) {
-                targetNote.classList.add('hidden');
-            }
-        };
-
-        selectEl.addEventListener('change', () => handleLockedCheck(true));
-        selectEl.addEventListener('focus', () => {
-            if (isLockedOptionValue(selectEl.value)) handleLockedCheck(false);
-        });
-        selectEl.addEventListener('click', () => {
-            if (isLockedOptionValue(selectEl.value)) handleLockedCheck(false);
-        });
+        if (noteEl) {
+            noteEl.classList.add('hidden');
+            selectEl._kcNoteEl = noteEl;
+        }
     }
 
     function syncSelectWithSchedule(selectEl, schedule, preferredTime = '', noteEl = null) {
@@ -189,21 +165,36 @@
             const isEnded = sh.lock_code === 'CA_DA_KET_THUC';
             const statusLabel = isEnded ? 'Ca đã kết thúc' : 'Ca đang diễn ra';
             grp.label = `${sh.label} (${sh.range})${sh.locked ? ' — ' + statusLabel : ''}`;
+
             if (sh.locked) {
-                const lockOpt = document.createElement('option');
-                lockOpt.value = `__LOCKED__${sh.key}`;
-                lockOpt.setAttribute('data-lock-code', sh.lock_code || '');
-                lockOpt.setAttribute('data-locked-reason', sh.lock_reason || '');
-                lockOpt.textContent = `⚠ ${sh.label} (${sh.range}) — ${statusLabel} (Nhấn xem lưu ý)`;
-                lockOpt.className = 'text-rose-700 font-semibold';
-                grp.appendChild(lockOpt);
+                grp.disabled = true;
+                const lockedSlots = Array.isArray(sh.slots) && sh.slots.length ? sh.slots : [];
+                if (lockedSlots.length) {
+                    lockedSlots.forEach(sl => {
+                        const opt = document.createElement('option');
+                        opt.value = '';
+                        opt.textContent = `${sl.label} (${statusLabel})`;
+                        opt.disabled = true;
+                        opt.className = 'text-slate-400';
+                        grp.appendChild(opt);
+                    });
+                } else {
+                    const opt = document.createElement('option');
+                    opt.value = '';
+                    opt.textContent = `${sh.range} (${statusLabel})`;
+                    opt.disabled = true;
+                    opt.className = 'text-slate-400';
+                    grp.appendChild(opt);
+                }
             } else {
                 (sh.slots || []).forEach(sl => {
                     const opt = document.createElement('option');
                     opt.value = sl.time_start;
-                    opt.textContent = sl.label + (sl.disabled ? ' (Kín lịch)' : '');
+                    opt.textContent = sl.label;
                     opt.disabled = !!sl.disabled;
-                    if (!sl.disabled) {
+                    if (sl.disabled) {
+                        opt.className = 'text-slate-400';
+                    } else {
                         if (!firstAvail) firstAvail = sl.time_start;
                         if (sl.time_start === prev) matchedPrevAvail = true;
                     }
@@ -216,6 +207,14 @@
         const chosen = matchedPrevAvail ? prev : firstAvail;
         if (chosen) {
             selectEl.value = chosen;
+        } else {
+            const emptyOpt = document.createElement('option');
+            emptyOpt.value = '';
+            emptyOpt.textContent = 'Hết khung giờ mở trong ngày này — vui lòng chọn ngày khác';
+            emptyOpt.disabled = true;
+            emptyOpt.selected = true;
+            selectEl.insertBefore(emptyOpt, selectEl.firstChild);
+            selectEl.value = '';
         }
         selectEl.dataset.kcWalkinNotice = schedule.walkin_notice || '';
         selectEl.dataset.kcAllLocked = schedule.all_shifts_locked ? '1' : '0';
@@ -223,36 +222,29 @@
         return chosen;
     }
 
-    function renderShiftGrid(containerEl, schedule, { selectedTime = '', onSelectSlot = null, onLockedClick = null, doctorCount = 0 } = {}) {
+    function renderShiftGrid(containerEl, schedule, { selectedTime = '', onSelectSlot = null, doctorCount = 0 } = {}) {
         if (!containerEl || !schedule) return;
         const shifts = schedule.shifts || [];
-        let html = '';
+        let html = '<div class="space-y-3">';
 
-        // Ẩn mặc định — chỉ hiện khi người dùng bấm chọn ca/khung giờ bị khóa hoặc không khả dụng
-        html += `<div id="kc-shift-grid-alert" class="hidden p-3.5 rounded-2xl border text-xs leading-relaxed mb-3 flex items-start gap-2.5 bg-rose-50 border-rose-300 text-rose-900">
-            <span class="font-bold shrink-0">⚠️ Lưu ý:</span>
-            <span id="kc-shift-grid-alert-text"></span>
-        </div>`;
-
-        html += '<div class="space-y-3">';
         shifts.forEach(sh => {
             const locked = !!sh.locked;
             const isEnded = sh.lock_code === 'CA_DA_KET_THUC';
             const lockedBadgeText = isEnded ? 'Ca đã kết thúc' : 'Ca đang diễn ra';
-            html += `<div class="p-3.5 rounded-2xl border transition ${locked ? 'bg-rose-50/40 border-rose-200' : 'bg-white border-dominant-border'}" ${locked ? `data-locked-shift-card="${esc(sh.key)}" data-lock-code="${esc(sh.lock_code || '')}" data-locked-reason="${esc(sh.lock_reason || '')}"` : ''}>
+            html += `<div class="p-3.5 rounded-2xl border transition ${locked ? 'bg-slate-50/80 border-slate-200 opacity-75' : 'bg-white border-dominant-border'}">
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-                    <div class="text-xs font-extrabold text-slate-800">${esc(sh.label)} <span class="font-semibold text-slate-500">(${esc(sh.range)})</span></div>
+                    <div class="text-xs font-extrabold ${locked ? 'text-slate-400' : 'text-slate-800'}">${esc(sh.label)} <span class="font-semibold ${locked ? 'text-slate-400' : 'text-slate-500'}">(${esc(sh.range)})</span></div>
                     ${locked
-                        ? `<button type="button" data-locked-shift-btn="${esc(sh.key)}" data-lock-code="${esc(sh.lock_code || '')}" data-locked-reason="${esc(sh.lock_reason || '')}" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 cursor-pointer">${lockedBadgeText} — Nhấn xem lưu ý</button>`
+                        ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border bg-slate-100 text-slate-500 border-slate-200">${lockedBadgeText}</span>`
                         : `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border bg-emerald-50 text-emerald-700 border-emerald-200">Đang mở đặt</span>`
                     }
                 </div>`;
             html += '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">';
             (sh.slots || []).forEach(sl => {
-                const isSel = !sl.disabled && sl.time_start === selectedTime;
+                const isSel = !locked && !sl.disabled && sl.time_start === selectedTime;
                 if (locked) {
-                    html += `<button type="button" data-locked-shift-btn="${esc(sh.key)}" data-lock-code="${esc(sh.lock_code || '')}" data-locked-reason="${esc(sh.lock_reason || '')}" title="${esc(sl.label)}"
-                        class="px-2.5 py-2 rounded-xl border bg-white/80 hover:bg-rose-50 text-rose-500 border-rose-200/80 text-xs font-semibold transition text-center cursor-not-allowed">
+                    html += `<button type="button" disabled title="${esc(sl.label)} — ${esc(lockedBadgeText)}"
+                        class="px-2.5 py-2 rounded-xl border bg-slate-100 text-slate-400 border-slate-200 text-xs font-semibold text-center cursor-not-allowed line-through">
                         ${esc(sl.label)}
                     </button>`;
                 } else {
@@ -294,35 +286,9 @@
 
         containerEl.innerHTML = html;
 
-        // Xử lý click vào ca đang diễn ra / đã kết thúc -> CHỈ LÚC NÀY mới hiện thông báo
-        containerEl.querySelectorAll('[data-locked-shift-btn]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const lockCode = btn.getAttribute('data-lock-code') || '';
-                const isEnded = lockCode === 'CA_DA_KET_THUC';
-                const reason = btn.getAttribute('data-locked-reason')
-                    || schedule.walkin_notice
-                    || (isEnded ? 'Ca khám này đã kết thúc. Vui lòng chọn các ca còn lại trong ngày hoặc chọn sang ngày mới.' : 'Bạn không thể đặt lịch khi ca đang diễn ra. Vui lòng chọn các ca còn lại hoặc chọn sang ngày mới.');
-                const shiftKey = btn.getAttribute('data-locked-shift-btn') || '';
-                const alertBox = containerEl.querySelector('#kc-shift-grid-alert');
-                const alertTxt = containerEl.querySelector('#kc-shift-grid-alert-text');
-                if (alertBox && alertTxt) {
-                    alertTxt.textContent = reason;
-                    alertBox.classList.remove('hidden');
-                }
-                if (typeof window.showToast === 'function') {
-                    window.showToast(isEnded ? 'Ca khám đã kết thúc' : 'Không thể đặt lịch ca đang diễn ra', reason, 'warning');
-                }
-                if (typeof onLockedClick === 'function') {
-                    onLockedClick(shiftKey, reason);
-                }
-            });
-        });
-
         if (typeof onSelectSlot === 'function') {
             containerEl.querySelectorAll('button[data-slot-btn]:not([disabled])').forEach(btn => {
                 btn.addEventListener('click', () => {
-                    const alertBox = containerEl.querySelector('#kc-shift-grid-alert');
-                    if (alertBox) alertBox.classList.add('hidden');
                     const t = btn.getAttribute('data-slot-btn');
                     let slotObj = null;
                     for (const sh of shifts) {

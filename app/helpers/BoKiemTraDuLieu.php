@@ -589,7 +589,37 @@ class BoKiemTraDuLieu
      */
     public static function lay_cau_hinh_chi_so_do(PDO $ket_noi, bool $chi_lay_dang_bat = true): array
     {
-        return [];
+        $sql = 'SELECT ma_chi_so, ten_hien_thi, don_vi, kieu_du_lieu,
+                       gia_tri_toi_thieu, gia_tri_toi_da, bat_buoc, dang_bat, thu_tu_hien_thi
+                FROM cau_hinh_chi_so_do';
+        if ($chi_lay_dang_bat) {
+            $sql .= ' WHERE dang_bat = 1';
+        }
+        $sql .= ' ORDER BY thu_tu_hien_thi ASC, ma_chi_so ASC';
+
+        try {
+            $cau_lenh = $ket_noi->query($sql);
+            $cac_dong = $cau_lenh ? $cau_lenh->fetchAll(PDO::FETCH_ASSOC) : [];
+        } catch (Throwable $e) {
+            return [];
+        }
+
+        $ket_qua = [];
+        foreach ($cac_dong as $dong) {
+            $ket_qua[] = [
+                'ma_chi_so'         => (string)$dong['ma_chi_so'],
+                'ten_hien_thi'      => (string)$dong['ten_hien_thi'],
+                'don_vi'            => $dong['don_vi'] !== null ? (string)$dong['don_vi'] : '',
+                'kieu_du_lieu'      => strtoupper((string)$dong['kieu_du_lieu']),
+                'gia_tri_toi_thieu' => $dong['gia_tri_toi_thieu'] !== null ? (float)$dong['gia_tri_toi_thieu'] : null,
+                'gia_tri_toi_da'    => $dong['gia_tri_toi_da'] !== null ? (float)$dong['gia_tri_toi_da'] : null,
+                'bat_buoc'          => ((int)$dong['bat_buoc'] === 1),
+                'dang_bat'          => ((int)$dong['dang_bat'] === 1),
+                'thu_tu_hien_thi'   => (int)$dong['thu_tu_hien_thi'],
+            ];
+        }
+
+        return $ket_qua;
     }
 
     /**
@@ -1286,7 +1316,6 @@ class BoKiemTraDuLieu
                 so_dien_thoai VARCHAR(15) NOT NULL UNIQUE,
                 so_dien_thoai_phu VARCHAR(15) NULL,
                 email VARCHAR(120) NULL,
-                moi_quan_he VARCHAR(50) NULL,
                 dia_chi VARCHAR(255) NULL,
                 so_cccd VARCHAR(20) NULL,
                 mat_khau_ma_hoa VARCHAR(255) NOT NULL,
@@ -1345,7 +1374,6 @@ class BoKiemTraDuLieu
                 ho_ten_nguoi_giam_ho VARCHAR(100) NOT NULL,
                 so_dien_thoai VARCHAR(15) NOT NULL,
                 so_dien_thoai_phu VARCHAR(15) NULL,
-                moi_quan_he VARCHAR(50) NULL,
                 email VARCHAR(120) NULL,
                 dia_chi VARCHAR(255) NULL,
                 so_cccd VARCHAR(20) NULL,

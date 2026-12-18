@@ -597,6 +597,7 @@ class DoctorController
             'pageTitle' => 'Bước 3: Kê đơn Smart Dosing & Tái khám — ' . ($patient['patient_name'] ?? 'Bệnh nhi'),
             'patient' => $patient,
             'medications' => ClinicService::getMedications(),
+            'templates' => [],
             'savedRecord' => $savedRecord,
             'draft' => $draft,
             'pendingClsServices' => $this->getPendingClsServices($patientId, $draft, $patient),

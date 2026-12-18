@@ -466,7 +466,7 @@
                 });
                 if (!resp.ok) return;
                 const json = await resp.json();
-                const trangThai = (json && json.trang_thai) || (json && json.data && json.data.status) || '';
+                const trangThai = (json && json.trang_thai) || (json && json.data && (json.data.trang_thai || json.data.status)) || '';
                 if (json && json.success && trangThai === 'paid') {
                     stopPolling();
                     if (btn) { btn.disabled = true; btn.textContent = 'Đã nhận thanh toán'; }

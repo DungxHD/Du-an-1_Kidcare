@@ -324,8 +324,7 @@ class Database
                 }
             };
 
-            // Nâng cấp nguoi_dung (đã bỏ so_dien_thoai_phu)
-            $addColIfMissing('nguoi_dung', 'moi_quan_he', 'VARCHAR(50) NULL', 'TEXT NULL');
+            // Nâng cấp nguoi_dung (đã bỏ so_dien_thoai_phu, moi_quan_he)
             $addColIfMissing('nguoi_dung', 'so_cccd', 'VARCHAR(20) NULL', 'TEXT NULL');
             $addColIfMissing('nguoi_dung', 'ly_do_khoa', 'VARCHAR(255) NULL', 'TEXT NULL');
             $addColIfMissing('nguoi_dung', 'quyen_han', 'TEXT NULL', 'TEXT NULL');
@@ -338,8 +337,7 @@ class Database
 
             // Đã loại bỏ cột thừa ca_toi_bac_si_id khỏi ca_truc_tuan_mau
 
-            // Nâng cấp ho_so_benh_nhi (gộp ghi_chu_ho_so, đã bỏ so_dien_thoai_phu)
-            $addColIfMissing('ho_so_benh_nhi', 'moi_quan_he', 'VARCHAR(50) NULL', 'TEXT NULL');
+            // Nâng cấp ho_so_benh_nhi (gộp ghi_chu_ho_so, đã bỏ so_dien_thoai_phu, moi_quan_he)
             $addColIfMissing('ho_so_benh_nhi', 'email_lien_he', 'VARCHAR(120) NULL', 'TEXT NULL');
             $addColIfMissing('ho_so_benh_nhi', 'dia_chi', 'VARCHAR(255) NULL', 'TEXT NULL');
             $addColIfMissing('ho_so_benh_nhi', 'so_cccd', 'VARCHAR(20) NULL', 'TEXT NULL');

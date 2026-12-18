@@ -41,7 +41,6 @@ class PatientModel
         $unifiedNote = self::buildUnifiedNote($r, $patMeta);
         $hasNote = ($unifiedNote !== '');
         $phone = (string)($r['so_dien_thoai_tra_cuu'] ?? '');
-        $relation = trim((string)($r['moi_quan_he'] ?? '')) ?: trim((string)($patMeta['parent_relation'] ?? 'Cha/Mẹ'));
         $email = trim((string)($r['email_lien_he'] ?? '')) ?: trim((string)($patMeta['email'] ?? ''));
         $address = trim((string)($r['dia_chi'] ?? '')) ?: trim((string)($patMeta['address'] ?? ''));
         $cccd = trim((string)($r['so_cccd'] ?? '')) ?: trim((string)($patMeta['parent_cccd'] ?? ''));
@@ -88,8 +87,6 @@ class PatientModel
             'last_vitals_date' => (string)($patMeta['last_vitals_date'] ?? ($r['lan_kham_cuoi'] ? ClinicService::toVnDate($r['lan_kham_cuoi']) : '')),
             'national_id' => $nationalId,
             'so_dinh_danh_ca_nhan' => $nationalId,
-            'parent_relation' => $relation,
-            'moi_quan_he' => $relation,
             'email' => $email,
             'address' => $address,
             'dia_chi' => $address,
@@ -393,23 +390,21 @@ class PatientModel
         $initWeight = ($allowClinicalVitals && !empty($data['weight']) && is_numeric($data['weight'])) ? (float)$data['weight'] : null;
         $initHeight = ($allowClinicalVitals && !empty($data['height']) && is_numeric($data['height'])) ? (float)$data['height'] : null;
 
-        $relation = trim((string)($data['parent_relation'] ?? ($data['moi_quan_he'] ?? ($data['relation'] ?? 'Cha/Mẹ')))) ?: 'Cha/Mẹ';
         $address = trim((string)($data['address'] ?? ($data['dia_chi'] ?? ''))) ?: null;
         $nationalId = trim((string)($data['national_id'] ?? ($data['so_dinh_danh_ca_nhan'] ?? ''))) ?: null;
 
         $newId = Database::insert(
             "INSERT INTO ho_so_benh_nhi
              (ma_dinh_danh_y_te_pid, ma_phu_huynh_nguoi_dung_id, ho_ten_nguoi_giam_ho, so_dien_thoai_tra_cuu,
-              moi_quan_he, email_lien_he, dia_chi, so_cccd,
+              email_lien_he, dia_chi, so_cccd,
               ho_va_ten_cua_be, ho_ten_be_khong_dau, ngay_thang_nam_sinh, gioi_tinh_cua_be,
               can_nang_kg, chieu_cao_cm, co_do_tien_su_di_ung, so_dinh_danh_ca_nhan, ghi_chu_ho_so)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [
                 $pidCode,
                 $parentId > 0 ? $parentId : null,
                 $parentName,
                 $phone,
-                $relation,
                 $email,
                 $address,
                 $cccd,
@@ -428,7 +423,6 @@ class PatientModel
             'is_placeholder' => false,
             'fixed_notes' => (string)($ghiChuDb ?? ''),
             'national_id' => (string)($nationalId ?? ''),
-            'parent_relation' => $relation,
             'email' => (string)($email ?? ''),
             'address' => (string)($address ?? ''),
             'parent_cccd' => (string)($cccd ?? ''),
@@ -493,11 +487,6 @@ class PatientModel
             $params[] = $ktCccd['gia_tri'];
         }
 
-        if (array_key_exists('parent_relation', $data) || array_key_exists('moi_quan_he', $data) || array_key_exists('relation', $data)) {
-            $sets[] = "moi_quan_he = ?";
-            $params[] = trim((string)($data['parent_relation'] ?? ($data['moi_quan_he'] ?? ($data['relation'] ?? '')))) ?: null;
-        }
-
         if (array_key_exists('address', $data) || array_key_exists('dia_chi', $data)) {
             $sets[] = "dia_chi = ?";
             $params[] = trim((string)($data['address'] ?? $data['dia_chi'])) ?: null;
@@ -554,7 +543,7 @@ class PatientModel
         if (array_key_exists('ghi_chu_ho_so', $data) || array_key_exists('fixed_notes', $data) || array_key_exists('notes', $data)) {
             $metaPatch['fixed_notes'] = trim((string)($data['ghi_chu_ho_so'] ?? ($data['fixed_notes'] ?? ($data['notes'] ?? ''))));
         }
-        foreach (['national_id', 'parent_relation', 'email', 'address', 'parent_cccd', 'last_vitals_date'] as $mk) {
+        foreach (['national_id', 'email', 'address', 'parent_cccd', 'last_vitals_date'] as $mk) {
             if (array_key_exists($mk, $data)) {
                 $metaPatch[$mk] = trim((string)$data[$mk]);
             }

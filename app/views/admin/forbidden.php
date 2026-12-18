@@ -1,6 +1,7 @@
 <?php
-$permMeta = ClinicService::getPermissionMeta((string)($permKey ?? ''));
-$landing = $actor ? ClinicService::getLandingUrlForActor($actor) : 'index.php?page=auth&action=login';
+$permMeta = ClinicService::getPermissionMeta((string)($permKey ?? $ma_quyen ?? ''));
+$actor = $actor ?? ClinicService::getCurrentStaff();
+$landing = $actor ? ClinicService::getLandingUrlForActor($actor) : 'index.php?page=auth&action=dang_nhap';
 ?>
 <div class="max-w-xl mx-auto my-12 bg-white rounded-3xl p-8 border border-red-200 shadow-lg text-center space-y-5">
     <div class="w-16 h-16 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center mx-auto">
@@ -16,6 +17,6 @@ $landing = $actor ? ClinicService::getLandingUrlForActor($actor) : 'index.php?pa
     </div>
     <div class="flex flex-wrap justify-center gap-3 pt-2">
         <a href="<?= htmlspecialchars($landing) ?>" class="px-5 py-2.5 rounded-xl bg-secondary text-white text-xs font-bold">Về trang được phép</a>
-        <a href="index.php?page=auth&action=login" class="px-5 py-2.5 rounded-xl border border-dominant-border text-xs font-bold text-slate-700">Đổi tài khoản</a>
+        <a href="index.php?page=auth&action=dang_xuat" class="px-5 py-2.5 rounded-xl border border-red-200 text-xs font-bold text-red-600 hover:bg-red-50 transition">Đăng xuất</a>
     </div>
 </div>

@@ -451,8 +451,8 @@ class AppointmentModel
 
     public static function isSlotTaken($doctor, $date, $time, $excludeId = null): bool
     {
-        $maxPerSlot = max(1, (int)(WorkflowStore::getShiftConfig()['max_per_slot'] ?? 1));
-        return self::countSlotAppointments($doctor, $date, $time, $excludeId) >= $maxPerSlot;
+        // Đã bỏ cơ chế giới hạn "Kín lịch" theo từng khung giờ của bác sĩ
+        return false;
     }
 
     public static function resolveDoctorProfile($doctorName): ?array
@@ -627,7 +627,6 @@ class AppointmentModel
                     'ghi_chu_ho_so' => trim((string)($data['ghi_chu_ho_so'] ?? '')),
                     'guardian' => $parentName,
                     'guardian_phone' => $phone,
-                    'parent_relation' => trim((string)($data['parent_relation'] ?? 'Cha/Mẹ')),
                     'email' => trim((string)($data['email'] ?? '')),
                     'address' => trim((string)($data['address'] ?? '')),
                     'parent_cccd' => trim((string)($data['parent_cccd'] ?? '')),

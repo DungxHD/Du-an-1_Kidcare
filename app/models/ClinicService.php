@@ -779,7 +779,6 @@ class ClinicService
         }
 
         $address = trim((string)($post['address'] ?? '')) ?: null;
-        $relation = trim((string)($post['relation'] ?? 'Cha/Mẹ')) ?: 'Cha/Mẹ';
 
         $ktCccd = BoKiemTraDuLieu::kiem_tra_cccd_tuy_chon($post['cccd'] ?? null);
         if (!$ktCccd['hop_le']) {
@@ -828,13 +827,12 @@ class ClinicService
         $startedTx = Database::beginTransaction();
         try {
             $newId = Database::insert(
-                "INSERT INTO nguoi_dung (ten_dang_nhap, so_dien_thoai, moi_quan_he, so_cccd, mat_khau_ma_hoa, ho_va_ten, email_lien_he, dia_chi, gioi_tinh, ngay_sinh, ma_vai_tro_id, chuc_danh_hien_thi, quyen_han, trang_thai_hoat_dong)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 5, 'Phụ huynh', ?, 1)",
-                [$uname, $phone, $relation, $cccd, BoKiemTraDuLieu::ma_hoa_mat_khau($password), $name, $email, $address, $parentGenderDb, $parentDobIso, $permsJson]
+                "INSERT INTO nguoi_dung (ten_dang_nhap, so_dien_thoai, so_cccd, mat_khau_ma_hoa, ho_va_ten, email_lien_he, dia_chi, gioi_tinh, ngay_sinh, ma_vai_tro_id, chuc_danh_hien_thi, quyen_han, trang_thai_hoat_dong)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 5, 'Phụ huynh', ?, 1)",
+                [$uname, $phone, $cccd, BoKiemTraDuLieu::ma_hoa_mat_khau($password), $name, $email, $address, $parentGenderDb, $parentDobIso, $permsJson]
             );
             WorkflowStore::setMeta('wf_user_' . (int)$newId, [
                 'dob' => (string)($parentDobIso ?? ''),
-                'relation' => $relation,
                 'cccd' => (string)($cccd ?? ''),
                 'address' => (string)($address ?? ''),
             ]);
@@ -4234,7 +4232,6 @@ class ClinicService
             'national_id' => trim((string)($post['national_id'] ?? '')),
             'ghi_chu_ho_so' => trim((string)($post['ghi_chu_ho_so'] ?? ($post['allergy'] ?? ''))),
             'guardian' => trim((string)($post['guardian'] ?? ($parent['ho_va_ten'] ?? ''))),
-            'parent_relation' => trim((string)($post['parent_relation'] ?? 'Cha/Mẹ')),
             'guardian_phone' => trim((string)($post['phone'] ?? ($parent['so_dien_thoai'] ?? ''))),
             'email' => trim((string)($post['email'] ?? ($parent['email_lien_he'] ?? ''))),
             'address' => trim((string)($post['address'] ?? ($parent['dia_chi'] ?? ''))),
@@ -4255,7 +4252,6 @@ class ClinicService
             'national_id' => trim((string)($post['national_id'] ?? '')),
             'ghi_chu_ho_so' => trim((string)($post['ghi_chu_ho_so'] ?? '')),
             'guardian' => trim((string)($post['guardian'] ?? '')),
-            'parent_relation' => trim((string)($post['parent_relation'] ?? 'Cha/Mẹ')),
             'guardian_phone' => trim((string)($post['phone'] ?? '')),
             'email' => trim((string)($post['email'] ?? '')),
             'address' => trim((string)($post['address'] ?? '')),

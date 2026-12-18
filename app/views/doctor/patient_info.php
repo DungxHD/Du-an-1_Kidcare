@@ -8,7 +8,6 @@ $conditionText = trim((string)($patient['condition'] ?? ($patientFull['condition
 $nationalIdVal = trim((string)($patient['national_id'] ?? ($patientFull['national_id'] ?? '')));
 $bloodTypeVal = trim((string)($patient['blood_type'] ?? ($patientFull['blood_type'] ?? 'O+')));
 $dobVal = trim((string)($patientFull['dob'] ?? ''));
-$relationVal = trim((string)($patientFull['parent_relation'] ?? 'Cha/Mẹ'));
 $emailVal = trim((string)($patientFull['email'] ?? ''));
 $addressVal = trim((string)($patientFull['address'] ?? ''));
 $visitCountVal = (int)($patientFull['visit_count'] ?? 0);
@@ -148,7 +147,7 @@ $pastVisits = $pastVisits ?? [];
                     </div>
                     <div class="flex items-center justify-between gap-3 py-1.5 border-b border-dominant-border">
                         <dt class="text-slate-500">Người giám hộ</dt>
-                        <dd class="font-semibold text-slate-900"><?= htmlspecialchars($patient['parent_name']) ?> (<?= htmlspecialchars($relationVal) ?>)</dd>
+                        <dd class="font-semibold text-slate-900"><?= htmlspecialchars($patient['parent_name']) ?></dd>
                     </div>
                     <div class="flex items-center justify-between gap-3 py-1.5 border-b border-dominant-border">
                         <dt class="text-slate-500">Điện thoại</dt>

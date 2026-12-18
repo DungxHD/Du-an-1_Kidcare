@@ -3,10 +3,9 @@ $actor = ClinicService::getActiveActor();
 $currentPage = $_GET['page'] ?? ($role ?? 'staff');
 $currentAct = str_replace('-', '_', $_GET['action'] ?? ($currentView ?? 'dashboard'));
 $settings = ClinicService::getSettings();
-$pendingRefundBadge = ClinicService::getPendingRefundBadgeCount();
 $medAlertsCount = count(ClinicService::getMedicationSummary()['alerts'] ?? []);
 $pendingBillingCount = count(InvoiceModel::all(['status' => 'pending']));
-$adminInvoiceBadge = $pendingRefundBadge > 0 ? $pendingRefundBadge : $pendingBillingCount;
+$adminInvoiceBadge = ClinicService::getPendingRefundBadgeCount();
 $pendingQueueCount = count(QueueModel::all(['status' => 'waiting']));
 $roleFilterCur = $_GET['role'] ?? '';
 $tabCur = $_GET['tab'] ?? '';
@@ -45,14 +44,13 @@ $doctorGroups = [
         ['url' => 'index.php?page=doctor&action=patientInfo&patient_id=' . $pidCur, 'portal' => 'doctor', 'key' => 'exam', 'perm' => ['doc_patient_info', 'doc_exam', 'doc_prescribe'], 'icon' => 'stethoscope', 'text' => 'Khám'],
     ]],
 ];
+$urlQuanLyLichKham = (!ClinicService::shouldEnforceRbac() || ClinicService::hasPermission('stf_reception') || ClinicService::hasPermission('stf_reception_checkin'))
+    ? 'index.php?page=staff&action=tiep_nhan'
+    : 'index.php?page=staff&action=lich_hen';
 $staffGroups = [
-    ['label' => 'Vận hành Nhân viên', 'items' => [
+    ['label' => 'Vận hành phòng khám', 'items' => [
         ['url' => 'index.php?page=staff&action=tong_quan', 'portal' => 'staff', 'key' => 'tong_quan', 'perm' => 'stf_dashboard', 'icon' => 'layout-dashboard', 'text' => 'Trang Tổng quan'],
-        ['url' => 'index.php?page=staff&action=tiep_nhan', 'portal' => 'staff', 'key' => 'tiep_nhan', 'perm' => 'stf_reception', 'icon' => 'user-check', 'text' => 'Tiếp nhận bệnh nhi'],
-        ['url' => 'index.php?page=staff&action=tao_luot_kham', 'portal' => 'staff', 'key' => 'tao_luot_kham', 'perm' => 'stf_reception_checkin', 'icon' => 'user-plus', 'text' => 'Tạo hồ sơ & Lượt mới'],
-        ['url' => 'index.php?page=staff&action=hang_cho', 'portal' => 'staff', 'key' => 'hang_cho', 'perm' => 'stf_reception', 'icon' => 'list-ordered', 'text' => 'Hàng chờ khám', 'badge' => $pendingQueueCount],
-        ['url' => 'index.php?page=staff&action=lich_hen', 'portal' => 'staff', 'key' => 'lich_hen', 'perm' => 'stf_appointments', 'icon' => 'calendar-days', 'text' => 'Quản lý Lịch hẹn'],
-        ['url' => 'index.php?page=staff&action=phan_cong_buong', 'portal' => 'staff', 'key' => 'phan_cong_buong', 'perm' => 'stf_dashboard', 'icon' => 'door-open', 'text' => 'Phân công Buồng khám'],
+        ['url' => $urlQuanLyLichKham, 'portal' => 'staff', 'key' => 'tiep_nhan', 'perm' => ['stf_reception', 'stf_reception_checkin', 'stf_appointments'], 'icon' => 'calendar-check-2', 'text' => 'Quản lý Lịch khám', 'badge' => $pendingQueueCount],
         ['url' => 'index.php?page=staff&action=thu_ngan', 'portal' => 'staff', 'key' => 'thu_ngan', 'perm' => 'stf_cashier', 'icon' => 'receipt', 'text' => 'Quầy Thu ngân', 'badge' => $pendingBillingCount],
         ['url' => 'index.php?page=staff&action=dich_vu_vat_tu', 'portal' => 'staff', 'key' => 'dich_vu_vat_tu', 'perm' => 'stf_services_supplies', 'exclude_if_perm' => ['adm_services'], 'icon' => 'flask-conical', 'text' => 'Dịch vụ & Vật tư'],
     ]],
@@ -66,21 +64,21 @@ $menuGroups = match ($actorRole) {
 $isMenuActive = function (array $item) use ($currentAct, $currentPage, $roleFilterCur, $tabCur, $role): bool {
     $k = $item['key'];
     $portal = $item['portal'] ?? ($role ?? 'staff');
-    if ($portal === 'admin' && $k === 'pharmacy' && strtolower((string)$currentPage) === 'staff' && strtolower((string)$currentAct) === 'dispensing') {
-        return ClinicService::hasPermission('adm_pharmacy');
+    if (strtolower((string)$currentPage) !== strtolower($portal)) {
+        return false;
     }
     if ($portal === 'admin' && $currentAct === 'supplies' && $k === 'services') {
         return true;
-    }
-    if (strtolower((string)$currentPage) !== strtolower($portal)) {
-        return false;
     }
     if ($portal === 'admin' && $currentAct === 'staff') {
         if ($tabCur === 'shifts') return $k === 'staff_shifts';
         if ($roleFilterCur === 'doctor') return $k === 'staff_doctor';
         return $k === 'staff_list';
     }
-    if ($portal === 'staff' && $currentAct === 'index' && $k === 'tong_quan') {
+    if ($portal === 'staff' && in_array($currentAct, ['index', 'tong_quan', 'phan_cong_buong'], true) && $k === 'tong_quan') {
+        return true;
+    }
+    if ($portal === 'staff' && in_array($currentAct, ['tiep_nhan', 'tao_luot_kham', 'hang_cho', 'lich_hen'], true) && $k === 'tiep_nhan') {
         return true;
     }
     if ($portal === 'doctor' && $k === 'exam') {
@@ -175,15 +173,12 @@ $tieu_de_hien_thi = $tieu_de_trang ?? $pageTitle ?? 'KidCare Dashboard';
                 <a href="index.php" class="flex items-center gap-3 px-3.5 py-2 rounded-2xl text-xs font-medium text-sky-200 hover:bg-white/10 hover:text-white transition">
                     <i data-lucide="globe" class="w-4 h-4"></i> Trang chủ phòng khám
                 </a>
-                <a href="index.php?page=auth&action=dang_nhap" class="flex items-center gap-3 px-3.5 py-2 rounded-2xl text-xs font-medium text-sky-200 hover:bg-white/10 hover:text-white transition">
-                    <i data-lucide="arrow-left-right" class="w-4 h-4"></i> Đổi tài khoản
-                </a>
             </div>
         </nav>
 
         <!-- Actor Footer Card -->
         <?php
-            $isAdminProfileEntry = $actor && ClinicService::isAdminAccount($actor) && !$isImpersonating;
+            $isAdminProfileEntry = $actor && ClinicService::isAdminAccount($actor);
             $curFromUrl = (!empty($_GET) && (($currentAct ?? '') !== 'profile'))
                 ? ('index.php?' . http_build_query($_GET))
                 : 'index.php?page=admin&action=dashboard';
@@ -239,9 +234,6 @@ $tieu_de_hien_thi = $tieu_de_trang ?? $pageTitle ?? 'KidCare Dashboard';
                         <i data-lucide="user-cog" class="w-3.5 h-3.5"></i> Hồ sơ Admin
                     </a>
                 <?php endif; ?>
-                <a href="index.php?page=auth&action=dang_nhap" class="px-3 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold text-slate-700 hover:border-secondary hover:text-secondary transition hidden sm:flex items-center gap-1.5">
-                    <i data-lucide="users" class="w-3.5 h-3.5"></i> Chuyển tài khoản
-                </a>
             </div>
         </header>
 

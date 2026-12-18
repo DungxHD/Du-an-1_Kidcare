@@ -208,7 +208,7 @@ $danh_sach_tab = [
                                     <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
                                 </span>
                             </button>
-                            <p class="text-[11px] text-slate-400 mt-1">Chọn ngày và khung giờ trước; chỉ bác sĩ còn trống lịch trong khung giờ đó mới có thể chọn.</p>
+                            <p class="text-[11px] text-slate-400 mt-1">Chọn ngày và khung giờ trước, sau đó chọn bác sĩ phụ trách (tùy chọn).</p>
                         </div>
 
                         <div class="sm:col-span-2 hidden p-4 rounded-2xl border border-dominant-border bg-dominant-bg/40 space-y-2.5" id="prof-book-doctors-wrap">
@@ -492,7 +492,6 @@ $danh_sach_tab = [
                         <h2 class="font-display font-bold text-lg text-secondary mb-3">Cập Nhật Thông Tin Tài Khoản Phụ Huynh</h2>
                         <div class="mb-4 p-3.5 rounded-2xl bg-dominant-bg border border-dominant-border flex flex-wrap items-center gap-3 text-xs text-slate-700 max-w-2xl">
                             <span><strong>Họ tên:</strong> <?= htmlspecialchars($phu_huynh['ho_va_ten'] ?? '—') ?></span>
-                            <span>· <strong>Quan hệ:</strong> <?= htmlspecialchars($phu_huynh['moi_quan_he'] ?: 'Cha/Mẹ') ?></span>
                             <span>· <strong>Ngày sinh:</strong> <?= htmlspecialchars(!empty($phu_huynh['ngay_sinh']) ? ClinicService::toVnDate((string)$phu_huynh['ngay_sinh']) : 'Chưa cập nhật') ?></span>
                             <span>· <strong>Giới tính:</strong> <?= htmlspecialchars($phu_huynh['gioi_tinh'] ?? 'Nữ') ?></span>
                             <span>· <strong>SĐT:</strong> <?= htmlspecialchars($phu_huynh['so_dien_thoai'] ?? '—') ?></span>
@@ -517,27 +516,17 @@ $danh_sach_tab = [
                             </div>
                             <div class="grid sm:grid-cols-2 gap-4">
                                 <div>
-                                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Quan hệ với bé</label>
-                                    <select name="moi_quan_he" class="w-full px-4 py-3 rounded-xl border border-dominant-border text-sm bg-white">
-                                        <?php foreach (['Cha/Mẹ', 'Mẹ', 'Ba/Bố', 'Ông/Bà', 'Người giám hộ'] as $qh): ?>
-                                            <option value="<?= $qh ?>" <?= ($phu_huynh['moi_quan_he'] ?? 'Cha/Mẹ') === $qh ? 'selected' : '' ?>><?= $qh ?></option>
-                                        <?php endforeach; ?>
-                                    </select>
-                                </div>
-                                <div>
                                     <label class="block text-xs font-bold text-slate-700 mb-1.5">Số căn cước (12 số)</label>
                                     <input type="text" name="so_cccd" pattern="[0-9]{12}" maxlength="12" value="<?= htmlspecialchars($phu_huynh['so_cccd'] ?? '') ?>" placeholder="Nhập 12 chữ số CCCD" class="w-full px-4 py-3 rounded-xl border border-dominant-border text-sm">
                                 </div>
-                            </div>
-                            <div class="grid sm:grid-cols-2 gap-4">
                                 <div>
                                     <label class="block text-xs font-bold text-slate-700 mb-1.5">Thư điện tử (Email)</label>
                                     <input type="email" name="email_lien_he" value="<?= htmlspecialchars($phu_huynh['email_lien_he'] ?? '') ?>" class="w-full px-4 py-3 rounded-xl border border-dominant-border text-sm">
                                 </div>
-                                <div>
-                                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Địa chỉ</label>
-                                    <input type="text" name="dia_chi" value="<?= htmlspecialchars($phu_huynh['dia_chi'] ?? '') ?>" class="w-full px-4 py-3 rounded-xl border border-dominant-border text-sm">
-                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1.5">Địa chỉ</label>
+                                <input type="text" name="dia_chi" value="<?= htmlspecialchars($phu_huynh['dia_chi'] ?? '') ?>" class="w-full px-4 py-3 rounded-xl border border-dominant-border text-sm">
                             </div>
                             <button type="submit" class="px-6 py-3 rounded-2xl bg-secondary hover:bg-secondary-dark text-white font-bold text-sm transition cursor-pointer">
                                 Lưu Cập Nhật Tài Khoản
@@ -834,12 +823,8 @@ $danh_sach_tab = [
         const fd = new FormData(form);
         if (xacNhanDoi) fd.append('xac_nhan_doi_lich', '1');
         const tEl = document.getElementById('prof-book-time');
-        if (window.KcBookingFlow && KcBookingFlow.isLockedOptionValue(tEl?.value)) {
-            const lockCode = tEl.selectedOptions[0]?.getAttribute('data-lock-code') || '';
-            const isEnded = lockCode === 'CA_DA_KET_THUC';
-            const msg = tEl.selectedOptions[0]?.getAttribute('data-locked-reason')
-                || (isEnded ? 'Ca khám này đã kết thúc. Vui lòng chọn ca khác.' : 'Không thể đặt lịch khi ca đang diễn ra.');
-            showToast(isEnded ? 'Ca khám đã kết thúc' : 'Ca đang diễn ra', msg, 'warning');
+        if (!tEl?.value || (window.KcBookingFlow && KcBookingFlow.isLockedOptionValue(tEl.value))) {
+            showToast('Chưa có khung giờ hợp lệ', 'Ngày bạn chọn không còn khung giờ mở đặt lịch. Vui lòng chọn ngày khác.', 'warning');
             return;
         }
         const btn = form.querySelector('button[type="submit"]');
@@ -914,8 +899,8 @@ $danh_sach_tab = [
     document.getElementById('prof-resched-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const tEl = document.getElementById('pr-time');
-        if (window.KcBookingFlow && KcBookingFlow.isLockedOptionValue(tEl?.value)) {
-            showToast('Không thể đổi lịch', 'Khung giờ bạn chọn thuộc ca đã bắt đầu hoặc đã kết thúc.', 'warning');
+        if (!tEl?.value || (window.KcBookingFlow && KcBookingFlow.isLockedOptionValue(tEl.value))) {
+            showToast('Chưa có khung giờ hợp lệ', 'Ngày bạn chọn không còn khung giờ mở để đổi lịch. Vui lòng chọn ngày khác.', 'warning');
             return;
         }
         await kcWithLockedSubmit(e.target, async () => {
