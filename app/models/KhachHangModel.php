@@ -321,7 +321,6 @@ class KhachHangModel
             'so_dien_thoai' => (string)($ho_so['phone'] ?? ''),
             'email_lien_he' => (string)($ho_so['email'] ?? ''),
             'dia_chi'       => (string)($ho_so['address'] ?? ''),
-            'moi_quan_he'   => (string)($ho_so['relation'] ?? 'Cha/Mẹ'),
             'so_cccd'       => (string)($ho_so['cccd'] ?? ''),
             'gioi_tinh'     => (string)($ho_so['gender'] ?? 'Nữ'),
             'ngay_sinh'     => (string)($ho_so['dob'] ?? ''),
@@ -344,7 +343,6 @@ class KhachHangModel
             'cccd'     => self::lay_gia_tri_form($du_lieu, ['so_cccd', 'cccd']),
             'email'    => self::lay_gia_tri_form($du_lieu, ['email_lien_he', 'email']),
             'address'  => self::lay_gia_tri_form($du_lieu, ['dia_chi', 'address']),
-            'relation' => self::lay_gia_tri_form($du_lieu, ['moi_quan_he', 'quan_he', 'relation']),
         ];
 
         $ket_qua = ProfileModel::updateCustomer($du_lieu_cap_nhat);
@@ -414,7 +412,6 @@ class KhachHangModel
                 'so_lan_kham'          => (int)($be['so_lan_kham'] ?? 0),
                 'lan_kham_cuoi'        => (string)($be['last_visit'] ?? '—'),
                 'ho_ten_nguoi_giam_ho' => (string)($be['ho_ten_nguoi_giam_ho'] ?? ''),
-                'moi_quan_he'          => (string)($be['moi_quan_he'] ?? 'Cha/Mẹ'),
                 'so_dien_thoai'        => (string)($be['so_dien_thoai'] ?? ''),
                 'so_cccd'              => (string)($be['so_cccd'] ?? ''),
                 'dia_chi'              => (string)($be['dia_chi'] ?? ''),
@@ -626,7 +623,7 @@ class KhachHangModel
             WorkflowStore::recordGuestRateHit($so_dien_thoai, $dia_chi_ip);
         }
 
-        $cac_chan = $phieu_hen['group_appointments'] ?? [$phieu_hen];
+        $cac_chan = self::lay_cac_chan_cung_nhom($phieu_hen);
         $tom_tat_bac_si = !empty($danh_sach_bac_si)
             ? implode(' → ', array_map(static fn(array $chan): string => $chan['doctor'] . ' (' . $chan['time_range'] . ')', $cac_chan))
             : ('Nhân viên tự sắp xếp bác sĩ (' . $phieu_hen['time_range'] . ')');
@@ -780,11 +777,20 @@ class KhachHangModel
             if (!empty($ket_qua_doi['error'])) {
                 return BoKiemTraDuLieu::tao_ket_qua(false, 'LOI_DOI_LICH', (string)$ket_qua_doi['error']);
             }
+            $cac_chan_doi = self::lay_cac_chan_cung_nhom($ket_qua_doi);
+            NotificationModel::create([
+                'user_id'     => $ma_phu_huynh ?: null,
+                'phone'       => $so_dien_thoai,
+                'role_target' => 'PHU_HUYNH',
+                'title'       => 'Đã cập nhật lịch hẹn khám cho ' . $ten_be_kiem_tra,
+                'content'     => 'Lịch khám của bé ' . $ten_be_kiem_tra . ' đã được đổi sang ' . (string)($ket_qua_doi['time_range'] ?? $khung_gio) . ' ngày ' . (string)($ket_qua_doi['date'] ?? $ngay_kham) . '.',
+                'channel'     => 'Hệ thống',
+            ]);
             return BoKiemTraDuLieu::tao_ket_qua(
                 true,
                 'THANH_CONG',
                 'Đã cập nhật lịch hẹn mới thành công!',
-                ['da_thay_the' => true, 'lich_hen' => $ket_qua_doi, 'danh_sach_lich_hen' => [$ket_qua_doi]]
+                ['da_thay_the' => true, 'lich_hen' => $ket_qua_doi, 'danh_sach_lich_hen' => $cac_chan_doi]
             );
         }
 
@@ -799,7 +805,6 @@ class KhachHangModel
                 'ghi_chu_ho_so'      => $be_da_chon ? '' : $luu_y_be_moi,
                 'parent_name'        => $phu_huynh['ho_va_ten'],
                 'parent_user_id'     => $ma_phu_huynh,
-                'parent_relation'    => $phu_huynh['moi_quan_he'],
                 'email'              => $phu_huynh['email_lien_he'],
                 'address'            => $phu_huynh['dia_chi'],
                 'parent_cccd'        => $phu_huynh['so_cccd'],
@@ -1483,6 +1488,38 @@ class KhachHangModel
     /* =========================================================================
      * NHÓM G: HÀM PHỤ TRỢ NỘI BỘ (PRIVATE)
      * ========================================================================= */
+
+    private static function lay_cac_chan_cung_nhom(array $phieu_chinh): array
+    {
+        if (!empty($phieu_chinh['group_appointments']) && is_array($phieu_chinh['group_appointments'])) {
+            return $phieu_chinh['group_appointments'];
+        }
+        $ma_nhom = trim((string)($phieu_chinh['multi_doctor_group'] ?? $phieu_chinh['booking_group'] ?? ''));
+        if ($ma_nhom === '' && !empty($phieu_chinh['db_id'])) {
+            $ma_nhom = trim((string)Database::fetchValue(
+                'SELECT ma_nhom_dat_lich FROM phieu_hen_kham WHERE ma_phieu_hen_id = ? LIMIT 1',
+                [(int)$phieu_chinh['db_id']],
+                ''
+            ));
+        }
+        if ($ma_nhom === '') {
+            return [$phieu_chinh];
+        }
+        $cac_id = Database::fetchAll(
+            "SELECT ma_phieu_hen_id FROM phieu_hen_kham
+             WHERE ma_nhom_dat_lich = ? AND trang_thai_lich_hen <> 'DA_HUY'
+             ORDER BY khung_gio_hen ASC, ma_phieu_hen_id ASC",
+            [$ma_nhom]
+        );
+        $ket_qua = [];
+        foreach ($cac_id as $dong) {
+            $item = AppointmentModel::find((int)$dong['ma_phieu_hen_id']);
+            if ($item) {
+                $ket_qua[] = $item;
+            }
+        }
+        return !empty($ket_qua) ? $ket_qua : [$phieu_chinh];
+    }
 
     private static function cat_gon_trieu_chung(string $chuoi): string
     {

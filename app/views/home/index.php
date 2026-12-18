@@ -161,7 +161,7 @@ $cau_hinh_phong_kham = $cau_hinh_phong_kham ?? ClinicService::getSettings();
                                 <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
                             </span>
                         </button>
-                        <p class="text-[11px] text-slate-400 mt-1">Chỉ hiển thị bác sĩ còn trống lịch đúng khung giờ bạn đã chọn ở trên.</p>
+                        <p class="text-[11px] text-slate-400 mt-1">Chọn ngày và khung giờ trước, sau đó chọn bác sĩ phụ trách (tùy chọn).</p>
 
                         <div id="kc-guest-doctors-wrap" class="hidden mt-2 p-3 rounded-2xl border border-dominant-border bg-dominant-bg/40 space-y-2">
                             <div class="flex items-center justify-between gap-2 text-xs">
@@ -256,10 +256,12 @@ $cau_hinh_phong_kham = $cau_hinh_phong_kham ?? ClinicService::getSettings();
     function kcApplyGuestDoctorAvailability() {
         const tEl = document.getElementById('kc-guest-time');
         const btn = document.getElementById('kc-guest-doc-toggle-btn');
+        const panel = document.getElementById('kc-guest-doctors-wrap');
         const timeVal = tEl?.value || '';
         const validTime = !!timeVal && !KcBookingFlow.isLockedOptionValue(timeVal);
         KcBookingFlow.setDoctorPickerEnabled(btn, validTime);
         if (!validTime) {
+            panel?.classList.add('hidden');
             KcBookingFlow.applyDoctorAvailability('.kc-guest-doc-cb', null, '');
             kcRefreshGuestDocSummary();
             return;
@@ -384,12 +386,8 @@ $cau_hinh_phong_kham = $cau_hinh_phong_kham ?? ClinicService::getSettings();
 
     async function kcSubmitGuestBooking(form, xacNhanDoi = false) {
         const tEl = document.getElementById('kc-guest-time');
-        if (window.KcBookingFlow && KcBookingFlow.isLockedOptionValue(tEl?.value)) {
-            const lockCode = tEl.selectedOptions[0]?.getAttribute('data-lock-code') || '';
-            const isEnded = lockCode === 'CA_DA_KET_THUC';
-            const msg = tEl.selectedOptions[0]?.getAttribute('data-locked-reason')
-                || (isEnded ? 'Ca khám này đã kết thúc. Vui lòng chọn ca còn lại hoặc chọn ngày mới.' : 'Không thể đặt lịch khi ca đang diễn ra. Vui lòng chọn ca còn lại hoặc chọn ngày mới.');
-            showToast(isEnded ? 'Ca khám đã kết thúc' : 'Không thể đặt lịch ca đang diễn ra', msg, 'warning');
+        if (!tEl?.value || (window.KcBookingFlow && KcBookingFlow.isLockedOptionValue(tEl.value))) {
+            showToast('Chưa có khung giờ hợp lệ', 'Ngày bạn chọn không còn khung giờ mở đặt lịch. Vui lòng chọn ngày khác.', 'warning');
             return;
         }
         const btn = form.querySelector('button[type="submit"]');

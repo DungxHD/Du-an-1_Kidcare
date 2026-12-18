@@ -330,7 +330,7 @@ $ly_do_khoa = (string)($phu_huynh['ly_do_khoa'] ?? '');
         const unchecked = KcBookingFlow.applyDoctorAvailability('.cust-book-doctor-pick', _custBaseSchedule, timeVal);
         kcRefreshCustBookingSummary();
         if (unchecked) {
-            showToast('Bác sĩ không trống khung giờ này', 'Bác sĩ bạn chọn trước đó hiện không có lịch trống ở khung giờ này nên hệ thống đã bỏ chọn tạm thời. Bạn có thể chọn khung giờ hoặc ngày khác.', 'warning');
+            showToast('Bác sĩ đang tạm nghỉ', 'Bác sĩ bạn chọn trước đó hiện đang tạm nghỉ trực nên hệ thống đã bỏ chọn. Bạn có thể chọn bác sĩ khác hoặc để phòng khám tự sắp xếp.', 'warning');
             kcLoadBookingSlots();
         }
     }
@@ -339,7 +339,7 @@ $ly_do_khoa = (string)($phu_huynh['ly_do_khoa'] ?? '');
         if (btn && btn.disabled && !xacNhanDoi) return;
         const slotVal = document.getElementById('cust-book-slot').value;
         if (!slotVal) {
-            showToast('Chưa có khung giờ hợp lệ', (_custLastSchedule && _custLastSchedule.walkin_notice) || 'Vui lòng chọn khung giờ thuộc ca đang mở.', 'warning');
+            showToast('Chưa có khung giờ hợp lệ', 'Ngày bạn chọn không còn khung giờ mở đặt lịch. Vui lòng chọn ngày khác.', 'warning');
             return;
         }
         const fd = new FormData(form);

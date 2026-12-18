@@ -32,29 +32,69 @@ class NhanVienModel
      */
     public static function lay_du_lieu_tong_quan($ma_nhan_su)
     {
+        WorkflowStore::sweepNoShowAppointments();
         $ngay_hom_nay = date('Y-m-d');
-        $hang_cho = QueueModel::all();
+        $hang_cho = self::gan_hoa_don_cho_hang_cho(QueueModel::all());
         $tat_ca_hoa_don = InvoiceModel::all();
         $hoa_don_cho_thu = InvoiceModel::all(['status' => 'pending']);
         $don_cho_cap_phat = DispensingModel::all(['status' => 'pending']);
+        $tat_ca_lich = AppointmentModel::all();
 
-        // Đếm số ca chờ khám, đang khám, đã khám xong
-        $so_cho_kham = 0;
-        $so_dang_kham = 0;
-        $so_da_kham = 0;
-        $hang_cho_ke_tiep = [];
+        // Lọc lịch hẹn trong ngày hôm nay và lịch chưa tiếp nhận / vắng mặt
+        $lich_hom_nay = [];
+        $lich_chua_tiep_nhan = [];
+        $lich_vang_mat = [];
+        $dem_dang_hieu_luc = 0;
+        $dem_da_huy = 0;
+        $dem_chua_co_ls = 0;
 
-        foreach ($hang_cho as $luot) {
-            $tt = isset($luot['status']) ? $luot['status'] : '';
-            if ($tt == 'waiting') {
-                $so_cho_kham++;
-                if (count($hang_cho_ke_tiep) < 8) {
-                    $hang_cho_ke_tiep[] = $luot;
+        foreach ($tat_ca_lich as $lich) {
+            $tt_wf = isset($lich['workflow_status']) ? $lich['workflow_status'] : '';
+            if (isset($lich['date_iso']) && $lich['date_iso'] == $ngay_hom_nay) {
+                $lich_hom_nay[] = $lich;
+                if ($tt_wf == 'chua_den') {
+                    $lich_chua_tiep_nhan[] = $lich;
                 }
-            } elseif ($tt == 'in-progress') {
-                $so_dang_kham++;
-            } elseif ($tt == 'done' || $tt == 'waiting_payment' || $tt == 'paid') {
-                $so_da_kham++;
+                if ($tt_wf == 'khach_vang_mat') {
+                    $lich_vang_mat[] = $lich;
+                }
+                if ($tt_wf == 'da_dat_lich' || $tt_wf == 'chua_den' || $tt_wf == 'cho_kham' || $tt_wf == 'dang_kham') {
+                    $dem_dang_hieu_luc++;
+                }
+                if ($tt_wf == 'da_huy') {
+                    $dem_da_huy++;
+                } elseif (empty($lich['has_visit_history'])) {
+                    $dem_chua_co_ls++;
+                }
+            }
+        }
+
+        // Hợp nhất danh sách khám hôm nay để đếm đủ 7 trạng thái vận hành
+        $goi_hop_nhat = self::tao_danh_sach_tiep_nhan_hop_nhat($hang_cho, $lich_hom_nay, $lich_vang_mat);
+        $thong_ke_trang_thai = [
+            'chua_den'       => 0,
+            'cho_kham'       => 0,
+            'dang_kham'      => 0,
+            'cho_thanh_toan' => 0,
+            'da_thanh_toan'  => 0,
+            'da_huy_luot'    => 0,
+            'khach_vang_mat' => 0,
+        ];
+        foreach ($goi_hop_nhat['danh_sach'] as $muc) {
+            $ma_tt = isset($muc['wf_key']) ? $muc['wf_key'] : '';
+            if ($ma_tt == 'da_dat_lich') {
+                $ma_tt = 'chua_den';
+            }
+            if (isset($thong_ke_trang_thai[$ma_tt])) {
+                $thong_ke_trang_thai[$ma_tt]++;
+            }
+        }
+
+        // Lọc các lượt đang chờ để hiển thị hàng chờ kế tiếp
+        $hang_cho_ke_tiep = [];
+        foreach ($hang_cho as $luot) {
+            if (isset($luot['status']) && $luot['status'] == 'waiting' && count($hang_cho_ke_tiep) < 8) {
+                $hang_cho_ke_tiep[] = $luot;
             }
         }
 
@@ -69,7 +109,8 @@ class NhanVienModel
                 if ($tien_thuc_thu < 0) {
                     $tien_thuc_thu = 0;
                 }
-                if (isset($hd['payment_method']) && $hd['payment_method'] == 'cash') {
+                $pt = isset($hd['payment_method']) ? strtolower((string)$hd['payment_method']) : '';
+                if ($pt == 'cash' || strpos($pt, 'tiền mặt') !== false) {
                     $tong_tien_mat += $tien_thuc_thu;
                 } else {
                     $tong_chuyen_khoan += $tien_thuc_thu;
@@ -79,30 +120,38 @@ class NhanVienModel
 
         // Lấy danh sách vật tư y tế sắp hết (tồn <= 25)
         $vat_tu_sap_het = Database::fetchAll(
-            'SELECT ma_vat_tu_id, ten_vat_tu, don_vi_tinh, ton_kho FROM vat_tu_y_te WHERE ton_kho <= ? ORDER BY ton_kho ASC LIMIT 5',
+            'SELECT ma_vat_tu_id, ten_vat_tu, ten_vat_tu AS name, don_vi_tinh, don_vi_tinh AS unit, ton_kho, ton_kho AS stock FROM vat_tu_y_te WHERE ton_kho <= ? ORDER BY ton_kho ASC LIMIT 5',
             [self::NGUONG_VAT_TU_SAP_HET]
         );
 
         return [
             'chi_so_tong_quan' => [
-                'so_cho_kham'         => $so_cho_kham,
-                'so_dang_kham'        => $so_dang_kham,
-                'so_da_kham_hom_nay'  => $so_da_kham,
+                'so_cho_kham'         => $thong_ke_trang_thai['cho_kham'],
+                'so_dang_kham'        => $thong_ke_trang_thai['dang_kham'],
+                'so_da_kham_hom_nay'  => $thong_ke_trang_thai['cho_thanh_toan'] + $thong_ke_trang_thai['da_thanh_toan'],
                 'so_hoa_don_cho_thu'  => count($hoa_don_cho_thu),
                 'so_don_cho_cap_phat' => count($don_cho_cap_phat),
+            ],
+            'thong_ke_trang_thai' => $thong_ke_trang_thai,
+            'thong_ke_lich_hen_hom_nay' => [
+                'tong_lich_hen_hom_nay' => count($lich_hom_nay),
+                'dang_hieu_luc'         => $dem_dang_hieu_luc,
+                'da_huy'                => $dem_da_huy,
+                'chua_co_lich_su'       => $dem_chua_co_ls,
             ],
             'tong_hop_thu_ngan' => [
                 'tien_mat'     => $tong_tien_mat,
                 'chuyen_khoan' => $tong_chuyen_khoan,
                 'tong_thu'     => $tong_tien_mat + $tong_chuyen_khoan,
             ],
-            'hang_cho_ke_tiep'     => $hang_cho_ke_tiep,
-            'danh_sach_buong_kham' => RoomModel::all(),
-            'hoa_don_can_thu_gap'  => array_slice($hoa_don_cho_thu, 0, 5),
-            'thuoc_sap_het'        => array_slice(MedicationModel::lowStockList(), 0, 5),
-            'vat_tu_sap_het'       => $vat_tu_sap_het,
-            'cham_cong_hom_nay'    => $ma_nhan_su > 0 ? AttendanceModel::getForUser((int)$ma_nhan_su) : null,
-            'bang_cham_cong_ngay'  => AttendanceModel::getTodayRoster(),
+            'hang_cho_ke_tiep'      => $hang_cho_ke_tiep,
+            'lich_chua_tiep_nhan'   => array_slice($lich_chua_tiep_nhan, 0, 5),
+            'danh_sach_buong_kham'  => RoomModel::all(),
+            'hoa_don_can_thu_gap'   => array_slice($hoa_don_cho_thu, 0, 5),
+            'thuoc_sap_het'         => array_slice(MedicationModel::lowStockList(), 0, 5),
+            'vat_tu_sap_het'        => $vat_tu_sap_het,
+            'cham_cong_hom_nay'     => $ma_nhan_su > 0 ? AttendanceModel::getForUser((int)$ma_nhan_su) : null,
+            'bang_cham_cong_ngay'   => AttendanceModel::getTodayRoster(),
         ];
     }
 
@@ -162,27 +211,34 @@ class NhanVienModel
     /**
      * [Chức năng 2 | Biểu mẫu 1] Tra cứu nhanh hồ sơ bệnh nhi & lịch hẹn theo tên không dấu hoặc SĐT.
      */
-    public static function tra_cuu_ho_so_va_lich_hen($tu_khoa)
+    public static function tra_cuu_ho_so_va_lich_hen($tu_khoa, $che_do = 'live')
     {
-        // Bước 1: Kiểm tra từ khóa tìm kiếm
+        // Bước 1: Kiểm tra từ khóa tìm kiếm (cho phép rỗng khi mở danh sách gần đây)
         $tu_khoa = trim((string)$tu_khoa);
-        if ($tu_khoa == '') {
+        $che_do = trim((string)$che_do);
+        if ($tu_khoa == '' && $che_do != 'recent') {
             return self::tao_phan_hoi(false, 'Vui lòng nhập tên bé hoặc số điện thoại để tra cứu.');
         }
 
-        // Bước 2: Chuẩn hóa tên không dấu hoặc SĐT 10 chữ số
+        // Bước 2: Tìm hồ sơ bệnh nhi và lọc lịch hẹn khớp từ khóa
         $tu_khoa_khong_dau = BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau($tu_khoa);
         $chi_la_so = preg_replace('/\D+/', '', $tu_khoa);
+        $ngay_hom_nay = date('Y-m-d');
 
-        // Tìm hồ sơ bệnh nhi qua hàm có sẵn
         $ket_qua_be = PatientModel::searchUnified($tu_khoa, true, 1, 15);
         $danh_sach_be = $ket_qua_be['items'];
-
-        // Bước 3: Lọc thêm các lịch hẹn đang hiệu lực khớp từ khóa
         $tat_ca_lich = AppointmentModel::all();
+
         $danh_sach_lich = [];
         foreach ($tat_ca_lich as $lich) {
-            if (isset($lich['status']) && $lich['status'] == 'cancelled') {
+            if ((isset($lich['status']) && $lich['status'] == 'cancelled')
+                || (isset($lich['workflow_status']) && $lich['workflow_status'] == 'da_huy')) {
+                continue;
+            }
+            if ($tu_khoa == '') {
+                if (!empty($lich['is_placeholder_child'])) {
+                    $danh_sach_lich[] = $lich;
+                }
                 continue;
             }
             $ten_khong_dau = BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau($lich['patient'] . ' ' . $lich['parent_name']);
@@ -195,9 +251,52 @@ class NhanVienModel
             }
         }
 
+        // Bước 3: Bổ sung lịch hẹn hôm nay, lịch ngày khác và lịch sử khám cho từng bé tìm được
+        foreach ($danh_sach_be as $chi_so => $be) {
+            $sdt_be = preg_replace('/\D+/', '', (string)(isset($be['guardian_phone']) ? $be['guardian_phone'] : $be['phone']));
+            $ten_be_kd = BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau(isset($be['name']) ? $be['name'] : '');
+            $lich_hom_nay_be = null;
+            $lich_ngay_khac_be = null;
+
+            foreach ($tat_ca_lich as $lich) {
+                if ((isset($lich['status']) && $lich['status'] == 'cancelled')
+                    || preg_replace('/\D+/', '', (string)$lich['phone']) != $sdt_be) {
+                    continue;
+                }
+                $cung_be = (!empty($lich['patient_id']) && (int)$lich['patient_id'] == (int)$be['id'])
+                    || (BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau((string)$lich['patient']) == $ten_be_kd);
+                if (!$cung_be) {
+                    continue;
+                }
+                if (isset($lich['date_iso']) && $lich['date_iso'] == $ngay_hom_nay && $lich_hom_nay_be === null) {
+                    $lich_hom_nay_be = $lich;
+                } elseif (isset($lich['date_iso']) && $lich['date_iso'] != $ngay_hom_nay && $lich_ngay_khac_be === null) {
+                    $lich_ngay_khac_be = $lich;
+                }
+            }
+
+            // Lọc lịch sử khám cũ của đúng bé này
+            $ho_so_kham_cu = [];
+            foreach (ClinicService::getCustomerMedicalRecords($sdt_be) as $ban_ghi) {
+                $cung_id = !empty($ban_ghi['patient_id']) && (int)$ban_ghi['patient_id'] == (int)$be['id'];
+                $cung_ten = BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau(isset($ban_ghi['child_name']) ? $ban_ghi['child_name'] : '') == $ten_be_kd;
+                if ($cung_id || $cung_ten) {
+                    $ho_so_kham_cu[] = $ban_ghi;
+                }
+            }
+
+            $danh_sach_be[$chi_so]['pending_appointment'] = $lich_hom_nay_be;
+            $danh_sach_be[$chi_so]['other_day_appointment'] = $lich_ngay_khac_be;
+            $danh_sach_be[$chi_so]['has_history'] = WorkflowStore::hasChildCompletedVisit((int)$be['id']) || WorkflowStore::hasVisitHistory($sdt_be);
+            $danh_sach_be[$chi_so]['past_visits'] = $ho_so_kham_cu;
+        }
+
+        $ds_lich_cat = array_slice($danh_sach_lich, 0, 15);
         return self::tao_phan_hoi(true, 'Tra cứu thành công.', [
             'danh_sach_benh_nhi' => $danh_sach_be,
-            'danh_sach_lich_hen' => array_slice($danh_sach_lich, 0, 15),
+            'danh_sach_lich_hen' => $ds_lich_cat,
+            'patients'           => $danh_sach_be,
+            'appointments'       => $ds_lich_cat,
         ]);
     }
 
@@ -206,7 +305,6 @@ class NhanVienModel
      * Lưu ý nghiệp vụ:
      *   - Không lưu cân nặng / chiều cao vào hồ sơ cố định (chỉ đo theo từng lượt khám).
      *   - Chống tạo trùng cùng tên bé + ngày sinh dưới cùng 1 số điện thoại.
-     *   - Có tùy chọn cấp kèm tài khoản đăng nhập cho phụ huynh (mật khẩu mã hóa Bcrypt).
      */
     public static function luu_ho_so_benh_nhi($du_lieu)
     {
@@ -221,11 +319,9 @@ class NhanVienModel
 
         $ho_ten_phu_huynh = isset($du_lieu['ho_ten_phu_huynh']) ? trim($du_lieu['ho_ten_phu_huynh']) : '';
         $so_dien_thoai = isset($du_lieu['so_dien_thoai']) ? trim($du_lieu['so_dien_thoai']) : '';
-        $moi_quan_he = isset($du_lieu['moi_quan_he']) ? trim($du_lieu['moi_quan_he']) : 'Cha/Mẹ';
         $so_cccd = isset($du_lieu['so_cccd']) ? trim($du_lieu['so_cccd']) : '';
         $email_lien_he = isset($du_lieu['email_lien_he']) ? trim($du_lieu['email_lien_he']) : '';
         $dia_chi = isset($du_lieu['dia_chi']) ? trim($du_lieu['dia_chi']) : '';
-        $cap_tai_khoan = !empty($du_lieu['tao_tai_khoan_phu_huynh']);
 
         // Bước 2: Kiểm tra hợp lệ bằng hàm có sẵn trong BoKiemTraDuLieu
         $kt_ten_be = BoKiemTraDuLieu::kiem_tra_ho_ten($ho_ten_be, 'Họ tên bé', true);
@@ -255,28 +351,12 @@ class NhanVienModel
 
         $sdt_chuan = $kt_sdt['gia_tri'];
 
-        // Bước 3: Cấp tài khoản phụ huynh (nếu nhân viên tích chọn) & lưu hồ sơ bé
+        // Bước 3: Tự gắn mã tài khoản phụ huynh (nếu SĐT đã có tài khoản) & lưu hồ sơ bé
         $tai_khoan_ph = Database::fetchOne(
             'SELECT ma_nguoi_dung_id FROM nguoi_dung WHERE so_dien_thoai = ? AND ma_vai_tro_id = 5 LIMIT 1',
             [$sdt_chuan]
         );
         $ma_tai_khoan_ph = $tai_khoan_ph ? (int)$tai_khoan_ph['ma_nguoi_dung_id'] : 0;
-        $da_cap_tai_khoan = false;
-
-        if ($ma_tai_khoan_ph == 0 && $cap_tai_khoan) {
-            $sdt_da_co = (int)Database::fetchValue('SELECT COUNT(*) FROM nguoi_dung WHERE so_dien_thoai = ?', [$sdt_chuan]);
-            if ($sdt_da_co == 0) {
-                $mat_khau_bam = BoKiemTraDuLieu::ma_hoa_mat_khau('123456');
-                $quyen_ph = json_encode(ClinicService::getDefaultPermissionsForRole('customer'), JSON_UNESCAPED_UNICODE);
-                $ma_tai_khoan_ph = (int)Database::insert(
-                    "INSERT INTO nguoi_dung
-                        (ma_vai_tro_id, ten_dang_nhap, mat_khau_ma_hoa, ho_va_ten, so_dien_thoai, moi_quan_he, so_cccd, email_lien_he, dia_chi, chuc_danh_hien_thi, quyen_han, trang_thai_hoat_dong)
-                     VALUES (5, ?, ?, ?, ?, ?, ?, ?, ?, 'Phụ huynh', ?, 1)",
-                    ['ph_' . $sdt_chuan, $mat_khau_bam, $kt_ten_ph['gia_tri'], $sdt_chuan, $moi_quan_he, $kt_cccd['gia_tri'] ?: null, $kt_email['gia_tri'] ?: null, $dia_chi ?: null, $quyen_ph]
-                );
-                $da_cap_tai_khoan = true;
-            }
-        }
 
         $du_lieu_luu = [
             'name'            => $kt_ten_be['gia_tri'],
@@ -287,7 +367,6 @@ class NhanVienModel
             'parent_user_id'  => $ma_tai_khoan_ph,
             'national_id'     => $giay_khai_sinh,
             'ghi_chu_ho_so'   => $ghi_chu_ho_so,
-            'parent_relation' => $moi_quan_he,
             'email'           => $kt_email['gia_tri'],
             'address'         => $dia_chi,
             'parent_cccd'     => $kt_cccd['gia_tri'],
@@ -312,17 +391,16 @@ class NhanVienModel
             );
         }
 
-        $thong_bao = 'Đã lưu hồ sơ bệnh nhi thành công!';
-        if ($da_cap_tai_khoan) {
-            $thong_bao .= ' Đã cấp tài khoản phụ huynh (SĐT: ' . $sdt_chuan . ', mật khẩu mặc định: 123456).';
-        }
-        return self::tao_phan_hoi(true, $thong_bao, ['benh_nhi' => $ket_qua]);
+        return self::tao_phan_hoi(true, 'Đã lưu hồ sơ bệnh nhi thành công!', [
+            'benh_nhi' => $ket_qua,
+            'patient'  => $ket_qua,
+        ]);
     }
 
     /**
-     * [Chức năng 4] Xác nhận khách đặt lịch trước đã đến quầy lễ tân.
+     * [Chức năng 4] Xác nhận khách đặt lịch trước đã đến quầy lễ tân (hoặc chuẩn bị dữ liệu mở hộp thoại).
      */
-    public static function xac_nhan_khach_den($ma_lich_hen, $ten_nhan_vien)
+    public static function xac_nhan_khach_den($ma_lich_hen, $ten_nhan_vien, $chi_chuan_bi = false)
     {
         // Bước 1: Kiểm tra mã lịch hẹn
         $ma_lich_hen = trim((string)$ma_lich_hen);
@@ -330,21 +408,38 @@ class NhanVienModel
             return self::tao_phan_hoi(false, 'Thiếu mã lịch hẹn cần xác nhận.');
         }
 
-        // Bước 2: Kiểm tra bác sĩ của lịch hẹn có đang tạm nghỉ không
+        // Bước 2: Kiểm tra lịch hẹn và bác sĩ có đang tạm nghỉ không
         $lich = AppointmentModel::find($ma_lich_hen);
-        if ($lich && !empty($lich['doctor_id'])) {
+        if (!$lich) {
+            return self::tao_phan_hoi(false, 'Không tìm thấy lịch hẹn này.');
+        }
+        if (!empty($lich['doctor_id'])) {
             $ngay = !empty($lich['date_iso']) ? $lich['date_iso'] : date('Y-m-d');
             if (DoctorModel::isDoctorOffOnDate((int)$lich['doctor_id'], $ngay, $lich['time'])) {
                 return self::tao_phan_hoi(false, 'Bác sĩ ' . $lich['doctor'] . ' đang nghỉ ca. Vui lòng đổi bác sĩ trước.');
             }
         }
 
-        // Bước 3: Ghi nhận khách đã đến qua AppointmentModel
-        $ket_qua = AppointmentModel::markArrived($ma_lich_hen, ['staff_actor' => $ten_nhan_vien]);
-        if (!empty($ket_qua['error'])) {
-            return self::tao_phan_hoi(false, $ket_qua['error']);
+        // Bước 3: Nếu chỉ chuẩn bị mở hộp thoại tiếp nhận thì trả ngay hồ sơ bé, ngược lại cập nhật đã đến
+        if ($chi_chuan_bi) {
+            $ket_qua = $lich;
+        } else {
+            $ket_qua = AppointmentModel::markArrived($ma_lich_hen, ['staff_actor' => $ten_nhan_vien]);
+            if (!empty($ket_qua['error'])) {
+                return self::tao_phan_hoi(false, $ket_qua['error']);
+            }
         }
-        return self::tao_phan_hoi(true, 'Đã xác nhận khách đến quầy. Mời đo chỉ số đầu vào cho bé.', ['lich_hen' => $ket_qua]);
+
+        $ho_so_be = !empty($ket_qua['patient_id']) ? PatientModel::find((int)$ket_qua['patient_id']) : null;
+        $can_bo_sung = empty($ho_so_be) || !WorkflowStore::isChildProfileComplete($ho_so_be);
+
+        return self::tao_phan_hoi(true, 'Đã xác nhận khách đến quầy. Mời đo chỉ số đầu vào cho bé.', [
+            'lich_hen'    => $ket_qua,
+            'appointment' => $ket_qua,
+            'benh_nhi'    => $ho_so_be,
+            'patient'     => $ho_so_be,
+            'needs_lt08'  => $can_bo_sung,
+        ]);
     }
 
     /**
@@ -412,28 +507,60 @@ class NhanVienModel
      * ========================================================================= */
 
     /**
-     * [Chức năng 2, 3, 4, 5] Chuẩn bị dữ liệu cho trang Tiếp nhận, Tạo lượt khám và Hàng chờ.
+     * [Chức năng 2, 3, 4, 5] Chuẩn bị dữ liệu đầy đủ cho trang Quản lý Lịch khám (Danh sách khám & Tạo lượt mới).
      */
     public static function lay_du_lieu_tiep_nhan_va_hang_cho()
     {
+        WorkflowStore::sweepNoShowAppointments();
         $ngay_hom_nay = date('Y-m-d');
+        $hang_cho = self::gan_hoa_don_cho_hang_cho(QueueModel::all());
         $tat_ca_lich = AppointmentModel::all();
+
         $lich_hom_nay = [];
+        $lich_chua_den = [];
+        $lich_vang_mat = [];
+        $dem_lich_hieu_luc = 0;
+
         foreach ($tat_ca_lich as $lich) {
+            $tt_wf = isset($lich['workflow_status']) ? $lich['workflow_status'] : 'da_dat_lich';
             if (isset($lich['date_iso']) && $lich['date_iso'] == $ngay_hom_nay) {
                 $lich_hom_nay[] = $lich;
+                if ($tt_wf == 'chua_den') {
+                    $lich_chua_den[] = $lich;
+                }
+            }
+            if ($tt_wf == 'khach_vang_mat') {
+                $lich_vang_mat[] = $lich;
+            }
+            if ($tt_wf == 'da_dat_lich' || $tt_wf == 'chua_den') {
+                $dem_lich_hieu_luc++;
             }
         }
 
+        $goi_hop_nhat = self::tao_danh_sach_tiep_nhan_hop_nhat($hang_cho, $lich_hom_nay, $lich_vang_mat);
         $cau_hinh = ClinicService::getSettings();
+
         return [
-            'danh_sach_hang_cho'    => QueueModel::all(),
+            'danh_sach_hang_cho'    => $hang_cho,
             'lich_hen_hom_nay'      => $lich_hom_nay,
+            'lich_hen_chua_den'     => $lich_chua_den,
+            'lich_hen_vang_mat'     => $lich_vang_mat,
+            'danh_sach_hop_nhat'    => $goi_hop_nhat['danh_sach'],
+            'bo_dem_nhom'           => $goi_hop_nhat['bo_dem'],
+            'so_luong_tab'          => [
+                'reception'    => count($goi_hop_nhat['danh_sach']),
+                'appointments' => $dem_lich_hieu_luc,
+            ],
             'danh_sach_bac_si'      => DoctorModel::all(),
+            'dem_cho_theo_bac_si'   => self::dem_cho_theo_bac_si($hang_cho),
+            'canh_bao_bac_si_nghi'  => ClinicService::getAllLockedDoctorAppointmentAlerts(),
             'danh_sach_buong_kham'  => RoomModel::all(),
             'danh_sach_chuyen_khoa' => ClinicService::getSpecialties(),
+            'danh_sach_thuoc'       => MedicationModel::all(),
             'chi_so_sinh_hieu_dong' => BoKiemTraDuLieu::lay_cau_hinh_chi_so_do(Database::pdo(), true),
+            'cau_hinh_phong_kham'   => $cau_hinh,
             'cau_hinh_ca_kham'      => WorkflowStore::getShiftConfig($cau_hinh),
+            'moc_dong_bo'           => WorkflowStore::getSyncTick(),
         ];
     }
 
@@ -649,6 +776,12 @@ class NhanVienModel
             'staff_actor'       => $ten_nhan_vien,
         ]);
 
+        if (!empty($ket_qua['conflict']) && !empty($ket_qua['existing'])) {
+            return self::tao_phan_hoi(true, 'Bé đã có lịch hẹn khác trong khung giờ này.', [
+                'conflict' => true,
+                'existing' => $ket_qua['existing'],
+            ]);
+        }
         if (!empty($ket_qua['error'])) {
             return self::tao_phan_hoi(false, $ket_qua['error']);
         }
@@ -1069,8 +1202,438 @@ class NhanVienModel
     }
 
     /* =========================================================================
-     * 2 HÀM PHỤ TRỢ NGẮN CỦA MODEL
+     * NHÓM 7: CÁC HÀM HỖ TRỢ GIAO DIỆN CHI TIẾT (HỒ SƠ, SAI NGÀY, HÓA ĐƠN, ĐỒNG BỘ)
      * ========================================================================= */
+
+    /** Xem nhanh hồ sơ bệnh nhi cố định để mở hộp thoại tiếp nhận */
+    public static function xem_ho_so_benh_nhi($ma_benh_nhi)
+    {
+        $ma_benh_nhi = (int)$ma_benh_nhi;
+        if ($ma_benh_nhi <= 0) {
+            return self::tao_phan_hoi(true, 'Chưa có hồ sơ cố định.', [
+                'benh_nhi'   => null,
+                'patient'    => null,
+                'needs_lt08' => true,
+            ]);
+        }
+        $ho_so = PatientModel::find($ma_benh_nhi);
+        $can_bo_sung = empty($ho_so) || !WorkflowStore::isChildProfileComplete($ho_so);
+        return self::tao_phan_hoi(true, 'Tải hồ sơ bệnh nhi thành công.', [
+            'benh_nhi'   => $ho_so,
+            'patient'    => $ho_so,
+            'needs_lt08' => $can_bo_sung,
+        ]);
+    }
+
+    /** Xử lý khách đặt lịch nhưng đi nhầm ngày hẹn (đổi sang hôm nay hoặc giữ lịch cũ) */
+    public static function xu_ly_sai_ngay_hen($ma_lich_hen, $che_do, $ly_do = '')
+    {
+        $ma_lich_hen = trim((string)$ma_lich_hen);
+        $che_do = trim((string)$che_do);
+        if ($ma_lich_hen == '' || $che_do == '') {
+            return self::tao_phan_hoi(false, 'Thiếu mã lịch hẹn hoặc phương án xử lý sai ngày.');
+        }
+        $ket_qua = AppointmentModel::handleWrongDate($ma_lich_hen, $che_do, trim((string)$ly_do));
+        if (!empty($ket_qua['error'])) {
+            return self::tao_phan_hoi(false, $ket_qua['error']);
+        }
+        $lich_moi = isset($ket_qua['appointment']) ? $ket_qua['appointment'] : null;
+        return self::tao_phan_hoi(true, isset($ket_qua['message']) ? $ket_qua['message'] : 'Đã xử lý lịch hẹn đi nhầm ngày.', [
+            'lich_hen'    => $lich_moi,
+            'appointment' => $lich_moi,
+            'mode'        => $che_do,
+        ]);
+    }
+
+    /** Khôi phục lượt đã hủy / khách vắng mặt quay lại bước tiếp nhận quầy */
+    public static function khoi_phuc_luot_vang_mat($ma_lich_hen, $ma_hang_cho = '')
+    {
+        $ma_lich_hen = trim((string)$ma_lich_hen);
+        $ma_hang_cho = trim((string)$ma_hang_cho);
+        $luot_cu = ($ma_hang_cho != '') ? QueueModel::find($ma_hang_cho) : null;
+        if ($ma_lich_hen == '' && $luot_cu && !empty($luot_cu['appointment_id'])) {
+            $ma_lich_hen = (string)$luot_cu['appointment_id'];
+        }
+
+        $ngay_hom_nay = date('Y-m-d');
+        $bay_gio = date('Y-m-d H:i:s');
+
+        // Trường hợp 1: Lượt khám tại quầy đã hủy (không có phiếu hẹn trước)
+        if ($ma_lich_hen == '' && $luot_cu) {
+            if (!isset($luot_cu['status']) || $luot_cu['status'] != 'cancelled') {
+                return self::tao_phan_hoi(false, 'Chỉ có thể tiếp nhận lại lượt đang ở trạng thái Đã hủy lượt.');
+            }
+            Database::execute("DELETE FROM hang_doi_kham_benh WHERE ma_hang_doi_id = ? AND trang_thai = 'cancelled'", [(int)$luot_cu['id']]);
+            $ho_so_be = PatientModel::find(isset($luot_cu['patient_id']) ? (int)$luot_cu['patient_id'] : 0);
+            WorkflowStore::bumpSyncTick('no_show_recheck');
+            $lich_tam = [
+                'db_id'        => 0,
+                'doctor'       => isset($luot_cu['doctor']) ? $luot_cu['doctor'] : '',
+                'doctors_list' => isset($luot_cu['doctors_list']) ? $luot_cu['doctors_list'] : [],
+                'reason'       => isset($luot_cu['symptoms']) ? $luot_cu['symptoms'] : '',
+                'notes'        => isset($luot_cu['notes']) ? $luot_cu['notes'] : '',
+            ];
+            return self::tao_phan_hoi(true, 'Đã khôi phục lượt đã hủy sang bước Tiếp nhận & đo sinh hiệu.', [
+                'appointment' => $lich_tam,
+                'patient'     => $ho_so_be,
+                'needs_lt08'  => empty($ho_so_be) || !WorkflowStore::isChildProfileComplete($ho_so_be),
+            ]);
+        }
+
+        // Trường hợp 2: Lịch hẹn vắng mặt / đã hủy
+        $lich = AppointmentModel::find($ma_lich_hen);
+        if (!$lich) {
+            return self::tao_phan_hoi(false, 'Không tìm thấy lịch hẹn cần tiếp nhận lại.');
+        }
+        $tt_wf = isset($lich['workflow_status']) ? $lich['workflow_status'] : '';
+        if ($tt_wf != 'khach_vang_mat' && $tt_wf != 'da_huy_luot' && $tt_wf != 'da_huy') {
+            return self::tao_phan_hoi(false, 'Chỉ có thể tiếp nhận lại lịch ở trạng thái Vắng mặt hoặc Đã hủy.');
+        }
+
+        $id_lich = (int)$lich['db_id'];
+        Database::execute(
+            "UPDATE phieu_hen_kham SET ngay_hen_kham = ?, trang_thai_lich_hen = 'DA_XAC_NHAN', ly_do_huy = NULL, thoi_diem_huy = NULL, thoi_diem_cap_nhat = ? WHERE ma_phieu_hen_id = ?",
+            [$ngay_hom_nay, $bay_gio, $id_lich]
+        );
+        Database::execute("DELETE FROM hang_doi_kham_benh WHERE ma_phieu_hen_id = ? AND trang_thai = 'cancelled'", [$id_lich]);
+        WorkflowStore::patchMeta('wf_appt_' . $id_lich, [
+            'no_show'              => false,
+            'cancelled_from_queue' => false,
+            'arrived_at'           => '',
+            'rechecked_at'         => $bay_gio,
+            'vitals_completed'     => false,
+        ]);
+        if ($luot_cu && !empty($luot_cu['id'])) {
+            Database::execute("DELETE FROM hang_doi_kham_benh WHERE ma_hang_doi_id = ? AND trang_thai = 'cancelled'", [(int)$luot_cu['id']]);
+        }
+
+        WorkflowStore::bumpSyncTick('no_show_recheck');
+        $lich_moi = AppointmentModel::find($id_lich);
+        $ho_so_be = !empty($lich_moi['patient_id']) ? PatientModel::find((int)$lich_moi['patient_id']) : null;
+        return self::tao_phan_hoi(true, 'Đã khôi phục lượt đã hủy sang bước Tiếp nhận quầy.', [
+            'appointment' => $lich_moi,
+            'patient'     => $ho_so_be,
+            'needs_lt08'  => empty($ho_so_be) || !WorkflowStore::isChildProfileComplete($ho_so_be),
+        ]);
+    }
+
+    /** Tìm hóa đơn gắn với lượt khám của bệnh nhi (phục vụ mở nhanh cửa sổ thu tiền ngay tại Danh sách khám) */
+    public static function tim_hoa_don_benh_nhi($du_lieu)
+    {
+        $ma_hoa_don = isset($du_lieu['ma_hoa_don']) ? trim((string)$du_lieu['ma_hoa_don']) : '';
+        $ma_benh_an = isset($du_lieu['ma_benh_an']) ? (int)$du_lieu['ma_benh_an'] : 0;
+
+        if ($ma_hoa_don != '') {
+            $hd = InvoiceModel::find($ma_hoa_don);
+            if ($hd && (!isset($hd['status']) || $hd['status'] != 'cancelled')) {
+                return self::tao_phan_hoi(true, 'Tìm thấy hóa đơn.', ['hoa_don' => $hd, 'data' => $hd]);
+            }
+        }
+
+        if ($ma_benh_an > 0) {
+            $ma_nhom = ClinicService::getVisitGroupOfEmr($ma_benh_an);
+            if ($ma_nhom != '') {
+                $hd_nhom = InvoiceModel::findByVisitGroup($ma_nhom);
+                if ($hd_nhom) {
+                    return self::tao_phan_hoi(true, 'Tìm thấy hóa đơn nhóm khám.', ['hoa_don' => $hd_nhom, 'data' => $hd_nhom]);
+                }
+            }
+            $dong_hd = Database::fetchOne(
+                "SELECT ma_hoa_don_id FROM hoa_don_vien_phi WHERE ma_benh_an_id = ? AND trang_thai_thanh_toan != 'DA_HUY' ORDER BY ma_hoa_don_id DESC LIMIT 1",
+                [$ma_benh_an]
+            );
+            if ($dong_hd) {
+                $hd = InvoiceModel::find((int)$dong_hd['ma_hoa_don_id']);
+                if ($hd) {
+                    return self::tao_phan_hoi(true, 'Tìm thấy hóa đơn theo bệnh án.', ['hoa_don' => $hd, 'data' => $hd]);
+                }
+            }
+        }
+
+        // Tìm theo tên bé + SĐT phụ huynh trong danh sách hóa đơn chưa hủy
+        $ten_be = isset($du_lieu['ho_ten_be']) ? trim((string)$du_lieu['ho_ten_be']) : '';
+        $sdt = isset($du_lieu['so_dien_thoai']) ? trim((string)$du_lieu['so_dien_thoai']) : '';
+        if ($ten_be != '' && $sdt != '') {
+            $ten_kd = BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau($ten_be);
+            foreach (InvoiceModel::all(['phone' => $sdt]) as $hd) {
+                if (isset($hd['status']) && $hd['status'] == 'cancelled') {
+                    continue;
+                }
+                if (BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau((string)$hd['patient']) == $ten_kd) {
+                    return self::tao_phan_hoi(true, 'Tìm thấy hóa đơn bệnh nhi.', ['hoa_don' => $hd, 'data' => $hd]);
+                }
+            }
+        }
+
+        return self::tao_phan_hoi(false, 'Chưa có hóa đơn viện phí cho lượt khám này.');
+    }
+
+    /** Kiểm tra xem phòng khám có thay đổi dữ liệu mới không (đồng bộ 2 chiều real-time) */
+    public static function kiem_tra_cap_nhat_moi($moc_cu = 0)
+    {
+        WorkflowStore::sweepNoShowAppointments();
+        $trang_thai = WorkflowStore::getSyncState();
+        $moc_moi = isset($trang_thai['tick']) ? (int)$trang_thai['tick'] : 0;
+        $co_thay_doi = ($moc_cu <= 0 || $moc_moi != (int)$moc_cu);
+        return self::tao_phan_hoi(true, 'Kiểm tra đồng bộ thành công.', [
+            'changed'    => $co_thay_doi,
+            'tick'       => $moc_moi,
+            'updated_at' => isset($trang_thai['updated_at']) ? $trang_thai['updated_at'] : '',
+        ]);
+    }
+
+    /** Điều phối hàng loạt lịch hẹn khi một bác sĩ nghỉ đột xuất (chuyển bác sĩ / dời lịch / hủy) */
+    public static function dieu_phoi_bac_si_nghi_ca($du_lieu, $ten_nhan_vien)
+    {
+        $ten_bs_nghi = isset($du_lieu['absent_doctor']) ? trim((string)$du_lieu['absent_doctor']) : '';
+        $id_bs_nghi = isset($du_lieu['absent_doctor_id']) ? trim((string)$du_lieu['absent_doctor_id']) : '';
+        if ($ten_bs_nghi == '' && $id_bs_nghi != '') {
+            $tim_bs = DoctorModel::find($id_bs_nghi);
+            if ($tim_bs) {
+                $ten_bs_nghi = $tim_bs['name'];
+            }
+        }
+        if ($ten_bs_nghi == '') {
+            return self::tao_phan_hoi(false, 'Vui lòng chọn bác sĩ đang nghỉ ca.');
+        }
+
+        $hanh_dong = isset($du_lieu['reassign_action']) ? trim((string)$du_lieu['reassign_action']) : 'reassign';
+        $bs_thay_the = isset($du_lieu['replacement_doctor']) ? trim((string)$du_lieu['replacement_doctor']) : '';
+        $bs_doi_lich = isset($du_lieu['resched_doctor']) ? trim((string)$du_lieu['resched_doctor']) : '';
+        $ngay_moi = isset($du_lieu['new_date']) ? trim((string)$du_lieu['new_date']) : '';
+        $gio_moi = isset($du_lieu['new_time']) ? trim((string)$du_lieu['new_time']) : '';
+        $ly_do = isset($du_lieu['absent_reason']) ? trim((string)$du_lieu['absent_reason']) : 'Bác sĩ nghỉ ca đột xuất';
+        $ds_id_chon = isset($du_lieu['selected_ids']) && is_array($du_lieu['selected_ids']) ? $du_lieu['selected_ids'] : [];
+
+        if ($hanh_dong == 'reassign') {
+            if ($bs_thay_the == '' || ClinicService::isSameDoctor($ten_bs_nghi, $bs_thay_the)) {
+                return self::tao_phan_hoi(false, 'Vui lòng chọn bác sĩ thay thế khác với bác sĩ đang nghỉ.');
+            }
+            if (ClinicService::isDoctorOff($bs_thay_the)) {
+                return self::tao_phan_hoi(false, 'Bác sĩ thay thế hiện đang ở trạng thái tạm nghỉ.');
+            }
+        } elseif ($hanh_dong == 'reschedule' && ($ngay_moi == '' || $gio_moi == '')) {
+            return self::tao_phan_hoi(false, 'Vui lòng chọn ngày mới và khung giờ mới để dời lịch.');
+        }
+
+        $da_xu_ly = 0;
+        foreach ($ds_id_chon as $id_raw) {
+            $id_lich = (int)$id_raw;
+            if ($id_lich <= 0) {
+                continue;
+            }
+            if ($hanh_dong == 'reassign') {
+                $kq = AppointmentModel::update($id_lich, ['doctor' => $bs_thay_the, 'staff_actor' => $ten_nhan_vien]);
+            } elseif ($hanh_dong == 'reschedule') {
+                $kq = AppointmentModel::update($id_lich, [
+                    'doctor'      => $bs_doi_lich != '' ? $bs_doi_lich : $ten_bs_nghi,
+                    'date'        => $ngay_moi,
+                    'time'        => $gio_moi,
+                    'staff_actor' => $ten_nhan_vien,
+                ]);
+            } else {
+                $kq = AppointmentModel::cancel($id_lich, $ly_do != '' ? $ly_do : 'Bác sĩ nghỉ ca', ['actor' => 'staff', 'staff_actor' => $ten_nhan_vien]);
+            }
+            if (empty($kq['error'])) {
+                $da_xu_ly++;
+            }
+        }
+
+        if ($da_xu_ly == 0) {
+            return self::tao_phan_hoi(false, 'Chưa có lịch hẹn nào được chọn hoặc cập nhật thành công.');
+        }
+        return self::tao_phan_hoi(true, 'Đã điều phối thành công ' . $da_xu_ly . ' lịch hẹn cho ' . $ten_bs_nghi . '.');
+    }
+
+    /* =========================================================================
+     * CÁC HÀM PHỤ TRỢ NGẮN CỦA MODEL
+     * ========================================================================= */
+
+    /** Gắn mã hóa đơn và cập nhật trạng thái Chờ thanh toán / Đã thanh toán cho từng lượt trong hàng chờ */
+    private static function gan_hoa_don_cho_hang_cho($danh_sach_hang_cho)
+    {
+        $tat_ca_hoa_don = InvoiceModel::all();
+        foreach ($danh_sach_hang_cho as $chi_so => $luot) {
+            $tt = isset($luot['status']) ? $luot['status'] : '';
+            if ($tt == 'waiting') {
+                $danh_sach_hang_cho[$chi_so]['invoice_id'] = null;
+                $danh_sach_hang_cho[$chi_so]['invoice_status'] = 'none';
+                continue;
+            }
+            $hd_khop = null;
+            $ma_benh_an = isset($luot['emr_id']) ? (int)$luot['emr_id'] : 0;
+            $ma_nhom = !empty($luot['visit_group']) ? trim((string)$luot['visit_group']) : trim((string)(isset($luot['number']) ? $luot['number'] : ''));
+
+            foreach ($tat_ca_hoa_don as $hd) {
+                if (isset($hd['status']) && $hd['status'] == 'cancelled') {
+                    continue;
+                }
+                if ($ma_benh_an > 0 && isset($hd['emr_id']) && (int)$hd['emr_id'] == $ma_benh_an) {
+                    $hd_khop = $hd;
+                    break;
+                }
+                if ($ma_nhom != '' && isset($hd['visit_group']) && trim((string)$hd['visit_group']) == $ma_nhom) {
+                    $hd_khop = $hd;
+                    break;
+                }
+            }
+
+            $danh_sach_hang_cho[$chi_so]['invoice_id'] = $hd_khop ? $hd_khop['id'] : null;
+            $danh_sach_hang_cho[$chi_so]['invoice_status'] = $hd_khop ? $hd_khop['status'] : 'none';
+            if ($tt == 'done' && $danh_sach_hang_cho[$chi_so]['invoice_status'] == 'pending') {
+                $danh_sach_hang_cho[$chi_so]['status'] = 'waiting_payment';
+                $danh_sach_hang_cho[$chi_so]['status_text'] = 'Chờ thanh toán';
+                $danh_sach_hang_cho[$chi_so]['workflow_status'] = 'cho_thanh_toan';
+                $danh_sach_hang_cho[$chi_so]['workflow_status_label'] = 'Chờ thanh toán';
+            } elseif ($tt == 'done' && ($danh_sach_hang_cho[$chi_so]['invoice_status'] == 'paid' || $danh_sach_hang_cho[$chi_so]['invoice_status'] == 'refunded')) {
+                $danh_sach_hang_cho[$chi_so]['status'] = 'paid';
+                $danh_sach_hang_cho[$chi_so]['status_text'] = 'Đã thanh toán';
+                $danh_sach_hang_cho[$chi_so]['workflow_status'] = 'da_thanh_toan';
+                $danh_sach_hang_cho[$chi_so]['workflow_status_label'] = 'Đã thanh toán';
+            }
+        }
+        return $danh_sach_hang_cho;
+    }
+
+    /** Hợp nhất hàng chờ, lịch hẹn hôm nay và lịch vắng mặt thành 1 danh sách duy nhất cho 5 bộ lọc */
+    private static function tao_danh_sach_tiep_nhan_hop_nhat($ds_hang_cho, $lich_hom_nay, $lich_vang_mat)
+    {
+        $danh_sach = [];
+        $da_co_lich = [];
+
+        foreach ($ds_hang_cho as $luot) {
+            $id_lich = isset($luot['appointment_id']) ? (int)$luot['appointment_id'] : 0;
+            if ($id_lich > 0) {
+                $da_co_lich[$id_lich] = true;
+            }
+            $tt_wf = isset($luot['workflow_status']) ? $luot['workflow_status'] : 'cho_kham';
+            $tt_cu = isset($luot['status']) ? $luot['status'] : '';
+            if ($tt_cu == 'in-progress') {
+                $tt_wf = 'dang_kham';
+            } elseif ($tt_cu == 'waiting_payment') {
+                $tt_wf = 'cho_thanh_toan';
+            } elseif ($tt_cu == 'paid') {
+                $tt_wf = 'da_thanh_toan';
+            } elseif ($tt_cu == 'cancelled') {
+                $tt_wf = 'da_huy_luot';
+            }
+
+            $gio_ngan = substr((string)(!empty($luot['gio_hen_goc']) ? $luot['gio_hen_goc'] : (isset($luot['time']) ? $luot['time'] : '08:00')), 0, 5);
+            $nhom = ['all'];
+            if ($tt_wf == 'cho_kham' || $tt_wf == 'dang_kham') {
+                $nhom[] = 'waiting';
+            } elseif ($tt_wf == 'cho_thanh_toan' || $tt_wf == 'da_thanh_toan') {
+                $nhom[] = 'paid';
+            } elseif ($tt_wf == 'da_huy_luot') {
+                $nhom[] = 'cancelled';
+            }
+
+            $chuoi_tim = trim($luot['patient_name'] . ' ' . (isset($luot['parent_name']) ? $luot['parent_name'] : '') . ' ' . $luot['phone'] . ' ' . $luot['doctor'] . ' ' . (isset($luot['room']) ? $luot['room'] : '') . ' ' . (isset($luot['symptoms']) ? $luot['symptoms'] : ''));
+            $danh_sach[] = [
+                'uid'         => 'q_' . (int)(isset($luot['id']) ? $luot['id'] : 0),
+                'source'      => 'queue',
+                'wf_key'      => $tt_wf,
+                'shift_key'   => WorkflowStore::detectShiftKey($gio_ngan),
+                'doctor'      => isset($luot['doctor']) ? $luot['doctor'] : '',
+                'room'        => isset($luot['room']) ? $luot['room'] : '',
+                'sort_time'   => $gio_ngan,
+                'sections'    => $nhom,
+                'search_text' => mb_strtolower($chuoi_tim, 'UTF-8') . ' ' . BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau($chuoi_tim),
+                'raw'         => $luot,
+            ];
+        }
+
+        foreach ($lich_hom_nay as $lich) {
+            $id_lich = isset($lich['db_id']) ? (int)$lich['db_id'] : 0;
+            if ($id_lich > 0 && isset($da_co_lich[$id_lich])) {
+                continue;
+            }
+            if ($id_lich > 0) {
+                $da_co_lich[$id_lich] = true;
+            }
+            $tt_wf = isset($lich['workflow_status']) ? $lich['workflow_status'] : 'chua_den';
+            if ($tt_wf == 'cho_kham' && empty($lich['vitals_completed'])) {
+                $tt_wf = 'chua_den';
+            }
+            $gio_ngan = substr((string)(isset($lich['time']) ? $lich['time'] : '08:00'), 0, 5);
+            $nhom = ['all'];
+            if ($tt_wf == 'chua_den' || $tt_wf == 'da_dat_lich') {
+                $nhom[] = 'not_arrived';
+            } elseif ($tt_wf == 'cho_kham' || $tt_wf == 'dang_kham') {
+                $nhom[] = 'waiting';
+            } elseif ($tt_wf == 'cho_thanh_toan' || $tt_wf == 'da_thanh_toan') {
+                $nhom[] = 'paid';
+            } elseif ($tt_wf == 'da_huy' || $tt_wf == 'da_huy_luot' || $tt_wf == 'khach_vang_mat') {
+                $nhom[] = 'cancelled';
+            }
+
+            $chuoi_tim = trim($lich['patient'] . ' ' . (isset($lich['parent_name']) ? $lich['parent_name'] : '') . ' ' . $lich['phone'] . ' ' . $lich['doctor'] . ' ' . (isset($lich['room']) ? $lich['room'] : '') . ' ' . (isset($lich['reason']) ? $lich['reason'] : ''));
+            $danh_sach[] = [
+                'uid'         => 'a_' . $id_lich,
+                'source'      => 'appt',
+                'wf_key'      => $tt_wf,
+                'shift_key'   => isset($lich['shift_key']) ? $lich['shift_key'] : WorkflowStore::detectShiftKey($gio_ngan),
+                'doctor'      => isset($lich['doctor']) ? $lich['doctor'] : '',
+                'room'        => isset($lich['room']) ? $lich['room'] : '',
+                'sort_time'   => $gio_ngan,
+                'sections'    => $nhom,
+                'search_text' => mb_strtolower($chuoi_tim, 'UTF-8') . ' ' . BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau($chuoi_tim),
+                'raw'         => $lich,
+            ];
+        }
+
+        foreach ($lich_vang_mat as $lich) {
+            $id_lich = isset($lich['db_id']) ? (int)$lich['db_id'] : 0;
+            if ($id_lich > 0 && isset($da_co_lich[$id_lich])) {
+                continue;
+            }
+            $gio_ngan = substr((string)(isset($lich['time']) ? $lich['time'] : '08:00'), 0, 5);
+            $chuoi_tim = trim($lich['patient'] . ' ' . (isset($lich['parent_name']) ? $lich['parent_name'] : '') . ' ' . $lich['phone'] . ' ' . $lich['doctor']);
+            $danh_sach[] = [
+                'uid'         => 'ns_' . $id_lich,
+                'source'      => 'appt',
+                'wf_key'      => 'khach_vang_mat',
+                'shift_key'   => isset($lich['shift_key']) ? $lich['shift_key'] : WorkflowStore::detectShiftKey($gio_ngan),
+                'doctor'      => isset($lich['doctor']) ? $lich['doctor'] : '',
+                'room'        => isset($lich['room']) ? $lich['room'] : '',
+                'sort_time'   => $gio_ngan,
+                'sections'    => ['all', 'cancelled'],
+                'search_text' => mb_strtolower($chuoi_tim, 'UTF-8') . ' ' . BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau($chuoi_tim),
+                'raw'         => $lich,
+            ];
+        }
+
+        $bo_dem = ['all' => 0, 'waiting' => 0, 'not_arrived' => 0, 'paid' => 0, 'cancelled' => 0];
+        foreach ($danh_sach as $muc) {
+            foreach ($muc['sections'] as $ten_nhom) {
+                if (isset($bo_dem[$ten_nhom])) {
+                    $bo_dem[$ten_nhom]++;
+                }
+            }
+        }
+        return ['danh_sach' => $danh_sach, 'bo_dem' => $bo_dem];
+    }
+
+    /** Đếm số bé đang chờ khám theo từng bác sĩ */
+    private static function dem_cho_theo_bac_si($ds_hang_cho)
+    {
+        $dem = [];
+        foreach ($ds_hang_cho as $luot) {
+            if (!isset($luot['status']) || $luot['status'] != 'waiting') {
+                continue;
+            }
+            $ds_bs = !empty($luot['doctors_list']) && is_array($luot['doctors_list'])
+                ? $luot['doctors_list']
+                : [isset($luot['doctor']) ? $luot['doctor'] : ''];
+            foreach ($ds_bs as $ten_bs) {
+                $ten_bs = trim((string)$ten_bs);
+                if ($ten_bs != '') {
+                    $dem[$ten_bs] = isset($dem[$ten_bs]) ? ($dem[$ten_bs] + 1) : 1;
+                }
+            }
+        }
+        return $dem;
+    }
 
     private static function chuyen_thanh_mang($gia_tri)
     {

@@ -1,247 +1,216 @@
 <?php
-$chi_so = $chi_so_tong_quan ?? [];
-$thu_ngan = $tong_hop_thu_ngan ?? ['tien_mat' => 0, 'chuyen_khoan' => 0, 'tong_thu' => 0];
-$hang_cho_ke_tiep = $hang_cho_ke_tiep ?? [];
-$danh_sach_buong_kham = $danh_sach_buong_kham ?? [];
-$hoa_don_can_thu_gap = $hoa_don_can_thu_gap ?? [];
-$thuoc_sap_het = $thuoc_sap_het ?? [];
-$vat_tu_sap_het = $vat_tu_sap_het ?? [];
-$cham_cong_hom_nay = $cham_cong_hom_nay ?? null;
-$ca_da_cham = isset($cham_cong_hom_nay['shifts']) && is_array($cham_cong_hom_nay['shifts']) ? $cham_cong_hom_nay['shifts'] : [];
+$ca_da_cham_dash = isset($todayAttendance['shifts']) && is_array($todayAttendance['shifts']) ? $todayAttendance['shifts'] : [];
+$nhan_ca_dash = ['morning' => 'Ca sáng', 'afternoon' => 'Ca chiều', 'evening' => 'Ca tối'];
 ?>
 <div class="space-y-6">
-    <?php if (!empty($thong_bao_tam['noi_dung'])): ?>
-        <div class="p-4 rounded-2xl border text-xs sm:text-sm font-semibold flex items-center gap-2 <?= !empty($thong_bao_tam['thanh_cong']) ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-red-50 border-red-200 text-red-800' ?>">
-            <i data-lucide="<?= !empty($thong_bao_tam['thanh_cong']) ? 'check-circle-2' : 'alert-circle' ?>" class="w-4 h-4 shrink-0"></i>
-            <span><?= htmlspecialchars((string)$thong_bao_tam['noi_dung']) ?></span>
+    <!-- Top Stats Grid -->
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm">
+            <div class="text-xs font-semibold text-slate-500">Đang chờ vào khám</div>
+            <div class="font-display font-extrabold text-3xl text-secondary mt-2"><?= (int)$stats['waiting'] ?></div>
+            <div class="text-[11px] text-slate-400 mt-1">Danh sách khám hôm nay</div>
+        </div>
+        <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm">
+            <div class="text-xs font-semibold text-slate-500">Đang khám tại buồng</div>
+            <div class="font-display font-extrabold text-3xl text-accent mt-2"><?= (int)$stats['in_progress'] ?></div>
+            <div class="text-[11px] text-orange-600 mt-1">Đang thăm khám</div>
+        </div>
+        <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm">
+            <div class="text-xs font-semibold text-slate-500">Đã khám xong</div>
+            <div class="font-display font-extrabold text-3xl text-emerald-600 mt-2"><?= (int)$stats['completed_today'] ?></div>
+            <div class="text-[11px] text-emerald-600 mt-1">Hoàn tất trong ngày</div>
+        </div>
+        <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm">
+            <div class="text-xs font-semibold text-slate-500">Hóa đơn chờ thu</div>
+            <div class="font-display font-extrabold text-3xl text-amber-600 mt-2"><?= (int)$stats['pending_billing'] ?></div>
+            <a href="index.php?page=staff&action=thu_ngan" class="text-[11px] font-bold text-secondary hover:underline mt-1 inline-block">Mở Quầy Thu ngân →</a>
+        </div>
+        <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm col-span-2 lg:col-span-1">
+            <div class="text-xs font-semibold text-slate-500">Cảnh báo tồn &amp; HSD thuốc</div>
+            <div class="font-display font-extrabold text-3xl text-accent-teal mt-2"><?= count($lowStockMeds ?? []) ?></div>
+            <?php if (ClinicService::hasAnyPermission(['adm_pharmacy', 'adm_pharmacy_view'])): ?>
+                <a href="index.php?page=staff&action=quay_duoc" class="text-[11px] font-bold text-accent-teal hover:underline mt-1 inline-block">Mở Quầy Dược →</a>
+            <?php else: ?>
+                <div class="text-[11px] text-slate-400 mt-1">Theo dõi tồn kho FEFO</div>
+            <?php endif; ?>
+        </div>
+    </div>
+
+    <?php if (!empty($statusBreakdown) || !empty($todayApptStats)): ?>
+        <!-- Thống kê chi tiết hôm nay (Đủ 7 trạng thái vận hành & Lịch hẹn hôm nay) -->
+        <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="font-display font-bold text-sm text-secondary">Toàn Cảnh Vận Hành Hôm Nay (<?= date('d/m/Y') ?>)</h2>
+                <div class="text-xs text-slate-600 flex flex-wrap gap-3">
+                    <a href="index.php?page=staff&action=lich_hen&tab=active" class="hover:underline hover:text-secondary transition">Tổng lịch hẹn hôm nay: <strong class="text-secondary"><?= (int)($todayApptStats['tong_lich_hen_hom_nay'] ?? 0) ?></strong></a>
+                    <a href="index.php?page=staff&action=lich_hen&tab=active" class="hover:underline hover:text-amber-800 transition">Chưa có LS khám: <strong class="text-amber-700"><?= (int)($todayApptStats['chua_co_lich_su'] ?? 0) ?></strong></a>
+                    <a href="index.php?page=staff&action=lich_hen&tab=cancelled" class="hover:underline hover:text-rose-700 transition">Lịch đã hủy: <strong class="text-rose-600"><?= (int)($todayApptStats['da_huy'] ?? 0) ?></strong></a>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 text-center text-xs">
+                <?php
+                $sbMeta = [
+                    ['chua_den', 'Chưa đến', 'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100', 'index.php?page=staff&action=tiep_nhan&sec=not_arrived'],
+                    ['cho_kham', 'Chờ khám', 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100', 'index.php?page=staff&action=tiep_nhan&sec=waiting&wf=cho_kham'],
+                    ['dang_kham', 'Đang khám', 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100', 'index.php?page=staff&action=tiep_nhan&sec=waiting&wf=dang_kham'],
+                    ['cho_thanh_toan', 'Chờ TT', 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100', 'index.php?page=staff&action=tiep_nhan&sec=paid&wf=cho_thanh_toan'],
+                    ['da_thanh_toan', 'Đã TT', 'bg-emerald-100 text-emerald-800 border-emerald-300 hover:bg-emerald-200', 'index.php?page=staff&action=tiep_nhan&sec=paid&wf=da_thanh_toan'],
+                    ['da_huy_luot', 'Hủy lượt', 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100', 'index.php?page=staff&action=tiep_nhan&sec=cancelled&wf=da_huy_luot'],
+                    ['khach_vang_mat', 'Vắng mặt', 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200', 'index.php?page=staff&action=tiep_nhan&sec=cancelled&wf=khach_vang_mat'],
+                ];
+                foreach ($sbMeta as [$k, $lbl, $cls, $href]): ?>
+                    <a href="<?= $href ?>" class="block p-2.5 rounded-2xl border transition hover:shadow-sm cursor-pointer <?= $cls ?>" title="Xem chi tiết <?= $lbl ?>">
+                        <div class="text-[11px] font-semibold truncate"><?= $lbl ?></div>
+                        <div class="font-display font-extrabold text-lg mt-0.5"><?= (int)($statusBreakdown[$k] ?? 0) ?></div>
+                    </a>
+                <?php endforeach; ?>
+            </div>
         </div>
     <?php endif; ?>
 
-    <div class="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <a href="index.php?page=staff&action=hang_cho" class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm hover:border-secondary transition">
-            <div class="text-xs font-semibold text-slate-500">Chờ khám</div>
-            <div class="font-display font-extrabold text-3xl text-secondary mt-1"><?= (int)($chi_so['so_cho_kham'] ?? 0) ?></div>
-        </a>
-        <a href="index.php?page=staff&action=hang_cho" class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm hover:border-secondary transition">
-            <div class="text-xs font-semibold text-slate-500">Đang khám</div>
-            <div class="font-display font-extrabold text-3xl text-amber-600 mt-1"><?= (int)($chi_so['so_dang_kham'] ?? 0) ?></div>
-        </a>
-        <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm">
-            <div class="text-xs font-semibold text-slate-500">Đã khám hôm nay</div>
-            <div class="font-display font-extrabold text-3xl text-emerald-700 mt-1"><?= (int)($chi_so['so_da_kham_hom_nay'] ?? 0) ?></div>
-        </div>
-        <a href="index.php?page=staff&action=thu_ngan" class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm hover:border-accent transition">
-            <div class="text-xs font-semibold text-slate-500">Hóa đơn chờ thu</div>
-            <div class="font-display font-extrabold text-3xl text-accent mt-1"><?= (int)($chi_so['so_hoa_don_cho_thu'] ?? 0) ?></div>
-        </a>
-        <a href="index.php?page=staff&action=quay_duoc" class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm hover:border-secondary transition">
-            <div class="text-xs font-semibold text-slate-500">Đơn chờ cấp phát</div>
-            <div class="font-display font-extrabold text-3xl text-teal-700 mt-1"><?= (int)($chi_so['so_don_cho_cap_phat'] ?? 0) ?></div>
-        </a>
-    </div>
-
-    <div class="grid lg:grid-cols-3 gap-6">
-        <div class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-4">
-            <div class="flex items-center justify-between">
-                <h2 class="font-display font-bold text-base text-secondary">Doanh Thu Hôm Nay</h2>
-                <a href="index.php?page=staff&action=thu_ngan" class="text-xs font-bold text-accent hover:underline">Quầy thu ngân →</a>
+    <!-- Trạng Thái Chấm Công & Ca Trực Hôm Nay (mở cửa sổ chấm công nổi) -->
+    <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <h2 class="font-display font-bold text-sm text-secondary">Trạng Thái Chấm Công &amp; Ca Trực Hôm Nay</h2>
+                <p class="text-xs text-slate-500">Theo dõi ca trực đã đăng ký trong ngày <?= date('d/m/Y') ?>.</p>
             </div>
-            <div class="space-y-2.5 text-xs">
-                <div class="flex justify-between p-3 rounded-2xl bg-dominant-bg">
-                    <span class="text-slate-600">Tiền mặt</span>
-                    <strong class="text-slate-900"><?= formatMoney($thu_ngan['tien_mat'] ?? 0) ?></strong>
-                </div>
-                <div class="flex justify-between p-3 rounded-2xl bg-dominant-bg">
-                    <span class="text-slate-600">Chuyển khoản (VietQR)</span>
-                    <strong class="text-secondary"><?= formatMoney($thu_ngan['chuyen_khoan'] ?? 0) ?></strong>
-                </div>
-                <div class="flex justify-between p-3.5 rounded-2xl bg-secondary text-white">
-                    <span class="font-semibold">Tổng thực thu</span>
-                    <strong class="text-base"><?= formatMoney($thu_ngan['tong_thu'] ?? 0) ?></strong>
-                </div>
-            </div>
+            <button type="button" onclick="if (typeof kcMoCuaSoChamCong === 'function') kcMoCuaSoChamCong();"
+                class="px-4 py-2 rounded-xl bg-secondary hover:bg-secondary-dark text-white text-xs font-bold cursor-pointer transition">
+                <?= !empty($ca_da_cham_dash) ? 'Cập nhật ca làm' : 'Chấm công ngay' ?>
+            </button>
         </div>
-
-        <div class="lg:col-span-2 bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                    <h2 class="font-display font-bold text-base text-secondary">Chấm Công Ca Làm Việc Hôm Nay</h2>
-                    <p class="text-xs text-slate-500">Chọn các ca trực trong ngày và lưu chấm công.</p>
-                </div>
-                <?php if (!empty($ca_da_cham)): ?>
-                    <span class="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">Đã chấm công</span>
+        <div class="p-3 rounded-2xl border text-xs flex flex-wrap items-center justify-between gap-2 <?= !empty($ca_da_cham_dash) ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-200 text-amber-900' ?>">
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="font-bold">Ca của bạn hôm nay:</span>
+                <?php if (!empty($ca_da_cham_dash)): ?>
+                    <?php foreach ($ca_da_cham_dash as $ma_ca): ?>
+                        <span class="px-2.5 py-0.5 rounded-full bg-white border border-emerald-200 font-bold text-emerald-700"><?= htmlspecialchars($nhan_ca_dash[$ma_ca] ?? $ma_ca) ?></span>
+                    <?php endforeach; ?>
+                    <?php if (!empty($todayAttendance['note'])): ?>
+                        <span class="text-slate-600">· <?= htmlspecialchars((string)$todayAttendance['note']) ?></span>
+                    <?php endif; ?>
+                <?php else: ?>
+                    <span class="font-semibold">Bạn chưa chấm công ca làm việc hôm nay.</span>
                 <?php endif; ?>
             </div>
-            <form id="form-cham-cong" class="space-y-3">
-                <?= csrf_field() ?>
-                <div class="flex flex-wrap gap-3 text-xs">
-                    <label class="flex items-center gap-2 px-3.5 py-2 rounded-xl border border-dominant-border bg-dominant-bg/50 cursor-pointer">
-                        <input type="checkbox" name="ca_lam[]" value="morning" <?= in_array('morning', $ca_da_cham) ? 'checked' : '' ?>>
-                        <span class="font-semibold">Ca sáng</span>
-                    </label>
-                    <label class="flex items-center gap-2 px-3.5 py-2 rounded-xl border border-dominant-border bg-dominant-bg/50 cursor-pointer">
-                        <input type="checkbox" name="ca_lam[]" value="afternoon" <?= in_array('afternoon', $ca_da_cham) ? 'checked' : '' ?>>
-                        <span class="font-semibold">Ca chiều</span>
-                    </label>
-                    <label class="flex items-center gap-2 px-3.5 py-2 rounded-xl border border-dominant-border bg-dominant-bg/50 cursor-pointer">
-                        <input type="checkbox" name="ca_lam[]" value="evening" <?= in_array('evening', $ca_da_cham) ? 'checked' : '' ?>>
-                        <span class="font-semibold">Ca tối</span>
-                    </label>
-                </div>
-                <div class="flex flex-wrap gap-2">
-                    <input type="text" name="ghi_chu" value="<?= htmlspecialchars((string)($cham_cong_hom_nay['note'] ?? '')) ?>" placeholder="Ghi chú ca làm (không bắt buộc)..." class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl border border-dominant-border text-xs">
-                    <button type="submit" class="px-5 py-2 rounded-xl bg-secondary hover:bg-secondary-dark text-white text-xs font-bold cursor-pointer">Lưu chấm công</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <div class="grid lg:grid-cols-2 gap-6">
-        <div class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-4">
-            <div class="flex items-center justify-between">
-                <h2 class="font-display font-bold text-base text-secondary">Hàng Chờ Khám Kế Tiếp</h2>
-                <a href="index.php?page=staff&action=hang_cho" class="text-xs font-bold text-secondary hover:underline">Điều phối hàng chờ →</a>
-            </div>
-            <?php if (empty($hang_cho_ke_tiep)): ?>
-                <div class="p-6 rounded-2xl bg-dominant-bg text-center text-xs text-slate-500">Hiện chưa có bệnh nhi nào đang chờ khám.</div>
-            <?php else: ?>
-                <div class="space-y-2.5">
-                    <?php foreach ($hang_cho_ke_tiep as $luot): ?>
-                        <div class="p-3.5 rounded-2xl border border-dominant-border bg-dominant-bg/40 flex items-center justify-between gap-3 text-xs">
-                            <div class="min-w-0">
-                                <span class="px-2 py-0.5 rounded-full bg-secondary text-white font-bold"><?= htmlspecialchars((string)$luot['number']) ?></span>
-                                <strong class="ml-1.5 text-slate-900"><?= htmlspecialchars((string)$luot['patient_name']) ?></strong>
-                                <div class="text-slate-500 mt-1"><?= htmlspecialchars((string)$luot['doctor']) ?> · <?= htmlspecialchars((string)($luot['room'] ?? '')) ?></div>
-                            </div>
-                            <button type="button" onclick="kcXemTienDo('<?= htmlspecialchars((string)$luot['number'], ENT_QUOTES) ?>')" class="px-3 py-1.5 rounded-xl bg-white border border-dominant-border hover:border-secondary text-secondary font-bold cursor-pointer shrink-0">Tiến độ</button>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
-            <?php endif; ?>
-        </div>
-
-        <div class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-4">
-            <div class="flex items-center justify-between">
-                <h2 class="font-display font-bold text-base text-secondary">Hóa Đơn Cần Thu Gấp</h2>
-                <a href="index.php?page=staff&action=thu_ngan" class="text-xs font-bold text-accent hover:underline">Mở Quầy thu ngân →</a>
-            </div>
-            <?php if (empty($hoa_don_can_thu_gap)): ?>
-                <div class="p-6 rounded-2xl bg-dominant-bg text-center text-xs text-slate-500">Không có hóa đơn chờ thu.</div>
-            <?php else: ?>
-                <div class="space-y-2.5">
-                    <?php foreach ($hoa_don_can_thu_gap as $hd): ?>
-                        <div class="p-3.5 rounded-2xl border border-dominant-border bg-dominant-bg/40 flex items-center justify-between gap-3 text-xs">
-                            <div>
-                                <div class="font-bold text-slate-900"><?= htmlspecialchars((string)$hd['id']) ?> · <?= htmlspecialchars((string)$hd['patient']) ?></div>
-                                <div class="text-slate-500"><?= htmlspecialchars((string)$hd['phone']) ?> · <?= htmlspecialchars((string)$hd['doctor']) ?></div>
-                            </div>
-                            <div class="text-right">
-                                <div class="font-display font-extrabold text-sm text-accent"><?= formatMoney($hd['total'] ?? 0) ?></div>
-                                <a href="index.php?page=staff&action=thu_ngan" class="text-[11px] font-bold text-secondary hover:underline">Thu tiền</a>
-                            </div>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
+            <?php if (!empty($todayRoster)): ?>
+                <span class="text-[11px] font-semibold text-slate-600">Nhân sự trực hôm nay: <strong><?= count($todayRoster) ?></strong></span>
             <?php endif; ?>
         </div>
     </div>
 
-    <div class="grid lg:grid-cols-3 gap-6">
-        <div class="lg:col-span-2 bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-4">
+    <!-- Room Overview + Urgent Billing -->
+    <div class="grid lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-3">
             <div class="flex items-center justify-between">
-                <h2 class="font-display font-bold text-base text-secondary">Trạng Thái Các Buồng Khám</h2>
-                <a href="index.php?page=staff&action=phan_cong_buong" class="text-xs font-bold text-secondary hover:underline">Phân công buồng →</a>
+                <h2 class="font-display font-bold text-base text-secondary">Trạng Thái Buồng Khám</h2>
+                <div class="flex items-center gap-3">
+                    <a href="index.php?page=staff&action=phan_cong_buong" class="text-xs font-bold text-secondary hover:underline">Phân công buồng</a>
+                    <a href="index.php?page=staff&action=tiep_nhan" class="text-xs font-bold text-accent hover:underline">Danh sách khám →</a>
+                </div>
             </div>
-            <div class="grid sm:grid-cols-2 md:grid-cols-3 gap-3">
-                <?php foreach ($danh_sach_buong_kham as $buong): ?>
-                    <div class="p-4 rounded-2xl border border-dominant-border bg-dominant-bg/40 text-xs space-y-1">
-                        <div class="flex items-center justify-between">
-                            <span class="font-bold text-secondary"><?= htmlspecialchars((string)($buong['code'] ?? $buong['name'])) ?></span>
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold <?= ($buong['status'] ?? '') === 'busy' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700' ?>">
-                                <?= htmlspecialchars((string)($buong['status_label'] ?? 'Sẵn sàng')) ?>
-                            </span>
+            <div class="grid sm:grid-cols-2 gap-3">
+                <?php foreach ($rooms as $r): ?>
+                    <div class="p-3.5 rounded-2xl bg-dominant-bg/60 border border-dominant-border flex items-center justify-between gap-2 text-xs">
+                        <div class="min-w-0">
+                            <div class="font-bold text-slate-900 truncate"><?= htmlspecialchars($r['code']) ?> — <?= htmlspecialchars($r['name']) ?></div>
+                            <div class="text-slate-500 mt-0.5 truncate"><?= htmlspecialchars($r['doctor']) ?> · Chờ: <strong><?= (int)$r['waiting'] ?> bé</strong></div>
                         </div>
-                        <div class="font-bold text-slate-900"><?= htmlspecialchars((string)($buong['doctor'] ?? 'Chưa phân công')) ?></div>
-                        <div class="text-slate-500">Đang chờ: <?= (int)($buong['waiting'] ?? 0) ?> bé</div>
+                        <span class="px-2.5 py-1 rounded-full font-bold shrink-0 <?= $r['status'] === 'busy' ? 'bg-amber-100 text-amber-800' : ($r['status'] === 'paused' ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700') ?>">
+                            <?= htmlspecialchars($r['status_label']) ?>
+                        </span>
                     </div>
                 <?php endforeach; ?>
             </div>
         </div>
 
-        <div class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-4">
-            <h2 class="font-display font-bold text-base text-rose-700">Cảnh Báo Kho Sắp Hết</h2>
-            <div class="space-y-3 text-xs">
-                <div>
-                    <div class="font-bold text-slate-700 mb-1.5 flex justify-between">
-                        <span>Thuốc sắp hết</span>
-                        <a href="index.php?page=staff&action=quay_duoc" class="text-secondary hover:underline">Quầy dược</a>
-                    </div>
-                    <?php if (empty($thuoc_sap_het)): ?>
-                        <div class="text-slate-400">Tồn kho thuốc ổn định.</div>
-                    <?php else: foreach ($thuoc_sap_het as $th): ?>
-                        <div class="flex justify-between py-1 border-b border-dominant-border/60">
-                            <span class="truncate pr-2"><?= htmlspecialchars((string)$th['name']) ?></span>
-                            <strong class="text-rose-600 shrink-0"><?= (int)$th['stock'] ?> <?= htmlspecialchars((string)$th['unit']) ?></strong>
+        <div class="lg:col-span-5 bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+                <h2 class="font-display font-bold text-base text-secondary">Hóa Đơn Chờ Thu Ngân</h2>
+                <a href="index.php?page=staff&action=thu_ngan" class="text-xs font-bold text-accent hover:underline">Thu tiền →</a>
+            </div>
+            <div class="space-y-2.5">
+                <?php if (empty($urgentBills)): ?>
+                    <div class="p-4 rounded-2xl bg-dominant-bg text-center text-xs text-slate-400">Không có hóa đơn chờ thanh toán.</div>
+                <?php else: foreach ($urgentBills as $b): ?>
+                    <div class="p-3 rounded-2xl bg-orange-50/70 border border-orange-200 flex items-center justify-between text-xs">
+                        <div>
+                            <div class="font-bold text-slate-900"><?= htmlspecialchars($b['id']) ?> — <?= htmlspecialchars($b['patient']) ?></div>
+                            <div class="text-slate-500"><?= htmlspecialchars($b['phone']) ?></div>
                         </div>
-                    <?php endforeach; endif; ?>
-                </div>
-                <div class="pt-2">
-                    <div class="font-bold text-slate-700 mb-1.5 flex justify-between">
-                        <span>Vật tư sắp hết (&le; 25)</span>
-                        <a href="index.php?page=staff&action=dich_vu_vat_tu&tab=supplies&chi_sap_het=1" class="text-secondary hover:underline">Kho vật tư</a>
+                        <span class="font-display font-extrabold text-accent"><?= formatMoney($b['total']) ?></span>
                     </div>
-                    <?php if (empty($vat_tu_sap_het)): ?>
-                        <div class="text-slate-400">Tồn kho vật tư ổn định.</div>
-                    <?php else: foreach ($vat_tu_sap_het as $vt): ?>
-                        <div class="flex justify-between py-1 border-b border-dominant-border/60">
-                            <span class="truncate pr-2"><?= htmlspecialchars((string)$vt['ten_vat_tu']) ?></span>
-                            <strong class="text-rose-600 shrink-0"><?= (int)$vt['ton_kho'] ?> <?= htmlspecialchars((string)$vt['don_vi_tinh']) ?></strong>
-                        </div>
-                    <?php endforeach; endif; ?>
+                <?php endforeach; endif; ?>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tổng quan Quầy: Doanh thu trong ca, Lịch hẹn hôm nay chưa Check-in & Cảnh báo Kho/Vật tư -->
+    <div class="grid lg:grid-cols-3 gap-6">
+        <div class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-3">
+            <h2 class="font-display font-bold text-base text-secondary">Doanh Thu Thu Ngân Trong Ca</h2>
+            <div class="p-4 rounded-2xl bg-secondary-light/60 border border-dominant-border">
+                <div class="text-xs text-slate-600 font-semibold">Tổng tiền đã thu</div>
+                <div class="font-display font-extrabold text-2xl text-secondary mt-1 tabular-nums"><?= formatMoney($cashierSummary['total'] ?? 0) ?></div>
+            </div>
+            <div class="grid grid-cols-2 gap-3 text-xs">
+                <div class="p-3 rounded-2xl bg-dominant-bg border border-dominant-border">
+                    <span class="text-slate-500">Tiền mặt</span>
+                    <strong class="block text-sm text-emerald-700 mt-0.5 tabular-nums"><?= formatMoney($cashierSummary['cash'] ?? 0) ?></strong>
                 </div>
+                <div class="p-3 rounded-2xl bg-dominant-bg border border-dominant-border">
+                    <span class="text-slate-500">VietQR</span>
+                    <strong class="block text-sm text-secondary mt-0.5 tabular-nums"><?= formatMoney($cashierSummary['vietqr'] ?? 0) ?></strong>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+                <h2 class="font-display font-bold text-base text-secondary">Lịch Hẹn Hôm Nay Chưa Tiếp Nhận</h2>
+                <a href="index.php?page=staff&action=lich_hen" class="text-xs font-bold text-accent hover:underline">Lịch hẹn →</a>
+            </div>
+            <div class="space-y-2">
+                <?php if (empty($pendingCheckinAppts)): ?>
+                    <div class="text-xs text-slate-400 py-4 text-center">Không có lịch hẹn chờ tiếp nhận hôm nay.</div>
+                <?php else: foreach ($pendingCheckinAppts as $ap): ?>
+                    <div class="p-3 rounded-2xl bg-dominant-bg/60 border border-dominant-border flex items-center justify-between gap-2 text-xs">
+                        <div class="min-w-0">
+                            <div class="font-bold <?= !empty($ap['is_placeholder_child']) ? 'text-amber-700 italic' : 'text-slate-900' ?> truncate"><?= htmlspecialchars($ap['patient']) ?></div>
+                            <div class="text-slate-500 truncate"><?= htmlspecialchars($ap['time_range'] ?? $ap['time']) ?> · <?= htmlspecialchars($ap['doctor']) ?></div>
+                        </div>
+                        <a href="index.php?page=staff&action=tiep_nhan&phone=<?= urlencode($ap['phone']) ?>" class="px-2.5 py-1 rounded-xl bg-secondary text-white font-bold shrink-0">Tiếp nhận</a>
+                    </div>
+                <?php endforeach; endif; ?>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+                <h2 class="font-display font-bold text-base text-secondary">Cảnh Báo Thuốc &amp; Vật Tư</h2>
+                <?php if (ClinicService::hasPermission('adm_pharmacy')): ?>
+                    <a href="index.php?page=staff&action=quay_duoc" class="text-xs font-bold text-accent hover:underline">Quầy Dược →</a>
+                <?php endif; ?>
+            </div>
+            <div class="space-y-2 text-xs">
+                <?php if (empty($lowStockMeds) && empty($lowSupplies)): ?>
+                    <div class="p-3 rounded-2xl bg-emerald-50 text-emerald-700 font-semibold">Thuốc và vật tư đều đủ tồn kho.</div>
+                <?php else: ?>
+                    <?php foreach ($lowStockMeds as $m): ?>
+                        <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 flex justify-between">
+                            <span class="font-bold text-amber-900">💊 <?= htmlspecialchars($m['name']) ?></span>
+                            <span class="font-semibold text-amber-700">Còn <?= (int)$m['stock'] ?></span>
+                        </div>
+                    <?php endforeach; ?>
+                    <?php foreach ($lowSupplies as $ls): ?>
+                        <div class="p-2.5 rounded-xl bg-orange-50 border border-orange-200 flex justify-between">
+                            <span class="font-bold text-orange-900">📦 <?= htmlspecialchars($ls['name']) ?></span>
+                            <span class="font-semibold text-orange-700">Còn <?= (int)$ls['stock'] ?> <?= htmlspecialchars($ls['unit']) ?></span>
+                        </div>
+                    <?php endforeach; ?>
+                <?php endif; ?>
             </div>
         </div>
     </div>
 </div>
-
-<script>
-document.getElementById('form-cham-cong')?.addEventListener('submit', async function (e) {
-    e.preventDefault();
-    try {
-        const res = await kcPost('index.php?page=staff&action=luu_cham_cong', new FormData(this));
-        showToast('Chấm công', res.thong_bao || res.message, 'success');
-        setTimeout(() => location.reload(), 700);
-    } catch (err) {
-        showToast('Lỗi', err.message, 'error');
-    }
-});
-
-async function kcXemTienDo(soThuTu) {
-    try {
-        const resp = await fetch('index.php?page=staff&action=xem_tien_do&so_thu_tu=' + encodeURIComponent(soThuTu), {
-            headers: { 'X-Requested-With': 'XMLHttpRequest' }
-        });
-        const res = await resp.json();
-        if (!res.success) {
-            showToast('Thông báo', res.thong_bao || res.message, 'warning');
-            return;
-        }
-        const ds = res.danh_sach_bac_si || [];
-        let html = '<div class="space-y-2 text-xs">';
-        if (!ds.length) {
-            html += '<div class="text-slate-500">Chưa có thông tin chi tiết lượt khám.</div>';
-        } else {
-            ds.forEach((bs) => {
-                html += `<div class="p-3 rounded-xl border border-dominant-border flex justify-between items-center">
-                    <div><div class="font-bold text-slate-900">${escapeHtml(bs.doctor || '')}</div><div class="text-slate-500">${escapeHtml(bs.diagnosis || 'Chưa có chẩn đoán')}</div></div>
-                    <span class="px-2.5 py-1 rounded-full bg-secondary-light text-secondary font-bold">${escapeHtml(bs.status_label || bs.status || '')}</span>
-                </div>`;
-            });
-        }
-        html += '</div>';
-        openModal('Tiến Độ Lượt Khám ' + soThuTu, html, 'max-w-lg');
-    } catch (err) {
-        showToast('Lỗi', err.message, 'error');
-    }
-}
-</script>

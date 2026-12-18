@@ -177,7 +177,7 @@ $patients = $patients ?? [];
                                     <div class="text-slate-500 mt-0.5">Số lần khám: <strong><?= (int)($p['visit_count'] ?? 0) ?></strong> · Lần cuối: <?= htmlspecialchars($p['last_visit'] ?? '—') ?></div>
                                 </td>
                                 <td class="px-4 py-3.5 text-xs">
-                                    <div class="font-bold text-slate-800"><?= htmlspecialchars($p['guardian'] ?? '—') ?> <span class="font-normal text-slate-500">(<?= htmlspecialchars($p['parent_relation'] ?? 'Cha/Mẹ') ?>)</span></div>
+                                    <div class="font-bold text-slate-800"><?= htmlspecialchars($p['guardian'] ?? '—') ?></div>
                                     <div class="text-slate-600 mt-0.5">
                                         SĐT: <strong><?= htmlspecialchars($p['phone'] ?? '—') ?></strong>
                                     </div>
@@ -301,10 +301,7 @@ $patients = $patients ?? [];
                 <div><label class="font-bold block mb-1">Ngày sinh *</label><input type="date" name="dob" max="<?= date('Y-m-d') ?>" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
                 <div><label class="font-bold block mb-1">Giới tính *</label><select name="gender" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select></div>
             </div>
-            <div class="grid grid-cols-2 gap-3">
-                <div><label class="font-bold block mb-1">Mã ĐD / BHYT</label><input type="text" name="national_id" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Quan hệ với bé</label><input type="text" name="parent_relation" value="Cha/Mẹ" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-            </div>
+            <div><label class="font-bold block mb-1">Mã ĐD / BHYT</label><input type="text" name="national_id" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <div class="grid grid-cols-2 gap-3">
                 <div><label class="font-bold block mb-1">Người giám hộ *</label><input type="text" name="guardian" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
                 <div><label class="font-bold block mb-1">SĐT chính *</label><input type="tel" name="phone" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
@@ -336,10 +333,7 @@ $patients = $patients ?? [];
                 <div><label class="font-bold block mb-1">Ngày sinh *</label><input type="date" name="dob" id="ep-dob" max="<?= date('Y-m-d') ?>" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
                 <div><label class="font-bold block mb-1">Giới tính *</label><select name="gender" id="ep-gender" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select></div>
             </div>
-            <div class="grid grid-cols-2 gap-3">
-                <div><label class="font-bold block mb-1">Mã ĐD / BHYT</label><input type="text" name="national_id" id="ep-nid" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Quan hệ với bé</label><input type="text" name="parent_relation" id="ep-rel" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-            </div>
+            <div><label class="font-bold block mb-1">Mã ĐD / BHYT</label><input type="text" name="national_id" id="ep-nid" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <div class="grid grid-cols-2 gap-3">
                 <div><label class="font-bold block mb-1">Người giám hộ *</label><input type="text" name="guardian" id="ep-guardian" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
                 <div><label class="font-bold block mb-1">SĐT chính *</label><input type="tel" name="phone" id="ep-phone" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
@@ -504,7 +498,6 @@ function kcOpenEditChildProfile(p) {
     document.getElementById('ep-dob').value = p.dob_iso || '';
     document.getElementById('ep-gender').value = p.gender === 'Nữ' ? 'Nữ' : 'Nam';
     document.getElementById('ep-nid').value = p.national_id || '';
-    document.getElementById('ep-rel').value = p.parent_relation || 'Cha/Mẹ';
     document.getElementById('ep-guardian').value = p.guardian || '';
     document.getElementById('ep-phone').value = p.phone || '';
     document.getElementById('ep-email').value = p.email || '';

@@ -85,6 +85,7 @@ Tài liệu này ghi lại toàn bộ 8 nội dung cần chỉnh sửa và cách
   - Chọn một bé đã có trong danh sách bé đã khám xong.
   - Chọn nhập thông tin bé mới gồm Họ tên bé, Ngày sinh, Giới tính, mã định danh hoặc giấy khai sinh nếu có và lưu ý sức khỏe nếu có.
 - Thông tin bé mới nhập khi đặt lịch chỉ gắn với phiếu hẹn để lễ tân tiếp đón khi bé đến khám, chưa hiển thị ở mục Hồ sơ bệnh nhi cho đến khi bác sĩ hoàn tất lượt khám đầu tiên của bé.
+- Khi phụ huynh chọn từ 2 bác sĩ trở lên trong cùng một lần đặt lịch, hệ thống tự động xếp các khung giờ khám nối tiếp trong cùng ca (tính tổng phí theo từng lượt bác sĩ và hiển thị rõ chú thích khung giờ nối tiếp + tổng phí dự kiến trước khi xác nhận đặt lịch).
 
 ### 3.6. Màn hình gộp Lịch sử khám và Hóa đơn
 - Lấy danh sách các lượt khám của các bé thuộc đúng phụ huynh đang đăng nhập, ghép nối sẵn thông tin từ các bảng: bệnh án điện tử, chỉ định dịch vụ, đơn thuốc và hóa đơn viện phí.
