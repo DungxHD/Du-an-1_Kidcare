@@ -6,7 +6,7 @@
 
     global.formatMoney = function (val) {
         const num = Math.round(Number(val) || 0);
-        return num.toLocaleString('vi-VN') + 'đ';
+        return num.toLocaleString('vi-VN') + ' đ';
     };
 
     global.kcApi = function (url, payload) {

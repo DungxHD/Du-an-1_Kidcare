@@ -1,37 +1,39 @@
+<?php
+$danh_sach_be = $danh_sach_be ?? [];
+?>
 <!DOCTYPE html>
 <html lang="vi">
 <head>
     <?php include VIEW_PATH . '/partials/kidcare_head.php'; ?>
-    <title>Hồ sơ Bệnh nhi — KidCare</title>
+    <title><?= htmlspecialchars($tieu_de_trang ?? 'Hồ sơ Bệnh nhi — KidCare') ?></title>
 </head>
 <body class="bg-dominant-bg text-slate-900 min-h-screen flex flex-col">
     <?php include VIEW_PATH . '/partials/customer_navbar.php'; ?>
 
     <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         <div>
-            <a href="index.php?page=customer&action=account&tab=children" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-dominant-border hover:border-secondary text-secondary text-xs font-bold shadow-sm transition">
-                <i data-lucide="arrow-left" class="w-4 h-4"></i> Quay lại tài khoản
+            <a href="index.php?page=customer&action=tai_khoan&tab=ho_so_be" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-dominant-border hover:border-secondary text-secondary text-xs font-bold shadow-sm transition">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i> Quay lại Cổng Phụ huynh
             </a>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
                 <h1 class="font-display font-extrabold text-2xl text-secondary">Hồ Sơ Bệnh Nhi</h1>
-                <p class="text-xs sm:text-sm text-slate-500 mt-1">Hồ sơ chỉ được xem (không thể thêm, sửa hoặc xóa). Hồ sơ bé sẽ tự động xuất hiện sau khi bé đến khám và khám xong.</p>
+                <p class="text-xs sm:text-sm text-slate-500 mt-1">Thông tin sức khỏe và lịch sử thăm khám của các bé tại phòng khám.</p>
             </div>
-            <span class="px-3.5 py-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-600 text-xs font-bold">Chế độ chỉ xem</span>
         </div>
 
         <div class="grid lg:grid-cols-2 gap-6">
-            <?php if (empty($children)): ?>
+            <?php if (empty($danh_sach_be)): ?>
                 <div class="col-span-full bg-white rounded-3xl p-8 border border-dominant-border text-center text-sm text-slate-500">Chưa có hồ sơ bệnh nhi nào hoàn tất khám. Phụ huynh vui lòng nhập thông tin bé trực tiếp tại mục Đặt lịch.</div>
-            <?php else: foreach ($children as $c): ?>
+            <?php else: foreach ($danh_sach_be as $be): ?>
                 <div class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-4">
                     <div class="flex items-start justify-between gap-3">
                         <div class="flex items-center gap-3.5">
-                            <span class="w-12 h-12 rounded-2xl bg-secondary text-white font-display font-bold flex items-center justify-center"><?= htmlspecialchars($c['avatar']) ?></span>
+                            <span class="w-12 h-12 rounded-2xl bg-secondary text-white font-display font-bold flex items-center justify-center"><?= htmlspecialchars($be['anh_dai_dien']) ?></span>
                             <div>
-                                <h2 class="font-display font-bold text-lg text-slate-900"><?= htmlspecialchars($c['name']) ?></h2>
-                                <div class="text-xs text-slate-500 mt-0.5"><?= htmlspecialchars($c['gender']) ?> · Sinh <?= htmlspecialchars($c['dob']) ?> (<?= htmlspecialchars($c['age']) ?>)</div>
+                                <h2 class="font-display font-bold text-lg text-slate-900"><?= htmlspecialchars($be['ho_ten_be']) ?></h2>
+                                <div class="text-xs text-slate-500 mt-0.5"><?= htmlspecialchars($be['gioi_tinh']) ?> · Sinh <?= htmlspecialchars($be['ngay_sinh']) ?> (<?= htmlspecialchars($be['tuoi_hien_thi']) ?>)</div>
                             </div>
                         </div>
                         <span class="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold shrink-0">Đã hoàn tất khám</span>
@@ -40,28 +42,26 @@
                     <div class="grid grid-cols-3 gap-3 text-center text-xs">
                         <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
                             <div class="text-slate-500">Cân nặng gần nhất</div>
-                            <div class="font-bold text-base text-secondary mt-0.5"><?= !empty($c['weight']) ? htmlspecialchars($c['weight']) . ' kg' : 'Chưa đo' ?></div>
+                            <div class="font-bold text-base text-secondary mt-0.5"><?= $be['can_nang_kg'] !== null ? htmlspecialchars((string)$be['can_nang_kg']) . ' kg' : 'Chưa đo' ?></div>
                         </div>
                         <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
                             <div class="text-slate-500">Chiều cao gần nhất</div>
-                            <div class="font-bold text-base text-secondary mt-0.5"><?= !empty($c['height']) ? htmlspecialchars($c['height']) . ' cm' : 'Chưa đo' ?></div>
+                            <div class="font-bold text-base text-secondary mt-0.5"><?= $be['chieu_cao_cm'] !== null ? htmlspecialchars((string)$be['chieu_cao_cm']) . ' cm' : 'Chưa đo' ?></div>
                         </div>
                         <div class="p-3 rounded-2xl bg-dominant-bg border border-dominant-border">
                             <div class="text-slate-500">Lần khám hoàn tất</div>
-                            <div class="font-bold text-base text-slate-800 mt-0.5"><?= (int)($c['visit_count'] ?? 0) ?> lần</div>
-                            <?php if (!empty($c['last_vitals_date'])): ?><div class="text-[10px] text-slate-500"><?= htmlspecialchars($c['last_vitals_date']) ?></div><?php endif; ?>
+                            <div class="font-bold text-base text-slate-800 mt-0.5"><?= (int)$be['so_lan_kham'] ?> lần</div>
                         </div>
                     </div>
 
                     <div class="grid sm:grid-cols-2 gap-x-4 gap-y-1 text-xs bg-dominant-bg/50 p-3 rounded-xl border border-dominant-border">
-                        <div><span class="text-slate-500">Mã định danh / KS:</span> <strong><?= htmlspecialchars(!empty($c['national_id']) ? $c['national_id'] : 'Chưa cập nhật') ?></strong></div>
-                        <div><span class="text-slate-500">Người giám hộ:</span> <strong><?= htmlspecialchars($c['guardian'] ?? '') ?> (<?= htmlspecialchars($c['guardian_phone'] ?? '') ?>)</strong></div>
+                        <div><span class="text-slate-500">Mã định danh / KS:</span> <strong><?= htmlspecialchars($be['so_dinh_danh_ca_nhan'] ?: 'Chưa cập nhật') ?></strong></div>
+                        <div><span class="text-slate-500">Người giám hộ:</span> <strong><?= htmlspecialchars($be['ho_ten_nguoi_giam_ho']) ?> (<?= htmlspecialchars($be['so_dien_thoai']) ?>)</strong></div>
                     </div>
 
-                    <?php $ghiChuHoSo = trim((string)($c['ghi_chu_ho_so'] ?? ($c['fixed_notes'] ?? ''))); ?>
-                    <div class="p-3.5 rounded-2xl text-xs <?= $ghiChuHoSo === '' ? 'bg-emerald-50 border border-emerald-200 text-emerald-800' : 'bg-red-50 border border-red-200 text-red-800' ?>">
+                    <div class="p-3.5 rounded-2xl text-xs <?= $be['ghi_chu_ho_so'] === '' ? 'bg-emerald-50 border border-emerald-200 text-emerald-800' : 'bg-red-50 border border-red-200 text-red-800' ?>">
                         <strong>Lưu ý sức khỏe (Dị ứng, bệnh nền):</strong>
-                        <span><?= $ghiChuHoSo !== '' ? htmlspecialchars($ghiChuHoSo) : 'Không ghi nhận lưu ý đặc biệt' ?></span>
+                        <span><?= $be['ghi_chu_ho_so'] !== '' ? htmlspecialchars($be['ghi_chu_ho_so']) : 'Không ghi nhận lưu ý đặc biệt' ?></span>
                     </div>
                 </div>
             <?php endforeach; endif; ?>

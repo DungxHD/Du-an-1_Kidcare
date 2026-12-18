@@ -27,18 +27,28 @@
             .replace(/"/g, '&quot;');
     }
 
-    async function fetchSchedule({ endpoint = 'index.php?page=home&action=slots_schedule', date = '', doctors = [], specialty = '', excludeId = 0 } = {}) {
+    async function fetchSchedule({ endpoint = 'index.php?page=home&action=lay_khung_gio', date = '', doctors = [], specialty = '', excludeId = 0 } = {}) {
         const params = new URLSearchParams();
-        if (date) params.set('date', date);
+        if (date) {
+            params.set('ngay_kham', date);
+            params.set('date', date);
+        }
         if (Array.isArray(doctors) && doctors.length) {
+            params.set('danh_sach_bac_si', doctors.join(','));
             params.set('doctors', doctors.join(','));
         }
-        if (specialty) params.set('specialty', specialty);
-        if (excludeId) params.set('exclude_id', String(excludeId));
+        if (specialty) {
+            params.set('chuyen_khoa', specialty);
+            params.set('specialty', specialty);
+        }
+        if (excludeId) {
+            params.set('ma_phieu_loai_tru', String(excludeId));
+            params.set('exclude_id', String(excludeId));
+        }
         const res = await fetch(`${endpoint}&${params.toString()}`, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
         const json = await res.json();
-        if (!res.ok || !json.success) {
-            throw new Error(json.error || json.message || 'Không thể tải lịch ca khám.');
+        if (!res.ok || (!json.success && !json.thanh_cong)) {
+            throw new Error(json.error || json.message || json.thong_bao || 'Không thể tải lịch ca khám.');
         }
         return json;
     }
@@ -408,19 +418,36 @@
         const body = document.getElementById('kc-confirm-summary-body');
         const closeBtn = document.getElementById('kc-confirm-close-btn');
 
+        const childName = summary.ho_ten_be || summary.child_name || '';
+        const childGender = summary.gioi_tinh_be || summary.child_gender || '';
+        const childDob = summary.ngay_sinh_be || summary.child_dob || '';
+        const nationalId = summary.so_dinh_danh_ca_nhan || summary.national_id || '';
+        const parentName = summary.ho_ten_phu_huynh || summary.parent_name || '';
+        const phone = summary.so_dien_thoai || summary.phone || '';
+        const dateVal = summary.ngay_hen_kham || summary.date || '';
+        const timeRange = summary.khung_gio_hien_thi || summary.time_range || '';
+        const shiftLabel = summary.ten_ca_kham || summary.shift_label || '';
+        const apptType = summary.hinh_thuc_kham || summary.appointment_type || '';
+        const docSummary = summary.tom_tat_bac_si || summary.doctor_summary || '';
+        const notesVal = summary.ghi_chu || summary.notes || '';
+        const statusLabel = summary.nhan_trang_thai || summary.status_label || 'Đã đặt lịch';
+
         const childMetaParts = [];
-        if (summary.child_gender) childMetaParts.push(summary.child_gender);
-        if (summary.child_dob) childMetaParts.push('Sinh ' + summary.child_dob);
+        if (childGender) childMetaParts.push(childGender);
+        if (childDob) childMetaParts.push('Sinh ' + childDob);
         const childMetaStr = childMetaParts.length ? ` (${childMetaParts.join(' · ')})` : '';
         body.innerHTML = `
-            ${summary.child_name ? `<div class="flex justify-between gap-2"><span class="text-slate-500">Bệnh nhi:</span><strong class="text-slate-900 text-right">${esc(summary.child_name)}${esc(childMetaStr)}</strong></div>` : ''}
-            ${summary.national_id ? `<div class="flex justify-between gap-2"><span class="text-slate-500">Mã định danh bé:</span><strong class="text-slate-800">${esc(summary.national_id)}</strong></div>` : ''}
-            ${summary.parent_name ? `<div class="flex justify-between gap-2"><span class="text-slate-500">Phụ huynh:</span><strong class="text-slate-900">${esc(summary.parent_name)} (${esc(summary.phone || '')})</strong></div>` : ''}
-            <div class="flex justify-between gap-2"><span class="text-slate-500">Thời gian khám:</span><strong class="text-secondary">${esc(summary.date)} · ${esc(summary.time_range)} (${esc(summary.shift_label || '')})</strong></div>
-            <div class="flex justify-between gap-2"><span class="text-slate-500">Hình thức:</span><strong class="text-slate-900">${esc(summary.appointment_type || '')}</strong></div>
-            <div class="flex justify-between gap-2"><span class="text-slate-500">Bác sĩ:</span><strong class="text-slate-900 text-right">${esc(summary.doctor_summary || '')}</strong></div>
-            ${summary.notes ? `<div class="flex justify-between gap-2"><span class="text-slate-500">Ghi chú:</span><span class="text-slate-700 text-right">${esc(summary.notes)}</span></div>` : ''}
-            <div class="flex justify-between gap-2 pt-1.5 border-t border-slate-200"><span class="text-slate-500">Trạng thái:</span><span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-teal-50 text-teal-700 border border-teal-200">${esc(summary.status_label || 'Đã đặt lịch')}</span></div>
+            ${childName ? `<div class="flex justify-between gap-2"><span class="text-slate-500">Bệnh nhi:</span><strong class="text-slate-900 text-right">${esc(childName)}${esc(childMetaStr)}</strong></div>` : ''}
+            ${nationalId ? `<div class="flex justify-between gap-2"><span class="text-slate-500">Mã định danh bé:</span><strong class="text-slate-800">${esc(nationalId)}</strong></div>` : ''}
+            ${parentName ? `<div class="flex justify-between gap-2"><span class="text-slate-500">Phụ huynh:</span><strong class="text-slate-900">${esc(parentName)} (${esc(phone)})</strong></div>` : ''}
+            <div class="flex justify-between gap-2"><span class="text-slate-500">Thời gian khám:</span><strong class="text-secondary">${esc(dateVal)} · ${esc(timeRange)}${shiftLabel ? ` (${esc(shiftLabel)})` : ''}</strong></div>
+            <div class="flex justify-between gap-2"><span class="text-slate-500">Hình thức:</span><strong class="text-slate-900">${esc(apptType)}</strong></div>
+            <div class="flex justify-between gap-2"><span class="text-slate-500">Bác sĩ:</span><strong class="text-slate-900 text-right">${esc(docSummary)}</strong></div>
+            ${notesVal ? `<div class="flex justify-between gap-2"><span class="text-slate-500">Ghi chú:</span><span class="text-slate-700 text-right">${esc(notesVal)}</span></div>` : ''}
+            <div class="flex justify-between gap-2 pt-1.5 border-t border-slate-200"><span class="text-slate-500">Trạng thái:</span><span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-teal-50 text-teal-700 border border-teal-200">${esc(statusLabel)}</span></div>
+            <div class="mt-2 p-2.5 rounded-xl bg-amber-50/80 border border-amber-200 text-[11px] text-amber-900 leading-relaxed">
+                <strong>Hướng dẫn đổi / hủy lịch:</strong> Phụ huynh có thể đổi ngày giờ hoặc hủy lịch miễn phí trước giờ khám ít nhất <strong>60 phút</strong> bằng cách đăng nhập/đăng ký <strong>Cổng Phụ huynh</strong> với đúng SĐT vừa đặt hoặc liên hệ tổng đài <strong>1900 8668</strong>.
+            </div>
         `;
         closeBtn.onclick = () => {
             modal.classList.add('hidden');

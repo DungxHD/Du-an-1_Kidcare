@@ -4,18 +4,17 @@ declare(strict_types=1);
 /**
  * ============================================================================
  * FILE MODEL TRUNG TÂM: KhachHangModel.php
- * Vị trí áp dụng vào dự án: app/models/KhachHangModel.php
+ * Đường dẫn: app/models/KhachHangModel.php
  * ============================================================================
  * Nhiệm vụ:
  *   Gom toàn bộ logic nghiệp vụ và truy vấn CSDL của vai trò Khách hàng (Phụ huynh)
  *   vào 1 file duy nhất để tinh gọn mã nguồn, dễ bảo trì và dễ giải thích khi bảo vệ.
  *
- * Quy ước đặt tên bắt buộc:
+ * Quy ước thiết kế:
  *   - 100% tên hàm, tên tham số, tên biến cục bộ và khóa dữ liệu trả về là
  *     tiếng Việt không dấu (snake_case).
- *   - Tái sử dụng các lớp lõi sẵn có của hệ thống (Database, BoKiemTraDuLieu,
- *     WorkflowStore, AppointmentModel, ProfileModel, NotificationModel, ClinicService)
- *     để tránh viết trùng lặp logic với Admin / Bác sĩ / Nhân viên.
+ *   - Ưu tiên tái sử dụng các hàm lõi có sẵn của hệ thống (Database, BoKiemTraDuLieu,
+ *     WorkflowStore, AppointmentModel, ProfileModel, NotificationModel, ClinicService).
  * ============================================================================
  */
 class KhachHangModel
@@ -100,7 +99,8 @@ class KhachHangModel
             if ($bat_dau_giao_dich && Database::inTransaction()) {
                 Database::rollBack();
             }
-            return BoKiemTraDuLieu::tao_ket_qua(false, 'LOI_HE_THONG', 'Không thể tạo tài khoản lúc này: ' . $loi->getMessage());
+            error_log('[KidCare dang_ky_tai_khoan] ' . $loi->getMessage());
+            return BoKiemTraDuLieu::tao_ket_qua(false, 'LOI_HE_THONG', 'Không thể tạo tài khoản lúc này. Vui lòng thử lại sau ít phút hoặc liên hệ Lễ tân.');
         }
 
         $tai_khoan = ClinicService::getStaffById($ma_nguoi_dung);
@@ -337,7 +337,6 @@ class KhachHangModel
      */
     public static function cap_nhat_thong_tin_phu_huynh(array $du_lieu): array
     {
-        // Truyền đúng bộ khóa tham số của hàm lõi có sẵn ProfileModel::updateCustomer()
         $du_lieu_cap_nhat = [
             'name'     => self::lay_gia_tri_form($du_lieu, ['ho_va_ten', 'ho_ten', 'name']),
             'dob'      => self::lay_gia_tri_form($du_lieu, ['ngay_sinh', 'dob']),
@@ -401,20 +400,24 @@ class KhachHangModel
                 continue;
             }
             $danh_sach_ket_qua[] = [
-                'ma_benh_nhi'           => $ma_be,
-                'ho_ten_be'             => (string)($be['ho_ten_be'] ?? $be['name'] ?? ''),
-                'ngay_sinh'             => (string)($be['dob'] ?? ''),
-                'ngay_sinh_chuan'       => (string)($be['dob_iso'] ?? ''),
-                'gioi_tinh'             => (string)($be['gender'] ?? 'Nam'),
-                'tuoi_hien_thi'         => (string)($be['tuoi_hien_thi'] ?? ''),
-                'can_nang_kg'           => $be['can_nang_gan_nhat_kg'] ?? null,
-                'chieu_cao_cm'          => $be['chieu_cao_gan_nhat_cm'] ?? null,
-                'so_dinh_danh_ca_nhan'  => (string)($be['so_dinh_danh_ca_nhan'] ?? ''),
-                'ghi_chu_ho_so'         => (string)($be['ghi_chu_ho_so'] ?? ''),
-                'so_lan_kham'           => (int)($be['so_lan_kham'] ?? 0),
-                'lan_kham_cuoi'         => (string)($be['last_visit'] ?? '—'),
-                'ho_ten_nguoi_giam_ho'  => (string)($be['ho_ten_nguoi_giam_ho'] ?? ''),
-                'so_dien_thoai'         => (string)($be['so_dien_thoai'] ?? ''),
+                'ma_benh_nhi'          => $ma_be,
+                'anh_dai_dien'         => (string)($be['avatar'] ?? 'BE'),
+                'ho_ten_be'            => (string)($be['ho_ten_be'] ?? $be['name'] ?? ''),
+                'ngay_sinh'            => (string)($be['dob'] ?? ''),
+                'ngay_sinh_chuan'      => (string)($be['dob_iso'] ?? ''),
+                'gioi_tinh'            => (string)($be['gender'] ?? 'Nam'),
+                'tuoi_hien_thi'        => (string)($be['tuoi_hien_thi'] ?? ''),
+                'can_nang_kg'          => $be['can_nang_gan_nhat_kg'] ?? null,
+                'chieu_cao_cm'         => $be['chieu_cao_gan_nhat_cm'] ?? null,
+                'so_dinh_danh_ca_nhan' => (string)($be['so_dinh_danh_ca_nhan'] ?? ''),
+                'ghi_chu_ho_so'        => (string)($be['ghi_chu_ho_so'] ?? ''),
+                'so_lan_kham'          => (int)($be['so_lan_kham'] ?? 0),
+                'lan_kham_cuoi'        => (string)($be['last_visit'] ?? '—'),
+                'ho_ten_nguoi_giam_ho' => (string)($be['ho_ten_nguoi_giam_ho'] ?? ''),
+                'moi_quan_he'          => (string)($be['moi_quan_he'] ?? 'Cha/Mẹ'),
+                'so_dien_thoai'        => (string)($be['so_dien_thoai'] ?? ''),
+                'so_cccd'              => (string)($be['so_cccd'] ?? ''),
+                'dia_chi'              => (string)($be['dia_chi'] ?? ''),
             ];
         }
 
@@ -548,31 +551,72 @@ class KhachHangModel
 
         $ma_dinh_danh_be = preg_replace('/[^0-9A-Za-z\-]/', '', self::lay_gia_tri_form($du_lieu, ['so_dinh_danh_ca_nhan', 'national_id'])) ?? '';
         $ghi_chu = self::lay_gia_tri_form($du_lieu, ['ghi_chu', 'notes']);
-        $ly_do = self::lay_gia_tri_form($du_lieu, ['trieu_chung', 'reason']) ?: $ghi_chu;
+        $ly_do_tho = self::lay_gia_tri_form($du_lieu, ['trieu_chung', 'reason']) ?: $ghi_chu;
+        $ly_do = self::cat_gon_trieu_chung($ly_do_tho);
         $luu_y_suc_khoe = self::lay_gia_tri_form($du_lieu, ['ghi_chu_ho_so', 'luu_y_suc_khoe']);
+        $ten_be_sach = (string)$kiem_tra_ten_be['gia_tri'];
+        $ngay_sinh_sach = (string)$kiem_tra_ngay_sinh['gia_tri'];
 
-        // Gọi hàm lõi có sẵn AppointmentModel::createBookingGroup() để dùng chung logic xếp ca & hàng đợi
-        $phieu_hen = AppointmentModel::createBookingGroup([
-            'patient_id'        => 0,
-            'allow_placeholder' => true,
-            'is_guest'          => !$la_chinh_chu,
-            'parent_user_id'    => $la_chinh_chu ? (int)$phu_huynh_hien_tai['ma_nguoi_dung'] : 0,
-            'patient'           => (string)$kiem_tra_ten_be['gia_tri'],
-            'dob'               => (string)$kiem_tra_ngay_sinh['gia_tri'],
-            'gender'            => $gioi_tinh_be,
-            'national_id'       => $ma_dinh_danh_be,
-            'ghi_chu_ho_so'     => $luu_y_suc_khoe,
-            'parent_name'       => (string)$kiem_tra_ten_ph['gia_tri'],
-            'phone'             => $so_dien_thoai,
-            'doctors'           => $danh_sach_bac_si,
-            'specialty'         => self::lay_gia_tri_form($du_lieu, ['chuyen_khoa', 'specialty']),
-            'date'              => $ngay_kham,
-            'time'              => $khung_gio,
-            'channel_label'     => $la_chinh_chu ? 'Cổng Phụ huynh' : 'Website - Đặt nhanh',
-            'appointment_type'  => !empty($danh_sach_bac_si) ? 'Đích danh BS' : 'Khám thường',
-            'reason'            => $ly_do !== '' ? $ly_do : 'Khám Nhi chuyên khoa',
-            'notes'             => $ghi_chu,
-        ]);
+        // [D12] Kiểm tra bé cùng SĐT + Họ tên + Ngày sinh đã có lịch hẹn mở hay chưa
+        $lich_cu = self::tim_lich_mo_trung_be($so_dien_thoai, 0, $ten_be_sach, $ngay_sinh_sach);
+        if ($lich_cu) {
+            if (!empty($lich_cu['is_checked_in'])) {
+                return BoKiemTraDuLieu::tao_ket_qua(false, 'BE_DANG_TAI_PHONG_KHAM', "Bé {$ten_be_sach} hiện đã có mặt tại phòng khám hôm nay.");
+            }
+            $chi_tiet_lich_cu = AppointmentModel::find((int)$lich_cu['id']);
+            if ($chi_tiet_lich_cu && empty($chi_tiet_lich_cu['can_customer_modify'])) {
+                return BoKiemTraDuLieu::tao_ket_qua(false, 'KHOA_DOI_LICH', (string)($chi_tiet_lich_cu['modify_lock_reason'] ?: 'Lịch hẹn hiện tại đã khóa thao tác đổi online.'));
+            }
+            if (empty($du_lieu['xac_nhan_doi_lich']) && empty($du_lieu['confirm_replace'])) {
+                $ten_bs = !empty($lich_cu['doctors']) ? implode(', ', $lich_cu['doctors']) : 'Nhân viên tự sắp xếp';
+                return BoKiemTraDuLieu::tao_ket_qua(
+                    false,
+                    'TRUNG_LICH_BE',
+                    "Bé {$ten_be_sach} hiện đã có lịch ngày {$lich_cu['date']} ({$lich_cu['slot_label']} · {$ten_bs}). Bạn có muốn đổi lịch hiện tại sang thời gian mới không?",
+                    ['trung_lich' => true, 'lich_hien_tai' => $lich_cu]
+                );
+            }
+            try {
+                $phieu_hen = AppointmentModel::reschedule((int)$lich_cu['id'], $ngay_kham, $khung_gio, [
+                    'is_customer'          => true,
+                    'allow_change_doctors' => true,
+                    'doctors'              => $danh_sach_bac_si,
+                    'appointment_type'     => !empty($danh_sach_bac_si) ? 'Đích danh BS' : 'Khám thường',
+                    'specialty'            => self::lay_gia_tri_form($du_lieu, ['chuyen_khoa', 'specialty']),
+                    'notes'                => $ghi_chu !== '' ? $ghi_chu : ($lich_cu['notes'] ?? ''),
+                ]);
+            } catch (Throwable $loi) {
+                error_log('[KidCare dat_lich_nhanh_reschedule] ' . $loi->getMessage());
+                return BoKiemTraDuLieu::tao_ket_qua(false, 'LOI_HE_THONG', 'Hệ thống tạm thời gián đoạn khi cập nhật lịch hẹn. Vui lòng thử lại sau ít phút.');
+            }
+        } else {
+            try {
+                $phieu_hen = AppointmentModel::createBookingGroup([
+                    'patient_id'        => 0,
+                    'allow_placeholder' => true,
+                    'is_guest'          => !$la_chinh_chu,
+                    'parent_user_id'    => $la_chinh_chu ? (int)$phu_huynh_hien_tai['ma_nguoi_dung'] : 0,
+                    'patient'           => $ten_be_sach,
+                    'dob'               => $ngay_sinh_sach,
+                    'gender'            => $gioi_tinh_be,
+                    'national_id'       => $ma_dinh_danh_be,
+                    'ghi_chu_ho_so'     => $luu_y_suc_khoe,
+                    'parent_name'       => (string)$kiem_tra_ten_ph['gia_tri'],
+                    'phone'             => $so_dien_thoai,
+                    'doctors'           => $danh_sach_bac_si,
+                    'specialty'         => self::lay_gia_tri_form($du_lieu, ['chuyen_khoa', 'specialty']),
+                    'date'              => $ngay_kham,
+                    'time'              => $khung_gio,
+                    'channel_label'     => $la_chinh_chu ? 'Cổng Phụ huynh' : 'Website - Đặt nhanh',
+                    'appointment_type'  => !empty($danh_sach_bac_si) ? 'Đích danh BS' : 'Khám thường',
+                    'reason'            => $ly_do !== '' ? $ly_do : 'Khám Nhi chuyên khoa',
+                    'notes'             => $ghi_chu,
+                ]);
+            } catch (Throwable $loi) {
+                error_log('[KidCare dat_lich_nhanh] ' . $loi->getMessage());
+                return BoKiemTraDuLieu::tao_ket_qua(false, 'LOI_HE_THONG', 'Hệ thống tạm thời gián đoạn khi đặt lịch. Vui lòng thử lại sau ít phút.');
+            }
+        }
 
         if (!empty($phieu_hen['error'])) {
             return BoKiemTraDuLieu::tao_ket_qua(false, 'LOI_DAT_LICH', (string)$phieu_hen['error']);
@@ -694,29 +738,33 @@ class KhachHangModel
         $nhan_hinh_thuc = AppointmentModel::formatHinhThucKham($loai_kham_db);
         $chuyen_khoa = self::lay_gia_tri_form($du_lieu, ['chuyen_khoa', 'specialty']);
         $ghi_chu = self::lay_gia_tri_form($du_lieu, ['ghi_chu', 'notes']);
-        $trieu_chung = self::lay_gia_tri_form($du_lieu, ['trieu_chung', 'reason']) ?: ($ghi_chu !== '' ? $ghi_chu : 'Khám Nhi chuyên khoa');
+        $trieu_chung_tho = self::lay_gia_tri_form($du_lieu, ['trieu_chung', 'reason']) ?: ($ghi_chu !== '' ? $ghi_chu : 'Khám Nhi chuyên khoa');
+        $trieu_chung = self::cat_gon_trieu_chung($trieu_chung_tho);
 
-        if ($be_da_chon && $co_lich_su_kham) {
-            $lich_mo = WorkflowStore::findOpenAppointmentsForChild((int)$be_da_chon['ma_benh_nhi']);
-            if (!empty($lich_mo)) {
-                $lich_cu = $lich_mo[0];
-                if (!empty($lich_cu['is_checked_in'])) {
-                    return BoKiemTraDuLieu::tao_ket_qua(false, 'BE_DANG_TAI_PHONG_KHAM', "Bé {$be_da_chon['ho_ten_be']} hiện đã có mặt tại phòng khám hôm nay.");
-                }
-                $chi_tiet_lich_cu = AppointmentModel::find((int)$lich_cu['id']);
-                if ($chi_tiet_lich_cu && empty($chi_tiet_lich_cu['can_customer_modify'])) {
-                    return BoKiemTraDuLieu::tao_ket_qua(false, 'KHOA_DOI_LICH', (string)($chi_tiet_lich_cu['modify_lock_reason'] ?: 'Lịch hẹn hiện tại đã khóa thao tác đổi online.'));
-                }
-                if (empty($du_lieu['xac_nhan_doi_lich']) && empty($du_lieu['confirm_replace'])) {
-                    $ten_bs = !empty($lich_cu['doctors']) ? implode(', ', $lich_cu['doctors']) : 'Nhân viên tự sắp xếp';
-                    return BoKiemTraDuLieu::tao_ket_qua(
-                        false,
-                        'TRUNG_LICH_BE',
-                        "Bé {$be_da_chon['ho_ten_be']} đã có lịch ngày {$lich_cu['date']} ({$lich_cu['slot_label']} · {$ten_bs}). Bạn có muốn đổi sang lịch mới không?",
-                        ['trung_lich' => true, 'lich_hien_tai' => $lich_cu]
-                    );
-                }
+        // [E5] Kiểm tra trùng lịch mở cho MỌI bé (cả bé đã khám xong lẫn bé mới chưa khám)
+        $ten_be_kiem_tra = $be_da_chon ? (string)$be_da_chon['ho_ten_be'] : $ten_be_moi;
+        $ngay_sinh_kiem_tra = $be_da_chon ? (string)$be_da_chon['ngay_sinh_chuan'] : $ngay_sinh_be_moi;
+        $ma_be_kiem_tra = $be_da_chon ? (int)$be_da_chon['ma_benh_nhi'] : 0;
+        $lich_cu = self::tim_lich_mo_trung_be($so_dien_thoai, $ma_be_kiem_tra, $ten_be_kiem_tra, $ngay_sinh_kiem_tra);
+        if ($lich_cu) {
+            if (!empty($lich_cu['is_checked_in'])) {
+                return BoKiemTraDuLieu::tao_ket_qua(false, 'BE_DANG_TAI_PHONG_KHAM', "Bé {$ten_be_kiem_tra} hiện đã có mặt tại phòng khám hôm nay.");
+            }
+            $chi_tiet_lich_cu = AppointmentModel::find((int)$lich_cu['id']);
+            if ($chi_tiet_lich_cu && empty($chi_tiet_lich_cu['can_customer_modify'])) {
+                return BoKiemTraDuLieu::tao_ket_qua(false, 'KHOA_DOI_LICH', (string)($chi_tiet_lich_cu['modify_lock_reason'] ?: 'Lịch hẹn hiện tại đã khóa thao tác đổi online.'));
+            }
+            if (empty($du_lieu['xac_nhan_doi_lich']) && empty($du_lieu['confirm_replace'])) {
+                $ten_bs = !empty($lich_cu['doctors']) ? implode(', ', $lich_cu['doctors']) : 'Nhân viên tự sắp xếp';
+                return BoKiemTraDuLieu::tao_ket_qua(
+                    false,
+                    'TRUNG_LICH_BE',
+                    "Bé {$ten_be_kiem_tra} đã có lịch ngày {$lich_cu['date']} ({$lich_cu['slot_label']} · {$ten_bs}). Bạn có muốn đổi sang lịch mới không?",
+                    ['trung_lich' => true, 'lich_hien_tai' => $lich_cu]
+                );
+            }
 
+            try {
                 $ket_qua_doi = AppointmentModel::reschedule((int)$lich_cu['id'], $ngay_kham, $khung_gio, [
                     'is_customer'          => true,
                     'allow_change_doctors' => true,
@@ -725,43 +773,51 @@ class KhachHangModel
                     'specialty'            => $chuyen_khoa,
                     'notes'                => $ghi_chu !== '' ? $ghi_chu : ($lich_cu['notes'] ?? ''),
                 ]);
-                if (!empty($ket_qua_doi['error'])) {
-                    return BoKiemTraDuLieu::tao_ket_qua(false, 'LOI_DOI_LICH', (string)$ket_qua_doi['error']);
-                }
-                return BoKiemTraDuLieu::tao_ket_qua(
-                    true,
-                    'THANH_CONG',
-                    'Đã cập nhật lịch hẹn mới thành công!',
-                    ['da_thay_the' => true, 'lich_hen' => $ket_qua_doi, 'danh_sach_lich_hen' => [$ket_qua_doi]]
-                );
+            } catch (Throwable $loi) {
+                error_log('[KidCare dat_lich_phu_huynh_reschedule] ' . $loi->getMessage());
+                return BoKiemTraDuLieu::tao_ket_qua(false, 'LOI_HE_THONG', 'Hệ thống tạm thời gián đoạn khi cập nhật lịch hẹn. Vui lòng thử lại sau ít phút.');
             }
+            if (!empty($ket_qua_doi['error'])) {
+                return BoKiemTraDuLieu::tao_ket_qua(false, 'LOI_DOI_LICH', (string)$ket_qua_doi['error']);
+            }
+            return BoKiemTraDuLieu::tao_ket_qua(
+                true,
+                'THANH_CONG',
+                'Đã cập nhật lịch hẹn mới thành công!',
+                ['da_thay_the' => true, 'lich_hen' => $ket_qua_doi, 'danh_sach_lich_hen' => [$ket_qua_doi]]
+            );
         }
 
-        $ket_qua_dat = AppointmentModel::createBookingGroup([
-            'patient_id'         => $be_da_chon ? (int)$be_da_chon['ma_benh_nhi'] : 0,
-            'allow_placeholder'  => false,
-            'patient'            => $be_da_chon ? $be_da_chon['ho_ten_be'] : $ten_be_moi,
-            'dob'                => $be_da_chon ? $be_da_chon['ngay_sinh_chuan'] : $ngay_sinh_be_moi,
-            'gender'             => $be_da_chon ? $be_da_chon['gioi_tinh'] : $gioi_tinh_be_moi,
-            'national_id'        => $be_da_chon ? $be_da_chon['so_dinh_danh_ca_nhan'] : $dinh_danh_be_moi,
-            'ghi_chu_ho_so'      => $be_da_chon ? '' : $luu_y_be_moi,
-            'parent_name'        => $phu_huynh['ho_va_ten'],
-            'parent_user_id'     => $ma_phu_huynh,
-            'parent_relation'    => $phu_huynh['moi_quan_he'],
-            'email'              => $phu_huynh['email_lien_he'],
-            'address'            => $phu_huynh['dia_chi'],
-            'parent_cccd'        => $phu_huynh['so_cccd'],
-            'phone'              => $so_dien_thoai,
-            'doctors'            => ($loai_kham_db === 'KHAM_THUONG') ? [] : $danh_sach_bac_si,
-            'specialty'          => $chuyen_khoa,
-            'date'               => $ngay_kham,
-            'time'               => $khung_gio,
-            'channel_label'      => 'Cổng Phụ huynh',
-            'appointment_type'   => $nhan_hinh_thuc,
-            'ma_luot_kham_truoc' => $ma_luot_kham_truoc > 0 ? $ma_luot_kham_truoc : null,
-            'reason'             => $trieu_chung,
-            'notes'              => $ghi_chu,
-        ]);
+        try {
+            $ket_qua_dat = AppointmentModel::createBookingGroup([
+                'patient_id'         => $be_da_chon ? (int)$be_da_chon['ma_benh_nhi'] : 0,
+                'allow_placeholder'  => false,
+                'patient'            => $be_da_chon ? $be_da_chon['ho_ten_be'] : $ten_be_moi,
+                'dob'                => $be_da_chon ? $be_da_chon['ngay_sinh_chuan'] : $ngay_sinh_be_moi,
+                'gender'             => $be_da_chon ? $be_da_chon['gioi_tinh'] : $gioi_tinh_be_moi,
+                'national_id'        => $be_da_chon ? $be_da_chon['so_dinh_danh_ca_nhan'] : $dinh_danh_be_moi,
+                'ghi_chu_ho_so'      => $be_da_chon ? '' : $luu_y_be_moi,
+                'parent_name'        => $phu_huynh['ho_va_ten'],
+                'parent_user_id'     => $ma_phu_huynh,
+                'parent_relation'    => $phu_huynh['moi_quan_he'],
+                'email'              => $phu_huynh['email_lien_he'],
+                'address'            => $phu_huynh['dia_chi'],
+                'parent_cccd'        => $phu_huynh['so_cccd'],
+                'phone'              => $so_dien_thoai,
+                'doctors'            => ($loai_kham_db === 'KHAM_THUONG') ? [] : $danh_sach_bac_si,
+                'specialty'          => $chuyen_khoa,
+                'date'               => $ngay_kham,
+                'time'               => $khung_gio,
+                'channel_label'      => 'Cổng Phụ huynh',
+                'appointment_type'   => $nhan_hinh_thuc,
+                'ma_luot_kham_truoc' => $ma_luot_kham_truoc > 0 ? $ma_luot_kham_truoc : null,
+                'reason'             => $trieu_chung,
+                'notes'              => $ghi_chu,
+            ]);
+        } catch (Throwable $loi) {
+            error_log('[KidCare dat_lich_phu_huynh] ' . $loi->getMessage());
+            return BoKiemTraDuLieu::tao_ket_qua(false, 'LOI_HE_THONG', 'Hệ thống tạm thời gián đoạn khi đặt lịch. Vui lòng thử lại sau ít phút.');
+        }
 
         if (!empty($ket_qua_dat['error'])) {
             return BoKiemTraDuLieu::tao_ket_qua(false, 'LOI_DAT_LICH', (string)$ket_qua_dat['error']);
@@ -822,16 +878,20 @@ class KhachHangModel
                 'ma_nhom_dat_lich'   => (string)($lich['booking_group'] ?? ''),
                 'ma_benh_nhi'        => (int)($lich['patient_id'] ?? 0),
                 'ho_ten_be'          => (string)($lich['patient'] ?? ''),
+                'ngay_sinh_be'       => (string)($lich['dob_vn'] ?? ''),
+                'gioi_tinh_be'       => (string)($lich['gender'] ?? 'Nam'),
+                'ma_bac_si'          => (int)($lich['doctor_id'] ?? 0),
                 'ten_bac_si'         => (string)($lich['doctor'] ?? ''),
                 'ten_buong_kham'     => (string)($lich['room'] ?? ''),
                 'hinh_thuc_kham'     => (string)($lich['appointment_type'] ?? ''),
+                'kenh_dat_lich'      => (string)($lich['channel_label'] ?? $lich['type'] ?? 'Cổng Phụ huynh'),
                 'ngay_hen_kham'      => (string)($lich['date'] ?? ''),
                 'ngay_hen_chuan'     => (string)($lich['date_iso'] ?? ''),
                 'khung_gio_hen'      => (string)($lich['time'] ?? ''),
                 'khung_gio_hien_thi' => (string)($lich['time_range'] ?? ''),
                 'ten_ca_kham'        => (string)($lich['shift_label'] ?? ''),
                 'trieu_chung'        => (string)($lich['reason'] ?? ''),
-                'ghi_chu_khach_hang' => (string)($lich['notes'] ?? ''),
+                'ghi_chu_khach_hang' => (string)($lich['customer_note'] ?? $lich['notes'] ?? ''),
                 'ly_do_huy'          => (string)($lich['cancel_reason'] ?? ''),
                 'trang_thai_goc'     => $trang_thai_goc,
                 'trang_thai'         => $trang_thai_hien_thi,
@@ -874,6 +934,16 @@ class KhachHangModel
             return BoKiemTraDuLieu::tao_ket_qua(false, 'LOI_DOI_LICH', (string)$ket_qua['error']);
         }
 
+        // [F9] Gửi thông báo xác nhận đổi lịch về chuông Phụ huynh
+        NotificationModel::create([
+            'user_id'     => getActiveCustomerId() ?: null,
+            'phone'       => $so_dien_thoai,
+            'role_target' => 'PHU_HUYNH',
+            'title'       => 'Đã đổi lịch hẹn khám cho ' . (string)($ket_qua['patient'] ?? $phieu_hen['patient'] ?? 'bé'),
+            'content'     => 'Lịch khám mới đã được cập nhật sang ' . (string)($ket_qua['time_range'] ?? $gio_moi) . ' ngày ' . (string)($ket_qua['date'] ?? $ngay_moi) . '.',
+            'channel'     => 'Hệ thống',
+        ]);
+
         return BoKiemTraDuLieu::tao_ket_qua(true, 'DOI_LICH_THANH_CONG', 'Đã đổi lịch hẹn thành công.', $ket_qua);
     }
 
@@ -907,6 +977,16 @@ class KhachHangModel
         if (!empty($ket_qua['error'])) {
             return BoKiemTraDuLieu::tao_ket_qua(false, 'LOI_HUY_LICH', (string)$ket_qua['error']);
         }
+
+        // [F9] Gửi thông báo xác nhận hủy lịch về chuông Phụ huynh
+        NotificationModel::create([
+            'user_id'     => getActiveCustomerId() ?: null,
+            'phone'       => $so_dien_thoai,
+            'role_target' => 'PHU_HUYNH',
+            'title'       => 'Đã hủy lịch hẹn khám của ' . (string)($phieu_hen['patient'] ?? 'bé'),
+            'content'     => 'Lịch hẹn ' . (string)($phieu_hen['time_range'] ?? '') . ' ngày ' . (string)($phieu_hen['date'] ?? '') . ' đã được hủy. Lý do: ' . $ly_do_huy . '.',
+            'channel'     => 'Hệ thống',
+        ]);
 
         return BoKiemTraDuLieu::tao_ket_qua(true, 'HUY_LICH_THANH_CONG', 'Đã hủy lịch hẹn thành công.', $ket_qua);
     }
@@ -1007,40 +1087,105 @@ class KhachHangModel
         $danh_sach_gop = [];
         $tong_da_chi_tieu = 0.0;
         $tong_cho_thanh_toan = 0.0;
+        if (empty($cac_luot_kham)) {
+            return [
+                'danh_sach'           => [],
+                'tong_da_chi_tieu'    => 0.0,
+                'tong_cho_thanh_toan' => 0.0,
+            ];
+        }
+
+        // Khử N+1: nạp theo lô toàn bộ dịch vụ, thuốc và hóa đơn của các lượt khám bằng WHERE IN (...)
+        $ds_ma_benh_an = array_values(array_unique(array_map(
+            static fn(array $d): int => (int)$d['ma_benh_an_id'],
+            $cac_luot_kham
+        )));
+        $ds_ma_nhom_kham = array_values(array_unique(array_filter(array_map(
+            static fn(array $d): string => trim((string)($d['ma_nhom_kham'] ?? '')),
+            $cac_luot_kham
+        ))));
+        $cho_giu_ba = implode(',', array_fill(0, count($ds_ma_benh_an), '?'));
+
+        $dv_theo_benh_an = [];
+        $tat_ca_dv = Database::fetchAll(
+            "SELECT c.ma_benh_an_id, c.ket_qua_xet_nghiem_test, c.so_luong_thuc_hien,
+                    c.don_gia_tai_thoi_diem_kham, c.thanh_tien_dich_vu,
+                    d.ten_dich_vu_ky_thuat, d.nhom_dich_vu
+             FROM chi_dinh_dich_vu c
+             JOIN danh_muc_dich_vu d ON d.ma_dich_vu_id = c.ma_dich_vu_id
+             WHERE c.ma_benh_an_id IN ({$cho_giu_ba}) AND c.trang_thai_thuc_hien <> 'DA_HUY'",
+            $ds_ma_benh_an
+        );
+        foreach ($tat_ca_dv as $dich_vu) {
+            $dv_theo_benh_an[(int)$dich_vu['ma_benh_an_id']][] = $dich_vu;
+        }
+
+        $thuoc_theo_benh_an = [];
+        $tat_ca_thuoc = Database::fetchAll(
+            "SELECT dt.ma_benh_an_id, ct.so_luong_cap_phat, ct.don_gia_tai_thoi_diem_ke,
+                    ct.thanh_tien_dong_thuoc, ct.lieu_uong_mot_lan_tinh_ml,
+                    ct.tan_suat_uong_trong_ngay, ct.duoc_chon_mua,
+                    t.ten_biet_duoc_thuong_mai, t.don_vi_tinh, t.gia_ban_le_niem_yet
+             FROM chi_tiet_don_thuoc ct
+             JOIN don_thuoc_dien_tu dt ON dt.ma_don_thuoc_id = ct.ma_don_thuoc_id
+             JOIN danh_muc_thuoc t ON t.ma_thuoc_id = ct.ma_thuoc_id
+             WHERE dt.ma_benh_an_id IN ({$cho_giu_ba})",
+            $ds_ma_benh_an
+        );
+        foreach ($tat_ca_thuoc as $thuoc) {
+            $thuoc_theo_benh_an[(int)$thuoc['ma_benh_an_id']][] = $thuoc;
+        }
+
+        $dk_hoa_don = "ma_benh_an_id IN ({$cho_giu_ba})";
+        $tham_so_hd = $ds_ma_benh_an;
+        if (!empty($ds_ma_nhom_kham)) {
+            $cho_giu_nhom = implode(',', array_fill(0, count($ds_ma_nhom_kham), '?'));
+            $dk_hoa_don .= " OR ma_nhom_kham IN ({$cho_giu_nhom})";
+            $tham_so_hd = array_merge($tham_so_hd, $ds_ma_nhom_kham);
+        }
+        $tat_ca_hoa_don = Database::fetchAll(
+            "SELECT ma_hoa_don_id, ma_benh_an_id, ma_nhom_kham, ma_dinh_danh_hoa_don,
+                    trang_thai_thanh_toan, hinh_thuc_thanh_toan, tien_kham_bac_si,
+                    tien_dich_vu_ky_thuat, tien_thuoc_phong_kham, tong_tien_phai_thanh_toan,
+                    tien_hoan_tra, thoi_diem_xac_nhan_thu_tien
+             FROM hoa_don_vien_phi
+             WHERE trang_thai_thanh_toan <> 'DA_HUY' AND ({$dk_hoa_don})
+             ORDER BY ma_hoa_don_id DESC",
+            $tham_so_hd
+        );
+        $hd_theo_benh_an = [];
+        $hd_theo_nhom = [];
+        foreach ($tat_ca_hoa_don as $hd_dong) {
+            $id_ba = (int)($hd_dong['ma_benh_an_id'] ?? 0);
+            if ($id_ba > 0 && !isset($hd_theo_benh_an[$id_ba])) {
+                $hd_theo_benh_an[$id_ba] = $hd_dong;
+            }
+            $nhom_hd = trim((string)($hd_dong['ma_nhom_kham'] ?? ''));
+            if ($nhom_hd !== '' && !isset($hd_theo_nhom[$nhom_hd])) {
+                $hd_theo_nhom[$nhom_hd] = $hd_dong;
+            }
+        }
+
+        // Khử trùng cộng dồn hóa đơn khi 1 nhóm khám nhiều bác sĩ dùng chung 1 mã hóa đơn
+        $hoa_don_da_cong_tong = [];
 
         foreach ($cac_luot_kham as $dong) {
             $ma_benh_an = (int)$dong['ma_benh_an_id'];
 
             // Nhóm 4: Danh sách & kết quả dịch vụ xét nghiệm / siêu âm
-            $cac_dich_vu = Database::fetchAll(
-                "SELECT c.ket_qua_xet_nghiem_test, c.so_luong_thuc_hien, c.don_gia_tai_thoi_diem_kham,
-                        c.thanh_tien_dich_vu, d.ten_dich_vu_ky_thuat, d.nhom_dich_vu
-                 FROM chi_dinh_dich_vu c
-                 JOIN danh_muc_dich_vu d ON d.ma_dich_vu_id = c.ma_dich_vu_id
-                 WHERE c.ma_benh_an_id = ? AND c.trang_thai_thuc_hien <> 'DA_HUY'",
-                [$ma_benh_an]
-            );
+            $cac_dich_vu = $dv_theo_benh_an[$ma_benh_an] ?? [];
             $danh_sach_xet_nghiem = array_map(static fn(array $dich_vu): array => [
-                'ten_dich_vu' => (string)$dich_vu['ten_dich_vu_ky_thuat'],
-                'ket_qua'     => (string)($dich_vu['ket_qua_xet_nghiem_test'] ?: 'Đã thực hiện'),
-                'muc_canh_bao'=> stripos((string)$dich_vu['ket_qua_xet_nghiem_test'], 'dương tính') !== false ? 'duong_tinh' : 'binh_thuong',
-                'chi_so_chuan'=> ($dich_vu['nhom_dich_vu'] === 'Cận lâm sàng') ? 'Âm tính / Bình thường' : 'Hoàn tất',
-                'so_luong'    => max(1, (int)($dich_vu['so_luong_thuc_hien'] ?? 1)),
-                'don_gia'     => (float)($dich_vu['don_gia_tai_thoi_diem_kham'] ?? 0),
-                'thanh_tien'  => (float)($dich_vu['thanh_tien_dich_vu'] ?? 0),
+                'ten_dich_vu'  => (string)$dich_vu['ten_dich_vu_ky_thuat'],
+                'ket_qua'      => (string)($dich_vu['ket_qua_xet_nghiem_test'] ?: 'Đã thực hiện'),
+                'muc_canh_bao' => stripos((string)$dich_vu['ket_qua_xet_nghiem_test'], 'dương tính') !== false ? 'duong_tinh' : 'binh_thuong',
+                'chi_so_chuan' => ($dich_vu['nhom_dich_vu'] === 'Cận lâm sàng') ? 'Âm tính / Bình thường' : 'Hoàn tất',
+                'so_luong'     => max(1, (int)($dich_vu['so_luong_thuc_hien'] ?? 1)),
+                'don_gia'      => (float)($dich_vu['don_gia_tai_thoi_diem_kham'] ?? 0),
+                'thanh_tien'   => (float)($dich_vu['thanh_tien_dich_vu'] ?? 0),
             ], $cac_dich_vu);
 
             // Nhóm 5: Danh sách thuốc đã kê
-            $cac_thuoc = Database::fetchAll(
-                "SELECT ct.so_luong_cap_phat, ct.don_gia_tai_thoi_diem_ke, ct.thanh_tien_dong_thuoc,
-                        ct.lieu_uong_mot_lan_tinh_ml, ct.tan_suat_uong_trong_ngay, ct.duoc_chon_mua,
-                        t.ten_biet_duoc_thuong_mai, t.don_vi_tinh, t.gia_ban_le_niem_yet
-                 FROM chi_tiet_don_thuoc ct
-                 JOIN don_thuoc_dien_tu dt ON dt.ma_don_thuoc_id = ct.ma_don_thuoc_id
-                 JOIN danh_muc_thuoc t ON t.ma_thuoc_id = ct.ma_thuoc_id
-                 WHERE dt.ma_benh_an_id = ?",
-                [$ma_benh_an]
-            );
+            $cac_thuoc = $thuoc_theo_benh_an[$ma_benh_an] ?? [];
             $danh_sach_thuoc = array_map(static function (array $thuoc): array {
                 $so_luong = max(1, (int)($thuoc['so_luong_cap_phat'] ?? 1));
                 $thanh_tien = (float)($thuoc['thanh_tien_dong_thuoc'] ?? 0);
@@ -1066,16 +1211,8 @@ class KhachHangModel
 
             // Nhóm 7: Chi tiết hóa đơn 3 khoản + mã VietQR nếu đang chờ thanh toán
             $ma_nhom_kham = trim((string)($dong['ma_nhom_kham'] ?? ''));
-            $hoa_don_db = Database::fetchOne(
-                "SELECT ma_dinh_danh_hoa_don, trang_thai_thanh_toan, tien_kham_bac_si, tien_dich_vu_ky_thuat,
-                        tien_thuoc_phong_kham, tong_tien_phai_thanh_toan, tien_hoan_tra, thoi_diem_xac_nhan_thu_tien
-                 FROM hoa_don_vien_phi
-                 WHERE trang_thai_thanh_toan <> 'DA_HUY'
-                   AND (ma_benh_an_id = ?" . ($ma_nhom_kham !== '' ? ' OR ma_nhom_kham = ?' : '') . ")
-                 ORDER BY ma_hoa_don_id DESC
-                 LIMIT 1",
-                $ma_nhom_kham !== '' ? [$ma_benh_an, $ma_nhom_kham] : [$ma_benh_an]
-            );
+            $hoa_don_db = $hd_theo_benh_an[$ma_benh_an]
+                ?? ($ma_nhom_kham !== '' ? ($hd_theo_nhom[$ma_nhom_kham] ?? null) : null);
 
             $hoa_don = null;
             $ma_vietqr = null;
@@ -1091,13 +1228,21 @@ class KhachHangModel
                 $tien_hoan = (float)$hoa_don_db['tien_hoan_tra'];
                 $da_thanh_toan = in_array($trang_thai_hd, ['DA_THANH_TOAN', 'CHO_DUYET_HOAN', 'DA_HOAN_TIEN'], true);
 
+                $hinh_thuc_tt = match ((string)($hoa_don_db['hinh_thuc_thanh_toan'] ?? 'VIETQR_CHUYEN_KHOAN')) {
+                    'TIEN_MAT_TAI_QUAY' => 'Tiền mặt tại quầy',
+                    'THE_NGAN_HANG'     => 'Thẻ ngân hàng',
+                    default             => 'Chuyển khoản VietQR',
+                };
+
+                $ma_dinh_danh_hd = (string)$hoa_don_db['ma_dinh_danh_hoa_don'];
                 $hoa_don = [
-                    'ma_hoa_don'           => (string)$hoa_don_db['ma_dinh_danh_hoa_don'],
+                    'ma_hoa_don'           => $ma_dinh_danh_hd,
                     'tien_kham_bac_si'     => $tien_kham,
                     'tien_dich_vu'         => $tien_dv,
                     'tien_thuoc'           => $tien_thuoc,
                     'tong_tien_phai_tra'   => $tong_tien,
                     'tien_hoan_tra'        => $tien_hoan,
+                    'hinh_thuc_thanh_toan' => $trang_thai_hd === 'CHO_THANH_TOAN' ? 'Chờ thanh toán' : $hinh_thuc_tt,
                     'trang_thai_csdl'      => $trang_thai_hd,
                     'trang_thai'           => $trang_thai_hd === 'CHO_THANH_TOAN' ? 'cho_thanh_toan' : ($trang_thai_hd === 'DA_HOAN_TIEN' ? 'da_hoan_tien' : 'da_thanh_toan'),
                     'nhan_trang_thai'      => self::nhan_trang_thai_hoa_don($trang_thai_hd),
@@ -1106,10 +1251,17 @@ class KhachHangModel
                         : '',
                 ];
 
+                $chua_cong = !isset($hoa_don_da_cong_tong[$ma_dinh_danh_hd]);
+                if ($chua_cong) {
+                    $hoa_don_da_cong_tong[$ma_dinh_danh_hd] = true;
+                }
+
                 if ($trang_thai_hd === 'CHO_THANH_TOAN') {
-                    $tong_cho_thanh_toan += $tong_tien;
+                    if ($chua_cong) {
+                        $tong_cho_thanh_toan += $tong_tien;
+                    }
                     $ma_vietqr = self::tao_thong_tin_vietqr($hoa_don);
-                } elseif ($da_thanh_toan) {
+                } elseif ($da_thanh_toan && $chua_cong) {
                     $tong_da_chi_tieu += max(0.0, $tong_tien - $tien_hoan);
                 }
             }
@@ -1170,14 +1322,17 @@ class KhachHangModel
             $noi_dung_ghep = mb_strtolower(($muc['title'] ?? '') . ' ' . ($muc['content'] ?? ''), 'UTF-8');
             if (str_contains($noi_dung_ghep, 'lịch') || str_contains($noi_dung_ghep, 'hẹn') || str_contains($noi_dung_ghep, 'tái khám')) {
                 $loai = 'lich_hen';
-                $duong_dan = 'index.php?page=customer&action=tai_khoan&tab=appointments';
+                $bieu_tuong = 'calendar-check';
+                $duong_dan = 'index.php?page=customer&action=tai_khoan&tab=lich_hen';
                 $nhan_nut = 'Xem lịch hẹn';
             } elseif (str_contains($noi_dung_ghep, 'hóa đơn') || str_contains($noi_dung_ghep, 'thanh toán') || str_contains($noi_dung_ghep, 'kết quả') || str_contains($noi_dung_ghep, 'thuốc')) {
                 $loai = 'lich_su_hoa_don';
-                $duong_dan = 'index.php?page=customer&action=tai_khoan&tab=history';
+                $bieu_tuong = 'receipt';
+                $duong_dan = 'index.php?page=customer&action=tai_khoan&tab=lich_su';
                 $nhan_nut = 'Xem Lịch sử khám & Hóa đơn';
             } else {
                 $loai = 'he_thong';
+                $bieu_tuong = 'bell';
                 $duong_dan = 'index.php?page=customer&action=thong_bao';
                 $nhan_nut = 'Xem thêm';
             }
@@ -1190,6 +1345,7 @@ class KhachHangModel
                 'da_doc'         => !empty($muc['is_read']),
                 'thoi_gian'      => (string)($muc['time'] ?? ''),
                 'phan_loai'      => $loai,
+                'bieu_tuong'     => $bieu_tuong,
                 'duong_dan'      => $duong_dan,
                 'nhan_hanh_dong' => $nhan_nut,
             ];
@@ -1241,14 +1397,50 @@ class KhachHangModel
 
         ClinicService::appendAiChatMessage($khoa_phien, 'user', $noi_dung);
 
+        $chuoi_thuong = mb_strtolower($noi_dung, 'UTF-8');
         $chuoi_khong_dau = BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau($noi_dung);
         $cau_tra_loi = null;
+        $la_cap_cuu = false;
 
-        if (str_contains($chuoi_khong_dau, 'gio') || str_contains($chuoi_khong_dau, 'mo cua') || str_contains($chuoi_khong_dau, 'lam viec')) {
+        // [J6] Ưu tiên số 1: Nhận diện đầy đủ dấu hiệu & biến thể cấp cứu nhi khoa
+        $dau_hieu_co_dau = ['ngất', 'lịm đi', 'bất tỉnh', 'không tỉnh', 'mê man', 'hôn mê'];
+        foreach ($dau_hieu_co_dau as $tu_co_dau) {
+            if (str_contains($chuoi_thuong, $tu_co_dau)) {
+                $la_cap_cuu = true;
+                break;
+            }
+        }
+        if (!$la_cap_cuu) {
+            $dau_hieu_cap_cuu = [
+                'kho tho', 'khong tho', 'ngung tho', 'ngung tim', 'tho rit', 'tho nhanh', 'rut lom long nguc',
+                'tim tai', 'tim moi', 'moi tim', 'da tim', 'tim dau chi', 'co giat', 'dong kinh',
+                'li bi', 'bat tinh', 'khong tinh', 'khong phan ung', 'me man', 'hon me', 'khong danh thuc',
+                'ngat xiu', 'lim di', 'ngo doc', 'uong nham', 'hoc di vat', 'sac sua',
+                'chay mau nhieu', 'oi ra mau', 'non ra mau', 'chan thuong dau', 'bong nang',
+                'sot 40', 'sot 41', 'sot 42', 'cap cuu',
+            ];
+            foreach ($dau_hieu_cap_cuu as $tu_khoa) {
+                if (str_contains($chuoi_khong_dau, $tu_khoa)) {
+                    $la_cap_cuu = true;
+                    break;
+                }
+            }
+            // Hỗ trợ gõ không dấu "be ngat" nhưng không bắt nhầm "ngat mui" (ngạt mũi)
+            if (!$la_cap_cuu && preg_match('/\bngat\b/u', $chuoi_khong_dau) && !str_contains($chuoi_khong_dau, 'ngat mui')) {
+                $la_cap_cuu = true;
+            }
+        }
+
+        if ($la_cap_cuu) {
+            $tong_dai = (string)(ClinicService::getSettings()['phone'] ?? '1900 8668');
+            $cau_tra_loi = "⚠️ CẢNH BÁO CẤP CỨU NHI KHOA: Các dấu hiệu bạn mô tả (như ngất/không tỉnh, khó thở, tím môi/tím tái, co giật, li bì, ngộ độc hoặc hóc dị vật) là tình huống NGUY HIỂM CẦN CẤP CỨU NGAY LẬP TỨC!\n"
+                . "• Vui lòng GỌI CẤP CỨU 115 hoặc đưa bé đến khoa Cấp cứu bệnh viện gần nhất NGAY BÂY GIỜ.\n"
+                . "• Không tự cho bé uống thuốc hay chờ đợi lịch khám thông thường. Tổng đài hỗ trợ khẩn phòng khám: {$tong_dai}.";
+        } elseif (str_contains($chuoi_khong_dau, 'gio') || str_contains($chuoi_khong_dau, 'mo cua') || str_contains($chuoi_khong_dau, 'lam viec')) {
             $ca = WorkflowStore::getShiftConfig()['shifts'];
             $cau_tra_loi = "Dạ phòng khám KidCare làm việc 3 ca mỗi ngày: Ca sáng ({$ca['morning']['range']}), Ca chiều ({$ca['afternoon']['range']}) và Ca tối ({$ca['evening']['range']}). Phụ huynh có thể đặt trước ở các ca chưa bắt đầu hoặc đến trực tiếp quầy Lễ tân ạ.";
         } elseif (str_contains($chuoi_khong_dau, 'sot')) {
-            $cau_tra_loi = 'Dạ khi bé sốt từ 38.5°C trở lên, phụ huynh cho bé dùng Paracetamol liều 10-15 mg/kg/lần (cách 4-6 giờ), chườm ấm và bù nước. Nếu sốt cao liên tục trên 48 giờ, li bì, thở nhanh hoặc co giật cần đưa bé đi khám ngay ạ.';
+            $cau_tra_loi = 'Dạ khi bé sốt từ 38.5°C trở lên, phụ huynh cho bé dùng Paracetamol liều 10-15 mg/kg/lần (cách 4-6 giờ), chườm ấm và bù nước. Nếu sốt cao liên tục trên 48 giờ, li bì, thở nhanh hoặc co giật cần đưa bé đi cấp cứu/khám ngay ạ.';
         } elseif (preg_match('/\bho\b|kho khe|dom/u', $chuoi_khong_dau)) {
             $cau_tra_loi = 'Dạ với triệu chứng ho hoặc khò khè, phụ huynh theo dõi nhịp thở và dấu hiệu rút lõm lồng ngực của bé. Chuyên khoa Hô hấp & Tai Mũi Họng tại KidCare luôn sẵn sàng thăm khám trực tiếp cho bé ạ.';
         } elseif (str_contains($chuoi_khong_dau, 'tieu chay') || preg_match('/\bnon\b/u', $chuoi_khong_dau) || str_contains($chuoi_khong_dau, 'dau bung')) {
@@ -1257,7 +1449,7 @@ class KhachHangModel
             $tin_nhan_gui = [
                 [
                     'role'    => 'system',
-                    'content' => 'Bạn là Trợ lý ảo của phòng khám Nhi khoa KidCare. Chỉ hỏi đáp ngắn gọn bằng tiếng Việt (3-4 câu) về triệu chứng thường gặp và giờ làm việc; luôn nhắc rõ không thay thế chẩn đoán bác sĩ và không thực hiện đặt lịch tự động trong khung chat.',
+                    'content' => 'Bạn là Trợ lý ảo của phòng khám Nhi khoa KidCare. Chỉ hỏi đáp ngắn gọn bằng tiếng Việt (3-4 câu) về triệu chứng thường gặp và giờ làm việc; nếu có dấu hiệu nguy hiểm phải khuyến cáo gọi 115/cấp cứu ngay; luôn nhắc rõ không thay thế chẩn đoán bác sĩ và không thực hiện đặt lịch tự động trong khung chat.',
                 ],
                 ['role' => 'user', 'content' => $noi_dung],
             ];
@@ -1270,7 +1462,7 @@ class KhachHangModel
 
         ClinicService::appendAiChatMessage($khoa_phien, 'bot', $cau_tra_loi);
 
-        $hanh_dong_goi_y = $da_dang_nhap
+        $hanh_dong_goi_y = (!$la_cap_cuu && $da_dang_nhap)
             ? [['loai' => 'tu_dat_lich', 'nhan' => 'Đặt lịch khám trực tuyến', 'duong_dan' => 'index.php?page=customer&action=dat_lich']]
             : null;
 
@@ -1292,9 +1484,57 @@ class KhachHangModel
      * NHÓM G: HÀM PHỤ TRỢ NỘI BỘ (PRIVATE)
      * ========================================================================= */
 
+    private static function cat_gon_trieu_chung(string $chuoi): string
+    {
+        $sach = trim(preg_replace('/\s+/u', ' ', $chuoi) ?? '');
+        if ($sach === '') {
+            return '';
+        }
+        return mb_strlen($sach, 'UTF-8') > 240
+            ? (rtrim(mb_substr($sach, 0, 237, 'UTF-8')) . '...')
+            : $sach;
+    }
+
     /**
-     * Đọc giá trị đầu tiên có dữ liệu theo danh sách tên ô input (ưu tiên tiếng Việt không dấu).
+     * Tìm lịch hẹn đang mở của cùng một bé (hỗ trợ cả bé đã khám xong theo ID lẫn bé mới/khách vãng lai theo SĐT + tên + ngày sinh).
      */
+    private static function tim_lich_mo_trung_be(string $so_dien_thoai, int $ma_be, string $ho_ten_be, string $ngay_sinh_be): ?array
+    {
+        if ($ma_be > 0) {
+            $lich_mo = WorkflowStore::findOpenAppointmentsForChild($ma_be);
+            if (!empty($lich_mo)) {
+                return $lich_mo[0];
+            }
+        }
+
+        $ten_chuan = self::chuan_hoa_ho_ten_so_khop($ho_ten_be);
+        $ten_khong_dau = BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau($ho_ten_be);
+        if ($so_dien_thoai === '' || $ten_chuan === '') {
+            return null;
+        }
+
+        $cac_be = Database::fetchAll(
+            'SELECT ma_benh_nhi_id, ho_va_ten_cua_be, ho_ten_be_khong_dau, ngay_thang_nam_sinh
+             FROM ho_so_benh_nhi
+             WHERE so_dien_thoai_tra_cuu = ?',
+            [$so_dien_thoai]
+        );
+        foreach ($cac_be as $dong_be) {
+            $khop_ten = self::chuan_hoa_ho_ten_so_khop((string)$dong_be['ho_va_ten_cua_be']) === $ten_chuan
+                || BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau((string)$dong_be['ho_va_ten_cua_be']) === $ten_khong_dau;
+            $ns_db = substr((string)($dong_be['ngay_thang_nam_sinh'] ?? ''), 0, 10);
+            $khop_ngay_sinh = ($ngay_sinh_be === '' || $ns_db === '' || $ns_db === substr($ngay_sinh_be, 0, 10));
+            if ($khop_ten && $khop_ngay_sinh) {
+                $lich_mo = WorkflowStore::findOpenAppointmentsForChild((int)$dong_be['ma_benh_nhi_id']);
+                if (!empty($lich_mo)) {
+                    return $lich_mo[0];
+                }
+            }
+        }
+
+        return null;
+    }
+
     private static function lay_gia_tri_form(array $du_lieu, array $danh_sach_khoa, string $mac_dinh = ''): string
     {
         foreach ($danh_sach_khoa as $khoa) {
@@ -1308,17 +1548,11 @@ class KhachHangModel
         return $mac_dinh;
     }
 
-    /**
-     * Chuẩn hóa Họ tên về chữ thường + gom khoảng trắng thừa để so khớp khi quên mật khẩu.
-     */
     private static function chuan_hoa_ho_ten_so_khop(string $ho_ten): string
     {
         return mb_strtolower(trim(preg_replace('/\s+/u', ' ', $ho_ten) ?? ''), 'UTF-8');
     }
 
-    /**
-     * Tăng bộ đếm sai cho chức năng quên mật khẩu và trả thông báo chung (không lộ sai ô nào).
-     */
     private static function tra_loi_sai_xac_minh_quen_mat_khau(string $khoa_chong_do): array
     {
         $ghi_nhan = BoKiemTraDuLieu::ghi_nhan_dang_nhap_sai($khoa_chong_do);
@@ -1337,18 +1571,12 @@ class KhachHangModel
         );
     }
 
-    /**
-     * Chuẩn hóa giới tính đầu vào sang 'Nam' / 'Nữ'.
-     */
     private static function chuan_hoa_gioi_tinh(string $gioi_tinh_tho): string
     {
         $chuoi_thuong = mb_strtolower(trim($gioi_tinh_tho), 'UTF-8');
         return (str_contains($chuoi_thuong, 'nữ') || $chuoi_thuong === 'nu' || $chuoi_thuong === 'female') ? 'Nữ' : 'Nam';
     }
 
-    /**
-     * Tách danh sách ID bác sĩ từ dữ liệu form (ưu tiên khóa tiếng Việt không dấu).
-     */
     private static function trich_xuat_danh_sach_bac_si(array $du_lieu): array
     {
         $nguon = $du_lieu['danh_sach_bac_si'] ?? $du_lieu['doctor_ids'] ?? $du_lieu['doctors'] ?? [];
@@ -1367,15 +1595,15 @@ class KhachHangModel
         )));
     }
 
-    /**
-     * Gộp ghi chú khách hàng thông minh kèm mốc thời gian, chống lặp lại ghi chú cũ.
-     */
     private static function gop_ghi_chu_chong_lap(string $ghi_chu_cu, string $ghi_chu_moi): string
     {
         $cu = trim($ghi_chu_cu);
         $moi = trim($ghi_chu_moi);
         $moc = '[' . date('H:i d/m') . '] ';
 
+        if ($moi === '') {
+            return $cu;
+        }
         if ($cu === '') {
             return str_starts_with($moi, '[') ? $moi : ($moc . $moi);
         }
@@ -1386,12 +1614,17 @@ class KhachHangModel
             $phan_them = trim(ltrim(substr($moi, strlen($cu)), " \t\n\r,;-:"));
             return $phan_them === '' ? $cu : ($cu . "\n" . $moc . $phan_them);
         }
-        return $moi;
+        // Chống gửi trùng đúng câu vừa bổ sung ở dòng cuối cùng
+        $cac_dong = preg_split('/\r\n|\r|\n/', $cu) ?: [];
+        $dong_cuoi = trim((string)end($cac_dong));
+        $dong_cuoi_khong_moc = trim((string)preg_replace('/^\[[^\]]+\]\s*/', '', $dong_cuoi));
+        if (mb_strtolower($dong_cuoi_khong_moc, 'UTF-8') === mb_strtolower($moi, 'UTF-8')) {
+            return $cu;
+        }
+        // Luôn giữ nguyên lịch sử ghi chú cũ và nối thêm ghi chú bổ sung kèm mốc thời gian
+        return $cu . "\n" . (str_starts_with($moi, '[') ? $moi : ($moc . $moi));
     }
 
-    /**
-     * Tạo thông tin & đường dẫn ảnh mã chuyển khoản ngân hàng VietQR cho hóa đơn chờ thanh toán.
-     */
     private static function tao_thong_tin_vietqr(array $hoa_don): ?array
     {
         $cau_hinh = ClinicService::getSettings();
@@ -1425,13 +1658,10 @@ class KhachHangModel
             'so_tien'               => $so_tien,
             'noi_dung_chuyen_khoan' => $noi_dung_ck,
             'duong_dan_anh_qr'      => $duong_dan_anh_qr,
-            'luu_y'                 => 'Quét mã để chuyển khoản. Nhân viên thu ngân hoặc ngân hàng sẽ xác nhận tự động; phụ huynh không cần bấm xác nhận.',
+            'luu_y'                 => 'Quét mã để chuyển khoản. Nhân viên thu ngân hoặc ngân hàng sẽ xác nhận; phụ huynh không tự bấm xác nhận thanh toán.',
         ];
     }
 
-    /**
-     * Tách giá trị SpO2 (nếu có) từ cột chi_so_mo_rong của bảng benh_an_dien_tu_emr.
-     */
     private static function tach_spo2_tu_chi_so_mo_rong(?string $du_lieu_mo_rong): ?string
     {
         $chuoi = trim((string)$du_lieu_mo_rong);
@@ -1440,20 +1670,24 @@ class KhachHangModel
         }
         $mang = json_decode($chuoi, true);
         if (is_array($mang)) {
-            foreach ($mang as $muc) {
-                $ma = strtolower((string)($muc['ma_chi_so'] ?? ''));
-                $ten = strtolower((string)($muc['ten_hien_thi'] ?? ''));
-                if (str_contains($ma, 'spo2') || str_contains($ten, 'spo2') || str_contains($ten, 'oxy')) {
-                    return trim((string)($muc['gia_tri'] ?? '') . ' ' . (string)($muc['don_vi'] ?? '%'));
+            foreach ($mang as $khoa => $muc) {
+                if (is_array($muc)) {
+                    $ma = strtolower((string)($muc['ma_chi_so'] ?? ''));
+                    $ten = strtolower((string)($muc['ten_hien_thi'] ?? ''));
+                    if (str_contains($ma, 'spo2') || str_contains($ten, 'spo2') || str_contains($ten, 'oxy')) {
+                        $gt = trim((string)($muc['gia_tri'] ?? ''));
+                        $dv = trim((string)($muc['don_vi'] ?? '%'));
+                        return $gt === '' ? null : (str_ends_with($gt, '%') ? $gt : ($gt . ($dv !== '' ? $dv : '%')));
+                    }
+                } elseif (is_string($khoa) && (str_contains(strtolower($khoa), 'spo2') || str_contains(strtolower($khoa), 'oxy'))) {
+                    $gt = trim((string)$muc);
+                    return $gt === '' ? null : (str_ends_with($gt, '%') ? $gt : ($gt . '%'));
                 }
             }
         }
         return null;
     }
 
-    /**
-     * Chuyển mã trạng thái hóa đơn trong CSDL sang nhãn tiếng Việt dễ đọc.
-     */
     private static function nhan_trang_thai_hoa_don(string $trang_thai_db): string
     {
         return match ($trang_thai_db) {

@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  * ============================================================================
  * FILE CONTROLLER 2/3: HomeController.php
- * Vị trí áp dụng vào dự án: app/controllers/HomeController.php
+ * Đường dẫn: app/controllers/HomeController.php
  * ============================================================================
  * Phục vụ Chức năng 1, 2, 3, 7 | Biểu mẫu 4 (Đặt lịch nhanh khách vãng lai), 12 (Hỏi đáp AI vãng lai).
  * - 100% tên hàm hành động và tên biến đặt theo tiếng Việt không dấu.
@@ -13,7 +13,6 @@ declare(strict_types=1);
  */
 class HomeController
 {
-    /** Điểm vào mặc định của Router index.php khi vào trang gốc */
     public function index(): void
     {
         $this->trang_chu();
@@ -121,6 +120,14 @@ class HomeController
         $ket_qua = KhachHangModel::dat_lich_nhanh_khach_vang_lai($_POST, $dia_chi_ip);
 
         if (!$ket_qua['thanh_cong']) {
+            if ($ket_qua['ma_ket_qua'] === 'TRUNG_LICH_BE' && is_array($ket_qua['du_lieu'])) {
+                apiResponse(false, 'TRUNG_LICH_BE', $ket_qua['thong_bao'], [
+                    'trung_lich'    => true,
+                    'conflict'      => true,
+                    'lich_hien_tai' => $ket_qua['du_lieu']['lich_hien_tai'] ?? null,
+                    'existing'      => $ket_qua['du_lieu']['lich_hien_tai'] ?? null,
+                ], [], null, 200);
+            }
             $ma_http = match ($ket_qua['ma_ket_qua']) {
                 'GIOI_HAN_TAN_SUAT' => 429,
                 'TAI_KHOAN_BI_KHOA' => 403,
@@ -151,5 +158,16 @@ class HomeController
         apiResponse(true, 'THANH_CONG', 'Đã phản hồi.', [
             'cau_tra_loi' => (string)($ket_qua['du_lieu']['cau_tra_loi'] ?? ''),
         ]);
+    }
+
+    /**
+     * [Chức năng 7] Xóa lịch sử trò chuyện Trợ lý ảo của khách vãng lai.
+     * Route: POST index.php?page=home&action=xoa_lich_su_tro_ly_ao
+     */
+    public function xoa_lich_su_tro_ly_ao(): void
+    {
+        require_csrf_for_post(true);
+        KhachHangModel::xoa_lich_su_tro_ly_ao('vang_lai_' . session_id());
+        apiResponse(true, 'THANH_CONG', 'Đã xóa lịch sử trò chuyện.');
     }
 }
