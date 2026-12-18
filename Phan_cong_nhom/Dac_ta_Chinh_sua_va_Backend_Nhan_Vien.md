@@ -16,7 +16,7 @@ Tài liệu này tổng hợp đầy đủ các chức năng, biểu mẫu và q
 8. **Phân công buồng khám và trạng thái bác sĩ:** Chọn bác sĩ phụ trách từng buồng khám và cập nhật trạng thái làm việc của bác sĩ (sẵn sàng, đang khám, nghỉ ca).
 9. **Quản lý và thu tiền hóa đơn viện phí:** Xem danh sách hóa đơn chờ thu và đã thu, xem chi tiết các khoản phí, chọn danh sách thuốc phụ huynh mua tại quầy theo đơn bác sĩ kê, và xác nhận thu tiền bằng tiền mặt hoặc chuyển khoản ngân hàng.
 10. **Tạo hóa đơn lẻ tại quầy:** Lập hóa đơn mới trực tiếp cho bệnh nhi khi phát sinh thu lẻ.
-11. **Gửi yêu cầu hủy hóa đơn và hoàn tiền thuốc:** Gửi yêu cầu hủy hóa đơn đang chờ thu hoặc yêu cầu hoàn lại tiền thuốc cho hóa đơn đã thanh toán để quản trị viên phê duyệt.
+11. **Gửi yêu cầu hoàn tiền thuốc:** Gửi yêu cầu hoàn lại tiền thuốc cho hóa đơn đã thanh toán để quản trị viên phê duyệt.
 12. **Quản lý danh mục dịch vụ kỹ thuật và kho vật tư y tế:** Xem danh sách dịch vụ kỹ thuật kèm đơn giá, xem tồn kho vật tư y tế tiêu hao, tìm kiếm nhanh và nhập bổ sung số lượng vật tư sắp hết.
 13. **Cấp phát thuốc tại quầy dược và quản lý tồn kho thuốc (khi được cấp quyền):** Xem danh sách đơn thuốc đã thanh toán chờ phát, xác nhận cấp phát thuốc ưu tiên lô có hạn dùng gần nhất, nhập thêm số lượng thuốc nhanh và gửi cảnh báo thiếu thuốc.
 14. **Chấm công và xem tiến độ lượt khám:** Ghi nhận chấm công ca làm việc của nhân viên và theo dõi chi tiết tiến độ của từng lượt khám.
@@ -105,4 +105,14 @@ Ngoài 14 loại biểu mẫu trên, giao diện còn có một số thao tác c
 
 ## 5. Ghi Nhận Các Yêu Cầu Chỉnh Sửa Riêng Cho Vai Trò Nhân Viên
 
-Hiện tại tài liệu đang lưu nguyên trạng đầy đủ phần xử lý phía máy chủ của vai trò Nhân viên theo dự án hiện có. Khi bạn đưa ra danh sách các mục muốn thêm, sửa hoặc lược bỏ cho vai trò Nhân viên, phần này sẽ được cập nhật ngay để làm chuẩn duy nhất khi đồng bộ với giao diện mới.
+Các quyết định thiết kế đã chốt cho bộ Backend mới tại `Phan_cong_nhom/Backend_Nhan_Vien/` (`Ban_do_Backend_Nhan_vien.md`, `models/NhanVienModel.php`, `controllers/StaffController.php`):
+
+1. **Lược bỏ 2 nghiệp vụ tại Quầy thu ngân:**
+   - **Bỏ Chức năng 10 & Biểu mẫu 12 (Tạo hóa đơn lẻ tại quầy):** Mọi hóa đơn phải phát sinh trực tiếp từ lượt khám bệnh nhi, không cho lập hóa đơn tự do bên ngoài.
+   - **Bỏ Hủy hóa đơn ở Chức năng 11:** Chỉ giữ lại **Gửi yêu cầu hoàn tiền thuốc** cho hóa đơn **đã thanh toán** để Quản trị viên phê duyệt.
+2. **Xử lý trực tiếp Chức năng 13 (Quầy dược & Cấp phát thuốc FEFO):** Không chuyển hướng sang trang Admin; nhân viên có quyền Quầy dược thực hiện trực tiếp xem đơn đã thanh toán, xác nhận cấp phát trừ tồn kho theo lô hạn dùng gần nhất (FEFO), nhập nhanh số lượng thuốc và gửi cảnh báo thiếu thuốc ngay tại vai trò Nhân viên.
+3. **Tinh gọn kiến trúc & chuẩn sinh viên dễ bảo vệ:**
+   - Gom toàn bộ xử lý phía máy chủ Nhân viên vào đúng **2 file** (`NhanVienModel.php` + `StaffController.php`) đặt an toàn trong `Phan_cong_nhom/Backend_Nhan_Vien/`, chưa ghi đè `app/` cho đến khi đồng bộ Frontend.
+   - Viết bằng **PHP thuần dễ hiểu** (`if / else`, `foreach`, `switch`; bỏ toàn bộ cú pháp phức tạp như arrow function, `array_filter` lồng nhau, `match`), mỗi chức năng/biểu mẫu là **1 hàm ngắn riêng biệt** chia rõ 3 bước (Lấy dữ liệu → Kiểm tra → Xử lý & trả kết quả) và đặt dòng kiểm tra quyền ngay đầu từng hàm Controller.
+   - Chuẩn hóa **100% tên hàm, biến, `action=` URL, tên ô `$_POST`/`$_GET` và biến View sang tiếng Việt không dấu** (`snake_case`).
+   - Lược bỏ các luồng phụ rườm rà không phục vụ bảo vệ (polling `sync_tick`, điều phối hàng loạt phức tạp khi BS nghỉ, gộp ca nhiều tầng), tập trung tròn trịa vào các chức năng & 13 biểu mẫu chính.

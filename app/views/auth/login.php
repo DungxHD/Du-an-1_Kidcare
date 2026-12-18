@@ -1,264 +1,262 @@
 <?php
-$groupedAccounts = ['admin' => [], 'doctor' => [], 'staff' => []];
-foreach ($staffAccounts ?? [] as $st) {
-    $r = $st['role'] ?? 'staff';
-    if (isset($groupedAccounts[$r])) {
-        $groupedAccounts[$r][] = $st;
-    }
-}
-$err = $_GET['err'] ?? '';
-$errMsg = trim((string)($_GET['msg'] ?? ''));
-$errUser = $_GET['u'] ?? ($_GET['name'] ?? '');
-$reqTab = $_GET['tab'] ?? 'login';
-$activeTab = in_array($reqTab, ['login', 'register', 'forgot'], true) ? $reqTab : 'login';
-$hotline = $settings['phone'] ?? '1900 8668';
+$cau_hinh_phong_kham = $cau_hinh_phong_kham ?? ClinicService::getSettings();
+$thong_bao_tam = $thong_bao_tam ?? null;
+$tab_yeu_cau = trim((string)($_GET['tab'] ?? ($thong_bao_tam['tab'] ?? 'dang_nhap')));
+$ban_do_tab = [
+    'login'         => 'dang_nhap',
+    'register'      => 'dang_ky',
+    'forgot'        => 'quen_mat_khau',
+    'dang_nhap'     => 'dang_nhap',
+    'dang_ky'       => 'dang_ky',
+    'quen_mat_khau' => 'quen_mat_khau',
+];
+$tab_dang_mo = $ban_do_tab[$tab_yeu_cau] ?? 'dang_nhap';
+$sdt_cu = (string)($thong_bao_tam['so_dien_thoai'] ?? ($_GET['sdt'] ?? $_GET['u'] ?? ''));
+$du_lieu_cu = is_array($thong_bao_tam['du_lieu_cu'] ?? null) ? $thong_bao_tam['du_lieu_cu'] : [];
+$loi_truong = is_array($thong_bao_tam['loi_theo_truong'] ?? null) ? $thong_bao_tam['loi_theo_truong'] : [];
+$tong_dai = (string)($cau_hinh_phong_kham['phone'] ?? '1900 8668');
+$lop_vien = static fn(string $truong, string $tab_muc_tieu): string => ($tab_dang_mo === $tab_muc_tieu && !empty($loi_truong[$truong]))
+    ? 'border-red-400 bg-red-50/40 focus:border-red-500'
+    : 'border-dominant-border focus:border-secondary';
 ?>
 <!DOCTYPE html>
 <html lang="vi">
 <head>
     <?php include VIEW_PATH . '/partials/kidcare_head.php'; ?>
-    <title>Đăng nhập &amp; Đăng ký — KidCare</title>
+    <title><?= htmlspecialchars($tieu_de_trang ?? 'Đăng nhập & Đăng ký — KidCare') ?></title>
 </head>
 <body class="bg-dominant-bg text-slate-900 min-h-screen flex flex-col">
     <?php include VIEW_PATH . '/partials/customer_navbar.php'; ?>
 
-    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
-        <?php if ($err !== ''): ?>
-            <div class="mb-6 p-4 rounded-2xl <?= $err === 'phone_exists' ? 'bg-amber-50 border border-amber-200 text-amber-900' : 'bg-red-50 border border-red-200 text-red-800' ?> text-sm flex items-center gap-3">
-                <i data-lucide="alert-circle" class="w-5 h-5 shrink-0"></i>
-                <div>
-                    <?php
-                    if ($errMsg !== '') {
-                        echo htmlspecialchars($errMsg);
-                    } else {
-                        echo match ($err) {
-                            'login_required' => 'Vui lòng đăng nhập tài khoản phù hợp để tiếp tục truy cập khu vực này.',
-                            'wrong_credentials' => 'Thông tin tài khoản hoặc mật khẩu chưa chính xác.',
-                            'locked_temp' => 'Bạn đã nhập sai quá 5 lần liên tiếp. Vui lòng thử lại sau 5 phút.',
-                            'inactive' => 'Tài khoản hiện đang bị tạm khóa. Vui lòng liên hệ Lễ tân hoặc Quản trị viên.',
-                            'phone_exists' => 'Số điện thoại này đã có tài khoản Phụ huynh. Vui lòng đăng nhập ngay bên dưới.',
-                            'invalid_phone' => 'Số điện thoại không hợp lệ. Vui lòng nhập đúng 10 số di động Việt Nam (VD: 0909123456).',
-                            'csrf' => 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang và thử lại.',
-                            default => 'Thao tác chưa thành công. Vui lòng kiểm tra lại thông tin.',
-                        };
-                    }
-                    ?>
-                </div>
+    <main class="flex-1 max-w-lg w-full mx-auto px-4 sm:px-6 py-10 lg:py-14">
+        <?php if (is_array($thong_bao_tam) && !empty($thong_bao_tam['noi_dung'])): ?>
+            <div class="mb-5 p-4 rounded-2xl border text-sm flex items-start gap-3 <?= !empty($thong_bao_tam['thanh_cong']) ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-red-50 border-red-200 text-red-800' ?>">
+                <i data-lucide="<?= !empty($thong_bao_tam['thanh_cong']) ? 'check-circle-2' : 'alert-circle' ?>" class="w-5 h-5 shrink-0 mt-0.5"></i>
+                <div class="leading-relaxed"><?= htmlspecialchars((string)$thong_bao_tam['noi_dung']) ?></div>
             </div>
         <?php endif; ?>
 
-        <div class="grid lg:grid-cols-12 gap-8 items-start">
-            <!-- Left Login/Register/Forgot Card -->
-            <div class="lg:col-span-5 bg-white rounded-3xl border border-dominant-border shadow-xl overflow-hidden">
-                <div class="flex border-b border-dominant-border bg-dominant-bg/60 text-xs sm:text-sm font-bold">
-                    <button type="button" onclick="kcSwitchAuthTab('login')" id="tab-btn-login"
-                        class="flex-1 py-4 text-center transition <?= $activeTab === 'login' ? 'bg-white text-secondary border-b-2 border-secondary' : 'text-slate-500 hover:text-secondary' ?>">
-                        Đăng nhập
-                    </button>
-                    <button type="button" onclick="kcSwitchAuthTab('register')" id="tab-btn-register"
-                        class="flex-1 py-4 text-center transition <?= $activeTab === 'register' ? 'bg-white text-secondary border-b-2 border-secondary' : 'text-slate-500 hover:text-secondary' ?>">
-                        Đăng ký
-                    </button>
-                    <button type="button" onclick="kcSwitchAuthTab('forgot')" id="tab-btn-forgot"
-                        class="flex-1 py-4 text-center transition <?= $activeTab === 'forgot' ? 'bg-white text-secondary border-b-2 border-secondary' : 'text-slate-500 hover:text-secondary' ?>">
-                        Quên mật khẩu
-                    </button>
-                </div>
-
-                <!-- Tab Login (Form KH-03) -->
-                <form id="auth-form-login" action="index.php?page=auth&action=login" method="POST" class="p-6 sm:p-7 space-y-4 <?= $activeTab === 'login' ? '' : 'hidden' ?>">
-                    <?= csrf_field() ?>
-                    <div>
-                        <h1 class="font-display font-extrabold text-xl text-secondary">Chào mừng trở lại KidCare</h1>
-                        <p class="text-xs text-slate-500 mt-1">Đăng nhập bằng số điện thoại hoặc email đã đăng ký.</p>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Số điện thoại / Email *</label>
-                        <input type="text" id="kc-login-username" name="username" required autocomplete="username" value="<?= htmlspecialchars($errUser) ?>" placeholder="VD: 0987654001 hoặc admin@kidcare.vn"
-                            class="w-full px-4 py-3 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
-                    </div>
-                    <div>
-                        <div class="flex items-center justify-between mb-1.5">
-                            <label class="block text-xs font-bold text-slate-700">Mật khẩu *</label>
-                            <button type="button" onclick="kcSwitchAuthTab('forgot')" class="text-[11px] font-bold text-secondary hover:underline">Quên mật khẩu?</button>
-                        </div>
-                        <input type="password" id="kc-login-password" name="password" required autocomplete="current-password" placeholder="Nhập mật khẩu của bạn"
-                            class="w-full px-4 py-3 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
-                    </div>
-                    <button type="submit" class="w-full py-3.5 rounded-2xl bg-secondary hover:bg-secondary-dark text-white font-bold text-sm shadow-lg shadow-secondary/20 transition flex items-center justify-center gap-2">
-                        <i data-lucide="log-in" class="w-4 h-4"></i> Đăng nhập ngay
-                    </button>
-                </form>
-
-                <!-- Tab Register (Form KH-01) -->
-                <form id="auth-form-register" action="index.php?page=auth&action=register" method="POST" class="p-6 sm:p-7 space-y-4 <?= $activeTab === 'register' ? '' : 'hidden' ?>">
-                    <?= csrf_field() ?>
-                    <div>
-                        <h2 class="font-display font-extrabold text-xl text-secondary">Tạo tài khoản mới</h2>
-                        <p class="text-xs text-slate-500 mt-1">Sử dụng số điện thoại di động (10 số) và mật khẩu từ 6 ký tự trở lên.</p>
-                    </div>
-                    <div class="grid sm:grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Họ tên Phụ huynh *</label>
-                            <input type="text" name="full_name" required placeholder="Chị Nguyễn Minh Tú" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Số điện thoại *</label>
-                            <input type="tel" name="phone" required placeholder="09xxxxxxxx hoặc +849..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Ngày sinh Phụ huynh</label>
-                            <input type="date" name="dob" max="<?= date('Y-m-d') ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Giới tính</label>
-                            <select name="gender" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white focus:outline-none focus:border-secondary">
-                                <option value="Nữ">Nữ</option>
-                                <option value="Nam">Nam</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">Email (Tùy chọn)</label>
-                        <input type="email" name="email" placeholder="email@gmail.com" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
-                    </div>
-                    <div class="grid sm:grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Mật khẩu (6–64 ký tự) *</label>
-                            <input type="password" name="password" required minlength="6" maxlength="64" autocomplete="new-password" placeholder="Nhập mật khẩu" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Nhập lại mật khẩu *</label>
-                            <input type="password" name="confirm_password" required minlength="6" maxlength="64" autocomplete="new-password" placeholder="Nhập lại mật khẩu" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
-                        </div>
-                    </div>
-                    <div class="p-3.5 rounded-2xl bg-dominant-bg border border-dominant-border space-y-2.5">
-                        <div class="text-xs font-bold text-secondary">Thông tin bé ban đầu (Tùy chọn — có thể thêm sau)</div>
-                        <div class="grid sm:grid-cols-3 gap-2.5">
-                            <input type="text" name="child_name" placeholder="Họ tên bé" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs">
-                            <input type="date" name="child_dob" max="<?= date('Y-m-d') ?>" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs">
-                            <select name="child_gender" class="w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs font-semibold">
-                                <option value="Nam">Nam</option>
-                                <option value="Nữ">Nữ</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="flex gap-2">
-                        <button type="submit" class="flex-1 py-3.5 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm shadow-lg shadow-emerald-500/20 transition flex items-center justify-center gap-2">
-                            <i data-lucide="user-plus" class="w-4 h-4"></i> Đăng ký
-                        </button>
-                        <button type="button" onclick="kcSwitchAuthTab('login')" class="px-4 py-3.5 rounded-2xl border border-dominant-border bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs transition">
-                            Chuyển sang Đăng nhập
-                        </button>
-                    </div>
-                </form>
-
-                <!-- Tab Forgot Password (An toàn — không cho đổi mật khẩu tự do không xác minh) -->
-                <div id="auth-form-forgot" class="p-6 sm:p-7 space-y-4 <?= $activeTab === 'forgot' ? '' : 'hidden' ?>">
-                    <div>
-                        <h2 class="font-display font-extrabold text-xl text-secondary">Hỗ Trợ Cấp Lại Mật Khẩu</h2>
-                        <p class="text-xs text-slate-500 mt-1">Để bảo mật hồ sơ bệnh án trẻ em, hệ thống yêu cầu xác minh danh tính trước khi đặt lại mật khẩu.</p>
-                    </div>
-                    <div class="p-4 rounded-2xl bg-teal-50 border border-teal-200 text-xs text-teal-900 space-y-2 leading-relaxed">
-                        <div class="font-bold flex items-center gap-1.5"><i data-lucide="shield-check" class="w-4 h-4 text-secondary"></i> Quy trình cấp lại mật khẩu an toàn:</div>
-                        <p>1. Gọi Hotline phòng khám <strong><?= htmlspecialchars($hotline) ?></strong> bằng đúng số điện thoại đã đăng ký.</p>
-                        <p>2. Hoặc xuất trình SĐT đăng ký &amp; tên bé trực tiếp tại <strong>Quầy Lễ tân KidCare</strong>.</p>
-                        <p>3. Nhân sự phòng khám xác minh thông tin và cấp lại mật khẩu tạm để bạn đăng nhập và tự đổi mật khẩu mới.</p>
-                    </div>
-                    <button type="button" onclick="kcSwitchAuthTab('login')" class="w-full py-3 rounded-2xl bg-secondary hover:bg-secondary-dark text-white font-bold text-sm transition">
-                        Quay lại Đăng nhập
-                    </button>
-                </div>
+        <div class="bg-white rounded-3xl border border-dominant-border shadow-xl overflow-hidden">
+            <div class="flex border-b border-dominant-border bg-dominant-bg/60 text-xs sm:text-sm font-bold">
+                <button type="button" onclick="kcChuyenTabXacThuc('dang_nhap')" id="tab-btn-dang_nhap"
+                    class="flex-1 py-4 text-center transition cursor-pointer <?= $tab_dang_mo === 'dang_nhap' ? 'bg-white text-secondary border-b-2 border-secondary' : 'text-slate-500 hover:text-secondary' ?>">
+                    Đăng nhập
+                </button>
+                <button type="button" onclick="kcChuyenTabXacThuc('dang_ky')" id="tab-btn-dang_ky"
+                    class="flex-1 py-4 text-center transition cursor-pointer <?= $tab_dang_mo === 'dang_ky' ? 'bg-white text-secondary border-b-2 border-secondary' : 'text-slate-500 hover:text-secondary' ?>">
+                    Đăng ký
+                </button>
+                <button type="button" onclick="kcChuyenTabXacThuc('quen_mat_khau')" id="tab-btn-quen_mat_khau"
+                    class="flex-1 py-4 text-center transition cursor-pointer <?= $tab_dang_mo === 'quen_mat_khau' ? 'bg-white text-secondary border-b-2 border-secondary' : 'text-slate-500 hover:text-secondary' ?>">
+                    Quên mật khẩu
+                </button>
             </div>
 
-            <!-- Right Reference Panel (CHỈ điền hỗ trợ test, KHÔNG đăng nhập tắt không mật khẩu) -->
-            <div class="lg:col-span-7 bg-white rounded-3xl p-6 sm:p-7 border border-dominant-border shadow-sm space-y-6">
-                <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-dominant-border">
+            <form id="auth-form-dang_nhap" action="index.php?page=auth&action=dang_nhap" method="POST"
+                class="p-6 sm:p-8 space-y-4 <?= $tab_dang_mo === 'dang_nhap' ? '' : 'hidden' ?>">
+                <?= csrf_field() ?>
+                <div>
+                    <h1 class="font-display font-extrabold text-xl text-secondary">Đăng Nhập KidCare</h1>
+                    <p class="text-xs text-slate-500 mt-1">Đăng nhập bằng số điện thoại và mật khẩu của bạn.</p>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Số điện thoại *</label>
+                    <input type="text" name="so_dien_thoai" required autocomplete="username"
+                        value="<?= htmlspecialchars($sdt_cu) ?>"
+                        placeholder="Nhập số điện thoại"
+                        class="w-full px-4 py-3 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
+                </div>
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="block text-xs font-bold text-slate-700">Mật khẩu *</label>
+                        <button type="button" onclick="kcChuyenTabXacThuc('quen_mat_khau')" class="text-[11px] font-bold text-secondary hover:underline cursor-pointer">Quên mật khẩu?</button>
+                    </div>
+                    <input type="password" name="mat_khau" required autocomplete="current-password"
+                        placeholder="Nhập mật khẩu của bạn"
+                        class="w-full px-4 py-3 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
+                </div>
+                <button type="submit" class="w-full py-3.5 rounded-2xl bg-secondary hover:bg-secondary-dark text-white font-bold text-sm shadow-lg shadow-secondary/20 transition flex items-center justify-center gap-2 cursor-pointer">
+                    <i data-lucide="log-in" class="w-4 h-4"></i> Đăng nhập
+                </button>
+                <p class="text-center text-xs text-slate-500 pt-1">
+                    Chưa có tài khoản phụ huynh?
+                    <button type="button" onclick="kcChuyenTabXacThuc('dang_ky')" class="font-bold text-accent hover:underline cursor-pointer">Đăng ký ngay</button>
+                </p>
+            </form>
+
+            <form id="auth-form-dang_ky" action="index.php?page=auth&action=dang_ky" method="POST"
+                class="p-6 sm:p-8 space-y-4 <?= $tab_dang_mo === 'dang_ky' ? '' : 'hidden' ?>">
+                <?= csrf_field() ?>
+                <div>
+                    <h2 class="font-display font-extrabold text-xl text-secondary">Đăng Ký Tài Khoản Phụ Huynh</h2>
+                    <p class="text-xs text-slate-500 mt-1">Tạo tài khoản phụ huynh để đặt lịch khám và theo dõi hồ sơ cho bé.</p>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Họ tên phụ huynh *</label>
+                    <input type="text" name="ho_va_ten" required placeholder="Nhập họ và tên"
+                        value="<?= $tab_dang_mo === 'dang_ky' ? htmlspecialchars((string)($du_lieu_cu['ho_va_ten'] ?? '')) : '' ?>"
+                        class="w-full px-4 py-3 rounded-xl border text-sm focus:outline-none <?= $lop_vien('ho_va_ten', 'dang_ky') ?>">
+                    <?php if ($tab_dang_mo === 'dang_ky' && !empty($loi_truong['ho_va_ten'])): ?>
+                        <p class="text-[11px] text-red-600 mt-1"><?= htmlspecialchars((string)$loi_truong['ho_va_ten']) ?></p>
+                    <?php endif; ?>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Số điện thoại (10 số) *</label>
+                    <input type="tel" name="so_dien_thoai" required pattern="0[0-9]{9}"
+                        value="<?= $tab_dang_mo === 'dang_ky' ? htmlspecialchars($sdt_cu) : '' ?>"
+                        placeholder="Nhập số điện thoại (10 số)"
+                        class="w-full px-4 py-3 rounded-xl border text-sm focus:outline-none <?= $lop_vien('so_dien_thoai', 'dang_ky') ?>">
+                    <?php if ($tab_dang_mo === 'dang_ky' && !empty($loi_truong['so_dien_thoai'])): ?>
+                        <p class="text-[11px] text-red-600 mt-1"><?= htmlspecialchars((string)$loi_truong['so_dien_thoai']) ?></p>
+                    <?php endif; ?>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Mật khẩu (6–64 ký tự) *</label>
+                    <input type="password" name="mat_khau" required minlength="6" autocomplete="new-password"
+                        placeholder="Nhập mật khẩu"
+                        class="w-full px-4 py-3 rounded-xl border text-sm focus:outline-none <?= $lop_vien('mat_khau', 'dang_ky') ?>">
+                    <?php if ($tab_dang_mo === 'dang_ky' && !empty($loi_truong['mat_khau'])): ?>
+                        <p class="text-[11px] text-red-600 mt-1"><?= htmlspecialchars((string)$loi_truong['mat_khau']) ?></p>
+                    <?php endif; ?>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Nhập lại mật khẩu *</label>
+                    <input type="password" name="nhap_lai_mat_khau" required minlength="6" autocomplete="new-password"
+                        placeholder="Nhập lại mật khẩu"
+                        class="w-full px-4 py-3 rounded-xl border text-sm focus:outline-none <?= $lop_vien('mat_khau', 'dang_ky') ?>">
+                </div>
+                <button type="submit" class="w-full py-3.5 rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm shadow-lg shadow-orange-500/20 transition flex items-center justify-center gap-2 cursor-pointer">
+                    <i data-lucide="user-plus" class="w-4 h-4"></i> Tạo tài khoản
+                </button>
+                <p class="text-center text-xs text-slate-500 pt-1">
+                    Đã có tài khoản?
+                    <button type="button" onclick="kcChuyenTabXacThuc('dang_nhap')" class="font-bold text-secondary hover:underline cursor-pointer">Quay lại Đăng nhập</button>
+                </p>
+            </form>
+
+            <form id="auth-form-quen_mat_khau" action="index.php?page=auth&action=quen_mat_khau" method="POST"
+                class="p-6 sm:p-8 space-y-4 <?= $tab_dang_mo === 'quen_mat_khau' ? '' : 'hidden' ?>">
+                <?= csrf_field() ?>
+                <div>
+                    <h2 class="font-display font-extrabold text-xl text-secondary">Đặt Lại Mật Khẩu</h2>
+                    <p class="text-xs text-slate-500 mt-1">Nhập thông tin cá nhân đã cập nhật trong hồ sơ để xác minh và đặt lại mật khẩu mới.</p>
+                </div>
+                <div class="grid sm:grid-cols-2 gap-3.5">
                     <div>
-                        <h2 class="font-display font-bold text-lg text-secondary">Tài khoản đăng nhập nhanh</h2>
-                        <p class="text-xs text-slate-500 mt-0.5">Chọn một tài khoản bên dưới để điền sẵn <strong>Số điện thoại / Email</strong> và <strong>mật khẩu mặc định</strong> (<code class="px-1.5 py-0.5 rounded bg-slate-100 font-bold">123456</code>), sau đó bấm <strong>Đăng nhập ngay</strong>.</p>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Số điện thoại *</label>
+                        <input type="tel" name="so_dien_thoai" required pattern="0[0-9]{9}"
+                            value="<?= $tab_dang_mo === 'quen_mat_khau' ? htmlspecialchars($sdt_cu) : '' ?>"
+                            placeholder="09xxxxxxxx"
+                            class="w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none <?= $lop_vien('so_dien_thoai', 'quen_mat_khau') ?>">
+                        <?php if ($tab_dang_mo === 'quen_mat_khau' && !empty($loi_truong['so_dien_thoai'])): ?>
+                            <p class="text-[11px] text-red-600 mt-1"><?= htmlspecialchars((string)$loi_truong['so_dien_thoai']) ?></p>
+                        <?php endif; ?>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Họ tên phụ huynh *</label>
+                        <input type="text" name="ho_va_ten" required placeholder="Đúng như trong hồ sơ"
+                            value="<?= $tab_dang_mo === 'quen_mat_khau' ? htmlspecialchars((string)($du_lieu_cu['ho_va_ten'] ?? '')) : '' ?>"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Ngày sinh *</label>
+                        <input type="date" name="ngay_sinh" required max="<?= date('Y-m-d') ?>"
+                            value="<?= $tab_dang_mo === 'quen_mat_khau' ? htmlspecialchars((string)($du_lieu_cu['ngay_sinh'] ?? '')) : '' ?>"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm focus:outline-none focus:border-secondary">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Số căn cước (12 số) *</label>
+                        <input type="text" name="so_cccd" required pattern="[0-9]{12}" maxlength="12" placeholder="12 chữ số CCCD"
+                            value="<?= $tab_dang_mo === 'quen_mat_khau' ? htmlspecialchars((string)($du_lieu_cu['so_cccd'] ?? '')) : '' ?>"
+                            class="w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none <?= $lop_vien('so_cccd', 'quen_mat_khau') ?>">
+                        <?php if ($tab_dang_mo === 'quen_mat_khau' && !empty($loi_truong['so_cccd'])): ?>
+                            <p class="text-[11px] text-red-600 mt-1"><?= htmlspecialchars((string)$loi_truong['so_cccd']) ?></p>
+                        <?php endif; ?>
                     </div>
                 </div>
-
-                <?php
-                $groupMeta = [
-                    'admin' => ['label' => 'Quản trị viên', 'badge' => 'bg-purple-50 text-purple-700 border-purple-200', 'icon' => 'shield-check'],
-                    'doctor' => ['label' => 'Đội ngũ Bác sĩ', 'badge' => 'bg-teal-50 text-teal-700 border-teal-200', 'icon' => 'stethoscope'],
-                    'staff' => ['label' => 'Nhân viên phòng khám', 'badge' => 'bg-sky-50 text-sky-700 border-sky-200', 'icon' => 'user-check'],
-                ];
-                foreach ($groupMeta as $rKey => $meta): ?>
-                    <div class="space-y-2.5">
-                        <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
-                            <i data-lucide="<?= $meta['icon'] ?>" class="w-4 h-4 text-secondary"></i>
-                            <span><?= $meta['label'] ?></span>
-                        </div>
-                        <div class="grid sm:grid-cols-2 gap-3">
-                            <?php foreach ($groupedAccounts[$rKey] as $st):
-                                $isOff = ($st['status'] ?? 'active') !== 'active';
-                                $uIdent = (string)($st['phone'] ?: ($st['email'] ?? ''));
-                            ?>
-                                <button type="button" onclick='kcFillLoginIdent(<?= json_attr($uIdent) ?>)'
-                                   class="text-left p-3.5 rounded-2xl border transition flex items-center justify-between gap-3 <?= $isOff ? 'bg-slate-50 border-slate-200 opacity-60' : 'bg-dominant-bg/40 border-dominant-border hover:border-secondary hover:bg-white shadow-sm' ?>">
-                                    <div class="flex items-center gap-3 min-w-0">
-                                        <span class="w-9 h-9 rounded-xl bg-secondary text-white text-xs font-bold flex items-center justify-center shrink-0"><?= htmlspecialchars($st['avatar']) ?></span>
-                                        <div class="min-w-0">
-                                            <div class="font-bold text-xs text-slate-900 truncate"><?= htmlspecialchars($st['full_name']) ?></div>
-                                            <div class="text-[11px] text-slate-500 truncate"><?= htmlspecialchars($uIdent) ?> · <?= htmlspecialchars(match ($st['role'] ?? 'staff') { 'admin' => 'Quản trị viên', 'doctor' => 'Bác sĩ Nhi khoa', default => 'Nhân viên Quầy & Kho' }) ?></div>
-                                        </div>
-                                    </div>
-                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 <?= $isOff ? 'bg-red-50 text-red-700 border-red-200' : $meta['badge'] ?>">
-                                        <?= $isOff ? 'Đang khóa' : ($st['perm_summary']['active_count'] ?? 0) . ' quyền' ?>
-                                    </span>
-                                </button>
-                            <?php endforeach; ?>
-                        </div>
+                <div class="grid sm:grid-cols-2 gap-3.5 pt-1 border-t border-dominant-border">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Mật khẩu mới (6–64 ký tự) *</label>
+                        <input type="password" name="mat_khau_moi" required minlength="6" autocomplete="new-password"
+                            placeholder="Nhập mật khẩu mới"
+                            class="w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none <?= $lop_vien('mat_khau_moi', 'quen_mat_khau') ?>">
+                        <?php if ($tab_dang_mo === 'quen_mat_khau' && !empty($loi_truong['mat_khau_moi'])): ?>
+                            <p class="text-[11px] text-red-600 mt-1"><?= htmlspecialchars((string)$loi_truong['mat_khau_moi']) ?></p>
+                        <?php endif; ?>
                     </div>
-                <?php endforeach; ?>
-
-                <!-- Parent Accounts -->
-                <div class="space-y-2.5 pt-2 border-t border-dominant-border">
-                    <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
-                        <i data-lucide="baby" class="w-4 h-4 text-accent"></i>
-                        <span>Tài khoản Phụ huynh</span>
-                    </div>
-                    <div class="grid sm:grid-cols-3 gap-3">
-                        <?php foreach ($customerAccounts ?? [] as $ca): ?>
-                            <button type="button" onclick='kcFillLoginIdent(<?= json_attr((string)$ca['phone']) ?>)'
-                               class="text-left p-3.5 rounded-2xl border border-orange-200 bg-orange-50/60 hover:bg-orange-50 hover:border-accent transition block">
-                                <div class="font-bold text-xs text-slate-900 truncate"><?= htmlspecialchars($ca['full_name']) ?></div>
-                                <div class="text-[11px] text-slate-600 mt-0.5"><?= htmlspecialchars($ca['phone']) ?></div>
-                                <div class="text-[10px] font-bold text-accent mt-1"><?= count($ca['children'] ?? []) ?> bé liên kết</div>
-                            </button>
-                        <?php endforeach; ?>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Nhập lại mật khẩu mới *</label>
+                        <input type="password" name="nhap_lai_mat_khau_moi" required minlength="6" autocomplete="new-password"
+                            placeholder="Nhập lại mật khẩu mới"
+                            class="w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none <?= $lop_vien('mat_khau_moi', 'quen_mat_khau') ?>">
                     </div>
                 </div>
-            </div>
+                <div class="p-3 rounded-xl bg-teal-50 border border-teal-200 text-[11px] text-teal-900 leading-relaxed">
+                    <strong>Lưu ý:</strong> Nếu tài khoản mới tạo chưa cập nhật Ngày sinh hoặc Số căn cước, vui lòng liên hệ trực tiếp quầy Lễ tân hoặc gọi tổng đài <strong><?= htmlspecialchars($tong_dai) ?></strong> để được hỗ trợ xác minh.
+                </div>
+                <button type="submit" class="w-full py-3.5 rounded-2xl bg-secondary hover:bg-secondary-dark text-white font-bold text-sm shadow-lg transition flex items-center justify-center gap-2 cursor-pointer">
+                    <i data-lucide="key-round" class="w-4 h-4"></i> Xác minh &amp; Đặt lại mật khẩu
+                </button>
+            </form>
         </div>
     </main>
 
     <?php include VIEW_PATH . '/partials/customer_footer.php'; ?>
 
     <script>
-    function kcSwitchAuthTab(tab) {
-        ['login', 'register', 'forgot'].forEach(t => {
-            const active = (t === tab);
-            document.getElementById('auth-form-' + t).classList.toggle('hidden', !active);
-            document.getElementById('tab-btn-' + t).className = active
-                ? 'flex-1 py-4 text-center transition bg-white text-secondary border-b-2 border-secondary'
-                : 'flex-1 py-4 text-center transition text-slate-500 hover:text-secondary';
+    function kcChuyenTabXacThuc(tenTab) {
+        ['dang_nhap', 'dang_ky', 'quen_mat_khau'].forEach((t) => {
+            const dangChon = (t === tenTab);
+            document.getElementById('auth-form-' + t)?.classList.toggle('hidden', !dangChon);
+            const nut = document.getElementById('tab-btn-' + t);
+            if (nut) {
+                nut.className = dangChon
+                    ? 'flex-1 py-4 text-center transition cursor-pointer bg-white text-secondary border-b-2 border-secondary'
+                    : 'flex-1 py-4 text-center transition cursor-pointer text-slate-500 hover:text-secondary';
+            }
         });
     }
-    function kcFillLoginIdent(ident) {
-        kcSwitchAuthTab('login');
-        const uEl = document.getElementById('kc-login-username');
-        const pEl = document.getElementById('kc-login-password');
-        if (uEl) {
-            uEl.value = ident;
-        }
-        if (pEl) {
-            pEl.value = '123456';
-        }
-    }
+    document.addEventListener('DOMContentLoaded', () => {
+        const regForm = document.getElementById('auth-form-dang_ky');
+        regForm?.addEventListener('submit', (e) => {
+            const mk1 = regForm.querySelector('input[name="mat_khau"]')?.value || '';
+            const mk2 = regForm.querySelector('input[name="nhap_lai_mat_khau"]')?.value || '';
+            if (mk1.length < 6 || mk1.length > 64) {
+                e.preventDefault();
+                if (window.showToast) showToast('Độ dài mật khẩu không hợp lệ', 'Mật khẩu phải từ 6 đến 64 ký tự (hiện tại: ' + mk1.length + ' ký tự).', 'warning');
+                return;
+            }
+            if (mk1 !== mk2) {
+                e.preventDefault();
+                if (window.showToast) showToast('Mật khẩu chưa khớp', 'Mật khẩu và Nhập lại mật khẩu phải giống nhau.', 'warning');
+                return;
+            }
+            const btn = regForm.querySelector('button[type="submit"]');
+            if (btn) { btn.disabled = true; btn.textContent = 'Đang tạo tài khoản...'; }
+        });
+        const forgotForm = document.getElementById('auth-form-quen_mat_khau');
+        forgotForm?.addEventListener('submit', (e) => {
+            const mk1 = forgotForm.querySelector('input[name="mat_khau_moi"]')?.value || '';
+            const mk2 = forgotForm.querySelector('input[name="nhap_lai_mat_khau_moi"]')?.value || '';
+            if (mk1.length < 6 || mk1.length > 64) {
+                e.preventDefault();
+                if (window.showToast) showToast('Độ dài mật khẩu không hợp lệ', 'Mật khẩu mới phải từ 6 đến 64 ký tự (hiện tại: ' + mk1.length + ' ký tự).', 'warning');
+                return;
+            }
+            if (mk1 !== mk2) {
+                e.preventDefault();
+                if (window.showToast) showToast('Mật khẩu chưa khớp', 'Mật khẩu mới và Nhập lại mật khẩu mới phải giống nhau.', 'warning');
+                return;
+            }
+            const btn = forgotForm.querySelector('button[type="submit"]');
+            if (btn) { btn.disabled = true; btn.textContent = 'Đang xác minh...'; }
+        });
+        const loginForm = document.getElementById('auth-form-dang_nhap');
+        loginForm?.addEventListener('submit', () => {
+            const btn = loginForm.querySelector('button[type="submit"]');
+            if (btn) { btn.disabled = true; btn.textContent = 'Đang đăng nhập...'; }
+        });
+    });
     </script>
 </body>
 </html>

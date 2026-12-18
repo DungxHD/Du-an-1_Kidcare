@@ -369,9 +369,7 @@ class AdminController
         $totalPaidAmount = array_sum(array_map(fn($i) => max(0.0, (float)($i['total'] ?? 0) - (float)($i['refund_amount'] ?? 0)), $paidInvoices));
 
         renderDashboard('admin', 'invoices', [
-            'contentView' => 'staff/billing',
             'pageTitle' => 'Quản lý Hóa đơn & Duyệt hoàn tiền',
-            'isAdminInvoiceView' => true,
             'invoices' => $allInvoices,
             'pendingInvoices' => $pendingInvoices,
             'paidInvoices' => $paidInvoices,

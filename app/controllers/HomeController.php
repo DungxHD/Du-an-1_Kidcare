@@ -1,288 +1,173 @@
 <?php
+declare(strict_types=1);
+
 /**
- * HomeController - Điều hướng Trang chủ & Cổng phụ huynh / Đặt lịch khách vãng lai (SQL PDO).
+ * ============================================================================
+ * FILE CONTROLLER 2/3: HomeController.php
+ * Đường dẫn: app/controllers/HomeController.php
+ * ============================================================================
+ * Phục vụ Chức năng 1, 2, 3, 7 | Biểu mẫu 4 (Đặt lịch nhanh khách vãng lai), 12 (Hỏi đáp AI vãng lai).
+ * - 100% tên hàm hành động và tên biến đặt theo tiếng Việt không dấu.
+ * - Đã xóa hoàn toàn biểu mẫu liên hệ, đánh giá sao và gợi ý đặt lịch 6 bước AI.
+ * ============================================================================
  */
 class HomeController
 {
-    public function index()
+    public function index(): void
     {
-        $doctors = DoctorModel::all();
-        $stats = ClinicService::getDashboardStats();
-        $services = ClinicService::getServices(true);
-        $settings = ClinicService::getSettings();
-        $parent = (isLoggedIn() && getCurrentRole() === 'customer') ? ProfileModel::customer() : null;
-        $shiftsConfig = WorkflowStore::getShiftConfig($settings);
-        $specialties = ClinicService::getSpecialties();
+        $this->trang_chu();
+    }
+
+    /**
+     * [Chức năng 1] Hiển thị Trang chủ phòng khám (đã bỏ mục đánh giá sao).
+     * Route: GET index.php?page=home&action=trang_chu
+     */
+    public function trang_chu(): void
+    {
+        $cau_hinh = ClinicService::getSettings();
+        $phu_huynh = (isLoggedIn() && getCurrentRole() === 'customer') ? KhachHangModel::lay_thong_tin_phu_huynh() : null;
 
         renderView('home/index', [
-            'pageTitle' => 'KidCare - Phòng Khám Chuyên Khoa Nhi Thông Minh',
-            'doctors' => $doctors,
-            'stats' => $stats,
-            'services' => $services,
-            'settings' => $settings,
-            'parent' => $parent,
-            'shiftsConfig' => $shiftsConfig,
-            'specialties' => $specialties,
+            'tieu_de_trang'         => 'KidCare - Phòng Khám Chuyên Khoa Nhi Thông Minh',
+            'danh_sach_bac_si'      => DoctorModel::all(),
+            'thong_ke'              => ClinicService::getDashboardStats(),
+            'danh_sach_dich_vu'     => ClinicService::getServices(true),
+            'cau_hinh_phong_kham'   => $cau_hinh,
+            'phu_huynh'             => $phu_huynh,
+            'cau_hinh_ca_kham'      => WorkflowStore::getShiftConfig($cau_hinh),
+            'danh_sach_chuyen_khoa' => ClinicService::getSpecialties(),
         ]);
     }
 
-    public function about()
+    /**
+     * [Chức năng 1] Trang Giới thiệu phòng khám.
+     * Route: GET index.php?page=home&action=gioi_thieu
+     */
+    public function gioi_thieu(): void
     {
         renderView('home/about', [
-            'pageTitle' => 'Giới thiệu — KidCare',
-            'stats' => ClinicService::getDashboardStats(),
-            'settings' => ClinicService::getSettings(),
+            'tieu_de_trang'       => 'Giới thiệu — KidCare',
+            'thong_ke'            => ClinicService::getDashboardStats(),
+            'cau_hinh_phong_kham' => ClinicService::getSettings(),
         ]);
     }
 
-    public function services()
+    /**
+     * [Chức năng 1] Trang Dịch vụ & Bảng giá.
+     * Route: GET index.php?page=home&action=dich_vu
+     */
+    public function dich_vu(): void
     {
         renderView('home/services', [
-            'pageTitle' => 'Dịch vụ & Bảng giá — KidCare',
-            'services' => ClinicService::getServices(true),
-            'settings' => ClinicService::getSettings(),
+            'tieu_de_trang'       => 'Dịch vụ & Bảng giá — KidCare',
+            'danh_sach_dich_vu'   => ClinicService::getServices(true),
+            'cau_hinh_phong_kham' => ClinicService::getSettings(),
         ]);
     }
 
-    public function doctors()
+    /**
+     * [Chức năng 1] Trang Đội ngũ Bác sĩ.
+     * Route: GET index.php?page=home&action=bac_si
+     */
+    public function bac_si(): void
     {
         renderView('home/doctors', [
-            'pageTitle' => 'Đội ngũ Bác sĩ — KidCare',
-            'doctors' => DoctorModel::all(),
-            'settings' => ClinicService::getSettings(),
+            'tieu_de_trang'       => 'Đội ngũ Bác sĩ — KidCare',
+            'danh_sach_bac_si'    => DoctorModel::all(),
+            'cau_hinh_phong_kham' => ClinicService::getSettings(),
         ]);
     }
 
-    public function contact()
+    /**
+     * [Chức năng 2] Trang Liên hệ — CHỈ hiển thị số tổng đài, giờ làm việc và địa chỉ.
+     * Route: GET index.php?page=home&action=lien_he
+     */
+    public function lien_he(): void
     {
         renderView('home/contact', [
-            'pageTitle' => 'Liên hệ — KidCare',
-            'settings' => ClinicService::getSettings(),
+            'tieu_de_trang'       => 'Liên hệ — KidCare',
+            'cau_hinh_phong_kham' => ClinicService::getSettings(),
         ]);
     }
 
-    public function contact_submit()
+    /**
+     * [Chức năng 3] API lấy khung giờ trống theo ngày/bác sĩ/chuyên khoa cho biểu mẫu đặt lịch nhanh.
+     * Route: GET/POST index.php?page=home&action=lay_khung_gio
+     */
+    public function lay_khung_gio(): void
     {
-        require_csrf_for_post(true);
-        $name = trim((string)($_POST['name'] ?? ''));
-        $phoneRaw = trim((string)($_POST['phone'] ?? ''));
-        $message = trim((string)($_POST['message'] ?? ''));
-        $chkName = BoKiemTraDuLieu::kiem_tra_ho_ten($name, 'Họ tên');
-        if (!$chkName['hop_le']) {
-            jsonResponse(['success' => false, 'message' => $chkName['loi']], 422);
+        $ngay_kham = trim((string)($_GET['ngay_kham'] ?? $_POST['ngay_kham'] ?? $_GET['date'] ?? $_POST['date'] ?? date('Y-m-d')));
+        $bac_si_tho = $_GET['danh_sach_bac_si'] ?? $_POST['danh_sach_bac_si'] ?? $_GET['doctors'] ?? $_POST['doctors'] ?? [];
+        if (is_string($bac_si_tho)) {
+            $bac_si_tho = array_filter(array_map('trim', explode(',', $bac_si_tho)));
         }
-        $chkPhone = BoKiemTraDuLieu::chuan_hoa_va_kiem_tra_sdt($phoneRaw);
-        if (!$chkPhone['hop_le']) {
-            jsonResponse(['success' => false, 'message' => $chkPhone['loi']], 422);
-        }
-        if ($message === '') {
-            jsonResponse(['success' => false, 'message' => 'Vui lòng nhập Nội dung liên hệ.'], 422);
-        }
-        jsonResponse(['success' => true, 'message' => 'Cảm ơn ' . $chkName['gia_tri'] . '! Bộ phận CSKH KidCare đã tiếp nhận thông tin và sẽ liên hệ lại qua số ' . $chkPhone['gia_tri'] . ' trong vòng 15 phút.']);
-    }
+        $chuyen_khoa = trim((string)($_GET['chuyen_khoa'] ?? $_POST['chuyen_khoa'] ?? $_GET['specialty'] ?? $_POST['specialty'] ?? ''));
+        $id_loai_tru = (int)($_GET['ma_phieu_loai_tru'] ?? $_POST['ma_phieu_loai_tru'] ?? $_GET['exclude_id'] ?? $_POST['exclude_id'] ?? 0);
 
-    public function slots_schedule()
-    {
-        $date = trim((string)($_GET['date'] ?? $_POST['date'] ?? date('Y-m-d')));
-        $rawDocs = $_GET['doctors'] ?? $_POST['doctors'] ?? [];
-        if (is_string($rawDocs)) {
-            $rawDocs = array_filter(array_map('trim', explode(',', $rawDocs)));
-        }
-        $specialty = trim((string)($_GET['specialty'] ?? $_POST['specialty'] ?? ''));
-        $excludeId = (int)($_GET['exclude_id'] ?? $_POST['exclude_id'] ?? 0);
-        $payload = WorkflowStore::buildShiftSchedule($date, (array)$rawDocs, $specialty, $excludeId);
-        jsonResponse(['success' => true] + $payload);
+        $lich_ca = KhachHangModel::lay_khung_gio_trong($ngay_kham, (array)$bac_si_tho, $chuyen_khoa, $id_loai_tru);
+        jsonResponse(['thanh_cong' => true] + $lich_ca);
     }
 
     /**
-     * Đặt lịch nhanh Website cho Khách vãng lai (KH-02: không tạo tài khoản ảo, không tạo hồ sơ bé ảo hiển thị trước)
+     * [Chức năng 3 | Biểu mẫu 4] Đặt lịch khám nhanh cho khách vãng lai tại Trang chủ.
+     * Route: POST index.php?page=home&action=dat_lich_nhanh
      */
-    public function guest_booking()
+    public function dat_lich_nhanh(): void
     {
         require_csrf_for_post(true);
-        if (!empty($_POST['website'])) {
-            jsonResponse(['success' => false, 'message' => 'Yêu cầu không hợp lệ.'], 422);
-        }
 
-        $parentNameRaw = trim((string)($_POST['parent_name'] ?? ''));
-        $phoneRaw = trim((string)($_POST['phone'] ?? ''));
-        $childNameRaw = trim((string)($_POST['patient'] ?? ($_POST['child_name'] ?? '')));
-        $dobRaw = trim((string)($_POST['dob'] ?? ''));
-        $genderRaw = trim((string)($_POST['gender'] ?? ''));
-        $nationalId = preg_replace('/[^0-9A-Za-z\-]/', '', trim((string)($_POST['national_id'] ?? '')));
-        $date = trim((string)($_POST['date'] ?? ''));
-        $time = trim((string)($_POST['time'] ?? ''));
-        $notes = trim((string)($_POST['notes'] ?? ''));
-        $specialty = trim((string)($_POST['specialty'] ?? ''));
-        $apptTypeRaw = trim((string)($_POST['appointment_type'] ?? ''));
-        $reason = trim((string)($_POST['reason'] ?? '')) ?: $notes;
+        $dia_chi_ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
+        $ket_qua = KhachHangModel::dat_lich_nhanh_khach_vang_lai($_POST, $dia_chi_ip);
 
-        $chkName = BoKiemTraDuLieu::kiem_tra_ho_ten($parentNameRaw, 'Họ tên phụ huynh');
-        if (!$chkName['hop_le']) {
-            jsonResponse(['success' => false, 'ma_ket_qua' => 'DU_LIEU_KHONG_HOP_LE', 'message' => $chkName['loi'], 'loi_theo_truong' => ['parent_name' => $chkName['loi']]], 422);
-        }
-        $parentName = $chkName['gia_tri'];
-
-        $chkPhone = BoKiemTraDuLieu::chuan_hoa_va_kiem_tra_sdt($phoneRaw);
-        if (!$chkPhone['hop_le']) {
-            jsonResponse(['success' => false, 'ma_ket_qua' => 'DU_LIEU_KHONG_HOP_LE', 'message' => $chkPhone['loi'], 'loi_theo_truong' => ['phone' => $chkPhone['loi']]], 422);
-        }
-        $phone = $chkPhone['gia_tri'];
-
-        $chkChild = BoKiemTraDuLieu::kiem_tra_ho_ten($childNameRaw, 'Họ tên bé', true);
-        if (!$chkChild['hop_le']) {
-            jsonResponse(['success' => false, 'ma_ket_qua' => 'DU_LIEU_KHONG_HOP_LE', 'message' => $chkChild['loi'], 'loi_theo_truong' => ['patient' => $chkChild['loi']]], 422);
-        }
-        $childName = $chkChild['gia_tri'];
-
-        $chkDob = BoKiemTraDuLieu::kiem_tra_ngay_sinh_be($dobRaw);
-        if (!$chkDob['hop_le']) {
-            jsonResponse(['success' => false, 'ma_ket_qua' => 'DU_LIEU_KHONG_HOP_LE', 'message' => $chkDob['loi'], 'loi_theo_truong' => ['dob' => $chkDob['loi']]], 422);
-        }
-        $childDobIso = $chkDob['gia_tri'];
-
-        if ($genderRaw === '') {
-            jsonResponse(['success' => false, 'ma_ket_qua' => 'DU_LIEU_KHONG_HOP_LE', 'message' => 'Vui lòng chọn Giới tính của bé.', 'loi_theo_truong' => ['gender' => 'Vui lòng chọn Giới tính của bé.']], 422);
-        }
-        $childGender = (str_contains(mb_strtolower($genderRaw, 'UTF-8'), 'nữ') || strcasecmp($genderRaw, 'NU') === 0 || strcasecmp($genderRaw, 'female') === 0) ? 'Nữ' : 'Nam';
-
-        if ($date === '' || $time === '') {
-            jsonResponse(['success' => false, 'ma_ket_qua' => 'DU_LIEU_KHONG_HOP_LE', 'message' => 'Vui lòng chọn Ngày khám và Khung giờ dự kiến trong ca đang mở.'], 422);
-        }
-
-        $isCustLogged = isLoggedIn() && getCurrentRole() === 'customer';
-        $loggedParent = $isCustLogged ? ProfileModel::customer() : null;
-        $isOwnAccountBooking = ($loggedParent && !empty($loggedParent['id']) && ($loggedParent['phone'] ?? '') === $phone);
-
-        if (!$isOwnAccountBooking) {
-            $rate = WorkflowStore::checkGuestRateLimit($phone, (string)($_SERVER['REMOTE_ADDR'] ?? ''));
-            if (empty($rate['allowed'])) {
-                jsonResponse(['success' => false, 'ma_ket_qua' => 'GIOI_HAN_TAN_SUAT', 'message' => $rate['message']], 429);
+        if (!$ket_qua['thanh_cong']) {
+            if ($ket_qua['ma_ket_qua'] === 'TRUNG_LICH_BE' && is_array($ket_qua['du_lieu'])) {
+                apiResponse(false, 'TRUNG_LICH_BE', $ket_qua['thong_bao'], [
+                    'trung_lich'    => true,
+                    'conflict'      => true,
+                    'lich_hien_tai' => $ket_qua['du_lieu']['lich_hien_tai'] ?? null,
+                    'existing'      => $ket_qua['du_lieu']['lich_hien_tai'] ?? null,
+                ], [], null, 200);
             }
+            $ma_http = match ($ket_qua['ma_ket_qua']) {
+                'GIOI_HAN_TAN_SUAT' => 429,
+                'TAI_KHOAN_BI_KHOA' => 403,
+                default             => 422,
+            };
+            apiResponse(false, $ket_qua['ma_ket_qua'], $ket_qua['thong_bao'], [], $ket_qua['loi_theo_truong'], null, $ma_http);
         }
 
-        if ($locked = WorkflowStore::isUserAccountLocked($phone)) {
-            jsonResponse(['success' => false, 'ma_ket_qua' => 'TAI_KHOAN_BI_KHOA', 'message' => 'Tài khoản gắn với SĐT này đang bị khóa quyền đặt lịch online: ' . $locked['reason']], 403);
+        apiResponse(true, 'THANH_CONG', $ket_qua['thong_bao'], ['xac_nhan_dat_lich' => $ket_qua['du_lieu']]);
+    }
+
+    /**
+     * [Chức năng 7 | Biểu mẫu 12] Nhắn tin hỏi đáp thông thường với Trợ lý ảo (khách vãng lai).
+     * Route: POST index.php?page=home&action=tro_chuyen_tro_ly_ao
+     */
+    public function tro_chuyen_tro_ly_ao(): void
+    {
+        require_csrf_for_post(true);
+
+        $noi_dung = (string)($_POST['noi_dung'] ?? $_POST['message'] ?? '');
+        $khoa_phien = 'vang_lai_' . session_id();
+        $ket_qua = KhachHangModel::xu_ly_tin_nhan_tro_ly_ao($khoa_phien, $noi_dung, false);
+
+        if (!$ket_qua['thanh_cong']) {
+            apiResponse(false, $ket_qua['ma_ket_qua'], $ket_qua['thong_bao'], [], [], null, 400);
         }
 
-        $doctorIds = [];
-        if (!empty($_POST['doctor_ids'])) {
-            $doctorIds = is_array($_POST['doctor_ids']) ? $_POST['doctor_ids'] : array_filter(explode(',', (string)$_POST['doctor_ids']));
-        } elseif (!empty($_POST['doctors']) && is_array($_POST['doctors'])) {
-            $doctorIds = $_POST['doctors'];
-        } elseif (!empty($_POST['doctor_id']) && (int)$_POST['doctor_id'] > 0) {
-            $doctorIds = [(int)$_POST['doctor_id']];
-        }
-        $doctorIds = array_values(array_unique(array_filter(array_map('trim', $doctorIds), fn($v) => $v !== '' && $v !== '0' && $v !== 'any')));
-
-        $requestedDbType = $apptTypeRaw !== '' ? AppointmentModel::mapHinhThucKham($apptTypeRaw) : '';
-        if ($requestedDbType === 'DICH_DANH_BAC_SI' && empty($doctorIds)) {
-            jsonResponse(['success' => false, 'ma_ket_qua' => 'DU_LIEU_KHONG_HOP_LE', 'message' => 'Vui lòng chọn ít nhất 1 Bác sĩ cho hình thức Đặt đích danh.'], 422);
-        }
-        if ($requestedDbType === 'KHAM_THUONG') {
-            $doctorIds = [];
-        }
-        $hinhThuc = !empty($doctorIds) ? 'Đích danh BS' : 'Khám thường';
-
-        $appt = AppointmentModel::createBookingGroup([
-            'patient_id' => 0,
-            'allow_placeholder' => true,
-            'is_guest' => !$isOwnAccountBooking,
-            'parent_user_id' => $isOwnAccountBooking ? (int)$loggedParent['id'] : 0,
-            'patient' => $childName,
-            'dob' => $childDobIso,
-            'gender' => $childGender,
-            'national_id' => $nationalId,
-            'parent_name' => $parentName,
-            'phone' => $phone,
-            'doctors' => $doctorIds,
-            'specialty' => $specialty,
-            'date' => $date,
-            'time' => $time,
-            'channel_label' => $isOwnAccountBooking ? 'Cổng Phụ huynh' : 'Website - Đặt nhanh',
-            'appointment_type' => $hinhThuc,
-            'reason' => $reason !== '' ? $reason : 'Khám Nhi chuyên khoa',
-            'notes' => $notes,
-        ]);
-
-        if (!empty($appt['error'])) {
-            jsonResponse(['success' => false, 'message' => $appt['error']], 422);
-        }
-
-        if (!$isOwnAccountBooking) {
-            WorkflowStore::recordGuestRateHit($phone, (string)($_SERVER['REMOTE_ADDR'] ?? ''));
-        }
-
-        $legs = $appt['group_appointments'] ?? [$appt];
-        $doctorSummary = !empty($doctorIds)
-            ? implode(' → ', array_map(fn($l) => $l['doctor'] . ' (' . $l['time_range'] . ')', $legs))
-            : ('Nhân viên tự sắp xếp bác sĩ (' . $appt['time_range'] . ')');
-
-        jsonResponse([
-            'success' => true,
-            'ma_ket_qua' => 'THANH_CONG',
-            'message' => 'Đặt lịch thành công! Đến phòng khám bạn chỉ cần đọc Tên bé (hoặc Tên phụ huynh) & Số điện thoại tại quầy Lễ tân để hoàn tất tiếp nhận.',
-            'confirmation' => [
-                'child_name' => $childName,
-                'child_dob' => ClinicService::toVnDate($childDobIso),
-                'child_gender' => $childGender,
-                'national_id' => $nationalId,
-                'parent_name' => $parentName,
-                'phone' => $phone,
-                'date' => $appt['date'],
-                'shift_label' => $appt['shift_label'],
-                'time_range' => $appt['time_range'],
-                'appointment_type' => $appt['appointment_type'],
-                'doctor_summary' => $doctorSummary,
-                'notes' => $notes,
-                'status_label' => 'Đã đặt lịch',
-            ],
+        apiResponse(true, 'THANH_CONG', 'Đã phản hồi.', [
+            'cau_tra_loi' => (string)($ket_qua['du_lieu']['cau_tra_loi'] ?? ''),
         ]);
     }
 
     /**
-     * Tác dụng: Xử lý hội thoại Chatbot KidBot AI cho khách vãng lai trên Trang chủ.
-     * Logic chạy:
-     *   1. Kiểm tra CSRF token cho yêu cầu POST để đảm bảo bảo mật đồng bộ.
-     *   2. Chuẩn hóa nội dung tiếng Việt không dấu để nhận diện từ khóa (giờ khám, sốt, ho...).
-     *   3. Lưu tin nhắn người dùng và phản hồi của trợ lý vào lịch sử chat theo phiên.
-     * Các biến chính:
-     *   - $message: Câu hỏi hoặc mô tả triệu chứng khách vãng lai gửi lên.
-     *   - $sessKey: Khóa phiên lưu hội thoại trong bảng lich_su_chat_ai.
-     *   - $norm: Chuỗi không dấu chữ thường dùng bắt từ khóa nhanh.
-     *   - $reply: Câu trả lời phản hồi gửi lại giao diện chat.
+     * [Chức năng 7] Xóa lịch sử trò chuyện Trợ lý ảo của khách vãng lai.
+     * Route: POST index.php?page=home&action=xoa_lich_su_tro_ly_ao
      */
-    public function guest_ai_chat()
+    public function xoa_lich_su_tro_ly_ao(): void
     {
         require_csrf_for_post(true);
-        $message = trim((string)($_POST['message'] ?? ''));
-        if ($message === '') {
-            jsonResponse(['success' => false, 'message' => 'Vui lòng nhập triệu chứng hoặc câu hỏi của phụ huynh.'], 400);
-        }
-        $sessKey = 'guest_' . session_id();
-        ClinicService::appendAiChatMessage($sessKey, 'user', $message);
-
-        $lower = mb_strtolower($message, 'UTF-8');
-        // Chuan hoa khong dau de bat tu khoa ca khi khach go khong dau ("be sot 38 do")
-        $norm = BoKiemTraDuLieu::chuan_hoa_chuoi_khong_dau($lower);
-        $reply = null;
-        if (str_contains($norm, 'gio') || str_contains($norm, 'mo cua') || str_contains($norm, 'lich')) {
-            $sh = WorkflowStore::getShiftConfig()['shifts'];
-            $reply = "Dạ KidCare làm việc 3 ca: Ca sáng ({$sh['morning']['range']}), Ca chiều ({$sh['afternoon']['range']}) và Ca tối ({$sh['evening']['range']}). Phụ huynh có thể đặt lịch ngay ở các ca chưa bắt đầu; nếu muốn khám ngay trong ca đang chạy vui lòng đến trực tiếp quầy Lễ tân ạ!";
-        } elseif (str_contains($norm, 'sot')) {
-            $reply = 'Dạ khi bé sốt ≥ 38.5°C, phụ huynh dùng Paracetamol liều chuẩn 10-15 mg/kg/lần (cách 4-6 giờ), chườm ấm và theo dõi dấu hiệu cảnh báo (co giật, li bì, thở nhanh) để đưa bé đến khám kịp thời ạ.';
-        } elseif (preg_match('/\bho\b|kho khe|dom/u', $norm)) {
-            $reply = 'Dạ với triệu chứng ho/khò khè, ThS.BS Trần Quốc Bảo (Phòng PK102) chuyên Hô hấp Nhi sẽ thăm khám và chỉ định khí dung / nội soi tai mũi họng nhẹ nhàng nếu cần ạ.';
-        } elseif (defined('OPENAI_API_KEY') && OPENAI_API_KEY !== '' && function_exists('openAIChatCompletion')) {
-            $reply = openAIChatCompletion([
-                ['role' => 'system', 'content' => 'Bạn là KidBot AI, trợ lý tư vấn Nhi khoa thân thiện của Phòng khám KidCare. Trả lời ngắn gọn bằng tiếng Việt (3-4 câu), không chẩn đoán thay bác sĩ.'],
-                ['role' => 'user', 'content' => $message],
-            ]);
-        }
-        if (!$reply) {
-            $reply = 'Dạ KidBot đã ghi nhận câu hỏi "' . $message . '". Phụ huynh có thể sử dụng Công cụ Tính Liều Hạ Sốt hoặc đăng nhập để KidBot AI hỗ trợ đặt lịch khám 6 bước nhanh gọn ạ.';
-        }
-        ClinicService::appendAiChatMessage($sessKey, 'bot', $reply);
-        jsonResponse(['success' => true, 'reply' => $reply]);
+        KhachHangModel::xoa_lich_su_tro_ly_ao('vang_lai_' . session_id());
+        apiResponse(true, 'THANH_CONG', 'Đã xóa lịch sử trò chuyện.');
     }
 }

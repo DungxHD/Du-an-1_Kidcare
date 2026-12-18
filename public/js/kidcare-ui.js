@@ -94,7 +94,8 @@
             .replace(/&/g, '&amp;')
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;');
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     }
 
     /**
@@ -165,14 +166,14 @@
 
     async function refreshCsrfToken() {
         try {
-            const resp = await fetch('index.php?page=auth&action=csrf_token', {
+            const resp = await fetch('index.php?page=auth&action=lay_ma_csrf', {
                 method: 'GET',
                 credentials: 'same-origin',
                 headers: { 'X-Requested-With': 'XMLHttpRequest' },
             });
             if (!resp.ok) return '';
             const json = await resp.json();
-            const tok = (json && json.csrf_token) ? String(json.csrf_token) : '';
+            const tok = (json && (json.ma_csrf || json.csrf_token)) ? String(json.ma_csrf || json.csrf_token) : '';
             if (tok) setCsrfToken(tok);
             return tok;
         } catch (_e) {
@@ -271,7 +272,7 @@
             }
         }
         // Quy ước 7: Không ném lỗi khi backend trả về popup xác nhận trùng lịch bé
-        if (json && (json.conflict === true || json.ma_ket_qua === 'TRUNG_LICH_BE')) {
+        if (json && (json.conflict === true || json.trung_lich === true || json.ma_ket_qua === 'TRUNG_LICH_BE')) {
             return json;
         }
         if (!resp.ok || json.error || json.success === false) {
@@ -331,9 +332,11 @@
                     });
                     if (!resp.ok) return;
                     const json = await resp.json();
-                    if (!json || !json.success) return;
-                    if (json.tick) currentTick = Number(json.tick);
-                    if (json.changed) {
+                    if (!json || (!json.success && !json.thanh_cong)) return;
+                    const nextTick = json.moc_dong_bo ?? json.tick;
+                    if (nextTick) currentTick = Number(nextTick);
+                    const hasChanged = Boolean(json.co_thay_doi ?? json.changed);
+                    if (hasChanged) {
                         if (typeof onData === 'function') {
                             const handled = onData(json, isUserBusy());
                             if (handled === true) return;
@@ -400,9 +403,92 @@
         }
     });
 
+    /**
+     * Mở modal hiển thị mã QR VietQR để thu tiền tại quầy, số tiền và nội dung
+     * chuyển khoản (mã hóa đơn) khớp với khoản cần thu. Trong lúc modal mở, tự động
+     * dò (poll) trạng thái hóa đơn — nếu Webhook SePay đã đối soát & đánh dấu "paid"
+     * thì tự báo "Đã nhận được thanh toán" mà KHÔNG cần thu ngân bấm xác nhận.
+     * Nút "Xác nhận" vẫn giữ lại làm phương án dự phòng khi chưa cấu hình Webhook.
+     */
+    function kcVietQRPay(invoiceId, amount, onConfirm, opts) {
+        opts = opts || {};
+        const cfg = global.KC_VIETQR || {};
+        const amt = Math.max(0, Math.round(Number(amount) || 0));
+        const acc = String(cfg.account || '').replace(/\D+/g, '');
+        const bank = cfg.bank || 'MB';
+        const template = cfg.template || 'compact2';
+        const addInfo = opts.note || String(invoiceId);
+        const qrUrl = `https://img.vietqr.io/image/${encodeURIComponent(bank)}-${acc}-${encodeURIComponent(template)}.png?amount=${amt}&addInfo=${encodeURIComponent(addInfo)}`;
+        const statusUrl = opts.statusUrl || 'index.php?page=staff&action=trang_thai_hoa_don';
+        const body = `
+            <div class="text-center space-y-4">
+                <img src="${qrUrl}" alt="Mã QR thanh toán" class="w-56 h-56 mx-auto rounded-2xl border border-dominant-border bg-white p-2 object-contain">
+                <div class="font-display font-extrabold text-2xl text-accent">${formatMoney(amt)}</div>
+                <div class="p-3.5 rounded-2xl bg-dominant-bg border border-dominant-border text-xs text-left space-y-1.5">
+                    <div class="flex justify-between gap-2"><span class="text-slate-500">Ngân hàng</span><strong>${escapeHtml(cfg.bankLabel || bank)}</strong></div>
+                    <div class="flex justify-between gap-2"><span class="text-slate-500">Số tài khoản</span><strong class="text-secondary">${escapeHtml(cfg.account || '')}</strong></div>
+                    <div class="flex justify-between gap-2"><span class="text-slate-500">Chủ tài khoản</span><strong>${escapeHtml(cfg.owner || '')}</strong></div>
+                    <div class="flex justify-between gap-2"><span class="text-slate-500">Nội dung CK</span><strong>${escapeHtml(addInfo)}</strong></div>
+                </div>
+                <div id="kc-vietqr-wait" class="flex items-center justify-center gap-2 text-xs font-semibold text-secondary">
+                    <span class="w-2 h-2 rounded-full bg-secondary animate-pulse"></span>
+                    Đang chờ hệ thống tự động nhận diện chuyển khoản...
+                </div>
+                <button type="button" id="kc-vietqr-confirm-btn" class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-lg transition cursor-pointer">Đã chuyển khoản — Xác nhận thủ công</button>
+            </div>`;
+        openModal('Thanh Toán VietQR — ' + invoiceId, body, 'max-w-md');
+
+        let pollTimer = null;
+        const stopPolling = () => {
+            if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        };
+
+        const btn = document.getElementById('kc-vietqr-confirm-btn');
+        if (btn && typeof onConfirm === 'function') {
+            btn.addEventListener('click', () => {
+                stopPolling();
+                btn.disabled = true;
+                btn.textContent = 'Đang xử lý...';
+                onConfirm();
+            }, { once: true });
+        }
+
+        pollTimer = setInterval(async () => {
+            const modal = document.getElementById('global-modal');
+            if (!modal || modal.classList.contains('hidden')) {
+                stopPolling();
+                return;
+            }
+            try {
+                const sep = statusUrl.includes('?') ? '&' : '?';
+                const resp = await fetch(`${statusUrl}${sep}ma_hoa_don=${encodeURIComponent(invoiceId)}`, {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                });
+                if (!resp.ok) return;
+                const json = await resp.json();
+                const trangThai = (json && json.trang_thai) || (json && json.data && json.data.status) || '';
+                if (json && json.success && trangThai === 'paid') {
+                    stopPolling();
+                    if (btn) { btn.disabled = true; btn.textContent = 'Đã nhận thanh toán'; }
+                    const waitEl = document.getElementById('kc-vietqr-wait');
+                    if (waitEl) waitEl.innerHTML = '<span class="text-emerald-600 font-bold">✓ Đã tự động nhận diện giao dịch chuyển khoản!</span>';
+                    showToast('Thanh toán thành công', 'Hệ thống đã tự động xác nhận đã nhận tiền cho hóa đơn ' + invoiceId + '.', 'success');
+                    if (typeof opts.onAutoConfirmed === 'function') {
+                        opts.onAutoConfirmed();
+                    } else {
+                        setTimeout(() => location.reload(), 1200);
+                    }
+                }
+            } catch (_err) {
+                // Bỏ qua lỗi mạng thoáng qua, lần poll kế tiếp sẽ thử lại
+            }
+        }, 3000);
+    }
+
     global.showToast = showToast;
     global.openModal = openModal;
     global.closeModal = closeModal;
+    global.kcVietQRPay = kcVietQRPay;
     global.kcModal = kcModal;
     global.kcPost = kcPost;
     global.KcSyncWatcher = KcSyncWatcher;

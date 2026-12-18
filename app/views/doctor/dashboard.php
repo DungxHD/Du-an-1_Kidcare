@@ -6,8 +6,6 @@
                 <?= match ($msg) {
                     'finished' => 'Đã hoàn tất ca khám và chuyển hóa đơn, đơn thuốc sang quầy Thu ngân — Dược.',
                     'room_updated' => 'Đã cập nhật kết quả Cận lâm sàng về buồng khám.',
-                    'room_released' => 'Đã giải phóng buồng khám — Bác sĩ sẵn sàng đón ca tiếp theo.',
-                    'cancelled_turn' => 'Ca khám này đã bị hủy lượt tại quầy Tiếp nhận.',
                     'cls_exam_done' => 'Đã kết thúc khám CLS và trả Chẩn đoán + Ghi chú về bác sĩ chỉ định.',
                     'case_transferred' => 'Đã chuyển bệnh nhi sang bác sĩ khác. Tiền khám được tính cho bác sĩ tiếp nhận.',
                     'reset' => 'Đã khôi phục dữ liệu.',
@@ -63,18 +61,6 @@
                 </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2">
-                <a href="index.php?page=doctor&action=releaseRoom"
-                   <?= ClinicService::permLockAttr('doc_queue', 'Giải phóng buồng khám') ?>
-                   class="px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50/70 text-emerald-700 text-xs font-bold hover:bg-emerald-100 transition flex items-center gap-1.5">
-                    <i data-lucide="door-open" class="w-3.5 h-3.5"></i> Giải phóng buồng
-                </a>
-                <a href="index.php?page=doctor&action=clsQueue"
-                   <?= ClinicService::permLockAttr('doc_cls_execute', 'Phòng CLS — Thực hiện & trả kết quả') ?>
-                   class="px-3 py-1.5 rounded-xl border border-teal-200 bg-teal-50/70 text-accent-teal text-xs font-bold hover:bg-teal-100 transition flex items-center gap-1.5">
-                    <i data-lucide="microscope" class="w-3.5 h-3.5"></i> Phòng CLS (<?= $clsQueueCount ?> chờ)
-                </a>
-            </div>
         </div>
 
         <!-- Hàng 2: Tabs trạng thái (1 dòng, cuộn ngang khi hẹp) -->

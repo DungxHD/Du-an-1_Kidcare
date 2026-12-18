@@ -1034,21 +1034,22 @@ class ClinicService
                 'doc_prescribe' => 'index.php?page=doctor&action=prescription',
             ],
             'staff' => [
-                'stf_dashboard' => 'index.php?page=staff&action=dashboard',
-                'stf_reception' => 'index.php?page=staff&action=reception',
-                'stf_appointments' => 'index.php?page=staff&action=appointments',
-                'stf_cashier' => 'index.php?page=staff&action=billing',
-                'stf_services_supplies' => 'index.php?page=staff&action=services_supplies',
+                'stf_dashboard' => 'index.php?page=staff&action=tong_quan',
+                'stf_reception' => 'index.php?page=staff&action=tiep_nhan',
+                'stf_appointments' => 'index.php?page=staff&action=lich_hen',
+                'stf_cashier' => 'index.php?page=staff&action=thu_ngan',
+                'stf_services_supplies' => 'index.php?page=staff&action=dich_vu_vat_tu',
+                'adm_pharmacy' => 'index.php?page=admin&action=pharmacy',
             ],
             'customer' => [
-                'cus_booking' => 'index.php?page=customer&action=dashboard',
-                'cus_records' => 'index.php?page=customer&action=medical_records',
-                'cus_payments' => 'index.php?page=customer&action=payments',
-                'cus_ai' => 'index.php?page=customer&action=ai_assistant',
+                'cus_booking' => 'index.php?page=customer&action=tai_khoan',
+                'cus_records' => 'index.php?page=customer&action=lich_su_kham_va_hoa_don',
+                'cus_payments' => 'index.php?page=customer&action=lich_su_kham_va_hoa_don',
+                'cus_ai' => 'index.php?page=customer&action=tro_ly_ao',
             ],
         ];
         if ($role === 'customer') {
-            return 'index.php?page=customer&action=dashboard';
+            return 'index.php?page=customer&action=tai_khoan';
         }
         $order = array_merge($priorityMap[$role] ?? [], $priorityMap['staff'], $priorityMap['doctor'], $priorityMap['admin']);
         foreach ($order as $key => $url) {
@@ -2055,6 +2056,37 @@ class ClinicService
      * 6. CẤU HÌNH PHÒNG KHÁM (cau_hinh_he_thong)
      * ========================================================================= */
 
+    /**
+     * Danh sách mã ngân hàng chuẩn VietQR (dùng cho ảnh QR img.vietqr.io) — chọn qua
+     * dropdown thay vì gõ tay để tránh sai định dạng (gây lệch logo/ngân hàng trên mã QR).
+     */
+    public static function vietqrBankList(): array
+    {
+        return [
+            'TPB' => 'TPBank',
+            'MB' => 'MB Bank (Ngân hàng Quân đội)',
+            'VCB' => 'Vietcombank',
+            'ICB' => 'VietinBank',
+            'BIDV' => 'BIDV',
+            'VBA' => 'Agribank',
+            'TCB' => 'Techcombank',
+            'ACB' => 'ACB',
+            'VPB' => 'VPBank',
+            'STB' => 'Sacombank',
+            'HDB' => 'HDBank',
+            'VIB' => 'VIB',
+            'SHB' => 'SHB',
+            'EIB' => 'Eximbank',
+            'MSB' => 'MSB',
+            'OCB' => 'OCB',
+            'SEAB' => 'SeABank',
+            'NAB' => 'Nam A Bank',
+            'ABB' => 'ABBANK',
+            'SCB' => 'SCB',
+            'LPB' => 'LPBank',
+        ];
+    }
+
     public static function defaultSettings(): array
     {
         return [
@@ -2073,10 +2105,12 @@ class ClinicService
             'fefo_alert_days' => '60',
             'low_stock_threshold' => '20',
             'vietqr_enabled' => '1',
-            'vietqr_bank' => 'MB Bank (MB)',
-            'vietqr_account' => '888866669999',
-            'vietqr_owner' => 'PHONG KHAM CHUYEN KHOA NHI KidCare',
+            'vietqr_bank' => 'TPBank (TPB)',
+            'vietqr_bank_code' => 'TPB',
+            'vietqr_account' => '10004885897',
+            'vietqr_owner' => 'TRAN QUANG TUAN',
             'vietqr_template' => 'compact2',
+            'sepay_webhook_token' => '',
             'zns_enabled' => '1',
             'zns_oa_id' => 'KidCare-OA-8668',
             'sms_brandname' => 'KidCare',
@@ -2110,6 +2144,15 @@ class ClinicService
             if (array_key_exists($k, $post)) {
                 $val = is_bool($post[$k]) ? ($post[$k] ? '1' : '0') : trim((string)$post[$k]);
                 self::upsertSetting($k, $val);
+            }
+        }
+        // Mã ngân hàng chọn qua dropdown chuẩn hoá cả nhãn hiển thị "vietqr_bank" theo đúng
+        // định dạng "Tên ngân hàng (MÃ)" — tránh gõ tay sai format làm lệch logo trên mã QR.
+        if (array_key_exists('vietqr_bank_code', $post)) {
+            $bankCode = strtoupper(trim((string)$post['vietqr_bank_code']));
+            $bankList = self::vietqrBankList();
+            if ($bankCode !== '' && isset($bankList[$bankCode])) {
+                self::upsertSetting('vietqr_bank', $bankList[$bankCode] . ' (' . $bankCode . ')');
             }
         }
         foreach (['vietqr_enabled', 'zns_enabled'] as $cb) {
