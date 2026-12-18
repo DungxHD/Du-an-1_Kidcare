@@ -317,7 +317,7 @@ $innerViewPath = !empty($contentView)
         window.KC_ACTOR_PERMS = <?= json_encode($actor ? ClinicService::normalizeStaffPermissions($actor) : [], JSON_UNESCAPED_UNICODE) ?>;
         window.KC_VIETQR = <?= json_encode([
             'enabled' => !empty($settings['vietqr_enabled']),
-            'bank' => preg_match('/\(([^)]+)\)\s*$/', (string)($settings['vietqr_bank'] ?? ''), $__vqrBankM) ? $__vqrBankM[1] : 'MB',
+            'bank' => strtoupper(trim((string)($settings['vietqr_bank_code'] ?? ''))) ?: 'MB',
             'bankLabel' => $settings['vietqr_bank'] ?? 'MB Bank (MB)',
             'account' => $settings['vietqr_account'] ?? '',
             'owner' => $settings['vietqr_owner'] ?? '',

@@ -49,7 +49,16 @@
         <?php elseif ($tab === 'payment'): ?>
             <label class="flex items-center gap-2 font-bold text-sm text-secondary"><input type="checkbox" name="vietqr_enabled" value="1" <?= !empty($settings['vietqr_enabled']) ? 'checked' : '' ?> class="w-4 h-4 accent-secondary"> Kích hoạt Thanh toán VietQR tự động</label>
             <div class="grid sm:grid-cols-2 gap-4">
-                <div><label class="font-bold block mb-1">Ngân hàng</label><input type="text" name="vietqr_bank" value="<?= htmlspecialchars($settings['vietqr_bank'] ?? '') ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div>
+                    <label class="font-bold block mb-1">Ngân hàng</label>
+                    <select name="vietqr_bank_code" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
+                        <?php $curBankCode = strtoupper(trim((string)($settings['vietqr_bank_code'] ?? 'TPB'))); ?>
+                        <?php foreach (ClinicService::vietqrBankList() as $bCode => $bLabel): ?>
+                            <option value="<?= htmlspecialchars($bCode) ?>" <?= $curBankCode === $bCode ? 'selected' : '' ?>><?= htmlspecialchars($bLabel) ?> (<?= htmlspecialchars($bCode) ?>)</option>
+                        <?php endforeach; ?>
+                    </select>
+                    <p class="text-[11px] text-slate-400 mt-1">Chọn đúng ngân hàng để logo trên mã QR hiển thị chính xác — không gõ tay.</p>
+                </div>
                 <div><label class="font-bold block mb-1">Số tài khoản</label><input type="text" name="vietqr_account" value="<?= htmlspecialchars($settings['vietqr_account'] ?? '') ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm font-bold"></div>
             </div>
             <div><label class="font-bold block mb-1">Chủ tài khoản</label><input type="text" name="vietqr_owner" value="<?= htmlspecialchars($settings['vietqr_owner'] ?? '') ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>

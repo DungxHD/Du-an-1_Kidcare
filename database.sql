@@ -670,6 +670,7 @@ INSERT INTO `cau_hinh_he_thong` (`khoa_cau_hinh`, `gia_tri`) VALUES
 ('low_stock_threshold', '20'),
 ('vietqr_enabled', '1'),
 ('vietqr_bank', 'TPBank (TPB)'),
+('vietqr_bank_code', 'TPB'),
 ('vietqr_account', '10004885897'),
 ('vietqr_owner', 'TRAN QUANG TUAN'),
 ('vietqr_template', 'compact2'),
