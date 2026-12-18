@@ -28,7 +28,7 @@ class DoctorController
             $permKey = null;
         } elseif (in_array($action, ['index', 'dashboard', 'sync_tick'], true)) {
             $permKey = $anyDoctorPerms;
-        } elseif (in_array($action, ['setDutyStatus', 'releaseRoom'], true)) {
+        } elseif ($action === 'setDutyStatus') {
             $permKey = 'doc_queue';
         } elseif (in_array($action, ['patientInfo', 'examination', 'examinationRecord', 'prescription'], true)) {
             $permKey = $stepViewPerms;
@@ -54,7 +54,7 @@ class DoctorController
     private function guardCancelledCase(array $patient): void
     {
         if (empty($patient) || !empty($patient['cancelled_by_staff'])) {
-            header('Location: index.php?page=doctor&action=dashboard&msg=cancelled_turn&err=case_cancelled');
+            header('Location: index.php?page=doctor&action=dashboard&err=case_cancelled');
             exit;
         }
     }
@@ -1701,13 +1701,6 @@ class DoctorController
             jsonResponse(['success' => true, 'message' => 'Đã lưu kết quả. Dịch vụ chuyển sang trạng thái Đã khám.']);
         }
         header("Location: index.php?page=doctor&action=examinationRecord&patient_id={$patientId}{$emrParam}&msg=cls_saved");
-        exit;
-    }
-
-    public function releaseRoom()
-    {
-        $this->syncDoctorStatus('available');
-        header('Location: index.php?page=doctor&action=dashboard&tab=waiting&msg=room_released');
         exit;
     }
 
