@@ -53,6 +53,22 @@
                 <div><label class="font-bold block mb-1">Số tài khoản</label><input type="text" name="vietqr_account" value="<?= htmlspecialchars($settings['vietqr_account'] ?? '') ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm font-bold"></div>
             </div>
             <div><label class="font-bold block mb-1">Chủ tài khoản</label><input type="text" name="vietqr_owner" value="<?= htmlspecialchars($settings['vietqr_owner'] ?? '') ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+
+            <div class="pt-4 mt-2 border-t border-dominant-border space-y-3">
+                <div>
+                    <div class="font-bold text-sm text-secondary">Tự động xác nhận đã nhận tiền (Webhook SePay)</div>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Khi bật, hệ thống tự phát hiện giao dịch chuyển khoản đúng số tiền &amp; đúng mã hóa đơn, đánh dấu hóa đơn "Đã thanh toán" ngay mà không cần thu ngân bấm xác nhận tay.</p>
+                </div>
+                <div>
+                    <label class="font-bold block mb-1">URL Webhook (khai báo trong SePay &rarr; Công ty &rarr; Webhooks)</label>
+                    <input type="text" readonly onclick="this.select()" value="<?= htmlspecialchars((isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? '') . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? ''), '/') . '/index.php?page=webhook&action=sepay') ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-dominant-bg font-mono text-[11px]">
+                </div>
+                <div>
+                    <label class="font-bold block mb-1">SePay Webhook API Token</label>
+                    <input type="text" name="sepay_webhook_token" value="<?= htmlspecialchars($settings['sepay_webhook_token'] ?? '') ?>" placeholder="Dán Token tạo trong SePay khi cấu hình Webhook" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm font-mono">
+                    <p class="text-[11px] text-slate-400 mt-1">Token này phải khớp với giá trị bạn cấu hình trong Header "Authorization: Apikey ..." của Webhook bên SePay.</p>
+                </div>
+            </div>
         <?php else: ?>
             <label class="flex items-center gap-2 font-bold text-sm text-secondary"><input type="checkbox" name="zns_enabled" value="1" <?= !empty($settings['zns_enabled']) ? 'checked' : '' ?> class="w-4 h-4 accent-secondary"> Bật tự động gửi nhắc hẹn Zalo ZNS &amp; SMS</label>
             <div class="grid sm:grid-cols-2 gap-4">

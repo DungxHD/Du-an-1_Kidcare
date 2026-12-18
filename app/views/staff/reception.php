@@ -998,6 +998,11 @@ async function kcPayFromRec(id, method) {
             await kcPost('index.php?page=staff&action=invoice_set_medications', { id, medications: JSON.stringify(meds) });
         } catch (err) { showToast('Lỗi', err.message, 'error'); return; }
     }
+    if (method === 'vietqr') {
+        const amount = kcPayExamSubtotal() + kcPayMedSubtotal();
+        kcVietQRPay(id, amount, () => kcRecQueueAction('invoice_pay', { id, method }));
+        return;
+    }
     await kcRecQueueAction('invoice_pay', { id, method });
 }
 
