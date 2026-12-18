@@ -31,8 +31,8 @@ Tài liệu này ghi lại toàn bộ 8 nội dung cần chỉnh sửa và cách
 9. Quản lý lịch hẹn khám gồm xem danh sách, lọc lịch hẹn, đổi ngày giờ, bổ sung ghi chú và hủy lịch trước giờ khám ít nhất 60 phút.
 10. Xem Hồ sơ bệnh nhi của các bé đã từng khám xong (chỉ xem, không chỉnh sửa).
 11. Xem màn hình gộp Lịch sử khám và Hóa đơn kèm mã chuyển khoản ngân hàng cho hóa đơn chưa thanh toán.
-12. Xem thông báo, đánh dấu đã đọc và cập nhật hồ sơ cá nhân của phụ huynh.
-13. Đổi mật khẩu đăng nhập khi đang sử dụng tài khoản.
+12. Xem thông báo, đánh dấu đã đọc và cập nhật thông tin hồ sơ cá nhân của phụ huynh.
+13. Đổi mật khẩu tài khoản khi đang đăng nhập.
 
 ### Các biểu mẫu khách hàng có thể điền (12 biểu mẫu)
 1. Biểu mẫu đăng nhập (Số điện thoại, Mật khẩu).
@@ -44,7 +44,7 @@ Tài liệu này ghi lại toàn bộ 8 nội dung cần chỉnh sửa và cách
 7. Biểu mẫu hủy lịch hẹn (bắt buộc nhập lý do hủy).
 8. Biểu mẫu bổ sung ghi chú gửi bác sĩ và lễ tân.
 9. Biểu mẫu lọc danh sách lịch hẹn theo bé và theo trạng thái.
-10. Biểu mẫu cập nhật thông tin cá nhân phụ huynh.
+10. Biểu mẫu cập nhật thông tin cá nhân phụ huynh (Họ tên, Ngày sinh, Giới tính, Số căn cước, Thư điện tử, Địa chỉ, Quan hệ với bé).
 11. Biểu mẫu đổi mật khẩu (Mật khẩu hiện tại, Mật khẩu mới, Nhập lại mật khẩu mới).
 12. Biểu mẫu nhắn tin hỏi đáp với Trợ lý ảo.
 
@@ -71,11 +71,12 @@ Tài liệu này ghi lại toàn bộ 8 nội dung cần chỉnh sửa và cách
 - Nếu sai bất kỳ thông tin nào thì tăng bộ đếm sai (đủ 5 lần khóa 5 phút) và trả về thông báo chung là thông tin xác minh chưa khớp, không chỉ rõ sai ở ô nào để tránh bị dò thông tin cá nhân.
 - Nếu khớp hoàn toàn và mật khẩu mới hợp lệ thì mã hóa mật khẩu mới, lưu vào bảng `nguoi_dung`, xóa bộ đếm sai và thông báo thành công.
 
-### 3.4. Đổi mật khẩu khi đã đăng nhập
-- Yêu cầu phụ huynh đã đăng nhập vào tài khoản và nhập đủ 3 ô gồm Mật khẩu hiện tại, Mật khẩu mới (từ 6 đến 64 ký tự) và Nhập lại mật khẩu mới trùng khớp.
-- Kiểm tra Mật khẩu hiện tại phải khớp với mật khẩu đang lưu của đúng tài khoản đang đăng nhập trong bảng `nguoi_dung`. Nếu sai thì báo lỗi và không cho đổi.
-- Kiểm tra Mật khẩu mới không trùng với Mật khẩu hiện tại.
-- Mã hóa Mật khẩu mới an toàn, cập nhật vào bảng `nguoi_dung` và trả về thông báo đổi mật khẩu thành công.
+### 3.4. Đổi mật khẩu (khi đang đăng nhập)
+- Chỉ cho phép phụ huynh đã đăng nhập tự đổi mật khẩu cho chính tài khoản của mình.
+- Yêu cầu nhập đủ 3 ô gồm Mật khẩu hiện tại, Mật khẩu mới (từ 6 đến 64 ký tự) và Nhập lại mật khẩu mới.
+- Kiểm tra Mật khẩu hiện tại có khớp với mật khẩu đã mã hóa trong bảng `nguoi_dung` hay không; nếu sai thì báo lỗi ngay.
+- Kiểm tra Mật khẩu mới và Nhập lại mật khẩu mới phải trùng khớp hoàn toàn, đồng thời Mật khẩu mới không được giống hệt Mật khẩu hiện tại.
+- Mã hóa mật khẩu mới an toàn trước khi cập nhật vào bảng `nguoi_dung` và trả về thông báo đổi mật khẩu thành công.
 
 ### 3.5. Hồ sơ bệnh nhi và đặt lịch khám
 - Mục Hồ sơ bệnh nhi chỉ đọc dữ liệu từ bảng `ho_so_benh_nhi` kèm điều kiện bé đó thuộc đúng phụ huynh đang đăng nhập và đã có ít nhất một lượt khám hoàn tất.
@@ -126,9 +127,9 @@ Lưu ý: Chưa xóa bảng `danh_gia_va_phan_hoi` trong cơ sở dữ liệu đ�
 3. `app/controllers/CustomerController.php`:
    - Xóa các phần: thêm bé, sửa bé, xóa bé, thêm mũi tiêm, tự xác nhận thanh toán hóa đơn, đặt lịch 6 bước qua trợ lý ảo, xem và gửi đánh giá, gửi khiếu nại.
    - Sửa các phần: đặt lịch hỗ trợ chọn bé cũ hoặc nhập bé mới, trang hồ sơ bé chỉ xem các bé đã khám xong, trợ lý ảo chỉ hỏi đáp.
-   - Giữ và đồng bộ các phần: cập nhật hồ sơ cá nhân phụ huynh, đổi mật khẩu, quản lý lịch hẹn và thông báo.
    - Gộp Lịch sử khám và Hóa đơn thành một chức năng duy nhất.
-4. `app/models/ClinicService.php`: Sửa hàm đăng ký 4 ô, sửa hàm đăng nhập theo vai trò, thêm hàm đặt lại mật khẩu bằng đối chiếu 4 thông tin và thêm hàm lấy dữ liệu gộp Lịch sử khám kèm Hóa đơn.
+   - Giữ và kiểm tra đồng bộ các phần: cập nhật thông tin cá nhân phụ huynh, đổi mật khẩu, quản lý lịch hẹn và thông báo.
+4. `app/models/ClinicService.php`: Sửa hàm đăng ký 4 ô, sửa hàm đăng nhập theo vai trò, giữ hàm đổi mật khẩu khi đang đăng nhập, thêm hàm đặt lại mật khẩu bằng đối chiếu 4 thông tin và thêm hàm lấy dữ liệu gộp Lịch sử khám kèm Hóa đơn.
 5. `app/models/PatientModel.php`: Thêm hàm chỉ lấy danh sách các bé đã hoàn tất ít nhất một lượt khám.
 
 ### Các tệp giao diện sẽ bỏ hoặc gộp sau khi thành viên giao diện hoàn tất

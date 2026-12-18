@@ -94,7 +94,8 @@
             .replace(/&/g, '&amp;')
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;');
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     }
 
     /**
@@ -165,14 +166,14 @@
 
     async function refreshCsrfToken() {
         try {
-            const resp = await fetch('index.php?page=auth&action=csrf_token', {
+            const resp = await fetch('index.php?page=auth&action=lay_ma_csrf', {
                 method: 'GET',
                 credentials: 'same-origin',
                 headers: { 'X-Requested-With': 'XMLHttpRequest' },
             });
             if (!resp.ok) return '';
             const json = await resp.json();
-            const tok = (json && json.csrf_token) ? String(json.csrf_token) : '';
+            const tok = (json && (json.ma_csrf || json.csrf_token)) ? String(json.ma_csrf || json.csrf_token) : '';
             if (tok) setCsrfToken(tok);
             return tok;
         } catch (_e) {
@@ -271,7 +272,7 @@
             }
         }
         // Quy ước 7: Không ném lỗi khi backend trả về popup xác nhận trùng lịch bé
-        if (json && (json.conflict === true || json.ma_ket_qua === 'TRUNG_LICH_BE')) {
+        if (json && (json.conflict === true || json.trung_lich === true || json.ma_ket_qua === 'TRUNG_LICH_BE')) {
             return json;
         }
         if (!resp.ok || json.error || json.success === false) {
@@ -331,9 +332,11 @@
                     });
                     if (!resp.ok) return;
                     const json = await resp.json();
-                    if (!json || !json.success) return;
-                    if (json.tick) currentTick = Number(json.tick);
-                    if (json.changed) {
+                    if (!json || (!json.success && !json.thanh_cong)) return;
+                    const nextTick = json.moc_dong_bo ?? json.tick;
+                    if (nextTick) currentTick = Number(nextTick);
+                    const hasChanged = Boolean(json.co_thay_doi ?? json.changed);
+                    if (hasChanged) {
                         if (typeof onData === 'function') {
                             const handled = onData(json, isUserBusy());
                             if (handled === true) return;
@@ -416,7 +419,7 @@
         const template = cfg.template || 'compact2';
         const addInfo = opts.note || String(invoiceId);
         const qrUrl = `https://img.vietqr.io/image/${encodeURIComponent(bank)}-${acc}-${encodeURIComponent(template)}.png?amount=${amt}&addInfo=${encodeURIComponent(addInfo)}`;
-        const statusUrl = opts.statusUrl || 'index.php?page=staff&action=invoice_status';
+        const statusUrl = opts.statusUrl || 'index.php?page=staff&action=trang_thai_hoa_don';
         const body = `
             <div class="text-center space-y-4">
                 <img src="${qrUrl}" alt="Mã QR thanh toán" class="w-56 h-56 mx-auto rounded-2xl border border-dominant-border bg-white p-2 object-contain">
@@ -458,12 +461,13 @@
             }
             try {
                 const sep = statusUrl.includes('?') ? '&' : '?';
-                const resp = await fetch(`${statusUrl}${sep}id=${encodeURIComponent(invoiceId)}`, {
+                const resp = await fetch(`${statusUrl}${sep}ma_hoa_don=${encodeURIComponent(invoiceId)}`, {
                     headers: { 'X-Requested-With': 'XMLHttpRequest' },
                 });
                 if (!resp.ok) return;
                 const json = await resp.json();
-                if (json && json.success && json.data && json.data.status === 'paid') {
+                const trangThai = (json && json.trang_thai) || (json && json.data && json.data.status) || '';
+                if (json && json.success && trangThai === 'paid') {
                     stopPolling();
                     if (btn) { btn.disabled = true; btn.textContent = 'Đã nhận thanh toán'; }
                     const waitEl = document.getElementById('kc-vietqr-wait');

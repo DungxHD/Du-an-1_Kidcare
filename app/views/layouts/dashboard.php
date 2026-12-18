@@ -8,6 +8,7 @@ $pendingFeedbackBadge = ClinicService::getPendingFeedbackBadgeCount();
 $medAlertsCount = count(ClinicService::getMedicationSummary()['alerts'] ?? []);
 $pendingBillingCount = count(InvoiceModel::all(['status' => 'pending']));
 $pendingQueueCount = count(QueueModel::all(['status' => 'waiting']));
+$pendingDispensingCount = count(DispensingModel::all(['status' => 'pending']));
 $roleFilterCur = $_GET['role'] ?? '';
 $tabCur = $_GET['tab'] ?? '';
 
@@ -48,11 +49,16 @@ $doctorGroups = [
     ]],
 ];
 $staffGroups = [
-    ['label' => 'Vận hành phòng khám', 'items' => [
-        ['url' => 'index.php?page=staff&action=dashboard', 'portal' => 'staff', 'key' => 'dashboard', 'perm' => 'stf_dashboard', 'icon' => 'layout-dashboard', 'text' => 'Trang Tổng quan'],
-        ['url' => 'index.php?page=staff&action=reception', 'portal' => 'staff', 'key' => 'reception', 'perm' => ['stf_reception', 'stf_appointments'], 'icon' => 'calendar-check-2', 'text' => 'Quản lý Lịch khám', 'badge' => $pendingQueueCount],
-        ['url' => 'index.php?page=staff&action=billing', 'portal' => 'staff', 'key' => 'billing', 'perm' => 'stf_cashier', 'icon' => 'receipt', 'text' => 'Quản lý Hóa đơn', 'badge' => $pendingBillingCount],
-        ['url' => 'index.php?page=staff&action=services_supplies', 'portal' => 'staff', 'key' => 'services_supplies', 'perm' => 'stf_services_supplies', 'exclude_if_perm' => ['adm_services', 'adm_supplies'], 'icon' => 'flask-conical', 'text' => 'Dịch vụ & Vật tư'],
+    ['label' => 'Vận hành Nhân viên', 'items' => [
+        ['url' => 'index.php?page=staff&action=tong_quan', 'portal' => 'staff', 'key' => 'tong_quan', 'perm' => 'stf_dashboard', 'icon' => 'layout-dashboard', 'text' => 'Trang Tổng quan'],
+        ['url' => 'index.php?page=staff&action=tiep_nhan', 'portal' => 'staff', 'key' => 'tiep_nhan', 'perm' => 'stf_reception', 'icon' => 'user-check', 'text' => 'Tiếp nhận bệnh nhi'],
+        ['url' => 'index.php?page=staff&action=tao_luot_kham', 'portal' => 'staff', 'key' => 'tao_luot_kham', 'perm' => 'stf_reception_checkin', 'icon' => 'user-plus', 'text' => 'Tạo hồ sơ & Lượt mới'],
+        ['url' => 'index.php?page=staff&action=hang_cho', 'portal' => 'staff', 'key' => 'hang_cho', 'perm' => 'stf_reception', 'icon' => 'list-ordered', 'text' => 'Hàng chờ khám', 'badge' => $pendingQueueCount],
+        ['url' => 'index.php?page=staff&action=lich_hen', 'portal' => 'staff', 'key' => 'lich_hen', 'perm' => 'stf_appointments', 'icon' => 'calendar-days', 'text' => 'Quản lý Lịch hẹn'],
+        ['url' => 'index.php?page=staff&action=phan_cong_buong', 'portal' => 'staff', 'key' => 'phan_cong_buong', 'perm' => 'stf_dashboard', 'icon' => 'door-open', 'text' => 'Phân công Buồng khám'],
+        ['url' => 'index.php?page=staff&action=thu_ngan', 'portal' => 'staff', 'key' => 'thu_ngan', 'perm' => 'stf_cashier', 'icon' => 'receipt', 'text' => 'Quầy Thu ngân', 'badge' => $pendingBillingCount],
+        ['url' => 'index.php?page=staff&action=dich_vu_vat_tu', 'portal' => 'staff', 'key' => 'dich_vu_vat_tu', 'perm' => 'stf_services_supplies', 'exclude_if_perm' => ['adm_services', 'adm_supplies'], 'icon' => 'flask-conical', 'text' => 'Dịch vụ & Vật tư'],
+        ['url' => 'index.php?page=staff&action=quay_duoc', 'portal' => 'staff', 'key' => 'quay_duoc', 'perm' => 'adm_pharmacy', 'exclude_if_perm' => ['adm_dashboard'], 'icon' => 'pill', 'text' => 'Quầy Dược (FEFO)', 'badge' => $pendingDispensingCount],
     ]],
 ];
 $menuGroups = match ($actorRole) {
@@ -75,7 +81,7 @@ $isMenuActive = function (array $item) use ($currentAct, $currentPage, $roleFilt
         if ($roleFilterCur === 'doctor') return $k === 'staff_doctor';
         return $k === 'staff_list';
     }
-    if ($portal === 'staff' && in_array($currentAct, ['reception', 'appointments', 'new_visit'], true) && $k === 'reception') {
+    if ($portal === 'staff' && $currentAct === 'index' && $k === 'tong_quan') {
         return true;
     }
     if ($portal === 'doctor' && $k === 'exam') {
@@ -90,12 +96,13 @@ $isMenuActive = function (array $item) use ($currentAct, $currentPage, $roleFilt
 $innerViewPath = !empty($contentView)
     ? VIEW_PATH . '/' . $contentView . '.php'
     : VIEW_PATH . '/' . ($role ?? 'staff') . '/' . ($currentView ?? 'dashboard') . '.php';
+$tieu_de_hien_thi = $tieu_de_trang ?? $pageTitle ?? 'KidCare Dashboard';
 ?>
 <!DOCTYPE html>
 <html lang="vi">
 <head>
     <?php include VIEW_PATH . '/partials/kidcare_head.php'; ?>
-    <title><?= htmlspecialchars($pageTitle ?? 'KidCare Dashboard') ?> — KidCare</title>
+    <title><?= htmlspecialchars($tieu_de_hien_thi) ?> — KidCare</title>
 </head>
 <body class="bg-dominant-bg text-slate-900 min-h-screen flex">
     <!-- Sidebar Backdrop (Mobile) -->
@@ -169,7 +176,7 @@ $innerViewPath = !empty($contentView)
                 <a href="index.php" class="flex items-center gap-3 px-3.5 py-2 rounded-2xl text-xs font-medium text-sky-200 hover:bg-white/10 hover:text-white transition">
                     <i data-lucide="globe" class="w-4 h-4"></i> Trang chủ phòng khám
                 </a>
-                <a href="index.php?page=auth&action=login" class="flex items-center gap-3 px-3.5 py-2 rounded-2xl text-xs font-medium text-sky-200 hover:bg-white/10 hover:text-white transition">
+                <a href="index.php?page=auth&action=dang_nhap" class="flex items-center gap-3 px-3.5 py-2 rounded-2xl text-xs font-medium text-sky-200 hover:bg-white/10 hover:text-white transition">
                     <i data-lucide="arrow-left-right" class="w-4 h-4"></i> Đổi tài khoản
                 </a>
             </div>
@@ -206,7 +213,7 @@ $innerViewPath = !empty($contentView)
                         <div class="text-[11px] text-sky-200 truncate"><?= htmlspecialchars($actor['role_label'] ?? '') ?></div>
                     </div>
                 <?php endif; ?>
-                <a href="index.php?page=auth&action=logout" title="Đăng xuất" class="p-2 rounded-xl hover:bg-red-500/20 text-sky-200 hover:text-red-200 transition">
+                <a href="index.php?page=auth&action=dang_xuat" title="Đăng xuất" class="p-2 rounded-xl hover:bg-red-500/20 text-sky-200 hover:text-red-200 transition">
                     <i data-lucide="log-out" class="w-4 h-4"></i>
                 </a>
             </div>
@@ -232,7 +239,7 @@ $innerViewPath = !empty($contentView)
                     <i data-lucide="menu" class="w-5 h-5"></i>
                 </button>
                 <div class="min-w-0">
-                    <h1 class="font-display font-bold text-base sm:text-lg text-slate-900 truncate"><?= htmlspecialchars($pageTitle ?? 'KidCare') ?></h1>
+                    <h1 class="font-display font-bold text-base sm:text-lg text-slate-900 truncate"><?= htmlspecialchars($tieu_de_hien_thi) ?></h1>
                     <div class="text-[11px] text-slate-500 hidden sm:block">Phòng khám Chuyên khoa Nhi KidCare</div>
                 </div>
             </div>
@@ -243,7 +250,7 @@ $innerViewPath = !empty($contentView)
                         <i data-lucide="user-cog" class="w-3.5 h-3.5"></i> Hồ sơ Admin
                     </a>
                 <?php endif; ?>
-                <a href="index.php?page=auth&action=login" class="px-3 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold text-slate-700 hover:border-secondary hover:text-secondary transition hidden sm:flex items-center gap-1.5">
+                <a href="index.php?page=auth&action=dang_nhap" class="px-3 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold text-slate-700 hover:border-secondary hover:text-secondary transition hidden sm:flex items-center gap-1.5">
                     <i data-lucide="users" class="w-3.5 h-3.5"></i> Chuyển tài khoản
                 </a>
             </div>

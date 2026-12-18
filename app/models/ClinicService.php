@@ -1062,21 +1062,22 @@ class ClinicService
                 'doc_prescribe' => 'index.php?page=doctor&action=prescription',
             ],
             'staff' => [
-                'stf_dashboard' => 'index.php?page=staff&action=dashboard',
-                'stf_reception' => 'index.php?page=staff&action=reception',
-                'stf_appointments' => 'index.php?page=staff&action=appointments',
-                'stf_cashier' => 'index.php?page=staff&action=billing',
-                'stf_services_supplies' => 'index.php?page=staff&action=services_supplies',
+                'stf_dashboard' => 'index.php?page=staff&action=tong_quan',
+                'stf_reception' => 'index.php?page=staff&action=tiep_nhan',
+                'stf_appointments' => 'index.php?page=staff&action=lich_hen',
+                'stf_cashier' => 'index.php?page=staff&action=thu_ngan',
+                'stf_services_supplies' => 'index.php?page=staff&action=dich_vu_vat_tu',
+                'adm_pharmacy' => 'index.php?page=staff&action=quay_duoc',
             ],
             'customer' => [
-                'cus_booking' => 'index.php?page=customer&action=dashboard',
-                'cus_records' => 'index.php?page=customer&action=medical_records',
-                'cus_payments' => 'index.php?page=customer&action=payments',
-                'cus_ai' => 'index.php?page=customer&action=ai_assistant',
+                'cus_booking' => 'index.php?page=customer&action=tai_khoan',
+                'cus_records' => 'index.php?page=customer&action=lich_su_kham_va_hoa_don',
+                'cus_payments' => 'index.php?page=customer&action=lich_su_kham_va_hoa_don',
+                'cus_ai' => 'index.php?page=customer&action=tro_ly_ao',
             ],
         ];
         if ($role === 'customer') {
-            return 'index.php?page=customer&action=dashboard';
+            return 'index.php?page=customer&action=tai_khoan';
         }
         $order = array_merge($priorityMap[$role] ?? [], $priorityMap['staff'], $priorityMap['doctor'], $priorityMap['admin']);
         foreach ($order as $key => $url) {

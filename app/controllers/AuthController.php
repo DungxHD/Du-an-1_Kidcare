@@ -1,180 +1,226 @@
 <?php
+declare(strict_types=1);
+
 /**
- * AuthController - Quản lý Đăng nhập, Đăng ký Phụ huynh (KH-01, KH-03) & Đăng xuất chuẩn bảo mật.
- * - Mã hóa mật khẩu 1 chiều Bcrypt (PASSWORD_BCRYPT).
- * - Chống dò mật khẩu: sai 5 lần liên tiếp -> khóa tạm 5 phút (300 giây).
- * - Xác thực CSRF token cho mọi yêu cầu POST, tái tạo Session ID sau khi đăng nhập/đăng ký.
- * - Tuyệt đối không cho phép đăng nhập không mật khẩu qua URL hay đặt lại mật khẩu không xác minh.
+ * ============================================================================
+ * FILE CONTROLLER 1/3: AuthController.php
+ * Đường dẫn: app/controllers/AuthController.php
+ * ============================================================================
+ * Phục vụ Chức năng 4, 5, 6 | Biểu mẫu 1 (Đăng nhập), 2 (Đăng ký 4 ô), 3 (Quên mật khẩu 4 thông tin).
+ * - Dùng Submit <form method="POST"> truyền thống + $_SESSION Flash Message.
+ * - Giữ đúng 3 hàm cầu nối 1 dòng (login, logout, csrf_token) để 3 vai trò
+ *   Admin / Bác sĩ / Nhân viên và kidcare-ui.js hoạt động nguyên vẹn.
+ * ============================================================================
  */
 class AuthController
 {
     public function index(): void
     {
-        $this->login();
+        $this->dang_nhap();
     }
 
-    public function login(): void
+    // 3 hàm cầu nối giữ tương thích cho Admin, Bác sĩ, Nhân viên và kidcare-ui.js
+    public function login(): void { $this->dang_nhap(); }
+    public function logout(): void { $this->dang_xuat(); }
+    public function csrf_token(): void { $this->lay_ma_csrf(); }
+
+    /**
+     * [Chức năng 5 | Biểu mẫu 1] Hiển thị trang xác thực và xử lý đăng nhập.
+     * Route: GET/POST index.php?page=auth&action=dang_nhap
+     */
+    public function dang_nhap(): void
     {
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             require_csrf_for_post(false);
 
-            $ident = trim((string)($_POST['username'] ?? ($_POST['identifier'] ?? '')));
-            $pass = (string)($_POST['password'] ?? '');
+            $dinh_danh = trim((string)($_POST['so_dien_thoai'] ?? $_POST['username'] ?? $_POST['identifier'] ?? ''));
+            $mat_khau = (string)($_POST['mat_khau'] ?? $_POST['password'] ?? '');
 
-            if ($ident === '' || trim($pass) === '') {
-                $this->redirectAuth('login', 'empty_credentials', 'Vui lòng nhập đầy đủ Số điện thoại / Email và mật khẩu.', $ident);
-            }
-
-            // Chuẩn hóa khóa định danh chống dò mật khẩu
-            $khoaDinhDanh = strtolower($ident);
-            $ktSdt = BoKiemTraDuLieu::chuan_hoa_va_kiem_tra_sdt($ident, false);
-            if ($ktSdt['hop_le'] && !empty($ktSdt['gia_tri'])) {
-                $khoaDinhDanh = (string)$ktSdt['gia_tri'];
-            }
-
-            $khoaTam = BoKiemTraDuLieu::kiem_tra_khoa_dang_nhap_tam_thoi($khoaDinhDanh);
-            if ($khoaTam['dang_bi_khoa']) {
-                $phut = (int)ceil($khoaTam['so_giay_con_lai'] / 60);
-                $this->redirectAuth(
-                    'login',
-                    'locked_temp',
-                    "Bạn đã nhập sai mật khẩu quá 5 lần liên tiếp. Vui lòng thử lại sau khoảng {$phut} phút.",
-                    $ident
-                );
-            }
-
-            $authRes = ClinicService::authenticateUser($ident, $pass);
-            if (!empty($authRes['ok']) && !empty($authRes['user'])) {
-                BoKiemTraDuLieu::xoa_dem_dang_nhap_sai($khoaDinhDanh);
-                $this->establishSession($authRes['user']);
-                header('Location: ' . ClinicService::getLandingUrlForActor($authRes['user']));
+            $ket_qua = KhachHangModel::dang_nhap_tai_khoan($dinh_danh, $mat_khau);
+            if ($ket_qua['thanh_cong'] && is_array($ket_qua['du_lieu'])) {
+                $this->khoi_tao_phien_dang_nhap($ket_qua['du_lieu']);
+                $duong_dan_dich = (($ket_qua['du_lieu']['role'] ?? '') === 'customer')
+                    ? 'index.php?page=customer&action=tai_khoan'
+                    : ClinicService::getLandingUrlForActor($ket_qua['du_lieu']);
+                header('Location: ' . $duong_dan_dich);
                 exit;
             }
 
-            $errCode = (string)($authRes['err'] ?? 'wrong_credentials');
-            if ($errCode === 'inactive') {
-                $lyDo = trim((string)($authRes['ly_do_khoa'] ?? ''));
-                $msg = 'Tài khoản của bạn hiện đang bị tạm khóa.' . ($lyDo !== '' ? " Lý do: {$lyDo}." : '') . ' Vui lòng liên hệ Quầy Lễ tân hoặc Quản trị viên để được hỗ trợ.';
-                $this->redirectAuth('login', 'inactive', $msg, $ident);
-            }
+            $this->chuyen_huong_kem_thong_bao(false, $ket_qua['thong_bao'], 'dang_nhap', $dinh_danh, $ket_qua['loi_theo_truong']);
+        }
 
-            $ghiNhan = BoKiemTraDuLieu::ghi_nhan_dang_nhap_sai($khoaDinhDanh);
-            if ($ghiNhan['da_bi_khoa']) {
-                $this->redirectAuth(
-                    'login',
-                    'locked_temp',
-                    'Bạn đã nhập sai thông tin đăng nhập 5 lần liên tiếp. Tài khoản tạm khóa đăng nhập trong 5 phút để đảm bảo an toàn.',
-                    $ident
-                );
+        $thong_bao_tam = $this->lay_va_xoa_thong_bao_tam();
+        if ($thong_bao_tam === null && (!empty($_GET['err']) || !empty($_GET['ma_loi']))) {
+            $ma_loi_url = trim((string)($_GET['err'] ?? $_GET['ma_loi'] ?? ''));
+            $noi_dung_url = trim((string)($_GET['msg'] ?? $_GET['thong_bao'] ?? ''));
+            if ($noi_dung_url === '') {
+                $noi_dung_url = match ($ma_loi_url) {
+                    'auth_required', 'login_required', 'yeu_cau_dang_nhap' => 'Vui lòng đăng nhập tài khoản phù hợp để tiếp tục.',
+                    'csrf' => 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang và thử lại.',
+                    default => 'Thao tác chưa thành công. Vui lòng kiểm tra lại thông tin.',
+                };
             }
-            $conLai = max(0, BoKiemTraDuLieu::SO_LAN_SAI_MAT_KHAU_TOI_DA - (int)$ghiNhan['so_lan_sai']);
-            $this->redirectAuth(
-                'login',
-                'wrong_credentials',
-                "Thông tin tài khoản hoặc mật khẩu chưa chính xác (còn {$conLai} lần thử).",
-                $ident
-            );
+            $thong_bao_tam = [
+                'thanh_cong'      => false,
+                'noi_dung'        => $noi_dung_url,
+                'tab'             => 'dang_nhap',
+                'so_dien_thoai'   => trim((string)($_GET['sdt'] ?? $_GET['u'] ?? '')),
+                'loi_theo_truong' => [],
+            ];
         }
 
         renderView('auth/login', [
-            'pageTitle' => 'Đăng nhập & Đăng ký Hệ thống KidCare',
-            'staffAccounts' => ClinicService::getStaff(),
-            'customerAccounts' => ClinicService::getCustomers(),
-            'settings' => ClinicService::getSettings(),
+            'tieu_de_trang'       => 'Đăng nhập & Đăng ký — KidCare',
+            'thong_bao_tam'       => $thong_bao_tam,
+            'cau_hinh_phong_kham' => ClinicService::getSettings(),
         ]);
     }
 
-    public function register(): void
+    /**
+     * [Chức năng 4 | Biểu mẫu 2] Xử lý đăng ký tài khoản phụ huynh mới gọn nhẹ (chỉ 4 ô bắt buộc).
+     * Route: POST index.php?page=auth&action=dang_ky
+     */
+    public function dang_ky(): void
     {
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
-            header('Location: index.php?page=auth&action=login&tab=register');
+            header('Location: index.php?page=auth&action=dang_nhap&tab=dang_ky');
             exit;
         }
+
         require_csrf_for_post(false);
 
-        $regRes = ClinicService::registerCustomerAccount($_POST);
-        if (!empty($regRes['ok']) && !empty($regRes['user'])) {
-            $this->establishSession($regRes['user']);
-            header('Location: index.php?page=customer&action=account&tab=booking');
+        $ket_qua = KhachHangModel::dang_ky_tai_khoan($_POST);
+        if ($ket_qua['thanh_cong'] && is_array($ket_qua['du_lieu'])) {
+            $this->khoi_tao_phien_dang_nhap($ket_qua['du_lieu']);
+            header('Location: index.php?page=customer&action=tai_khoan&tab=dat_lich');
             exit;
         }
 
-        $errCode = (string)($regRes['err'] ?? 'register_failed');
-        $msg = (string)($regRes['message'] ?? 'Đăng ký tài khoản chưa thành công. Vui lòng kiểm tra lại thông tin.');
-        $phone = trim((string)($_POST['phone'] ?? ''));
-        $targetTab = ($errCode === 'phone_exists') ? 'login' : 'register';
-        $this->redirectAuth($targetTab, $errCode, $msg, $phone);
+        $so_dien_thoai = trim((string)($_POST['so_dien_thoai'] ?? $_POST['phone'] ?? ''));
+        $du_lieu_cu = [
+            'ho_va_ten'     => trim((string)($_POST['ho_va_ten'] ?? $_POST['ho_ten'] ?? '')),
+            'so_dien_thoai' => $so_dien_thoai,
+        ];
+        $tab_dich = ($ket_qua['ma_ket_qua'] === 'SO_DIEN_THOAI_DA_TON_TAI') ? 'dang_nhap' : 'dang_ky';
+        $this->chuyen_huong_kem_thong_bao(false, $ket_qua['thong_bao'], $tab_dich, $so_dien_thoai, $ket_qua['loi_theo_truong'], $du_lieu_cu);
     }
 
-    public function forgot_password(): void
+    /**
+     * [Chức năng 6 | Biểu mẫu 3] Xử lý quên mật khẩu bằng đối chiếu 4 thông tin cá nhân đã lưu.
+     * Route: POST index.php?page=auth&action=quen_mat_khau
+     */
+    public function quen_mat_khau(): void
     {
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-            require_csrf_for_post(false);
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            header('Location: index.php?page=auth&action=dang_nhap&tab=quen_mat_khau');
+            exit;
         }
-        $settings = ClinicService::getSettings();
-        $hotline = $settings['phone'] ?? '1900 8668';
-        $this->redirectAuth(
-            'forgot',
-            'manual_verification_required',
-            "Để bảo vệ an toàn hồ sơ bệnh nhi, hệ thống không cho phép đặt lại mật khẩu tự do chỉ bằng số điện thoại. Vui lòng gọi Hotline {$hotline} hoặc đến trực tiếp Quầy Lễ tân để xác minh và cấp lại mật khẩu."
-        );
+
+        require_csrf_for_post(false);
+
+        $ket_qua = KhachHangModel::dat_lai_mat_khau_khi_quen($_POST);
+        $so_dien_thoai = trim((string)($_POST['so_dien_thoai'] ?? $_POST['phone'] ?? ''));
+
+        if ($ket_qua['thanh_cong']) {
+            $this->chuyen_huong_kem_thong_bao(true, $ket_qua['thong_bao'], 'dang_nhap', $so_dien_thoai);
+        }
+
+        $du_lieu_cu = [
+            'so_dien_thoai' => $so_dien_thoai,
+            'ho_va_ten'     => trim((string)($_POST['ho_va_ten'] ?? $_POST['ho_ten'] ?? '')),
+            'ngay_sinh'     => trim((string)($_POST['ngay_sinh'] ?? '')),
+            'so_cccd'       => trim((string)($_POST['so_cccd'] ?? '')),
+        ];
+        $this->chuyen_huong_kem_thong_bao(false, $ket_qua['thong_bao'], 'quen_mat_khau', $so_dien_thoai, $ket_qua['loi_theo_truong'], $du_lieu_cu);
     }
 
-    public function csrf_token(): void
+    /**
+     * Cấp mã CSRF mới cho các biểu mẫu thao tác bên trong hệ thống.
+     * Route: GET index.php?page=auth&action=lay_ma_csrf
+     */
+    public function lay_ma_csrf(): void
     {
+        $ma_csrf = csrf_token();
         jsonResponse([
-            'success' => true,
-            'csrf_token' => csrf_token(),
+            'thanh_cong' => true,
+            'ma_csrf'    => $ma_csrf,
+            'csrf_token' => $ma_csrf,
         ]);
     }
 
-    public function logout(): void
+    /**
+     * [Chức năng 5] Đăng xuất an toàn, xóa sạch session và cookie phiên.
+     * Route: GET index.php?page=auth&action=dang_xuat
+     */
+    public function dang_xuat(): void
     {
         $_SESSION = [];
         if (ini_get('session.use_cookies')) {
-            $params = session_get_cookie_params();
-            setcookie(session_name(), '', time() - 42000, $params['path'], $params['domain'], $params['secure'], $params['httponly']);
+            $tham_so = session_get_cookie_params();
+            setcookie(session_name(), '', time() - 42000, $tham_so['path'], $tham_so['domain'], $tham_so['secure'], $tham_so['httponly']);
         }
         session_destroy();
         header('Location: index.php');
         exit;
     }
 
-    private function establishSession(array $u): void
+    private function khoi_tao_phien_dang_nhap(array $tai_khoan): void
     {
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_regenerate_id(true);
         }
-        $_SESSION['role'] = $u['role'] ?? 'customer';
-        $_SESSION['auth_staff_id'] = (int)$u['id'];
+        $_SESSION['role'] = (string)($tai_khoan['role'] ?? 'customer');
+        $_SESSION['auth_staff_id'] = (int)$tai_khoan['id'];
         $_SESSION['user'] = [
-            'id' => (int)$u['id'],
-            'username' => (string)($u['username'] ?? ''),
-            'name' => (string)($u['full_name'] ?? ''),
-            'phone' => (string)($u['phone'] ?? ''),
-            'email' => (string)($u['email'] ?? ''),
-            'avatar' => (string)($u['avatar'] ?? 'KC'),
-            'title' => (string)($u['title'] ?? ''),
-            'role' => (string)($u['role'] ?? 'customer'),
+            'id'       => (int)$tai_khoan['id'],
+            'username' => (string)($tai_khoan['username'] ?? ''),
+            'name'     => (string)($tai_khoan['full_name'] ?? ''),
+            'phone'    => (string)($tai_khoan['phone'] ?? ''),
+            'email'    => (string)($tai_khoan['email'] ?? ''),
+            'avatar'   => (string)($tai_khoan['avatar'] ?? 'KC'),
+            'title'    => (string)($tai_khoan['title'] ?? ''),
+            'role'     => (string)($tai_khoan['role'] ?? 'customer'),
         ];
-        unset($_SESSION['active_staff_id'], $_SESSION['impersonator_staff_id'], $_SESSION['impersonator_origin_role'], $_SESSION['impersonate_staff_id']);
-        // Giữ ổn định CSRF token nếu đã có trong phiên để tránh làm lỗi các tab đang mở
+        unset(
+            $_SESSION['active_staff_id'],
+            $_SESSION['impersonator_staff_id'],
+            $_SESSION['impersonator_origin_role'],
+            $_SESSION['impersonate_staff_id']
+        );
         if (empty($_SESSION['kc_csrf_token']) || !is_string($_SESSION['kc_csrf_token'])) {
             $_SESSION['kc_csrf_token'] = bin2hex(random_bytes(32));
         }
     }
 
-    private function redirectAuth(string $tab, string $err, string $msg = '', string $u = ''): void
-    {
-        $qs = http_build_query(array_filter([
-            'page' => 'auth',
-            'action' => 'login',
-            'tab' => $tab,
-            'err' => $err,
-            'msg' => $msg,
-            'u' => $u,
-        ], static fn($v) => $v !== ''));
-        header('Location: index.php?' . $qs);
+    private function chuyen_huong_kem_thong_bao(
+        bool $thanh_cong,
+        string $noi_dung,
+        string $tab = 'dang_nhap',
+        string $so_dien_thoai = '',
+        array $loi_theo_truong = [],
+        array $du_lieu_cu = []
+    ): void {
+        $_SESSION['thong_bao_xac_thuc'] = [
+            'thanh_cong'      => $thanh_cong,
+            'noi_dung'        => $noi_dung,
+            'tab'             => $tab,
+            'so_dien_thoai'   => $so_dien_thoai,
+            'loi_theo_truong' => $loi_theo_truong,
+            'du_lieu_cu'      => $du_lieu_cu,
+        ];
+
+        $duong_dan = 'index.php?page=auth&action=dang_nhap';
+        if ($tab !== '' && $tab !== 'dang_nhap') {
+            $duong_dan .= '&tab=' . urlencode($tab);
+        }
+        header('Location: ' . $duong_dan);
         exit;
+    }
+
+    private function lay_va_xoa_thong_bao_tam(): ?array
+    {
+        $thong_bao_tam = $_SESSION['thong_bao_xac_thuc'] ?? null;
+        unset($_SESSION['thong_bao_xac_thuc']);
+        return is_array($thong_bao_tam) ? $thong_bao_tam : null;
     }
 }

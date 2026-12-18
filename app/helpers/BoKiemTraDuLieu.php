@@ -364,13 +364,81 @@ class BoKiemTraDuLieu
      * Biến đầu vào:
      *   - $khoa_dinh_danh : SĐT / Username / Email đã chuẩn hóa chữ thường.
      */
+    /**
+     * Khóa lưu trạng thái chống dò mật khẩu bền vững trong bảng cau_hinh_he_thong.
+     */
+    private static function tao_khoa_luu_chong_do(string $khoa_dinh_danh): string
+    {
+        return 'chong_do_mk_' . md5(mb_strtolower(trim($khoa_dinh_danh), 'UTF-8'));
+    }
+
+    /**
+     * Đọc bản ghi chống dò mật khẩu từ CSDL (bảng cau_hinh_he_thong), dự phòng $_SESSION nếu CSDL chưa sẵn sàng.
+     */
+    private static function doc_du_lieu_chong_do(string $khoa_dinh_danh): ?array
+    {
+        $khoa_db = self::tao_khoa_luu_chong_do($khoa_dinh_danh);
+        if (class_exists('Database')) {
+            try {
+                $raw = Database::fetchValue('SELECT gia_tri FROM cau_hinh_he_thong WHERE khoa_cau_hinh = ? LIMIT 1', [$khoa_db], '');
+                if (is_string($raw) && $raw !== '') {
+                    $decoded = json_decode($raw, true);
+                    if (is_array($decoded)) {
+                        return $decoded;
+                    }
+                }
+                return null;
+            } catch (Throwable $e) {
+                // Dự phòng đọc từ session bên dưới
+            }
+        }
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            $du_lieu = $_SESSION['kidcare_chong_do_mk'][$khoa_dinh_danh] ?? null;
+            return is_array($du_lieu) ? $du_lieu : null;
+        }
+        return null;
+    }
+
+    /**
+     * Ghi bản ghi chống dò mật khẩu bền vững vào CSDL (cau_hinh_he_thong) và đồng bộ session.
+     */
+    private static function ghi_du_lieu_chong_do(string $khoa_dinh_danh, array $du_lieu): void
+    {
+        $khoa_db = self::tao_khoa_luu_chong_do($khoa_dinh_danh);
+        if (class_exists('Database')) {
+            try {
+                $json = json_encode($du_lieu, JSON_UNESCAPED_UNICODE);
+                if (Database::driver() === 'sqlite') {
+                    Database::execute(
+                        'INSERT OR REPLACE INTO cau_hinh_he_thong (khoa_cau_hinh, gia_tri) VALUES (?, ?)',
+                        [$khoa_db, $json]
+                    );
+                } else {
+                    Database::execute(
+                        'INSERT INTO cau_hinh_he_thong (khoa_cau_hinh, gia_tri) VALUES (?, ?)
+                         ON DUPLICATE KEY UPDATE gia_tri = VALUES(gia_tri)',
+                        [$khoa_db, $json]
+                    );
+                }
+            } catch (Throwable $e) {
+                // Dự phòng lưu vào session bên dưới
+            }
+        }
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            $_SESSION['kidcare_chong_do_mk'][$khoa_dinh_danh] = $du_lieu;
+        }
+    }
+
+    /**
+     * Mục đích:
+     *   Kiểm tra định danh đăng nhập/quên mật khẩu có đang bị khóa tạm 5 phút hay không.
+     * Logic:
+     *   Đọc bộ đếm bền vững từ CSDL (cau_hinh_he_thong) thay vì chỉ dựa vào $_SESSION
+     *   để chống vượt khóa bằng cách xóa cookie PHPSESSID.
+     */
     public static function kiem_tra_khoa_dang_nhap_tam_thoi(string $khoa_dinh_danh): array
     {
-        if (session_status() !== PHP_SESSION_ACTIVE) {
-            return ['dang_bi_khoa' => false, 'so_giay_con_lai' => 0];
-        }
-
-        $du_lieu_khoa = $_SESSION['kidcare_chong_do_mk'][$khoa_dinh_danh] ?? null;
+        $du_lieu_khoa = self::doc_du_lieu_chong_do($khoa_dinh_danh);
         if (!is_array($du_lieu_khoa)) {
             return ['dang_bi_khoa' => false, 'so_giay_con_lai' => 0];
         }
@@ -381,9 +449,10 @@ class BoKiemTraDuLieu
             return ['dang_bi_khoa' => true, 'so_giay_con_lai' => $moc_het_khoa - $bay_gio];
         }
 
-        // Hết thời gian khóa tạm -> đặt lại bộ đếm
-        if ($moc_het_khoa > 0 && $moc_het_khoa <= $bay_gio) {
-            unset($_SESSION['kidcare_chong_do_mk'][$khoa_dinh_danh]);
+        // Hết thời gian khóa tạm hoặc quá cửa sổ 15 phút không thử lại -> đặt lại bộ đếm
+        $lan_cuoi = (int)($du_lieu_khoa['cap_nhat_luc'] ?? 0);
+        if (($moc_het_khoa > 0 && $moc_het_khoa <= $bay_gio) || ($lan_cuoi > 0 && ($bay_gio - $lan_cuoi) > 900)) {
+            self::xoa_dem_dang_nhap_sai($khoa_dinh_danh);
         }
 
         return ['dang_bi_khoa' => false, 'so_giay_con_lai' => 0];
@@ -391,38 +460,43 @@ class BoKiemTraDuLieu
 
     /**
      * Mục đích:
-     *   Tăng bộ đếm đăng nhập sai và bật khóa tạm 5 phút nếu chạm ngưỡng 5 lần liên tiếp.
-     * Logic:
-     *   Lưu số lần sai vào $_SESSION['kidcare_chong_do_mk'][$khoa_dinh_danh].
-     * Biến đầu vào:
-     *   - $khoa_dinh_danh : Định danh đăng nhập đã chuẩn hóa.
+     *   Tăng bộ đếm nhập sai và bật khóa tạm 5 phút nếu chạm ngưỡng 5 lần liên tiếp.
      */
     public static function ghi_nhan_dang_nhap_sai(string $khoa_dinh_danh): array
     {
-        if (session_status() !== PHP_SESSION_ACTIVE) {
-            return ['so_lan_sai' => 1, 'da_bi_khoa' => false];
+        $hien_tai = self::doc_du_lieu_chong_do($khoa_dinh_danh) ?? ['so_lan_sai' => 0, 'khoa_den' => 0];
+        $bay_gio = time();
+        $moc_cu = (int)($hien_tai['khoa_den'] ?? 0);
+        if ($moc_cu > 0 && $moc_cu <= $bay_gio) {
+            $hien_tai = ['so_lan_sai' => 0, 'khoa_den' => 0];
         }
 
-        $hien_tai = $_SESSION['kidcare_chong_do_mk'][$khoa_dinh_danh] ?? ['so_lan_sai' => 0, 'khoa_den' => 0];
-        $so_lan_sai = (int)$hien_tai['so_lan_sai'] + 1;
+        $so_lan_sai = (int)($hien_tai['so_lan_sai'] ?? 0) + 1;
         $da_bi_khoa = $so_lan_sai >= self::SO_LAN_SAI_MAT_KHAU_TOI_DA;
 
-        $_SESSION['kidcare_chong_do_mk'][$khoa_dinh_danh] = [
-            'so_lan_sai' => $so_lan_sai,
-            'khoa_den'   => $da_bi_khoa ? (time() + self::SO_GIAY_KHOA_DANG_NHAP_TAM) : 0,
-        ];
+        self::ghi_du_lieu_chong_do($khoa_dinh_danh, [
+            'so_lan_sai'   => $so_lan_sai,
+            'khoa_den'     => $da_bi_khoa ? ($bay_gio + self::SO_GIAY_KHOA_DANG_NHAP_TAM) : 0,
+            'cap_nhat_luc' => $bay_gio,
+        ]);
 
         return ['so_lan_sai' => $so_lan_sai, 'da_bi_khoa' => $da_bi_khoa];
     }
 
     /**
      * Mục đích:
-     *   Xóa bộ đếm đăng nhập sai sau khi người dùng đăng nhập thành công.
-     * Biến đầu vào:
-     *   - $khoa_dinh_danh : Định danh đăng nhập đã chuẩn hóa.
+     *   Xóa bộ đếm nhập sai sau khi xác thực thành công hoặc hết thời gian khóa.
      */
     public static function xoa_dem_dang_nhap_sai(string $khoa_dinh_danh): void
     {
+        $khoa_db = self::tao_khoa_luu_chong_do($khoa_dinh_danh);
+        if (class_exists('Database')) {
+            try {
+                Database::execute('DELETE FROM cau_hinh_he_thong WHERE khoa_cau_hinh = ?', [$khoa_db]);
+            } catch (Throwable $e) {
+                // Bỏ qua nếu CSDL chưa kết nối
+            }
+        }
         if (session_status() === PHP_SESSION_ACTIVE) {
             unset($_SESSION['kidcare_chong_do_mk'][$khoa_dinh_danh]);
         }

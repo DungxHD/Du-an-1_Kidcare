@@ -1,0 +1,393 @@
+================================================================================
+BÁO CÁO KIỂM TRA FRONTEND & BACKEND — PHÂN HỆ KHÁCH HÀNG (PHỤ HUYNH)
+Dự án: KidCare (D:\Code\Dự án 1)
+Ngày kiểm tra: 18/12/2026
+================================================================================
+
+1. TỔNG QUAN PHẠM VI & KẾT QUẢ KIỂM TRA NHANH
+--------------------------------------------------------------------------------
+Phạm vi rà soát:
+- Backend (PHP):
+  + index.php, app/config/config.php
+  + app/controllers/AuthController.php, HomeController.php, CustomerController.php
+  + app/models/KhachHangModel.php, ProfileModel.php, NotificationModel.php
+  + app/helpers/BoKiemTraDuLieu.php, app/models/WorkflowStore.php, ClinicService.php
+- Frontend (Views / JS / CSS):
+  + app/views/auth/login.php
+  + app/views/home/{index,about,contact,doctors,services}.php
+  + app/views/customer/{account,booking,children,ai-assistant,home-doctors,home-notifications}.php
+  + app/views/partials/{kidcare_head,customer_navbar,customer_footer,ai_widget}.php
+  + public/js/{kidcare-ui.js,booking-flow.js,app.js}, public/css/style.css
+
+Kết quả kiểm tra tự động & điểm làm tốt:
+- Cú pháp PHP (php -l): 22/22 file ĐẠT (0 lỗi cú pháp).
+- Cú pháp JavaScript (node --check): 5/5 file ĐẠT (0 lỗi cú pháp).
+- Định tuyến (Routing): 100% đường dẫn page=customer / page=home / page=auth
+  trong views và JS đều khớp với action thực tế ở Controller.
+- Bảo vệ cơ bản tốt:
+  + Có kiểm tra CSRF trên các request POST (form + AJAX) và tự động làm mới
+    token khi lệch (LOI_CSRF).
+  + Truy vấn SQL sử dụng PDO prepared statements (chống SQL Injection).
+  + Dữ liệu hiển thị ra HTML và modal cơ bản đều được escape (htmlspecialchars,
+    json_attr, escapeHtml).
+  + Có kiểm tra quyền sở hữu (chống IDOR) theo SĐT/ID khi đổi lịch, hủy lịch,
+    bổ sung ghi chú và đánh dấu đã đọc thông báo.
+
+Tổng hợp vấn đề phát hiện:
+- Nghiêm trọng (Cần sửa sớm): 4 vấn đề (2 Backend, 2 Frontend)
+- Trung bình (Nên sửa):       10 vấn đề (6 Backend, 4 Frontend)
+- Nhỏ / Tối ưu:               6 vấn đề (2 Backend, 4 Frontend)
+
+
+================================================================================
+2. CHI TIẾT VẤN ĐỀ PHÍA BACKEND
+================================================================================
+
+[BE-01] MỨC ĐỘ: NGHIÊM TRỌNG (Bảo mật)
+Tiêu đề: Cơ chế chống dò mật khẩu (brute-force) lưu trong $_SESSION nên dễ bị vượt qua
+Vị trí:
+- app/helpers/BoKiemTraDuLieu.php (dòng 367-429)
+- app/models/KhachHangModel.php (dòng 127-164, 200-208, 1330-1346)
+Mô tả vấn đề:
+- Bộ đếm số lần nhập sai (khóa 5 phút sau 5 lần sai) cho cả Đăng nhập và Quên
+  mật khẩu đang lưu trong $_SESSION['kidcare_chong_do_mk'].
+- Nếu người dùng/kẻ tấn công xóa cookie PHPSESSID hoặc gọi POST không gửi cookie,
+  bộ đếm lập tức về 0 -> có thể thử mật khẩu hoặc dò 4 thông tin xác minh
+  (SĐT, họ tên, ngày sinh, CCCD) không giới hạn.
+Cách khắc phục:
+- Lưu bộ đếm khóa tạm theo khóa (SĐT / định danh + IP) vào bảng trong CSDL
+  hoặc lưu bền vững qua WorkflowStore thay vì $_SESSION.
+
+--------------------------------------------------------------------------------
+[BE-02] MỨC ĐỘ: NGHIÊM TRỌNG (Logic tài chính)
+Tiêu đề: Tính trùng (nhân đôi/nhân ba) Tổng đã thanh toán & Tổng chờ thanh toán
+         khi 1 nhóm khám có nhiều bệnh án dùng chung 1 hóa đơn
+Vị trí:
+- app/models/KhachHangModel.php -> lay_lich_su_kham_va_hoa_don() (dòng 1016-1128)
+Mô tả vấn đề:
+- Ở dòng 1074-1084, mỗi lượt khám EMR truy vấn hóa đơn theo điều kiện:
+  WHERE trang_thai_thanh_toan <> 'DA_HUY' AND (ma_benh_an_id = ? OR ma_nhom_kham = ?)
+- Khi phụ huynh đặt khám nối tiếp 2-3 bác sĩ trong cùng một ma_nhom_kham và
+  phòng khám xuất 1 hóa đơn gộp chung, vòng lặp foreach ($cac_luot_kham) sẽ lấy
+  trùng bản ghi hóa đơn đó ở từng lượt khám và cộng dồn lại vào
+  $tong_cho_thanh_toan hoặc $tong_da_chi_tieu (dòng 1122-1127).
+- Hậu quả: Số tổng chi tiêu và tổng chờ thanh toán hiển thị sai gấp 2-3 lần.
+Cách khắc phục:
+- Dùng mảng đánh dấu $da_cong_hoa_don[$ma_hoa_don] = true để mỗi mã hóa đơn chỉ
+  được cộng đúng 1 lần vào $tong_cho_thanh_toan / $tong_da_chi_tieu.
+
+--------------------------------------------------------------------------------
+[BE-03] MỨC ĐỘ: TRUNG BÌNH (Bảo mật - Lộ thông tin hệ thống)
+Tiêu đề: Trả thẳng thông báo lỗi ngoại lệ CSDL ($loi->getMessage()) ra người dùng
+Vị trí:
+- app/models/KhachHangModel.php -> dang_ky_tai_khoan() (dòng 102)
+Mô tả vấn đề:
+- Khi INSERT/UPDATE gặp lỗi PDO (ví dụ trùng khóa ten_dang_nhap, lỗi kết nối),
+  hệ thống trả về: 'Không thể tạo tài khoản lúc này: ' . $loi->getMessage().
+- Lỗi này hiển thị trực tiếp lên banner màn hình đăng ký, làm lộ tên bảng/cột
+  hoặc cấu trúc CSDL.
+Cách khắc phục:
+- Ghi chi tiết lỗi bằng error_log($loi->getMessage()) phía server và chỉ trả về
+  thông báo chung cho người dùng.
+
+--------------------------------------------------------------------------------
+[BE-04] MỨC ĐỘ: TRUNG BÌNH (Phân quyền & Phiên đăng nhập)
+Tiêu đề: Tài khoản bị khóa khi đang đăng nhập vẫn dùng được hầu hết API khách hàng
+Vị trí:
+- app/controllers/CustomerController.php -> __construct() (dòng 38-44)
+- app/controllers/CustomerController.php -> doi_mat_khau() (dòng 350-358)
+Mô tả vấn đề:
+- __construct() chỉ kiểm tra session đăng nhập (isLoggedIn / role / phone),
+  không kiểm tra lại trạng thái trang_thai_hoat_dong trong CSDL.
+- Hiện chỉ có hành động đặt lịch mới gọi WorkflowStore::isUserAccountLocked().
+  Nếu Admin khóa tài khoản phụ huynh trong lúc họ đang mở phiên, họ vẫn đổi
+  lịch, hủy lịch, bổ sung ghi chú, cập nhật hồ sơ, đổi mật khẩu và chat AI được.
+- Ngoài ra, sau khi đổi mật khẩu thành công (doi_mat_khau), chưa gọi
+  session_regenerate_id(true).
+Cách khắc phục:
+- Kiểm tra trạng thái khóa tài khoản tập trung tại CustomerController hoặc chặn
+  rõ các thao tác ghi dữ liệu khi tài khoản bị khóa; bổ sung
+  session_regenerate_id(true) sau khi đổi mật khẩu thành công.
+
+--------------------------------------------------------------------------------
+[BE-05] MỨC ĐỘ: TRUNG BÌNH (Bảo mật)
+Tiêu đề: Đăng xuất sử dụng phương thức GET không kèm CSRF token
+Vị trí:
+- app/controllers/AuthController.php -> dang_xuat() (dòng 145-155)
+- app/views/partials/customer_navbar.php (dòng 114, 158)
+Mô tả vấn đề:
+- Route đăng xuất (index.php?page=auth&action=dang_xuat) chạy trực tiếp qua GET,
+  có thể bị khai thác Logout CSRF (trang ngoài nhúng link/ảnh gọi URL này khiến
+  người dùng bị đăng xuất ngoài ý muốn).
+Cách khắc phục:
+- Chuyển nút đăng xuất sang form POST kèm csrf_field() và kiểm tra CSRF trong
+  dang_xuat().
+
+--------------------------------------------------------------------------------
+[BE-06] MỨC ĐỘ: TRUNG BÌNH (Logic nghiệp vụ)
+Tiêu đề: Tự cộng lại 3 khoản tiền cho hóa đơn CHO_THANH_TOAN có thể lệch với
+         tong_tien_phai_thanh_toan và mã VietQR
+Vị trí:
+- app/models/KhachHangModel.php -> lay_lich_su_kham_va_hoa_don() (dòng 1094-1096)
+Mô tả vấn đề:
+- Code đang viết: nếu trạng thái là CHO_THANH_TOAN thì lấy
+  ($tien_kham + $tien_dv + $tien_thuoc), còn trạng thái khác mới lấy cột
+  tong_tien_phai_thanh_toan.
+- Nếu hóa đơn chờ thanh toán có chiết khấu/giảm giá hoặc điều chỉnh ở cột
+  tong_tien_phai_thanh_toan, số tiền hiển thị và số tiền tạo mã VietQR sẽ sai
+  lệch với số tiền thu ngân cần thu.
+Cách khắc phục:
+- Ưu tiên dùng tong_tien_phai_thanh_toan nếu > 0, chỉ fallback sang tổng 3 khoản
+  khi tong_tien_phai_thanh_toan bằng 0/null.
+
+--------------------------------------------------------------------------------
+[BE-07] MỨC ĐỘ: TRUNG BÌNH (Logic nghiệp vụ)
+Tiêu đề: Hàm gộp ghi chú ghi đè mất ghi chú cũ nếu người dùng chỉnh sửa đầu chuỗi
+Vị trí:
+- app/models/KhachHangModel.php -> gop_ghi_chu_chong_lap() (dòng 1372-1389)
+Mô tả vấn đề:
+- Chức năng có tên là "Bổ sung ghi chú", nhưng hàm chỉ giữ lại ghi chú cũ khi
+  str_starts_with($moi, $cu) đúng. Nếu phụ huynh xóa nội dung cũ trong ô nhập để
+  viết thêm ghi chú mới, hàm trả về $moi -> ghi đè mất sạch ghi chú cũ và mất
+  luôn mốc thời gian [H:i d/m].
+Cách khắc phục:
+- Hoặc đổi rõ UI/nghiệp vụ thành "Chỉnh sửa ghi chú", hoặc tách riêng ô hiển
+  thị ghi chú cũ (read-only) và ô nhập ghi chú bổ sung mới để luôn nối thêm kèm
+  mốc thời gian ở backend.
+
+--------------------------------------------------------------------------------
+[BE-08] MỨC ĐỘ: TRUNG BÌNH (Hiệu năng CSDL)
+Tiêu đề: Lỗi truy vấn N+1 trong lay_lich_su_kham_va_hoa_don() và tải dữ liệu
+         thừa không dùng ở nhiều action Controller
+Vị trí:
+- app/models/KhachHangModel.php (dòng 1016-1085)
+- app/controllers/CustomerController.php:
+  + dat_lich() (dòng 138, 140-143, 151-156): gọi lay_lich_su_kham_va_hoa_don(),
+    lay_danh_sach_lich_hen(), getServices(true), getSpecialties(), hasVisitHistory()
+    nhưng view customer/booking.php KHÔNG sử dụng các biến này.
+  + tai_khoan() (dòng 119, 120, 123): lấy getSpecialties(), getShiftConfig(),
+    getAiChatHistory() nhưng account.php KHÔNG dùng.
+  + tro_ly_ao() (dòng 370, 372): lấy danh_sach_be và cau_hinh_ca_kham nhưng
+    ai-assistant.php KHÔNG dùng.
+Mô tả vấn đề:
+- Mỗi lượt khám trong lịch sử phát sinh thêm 3 câu SQL (dịch vụ, thuốc, hóa đơn).
+  Khi khách có nhiều lượt khám, không chỉ trang Cổng Phụ huynh mà cả trang Đặt
+  lịch (booking.php) cũng phải gánh toàn bộ chuỗi truy vấn N+1 dù không hiển thị.
+Cách khắc phục:
+- Gỡ các lời gọi model không sử dụng ở dat_lich(), tai_khoan(), tro_ly_ao().
+- Gom truy vấn chi_dinh_dich_vu, chi_tiet_don_thuoc, hoa_don_vien_phi bằng
+  WHERE ma_benh_an_id IN (...) thay vì truy vấn trong vòng lặp foreach.
+
+--------------------------------------------------------------------------------
+[BE-09] MỨC ĐỘ: NHỎ (Tối ưu băng thông & Đồng bộ)
+Tiêu đề: API dong_bo_trang_thai trả payload lớn dù frontend không dùng dữ liệu đó
+Vị trí:
+- app/controllers/CustomerController.php -> dong_bo_trang_thai() (dòng 405-425)
+- app/views/customer/account.php (dòng 1036-1043)
+Mô tả vấn đề:
+- Khi có thay đổi tick, dong_bo_trang_thai() truy vấn và trả về toàn bộ
+  danh_sach_lich_hen, danh_sach_be, phu_huynh; trong khi KcSyncWatcher ở
+  account.php không truyền callback onData mà chỉ bật banner "Tải lại ngay".
+Cách khắc phục:
+- Nếu chỉ dùng để báo reload, chỉ cần trả về { thanh_cong, co_thay_doi, moc_dong_bo };
+  hoặc cập nhật DOM trực tiếp bằng onData nếu muốn giữ payload đầy đủ.
+
+--------------------------------------------------------------------------------
+[BE-10] MỨC ĐỘ: NHỎ (Khả năng mở rộng)
+Tiêu đề: Không hỗ trợ thông báo chung (broadcast) không gắn SĐT/ID cụ thể
+Vị trí:
+- app/models/NotificationModel.php (dòng 47-55)
+- app/models/KhachHangModel.php (dòng 1228-1238)
+Mô tả vấn đề:
+- Cả lúc đọc danh sách và lúc đánh dấu đã đọc đều yêu cầu khớp so_dien_thoai_nhan
+  hoặc ma_tai_khoan_nhan. Nếu phòng khám gửi thông báo chung cho toàn bộ phụ
+  huynh (vai_tro_nhan = 'PHU_HUYNH', không điền SĐT/ID riêng), khách hàng sẽ
+  không nhận được.
+
+
+================================================================================
+3. CHI TIẾT VẤN ĐỀ PHÍA FRONTEND (VIEWS, JS, CSS)
+================================================================================
+
+[FE-01] MỨC ĐỘ: NGHIÊM TRỌNG (UX / Hiệu năng tương tác đặt lịch)
+Tiêu đề: Trang customer/booking.php gọi lại toàn bộ API và xóa trắng lưới giờ
+         mỗi khi người dùng bấm chọn 1 khung giờ
+Vị trí:
+- app/views/customer/booking.php (dòng 224-257)
+Mô tả vấn đề:
+- Trong callback onSelectSlot (dòng 248-251), mỗi lần click vào một nút khung
+  giờ trống, code gọi lại kcLoadBookingSlots(). Hàm này lập tức thay toàn bộ
+  #cust-slots-grid thành "Đang tải khung giờ trống..." rồi fetch lại 1-2 lần API
+  lay_khung_gio -> gây nhấp nháy giao diện mạnh và lãng phí request.
+- Ngoài ra, nếu người dùng bấm "Đặt lịch ngay" từ trang Bác sĩ (có ?ma_bac_si=X)
+  nhưng bác sĩ đó bận ở khung giờ đầu tiên của ngày hôm nay, hàm
+  kcApplyCustDoctorAvailability() (dòng 268-270) tự động bỏ chọn bác sĩ đó mà
+  không thông báo cho phụ huynh biết.
+Cách khắc phục:
+- Khi bấm chọn slot mới, chỉ render lại lưới từ _custLastSchedule đã tải (không
+  fetch lại API) và cập nhật trạng thái bác sĩ từ _custBaseSchedule.
+- Khi hệ thống tự bỏ chọn bác sĩ bận, hiện showToast thông báo rõ lý do.
+
+--------------------------------------------------------------------------------
+[FE-02] MỨC ĐỘ: NGHIÊM TRỌNG (Đồng bộ trạng thái tài khoản)
+Tiêu đề: Trang customer/booking.php không kiểm tra trạng thái tài khoản bị khóa
+Vị trí:
+- app/views/customer/booking.php (dòng 23-162)
+  (so sánh với app/views/customer/account.php dòng 84-88, 228)
+Mô tả vấn đề:
+- Ở account.php, nếu $phu_huynh['dang_bi_khoa'] = true thì hiện cảnh báo đỏ và
+  vô hiệu hóa nút "Đặt Lịch Ngay".
+- Ở booking.php, hoàn toàn thiếu kiểm tra này: phụ huynh bị khóa vẫn chọn bé,
+  chọn giờ, nhập ghi chú rồi bấm gửi mới bị lỗi 403 từ server.
+Cách khắc phục:
+- Bổ sung khối cảnh báo và thuộc tính disabled cho nút submit tương tự account.php.
+
+--------------------------------------------------------------------------------
+[FE-03] MỨC ĐỘ: TRUNG BÌNH (UX / Chống bấm đúp & Mất dữ liệu form)
+Tiêu đề: Hầu hết các form chưa khóa nút Submit khi đang gửi (dễ gửi trùng request)
+Vị trí:
+- app/views/home/index.php (#kc-guest-booking-form, dòng 383-411)
+- app/views/customer/account.php (#prof-booking-form, #form-update-account,
+  #form-change-password, #prof-resched-form, #prof-note-form, #prof-cancel-form)
+- app/views/customer/booking.php (#kc-cust-booking-form)
+- app/views/customer/ai-assistant.php (#full-ai-form)
+- app/views/partials/ai_widget.php (#kc-ai-form)
+Mô tả vấn đề:
+- Khi mạng chậm hoặc người dùng bấm đúp, có thể gửi 2 request POST liên tiếp
+  (đặc biệt nguy hiểm với đặt lịch nhanh vãng lai hoặc gửi câu hỏi AI).
+Cách khắc phục:
+- Disable nút submit (và đổi chữ thành "Đang xử lý...") trong khối try/finally
+  của từng sự kiện submit.
+
+--------------------------------------------------------------------------------
+[FE-04] MỨC ĐỘ: TRUNG BÌNH (UX / Validation biểu mẫu xác thực)
+Tiêu đề: Form Đăng ký / Quên mật khẩu không giữ lại dữ liệu đã nhập khi có lỗi,
+         không hiển thị lỗi theo từng ô (loi_theo_truong), và thiếu kiểm tra
+         khớp mật khẩu phía client
+Vị trí:
+- app/views/auth/login.php (dòng 27-32, 85-177)
+- app/views/customer/account.php (#form-change-password, dòng 546-560)
+Mô tả vấn đề:
+- AuthController đã lưu mảng loi_theo_truong vào $_SESSION['thong_bao_xac_thuc'],
+  nhưng auth/login.php không đọc mảng này để đánh dấu ô nhập bị sai.
+- Khi đăng ký hoặc đặt lại mật khẩu thất bại, chỉ giữ lại mỗi SĐT ($sdt_cu),
+  còn Họ tên, Ngày sinh, Số CCCD bị xóa trắng buộc người dùng nhập lại từ đầu.
+- Không kiểm tra khớp mat_khau === nhap_lai_mat_khau ở phía trình duyệt trước
+  khi submit.
+Cách khắc phục:
+- Kiểm tra khớp mật khẩu bằng JS trước khi submit; giữ lại các trường an toàn
+  (không giữ mật khẩu) trong flash session và highlight viền đỏ theo loi_theo_truong.
+
+--------------------------------------------------------------------------------
+[FE-05] MỨC ĐỘ: TRUNG BÌNH (Giao diện & Hiệu năng tải trang)
+Tiêu đề: CSS toàn cục trên thẻ <button> gây hiệu ứng lệch; ảnh trang chủ nặng > 8 MB
+Vị trí:
+- public/css/style.css (dòng 58-92)
+- app/views/home/index.php (dòng 20-22, 105)
+Mô tả vấn đề:
+- style.css đặt quy tắc chung `button { display: inline-flex; justify-content: center; }`
+  và `button:not(:disabled):hover { transform: translateY(-1px); box-shadow: ... }`
+  áp lên TẤT CẢ nút trong hệ thống, làm các nút dạng chữ (Quên mật khẩu?, Đăng
+  ký ngay ở login.php) và nút dạng thẻ (Lịch hẹn sắp tới ở account.php) bị nổi
+  khung bóng và căn giữa bất thường khi hover.
+- Trang chủ đang tải 4 ảnh PNG rất nặng:
+  + booking-doctor-child.png (~2.35 MB)
+  + hero-banner.png (~2.17 MB)
+  + hero-banner-2.png (~1.92 MB)
+  + hero-banner-3.png (~1.78 MB) — dù thư mục đã có sẵn hero-banner-3.webp
+    chỉ 293 KB nhưng home/index.php vẫn gọi bản .png!
+Cách khắc phục:
+- Khoanh vùng style hover/shadow theo class riêng (VD: .kc-btn) thay vì áp lên
+  mọi thẻ `button`.
+- Chuyển các ảnh banner sang định dạng WebP/JPEG nén (kèm loading="lazy" cho ảnh
+  dưới màn hình đầu) để giảm tải từ > 8 MB xuống dưới 1 MB.
+
+--------------------------------------------------------------------------------
+[FE-06] MỨC ĐỘ: TRUNG BÌNH (Responsive & Edge-case JS)
+Tiêu đề: Khung Trợ lý AI bị tràn trên màn hình điện thoại nhỏ; công cụ tính liều
+         hạ sốt có thể hiển thị "NaN" và thiếu trạng thái đang trả lời
+Vị trí:
+- app/views/partials/ai_widget.php (dòng 19, 94-114, 139-153)
+Mô tả vấn đề:
+- Panel chat dùng `w-[340px]` cố định kèm `right-5` -> trên màn hình <= 360px
+  sẽ sát hoặc tràn mép trái.
+- Hàm kcCalcFeverDose() không kiểm tra Number.isFinite(w) sau parseFloat() nên
+  nếu giá trị không hợp lệ sẽ in ra "Liều chuẩn: NaN - NaN mg / lần".
+- Khi gửi tin nhắn tới AI không hiển thị trạng thái "Đang trả lời..." nên nếu
+  gọi OpenAI API chậm, người dùng dễ bấm gửi lại nhiều lần.
+Cách khắc phục:
+- Đổi chiều rộng panel thành `w-[calc(100vw-2rem)] sm:w-[385px]`.
+- Ràng buộc `const parsed = parseFloat(...); const w = Number.isFinite(parsed) ? Math.min(60, Math.max(3, parsed)) : 12;`.
+- Thêm bong bóng trạng thái "KidCare đang trả lời..." trong lúc chờ fetch.
+
+--------------------------------------------------------------------------------
+[FE-07] MỨC ĐỘ: NHỎ (Hiển thị dữ liệu đặt lịch)
+Tiêu đề: Thiếu nhất quán hiển thị ở modal trùng lịch & phiếu xác nhận
+Vị trí:
+- app/views/customer/booking.php (dòng 283, 297)
+- app/views/customer/account.php (dòng 826)
+Mô tả vấn đề:
+- Ở booking.php dòng 283, showConflictModal() truyền `slotVal` dạng "08:00"
+  thay vì khoảng giờ đầy đủ "08:00 - 08:30" như bên account.php.
+- Ở dòng 297 (booking.php) và dòng 826 (account.php), chuỗi tóm tắt bác sĩ dùng
+  `dsChan.map(l => `${l.doctor} (${l.time_range})`)` không có fallback nếu
+  `l.doctor` rỗng (khi đặt "Khám thường").
+
+--------------------------------------------------------------------------------
+[FE-08] MỨC ĐỘ: NHỎ (Menu di động & Route dư thừa)
+Tiêu đề: Menu mobile thiếu lối tắt so với desktop; tồn tại 2 trang Bác sĩ khác nhau
+Vị trí:
+- app/views/partials/customer_navbar.php (dòng 139-164)
+- app/views/customer/home-doctors.php vs app/views/home/doctors.php
+Mô tả vấn đề:
+- Menu mobile (#kc-mobile-nav) khi phụ huynh đã đăng nhập chỉ có Thông báo,
+  Cổng Phụ huynh, Đăng xuất — thiếu các mục Đặt lịch khám, Hồ sơ Bệnh nhi,
+  Lịch sử khám & Hóa đơn, Trợ lý ảo (có ở dropdown desktop).
+- Có 2 trang bác sĩ riêng biệt: home/doctors.php (có ảnh thật) và
+  customer/home-doctors.php (chỉ hiện chữ viết tắt avatar và không có nút nào
+  trên navbar trỏ tới route customer&action=danh_sach_bac_si).
+
+--------------------------------------------------------------------------------
+[FE-09] MỨC ĐỘ: NHỎ (Định dạng & Bảo mật phụ trợ JS)
+Tiêu đề: Định dạng tiền tệ PHP và JS lệch dấu cách; escapeHtml chưa escape nháy đơn
+Vị trí:
+- app/config/config.php (dòng 303): trả về "200.000 đ"
+- public/js/app.js (dòng 9): trả về "200.000đ"
+- public/js/kidcare-ui.js (dòng 92-98): escapeHtml() chưa thay thế `'` thành `&#39;`.
+
+--------------------------------------------------------------------------------
+[FE-10] MỨC ĐỘ: NHỎ (Phụ thuộc tài nguyên ngoài & URL sạch)
+Tiêu đề: Phụ thuộc CDN ngoài cho Tailwind & Lucide; chuyển tab giữ tham số lọc cũ
+Vị trí:
+- app/views/partials/kidcare_head.php (dòng 8, 41)
+- app/views/customer/account.php (dòng 652-663)
+Mô tả vấn đề:
+- Sử dụng https://cdn.tailwindcss.com (Tailwind Play CDN) và unpkg.com/lucide:
+  nếu môi trường demo/bảo vệ đồ án mất mạng hoặc mạng yếu, toàn bộ giao diện và
+  icon sẽ hỏng.
+- Khi chuyển tab bằng kcChuyenTabTaiKhoan() ở account.php, các tham số lọc GET
+  của tab Lịch hẹn (be_id, trang_thai) vẫn bị giữ lại trên URL khi sang tab khác.
+
+
+================================================================================
+4. ĐỀ XUẤT THỨ TỰ ƯU TIÊN XỬ LÝ
+================================================================================
+Ưu tiên 1 (Sửa ngay - ảnh hưởng tính đúng đắn & bảo mật):
+  1. [BE-02] Chống cộng trùng hóa đơn khi 1 nhóm khám có nhiều bác sĩ.
+  2. [BE-01] Chuyển bộ đếm chống brute-force từ $_SESSION sang CSDL/WorkflowStore.
+  3. [FE-01] Bỏ gọi lại API khi chỉ đổi khung giờ chọn trên customer/booking.php.
+  4. [FE-02] Bổ sung kiểm tra & chặn đặt lịch khi tài khoản bị khóa ở booking.php.
+
+Ưu tiên 2 (Sửa tiếp - tăng độ ổn định & UX):
+  5. [BE-03] Ẩn $loi->getMessage() khi đăng ký lỗi.
+  6. [BE-04] Chặn thao tác ghi khi tài khoản bị khóa ở CustomerController.
+  7. [BE-06] Đồng bộ cách lấy tổng tiền hóa đơn chờ thanh toán & VietQR.
+  8. [FE-03] Chống bấm đúp (disable nút khi đang submit) trên các form.
+  9. [FE-05] Tối ưu ảnh banner sang WebP và thu hẹp phạm vi CSS thẻ button.
+ 10. [FE-06] Sửa responsive khung chat AI và chặn lỗi NaN ở bộ tính liều hạ sốt.
+
+Ưu tiên 3 (Tối ưu & hoàn thiện trước khi bảo vệ):
+ 11. [BE-08] Bỏ các truy vấn thừa ở CustomerController và gom truy vấn N+1.
+ 12. [FE-04], [FE-07], [FE-08], [FE-09], [FE-10] Hoàn thiện UX, menu mobile và
+     đồng bộ định dạng hiển thị.
+================================================================================

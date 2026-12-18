@@ -76,7 +76,7 @@ td a[class*="rounded-2xl"] {
     white-space: nowrap;
 }
 
-button:not(:disabled):hover,
+button:not(:disabled):not([class*="hover:underline"]):not([class*="text-left"]):hover,
 a[class*="rounded-xl"]:hover,
 a[class*="rounded-2xl"]:hover {
     opacity: 0.9;
@@ -84,7 +84,7 @@ a[class*="rounded-2xl"]:hover {
     box-shadow: 0 8px 20px -6px rgba(13, 148, 136, 0.22);
 }
 
-button:not(:disabled):active,
+button:not(:disabled):not([class*="hover:underline"]):not([class*="text-left"]):active,
 a[class*="rounded-xl"]:active,
 a[class*="rounded-2xl"]:active {
     opacity: 1;

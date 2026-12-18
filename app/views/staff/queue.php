@@ -1,234 +1,204 @@
+<?php
+$danh_sach_hang_cho = $danh_sach_hang_cho ?? [];
+$danh_sach_bac_si = $danh_sach_bac_si ?? [];
+$danh_sach_buong_kham = $danh_sach_buong_kham ?? [];
+?>
 <div class="space-y-6">
-    <!-- Top Actions Bar -->
-    <div class="bg-white rounded-3xl p-5 border border-dominant-border shadow-sm flex flex-wrap items-center justify-between gap-4">
-        <div class="flex flex-wrap items-center gap-3">
-            <input type="search" id="queue-search" oninput="kcFilterQueue(this.value)" placeholder="Lọc theo SĐT, tên bé, STT, bác sĩ..." class="px-4 py-2.5 rounded-xl border border-dominant-border text-sm w-72 focus:outline-none focus:border-secondary">
-            <select id="queue-status-filter" onchange="kcFilterQueue(document.getElementById('queue-search').value)" class="px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
-                <option value="">Tất cả trạng thái</option>
-                <option value="waiting">Chờ khám</option>
-                <option value="in-progress">Đang khám</option>
-                <option value="waiting_payment">Chờ thanh toán</option>
-                <option value="paid">Đã thanh toán</option>
-                <option value="cancelled">Đã hủy</option>
-            </select>
+    <?php if (!empty($thong_bao_tam['noi_dung'])): ?>
+        <div class="p-4 rounded-2xl border text-xs sm:text-sm font-semibold <?= !empty($thong_bao_tam['thanh_cong']) ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-red-50 border-red-200 text-red-800' ?>">
+            <?= htmlspecialchars((string)$thong_bao_tam['noi_dung']) ?>
         </div>
-        <div class="flex flex-wrap gap-2.5">
-            <button type="button" onclick="openModal('modal-quick-checkin')" class="px-4 py-2.5 rounded-xl border border-secondary text-secondary hover:bg-secondary-light text-xs font-bold transition flex items-center gap-1.5">
-                <i data-lucide="user-plus" class="w-4 h-4"></i> Check-in nhanh
-            </button>
-            <button type="button" onclick="kcQueueAction('queue_call_next', {})" class="px-4 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-md transition flex items-center gap-1.5">
-                <i data-lucide="megaphone" class="w-4 h-4"></i> Gọi số tiếp theo
-            </button>
-        </div>
-    </div>
+    <?php endif; ?>
 
-    <!-- Queue Table -->
-    <div class="bg-white rounded-3xl border border-dominant-border shadow-sm overflow-hidden">
-        <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs sm:text-sm">
-                <thead class="bg-dominant-bg text-slate-500 uppercase text-[11px] font-bold">
-                    <tr>
-                        <th class="px-3.5 py-3">STT</th>
-                        <th class="px-3.5 py-3">Bệnh nhi &amp; SĐT</th>
-                        <th class="px-3.5 py-3">Bác sĩ &amp; Buồng</th>
-                        <th class="px-3.5 py-3">Giờ dự kiến</th>
-                        <th class="px-3.5 py-3">Trạng thái</th>
-                        <th class="px-3.5 py-3">Hóa đơn</th>
-                        <th class="px-3.5 py-3 text-right">Điều phối</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-dominant-border">
-                    <?php if (empty($queueList)): ?>
-                        <tr><td colspan="7" class="px-5 py-8 text-center text-slate-400">Hàng đợi hiện đang trống.</td></tr>
-                    <?php else: foreach ($queueList as $q):
-                        $invSt = $q['invoice_status'] ?? 'none';
-                        $stBadge = match ($q['status']) {
-                            'in-progress' => 'bg-amber-100 text-amber-800 border-amber-200',
-                            'waiting_payment' => 'bg-orange-100 text-accent border-orange-200',
-                            'paid', 'done' => 'bg-emerald-100 text-emerald-700 border-emerald-200',
-                            'cancelled' => 'bg-red-100 text-red-700 border-red-200',
-                            default => 'bg-sky-100 text-secondary border-sky-200',
-                        };
-                    ?>
-                        <tr class="queue-row hover:bg-dominant-bg/40 transition"
-                            data-search="<?= htmlspecialchars(mb_strtolower($q['number'] . ' ' . $q['patient_name'] . ' ' . $q['phone'] . ' ' . $q['doctor'])) ?>"
-                            data-status="<?= htmlspecialchars($q['status']) ?>">
-                            <td class="px-3.5 py-3.5 font-display font-extrabold text-secondary whitespace-nowrap">
-                                <?= htmlspecialchars($q['number']) ?>
-                            </td>
-                            <td class="px-3.5 py-3.5">
-                                <div class="font-bold text-slate-900"><?= htmlspecialchars($q['patient_name']) ?></div>
-                                <div class="text-xs text-slate-500"><?= htmlspecialchars($q['phone']) ?> · <?= htmlspecialchars($q['type']) ?></div>
-                            </td>
-                            <td class="px-3.5 py-3.5">
-                                <div class="font-semibold text-slate-800"><?= htmlspecialchars($q['doctor']) ?></div>
-                                <div class="text-xs text-secondary font-medium"><?= htmlspecialchars($q['room']) ?></div>
-                            </td>
-                            <td class="px-3.5 py-3.5 text-xs whitespace-nowrap">
-                                <div class="font-bold text-slate-800"><?= htmlspecialchars($q['estimated_time'] ?? $q['time']) ?></div>
-                                <div class="text-slate-400">Check-in <?= htmlspecialchars($q['time']) ?></div>
-                            </td>
-                            <td class="px-3.5 py-3.5">
-                                <span class="px-2.5 py-1 rounded-full text-xs font-bold border whitespace-nowrap <?= $stBadge ?>"><?= htmlspecialchars($q['status_text']) ?></span>
-                                <?php if ($q['status'] === 'waiting'): ?>
-                                    <div class="text-[10px] mt-1 font-semibold <?= !empty($q['confirmed']) ? 'text-emerald-600' : 'text-amber-600' ?>">
-                                        <?= !empty($q['confirmed']) ? '✓ Đã xác nhận' : '• Chưa xác nhận' ?>
-                                    </div>
-                                <?php endif; ?>
-                            </td>
-                            <td class="px-3.5 py-3.5 text-xs whitespace-nowrap">
-                                <?php if (!empty($q['invoice_id'])): ?>
-                                    <span class="px-2.5 py-1 rounded-full font-bold <?= $invSt === 'paid' ? 'bg-emerald-50 text-emerald-700' : 'bg-orange-50 text-accent' ?>">
-                                        <?= htmlspecialchars($q['invoice_id']) ?> (<?= $invSt === 'paid' ? 'Đã thu' : 'Chờ thu' ?>)
-                                    </span>
-                                <?php else: ?>
-                                    <span class="text-slate-400">Chưa phát sinh</span>
-                                <?php endif; ?>
-                            </td>
-                            <td class="px-3.5 py-3.5 text-right">
-                                <div class="flex flex-wrap justify-end gap-1.5">
-                                <?php if ($q['status'] === 'waiting' && empty($q['confirmed'])): ?>
-                                    <button type="button" onclick="kcQueueAction('queue_confirm', {number:'<?= htmlspecialchars($q['number']) ?>'})" class="px-2.5 py-1.5 rounded-xl bg-teal-600 text-white text-xs font-bold">Xác nhận</button>
-                                <?php endif; ?>
-                                <?php if ($q['status'] === 'in-progress'): ?>
-                                    <button type="button" onclick="kcQueueAction('queue_complete', {number:'<?= htmlspecialchars($q['number']) ?>'})" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">Hoàn tất</button>
-                                <?php endif; ?>
-                                <?php if (in_array($q['status'], ['waiting', 'in-progress'], true)): ?>
-                                    <button type="button" onclick="kcOpenQueueSwap(<?= json_attr($q) ?>)" class="px-2.5 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold hover:bg-secondary-light">Đổi BS</button>
-                                    <button type="button" onclick="kcQueueAction('queue_cancel', {number:'<?= htmlspecialchars($q['number']) ?>'})" class="px-2.5 py-1.5 rounded-xl border border-red-200 text-red-600 text-xs font-semibold">Vắng</button>
-                                <?php endif; ?>
-                                <?php if ($q['status'] !== 'cancelled'): ?>
-                                    <button type="button" onclick="kcQueueBill(<?= json_attr($q) ?>)" class="px-2.5 py-1.5 rounded-xl bg-accent text-white text-xs font-bold">Thu ngân</button>
-                                <?php endif; ?>
-                                </div>
-                            </td>
-                        </tr>
-                    <?php endforeach; endif; ?>
-                </tbody>
-            </table>
+    <div class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h2 class="font-display font-bold text-lg text-secondary">Điều Phối Hàng Chờ Khám Trong Ngày</h2>
+                <p class="text-xs text-slate-500">Gọi bệnh nhi vào phòng, chuyển buồng khám, đổi bác sĩ hoặc hủy lượt khám.</p>
+            </div>
+            <div class="flex flex-wrap gap-1.5 text-xs">
+                <button type="button" onclick="kcLocHangCho('tat_ca', this)" class="hc-filter px-3 py-1.5 rounded-xl bg-secondary text-white font-bold cursor-pointer">Tất cả (<?= count($danh_sach_hang_cho) ?>)</button>
+                <button type="button" onclick="kcLocHangCho('waiting', this)" class="hc-filter px-3 py-1.5 rounded-xl bg-dominant-bg text-slate-700 font-bold cursor-pointer">Chờ khám</button>
+                <button type="button" onclick="kcLocHangCho('in-progress', this)" class="hc-filter px-3 py-1.5 rounded-xl bg-dominant-bg text-slate-700 font-bold cursor-pointer">Đang khám</button>
+                <button type="button" onclick="kcLocHangCho('done', this)" class="hc-filter px-3 py-1.5 rounded-xl bg-dominant-bg text-slate-700 font-bold cursor-pointer">Hoàn tất</button>
+                <button type="button" onclick="kcLocHangCho('cancelled', this)" class="hc-filter px-3 py-1.5 rounded-xl bg-dominant-bg text-slate-700 font-bold cursor-pointer">Đã hủy</button>
+            </div>
         </div>
+
+        <?php if (empty($danh_sach_hang_cho)): ?>
+            <div class="p-8 rounded-2xl bg-dominant-bg text-center text-xs text-slate-500">Hiện chưa có lượt khám nào trong ngày.</div>
+        <?php else: ?>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                    <thead class="bg-dominant-bg text-slate-600 uppercase text-[11px]">
+                        <tr>
+                            <th class="px-4 py-3">Số thứ tự</th>
+                            <th class="px-4 py-3">Bệnh nhi</th>
+                            <th class="px-4 py-3">Bác sĩ &amp; Buồng</th>
+                            <th class="px-4 py-3">Trạng thái</th>
+                            <th class="px-4 py-3 text-right">Thao tác điều phối</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-dominant-border">
+                        <?php foreach ($danh_sach_hang_cho as $luot):
+                            $tt = (string)($luot['status'] ?? 'waiting');
+                        ?>
+                            <tr class="hc-row hover:bg-dominant-bg/40" data-status="<?= htmlspecialchars($tt) ?>">
+                                <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full bg-secondary text-white font-bold"><?= htmlspecialchars((string)$luot['number']) ?></span></td>
+                                <td class="px-4 py-3">
+                                    <div class="font-bold text-slate-900"><?= htmlspecialchars((string)$luot['patient_name']) ?></div>
+                                    <div class="text-slate-500"><?= htmlspecialchars((string)$luot['phone']) ?></div>
+                                </td>
+                                <td class="px-4 py-3">
+                                    <div class="font-semibold text-slate-800"><?= htmlspecialchars((string)$luot['doctor']) ?></div>
+                                    <div class="text-slate-500"><?= htmlspecialchars((string)($luot['room'] ?? '')) ?></div>
+                                </td>
+                                <td class="px-4 py-3">
+                                    <span class="px-2.5 py-1 rounded-full font-bold text-[11px] <?= $tt === 'in-progress' ? 'bg-amber-100 text-amber-800' : ($tt === 'cancelled' ? 'bg-red-50 text-red-700' : ($tt === 'waiting' ? 'bg-secondary-light text-secondary' : 'bg-emerald-50 text-emerald-700')) ?>">
+                                        <?= htmlspecialchars((string)($luot['status_text'] ?? $tt)) ?>
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3 text-right">
+                                    <div class="inline-flex flex-wrap justify-end gap-1.5">
+                                        <?php if ($tt === 'waiting'): ?>
+                                            <button type="button" <?= ClinicService::permLockAttr('stf_reception_checkin', 'Gọi vào phòng khám') ?> onclick="kcDoiTrangThaiHc('<?= htmlspecialchars((string)$luot['number'], ENT_QUOTES) ?>', 'goi_vao_phong')" class="px-2.5 py-1.5 rounded-lg bg-secondary text-white font-bold cursor-pointer">Gọi khám</button>
+                                            <button type="button" <?= ClinicService::permLockAttr('stf_reception_checkin', 'Bắt đầu khám') ?> onclick="kcDoiTrangThaiHc('<?= htmlspecialchars((string)$luot['number'], ENT_QUOTES) ?>', 'bat_dau_kham')" class="px-2.5 py-1.5 rounded-lg bg-amber-500 text-white font-bold cursor-pointer">Bắt đầu</button>
+                                        <?php elseif ($tt === 'in-progress'): ?>
+                                            <button type="button" <?= ClinicService::permLockAttr('stf_reception_checkin', 'Hoàn tất lượt khám') ?> onclick="kcDoiTrangThaiHc('<?= htmlspecialchars((string)$luot['number'], ENT_QUOTES) ?>', 'hoan_tat')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer">Hoàn tất</button>
+                                        <?php endif; ?>
+                                        <?php if ($tt === 'waiting' || $tt === 'in-progress'): ?>
+                                            <button type="button" <?= ClinicService::permLockAttr('stf_reception_queue_ops', 'Chuyển buồng khám') ?> onclick="kcMoChuyenBuong('<?= htmlspecialchars((string)$luot['number'], ENT_QUOTES) ?>')" class="px-2.5 py-1.5 rounded-lg bg-dominant-bg border border-dominant-border text-slate-700 font-bold cursor-pointer">Đổi buồng</button>
+                                            <button type="button" <?= ClinicService::permLockAttr('stf_reception_queue_ops', 'Đổi bác sĩ') ?> onclick="kcMoDoiBs('<?= htmlspecialchars((string)$luot['number'], ENT_QUOTES) ?>')" class="px-2.5 py-1.5 rounded-lg bg-secondary-light text-secondary font-bold cursor-pointer">Đổi bác sĩ</button>
+                                            <button type="button" <?= ClinicService::permLockAttr('stf_reception_queue_ops', 'Hủy lượt khám') ?> onclick="kcMoHuyLuot('<?= htmlspecialchars((string)$luot['number'], ENT_QUOTES) ?>')" class="px-2.5 py-1.5 rounded-lg bg-red-50 text-red-700 font-bold cursor-pointer">Hủy</button>
+                                        <?php endif; ?>
+                                    </div>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
     </div>
 </div>
 
-<!-- Quick Check-in Modal -->
-<div id="modal-quick-checkin" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
+<!-- Hộp thoại Chuyển buồng -->
+<div id="modal-chuyen-buong" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-dominant-border">
-        <div class="flex items-center justify-between">
-            <h3 class="font-display font-bold text-lg text-secondary">Tiếp Nhận &amp; Phát Số Nhanh</h3>
-            <button type="button" data-modal-close="modal-quick-checkin" class="p-1 rounded-xl hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
-        </div>
-        <form id="q-quick-checkin-form" class="space-y-3 text-xs">
-            <div><label class="font-bold block mb-1">Họ tên Bé *</label><input type="text" name="patient_name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-            <div><label class="font-bold block mb-1">Số điện thoại *</label><input type="tel" name="phone" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+        <h3 class="font-display font-bold text-lg text-secondary">Chuyển Buồng Khám</h3>
+        <form id="form-chuyen-buong" class="space-y-3 text-xs">
+            <?= csrf_field() ?>
+            <input type="hidden" name="so_thu_tu" id="cb-so-thu-tu">
             <div>
-                <label class="font-bold block mb-1">Bác sĩ khám</label>
-                <select name="doctor" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white">
-                    <?php foreach ($doctors as $d): ?>
-                        <option value="<?= htmlspecialchars($d['name']) ?>" <?= $d['status'] === 'off' ? 'disabled' : '' ?>><?= htmlspecialchars($d['name']) ?> (<?= htmlspecialchars($d['current_room']) ?>)</option>
+                <label class="block font-bold mb-1">Chọn buồng khám mới *</label>
+                <select name="buong_kham" required class="w-full px-3 py-2.5 rounded-xl border border-dominant-border bg-white">
+                    <?php foreach ($danh_sach_buong_kham as $b): ?>
+                        <option value="<?= htmlspecialchars((string)($b['code'] ?? $b['name'])) ?>"><?= htmlspecialchars((string)$b['name']) ?> (<?= htmlspecialchars((string)($b['doctor'] ?? '')) ?>)</option>
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div><label class="font-bold block mb-1">Triệu chứng lâm sàng ban đầu</label><input type="text" name="symptoms" placeholder="VD: Sốt 38.5°C, ho khan, bỏ bú..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-            <button type="submit" class="w-full py-3 rounded-2xl bg-accent text-white font-bold text-sm">Cấp Số Thứ Tự</button>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeModal('modal-chuyen-buong')" class="px-4 py-2 rounded-xl border border-dominant-border font-bold cursor-pointer">Đóng</button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-secondary text-white font-bold cursor-pointer">Lưu chuyển buồng</button>
+            </div>
         </form>
     </div>
 </div>
 
-<!-- Swap Doctor/Room Modal -->
-<div id="modal-queue-swap" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
+<!-- Hộp thoại Đổi bác sĩ -->
+<div id="modal-doi-bs" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-dominant-border">
-        <div class="flex items-center justify-between">
-            <h3 class="font-display font-bold text-lg text-secondary">Điều Chuyển Bác Sĩ — <span id="swap-q-num"></span></h3>
-            <button type="button" data-modal-close="modal-queue-swap" class="p-1 rounded-xl hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
-        </div>
-        <form id="q-swap-form" class="space-y-3 text-xs">
-            <input type="hidden" name="number" id="swap-number-input">
+        <h3 class="font-display font-bold text-lg text-secondary">Đổi Bác Sĩ Phụ Trách</h3>
+        <form id="form-doi-bs" class="space-y-3 text-xs">
+            <?= csrf_field() ?>
+            <input type="hidden" name="so_thu_tu" id="q-dbs-stt">
             <div>
-                <label class="font-bold block mb-1.5">Chọn 1 hoặc nhiều Bác sĩ mới (Tự chuyển buồng &amp; ghép ca khám)</label>
-                <div class="space-y-1.5 max-h-56 overflow-y-auto pr-1">
-                    <?php foreach ($doctors as $d): $off = ($d['status'] ?? '') === 'off'; ?>
-                        <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-dominant-border <?= $off ? 'opacity-50 cursor-not-allowed bg-slate-50' : 'bg-white hover:border-secondary cursor-pointer' ?>">
-                            <input type="checkbox" name="doctors[]" value="<?= htmlspecialchars($d['name']) ?>" <?= $off ? 'disabled' : '' ?> class="q-swap-doc-cb w-4 h-4 accent-emerald-600">
-                            <span class="min-w-0 flex-1">
-                                <span class="block font-bold text-slate-900 truncate"><?= htmlspecialchars($d['name']) ?></span>
-                                <span class="block text-[11px] text-slate-500"><?= htmlspecialchars($d['current_room']) ?> · <?= formatMoney($d['price'] ?? 0) ?></span>
-                            </span>
-                        </label>
+                <label class="block font-bold mb-1">Chọn bác sĩ mới *</label>
+                <select name="bac_si_moi" required class="w-full px-3 py-2.5 rounded-xl border border-dominant-border bg-white">
+                    <?php foreach ($danh_sach_bac_si as $bs): ?>
+                        <option value="<?= htmlspecialchars((string)$bs['name']) ?>"><?= htmlspecialchars((string)$bs['name']) ?> (<?= htmlspecialchars((string)($bs['status_text'] ?? '')) ?>)</option>
                     <?php endforeach; ?>
-                </div>
+                </select>
             </div>
-            <button type="submit" class="w-full py-3 rounded-2xl bg-secondary text-white font-bold text-sm">Xác nhận Điều chuyển</button>
+            <div>
+                <label class="block font-bold mb-1">Ghi chú chuyển ca</label>
+                <input type="text" name="ghi_chu" class="w-full px-3 py-2 rounded-xl border border-dominant-border">
+            </div>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeModal('modal-doi-bs')" class="px-4 py-2 rounded-xl border border-dominant-border font-bold cursor-pointer">Đóng</button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-secondary text-white font-bold cursor-pointer">Xác nhận đổi</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Hộp thoại Hủy lượt -->
+<div id="modal-huy-luot-q" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-dominant-border">
+        <h3 class="font-display font-bold text-lg text-red-700">Hủy Lượt Khám</h3>
+        <form id="form-huy-luot-q" class="space-y-3 text-xs">
+            <?= csrf_field() ?>
+            <input type="hidden" name="so_thu_tu" id="q-hl-stt">
+            <div>
+                <label class="block font-bold mb-1">Lý do hủy *</label>
+                <textarea name="ly_do_huy" rows="2" required class="w-full px-3 py-2 rounded-xl border border-dominant-border"></textarea>
+            </div>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeModal('modal-huy-luot-q')" class="px-4 py-2 rounded-xl border border-dominant-border font-bold cursor-pointer">Đóng</button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-red-600 text-white font-bold cursor-pointer">Xác nhận hủy</button>
+            </div>
         </form>
     </div>
 </div>
 
 <script>
-function kcFilterQueue(q) {
-    const needle = (q || '').trim().toLowerCase();
-    const st = document.getElementById('queue-status-filter').value;
-    document.querySelectorAll('.queue-row').forEach(r => {
-        const okText = needle === '' || r.dataset.search.includes(needle);
-        const okSt = st === '' || r.dataset.status === st;
-        r.classList.toggle('hidden', !(okText && okSt));
+function kcLocHangCho(trangThai, nut) {
+    document.querySelectorAll('.hc-filter').forEach((b) => {
+        b.className = 'hc-filter px-3 py-1.5 rounded-xl bg-dominant-bg text-slate-700 font-bold cursor-pointer';
+    });
+    nut.className = 'hc-filter px-3 py-1.5 rounded-xl bg-secondary text-white font-bold cursor-pointer';
+    document.querySelectorAll('.hc-row').forEach((tr) => {
+        const tt = tr.dataset.status || '';
+        const khop = (trangThai === 'tat_ca') || (tt === trangThai) || (trangThai === 'done' && (tt === 'done' || tt === 'waiting_payment' || tt === 'paid'));
+        tr.classList.toggle('hidden', !khop);
     });
 }
-async function kcQueueAction(act, payload) {
+
+async function kcDoiTrangThaiHc(soThuTu, thaoTac) {
     try {
-        const res = await kcPost('index.php?page=staff&action=' + act, payload);
-        showToast('Thành công', res.message || 'Đã cập nhật hàng đợi.', 'success');
+        const res = await kcPost('index.php?page=staff&action=doi_trang_thai_hang_cho', { so_thu_tu: soThuTu, thao_tac: thaoTac });
+        showToast('Thành công', res.thong_bao || res.message, 'success');
         setTimeout(() => location.reload(), 650);
-    } catch (err) { showToast('Thông báo', err.message, 'warning'); }
-}
-function kcOpenQueueSwap(q) {
-    document.getElementById('swap-q-num').textContent = q.number;
-    document.getElementById('swap-number-input').value = q.number;
-    const curDocs = String(q.doctor || '').split(',').map(s => s.trim().toLowerCase());
-    document.querySelectorAll('.q-swap-doc-cb').forEach(cb => {
-        cb.checked = curDocs.some(cd => cd !== '' && (cb.value.toLowerCase().includes(cd) || cd.includes(cb.value.toLowerCase())));
-    });
-    openModal('modal-queue-swap');
-}
-document.getElementById('q-swap-form')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const picked = e.target.querySelectorAll('.q-swap-doc-cb:checked');
-    if (!picked.length) {
-        showToast('Chưa chọn bác sĩ', 'Vui lòng chọn ít nhất 1 bác sĩ.', 'warning');
-        return;
-    }
-    await kcQueueAction('queue_reassign_doctor', new FormData(e.target));
-});
-document.getElementById('q-quick-checkin-form')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    await kcQueueAction('checkin_patient', Object.fromEntries(new FormData(e.target)));
-});
-async function kcQueueBill(q) {
-    try {
-        const res = await kcPost('index.php?page=staff&action=invoice_for_patient', { patient: q.patient_name, phone: q.phone, doctor: q.doctor });
-        const inv = res.data;
-        window.kcQueueActiveInv = inv;
-        openModal('Hóa đơn Thu ngân: ' + inv.id, `<div class="space-y-4 text-xs">
-            <div class="p-4 rounded-2xl bg-dominant-bg border border-dominant-border flex justify-between items-center">
-                <div><div class="font-bold text-sm text-slate-900">${escapeHtml(inv.patient)}</div><div class="text-slate-500">${escapeHtml(inv.status_text)}</div></div>
-                <div class="font-display font-extrabold text-xl text-accent">${formatMoney(inv.total)}</div>
-            </div>
-            <div class="grid grid-cols-3 gap-2 text-center">
-                <div class="p-2.5 rounded-xl bg-white border border-dominant-border">Tiền khám<br><strong>${formatMoney(inv.exam_fee)}</strong></div>
-                <div class="p-2.5 rounded-xl bg-white border border-dominant-border">CLS &amp; VT<br><strong>${formatMoney(inv.service_fee)}</strong></div>
-                <div class="p-2.5 rounded-xl bg-white border border-dominant-border">Thuốc<br><strong>${formatMoney(inv.med_fee)}</strong></div>
-            </div>
-            ${inv.status === 'pending' ? `<div class="flex gap-2.5">
-                <button type="button" onclick="kcPayFromQueueVietQR()" class="flex-1 py-3 rounded-xl bg-secondary text-white font-bold">Thu bằng VietQR</button>
-                <button type="button" onclick="kcPayFromQueue('${inv.id}','cash')" class="flex-1 py-3 rounded-xl bg-emerald-600 text-white font-bold">Thu Tiền mặt</button>
-            </div>` : `<div class="text-center text-emerald-700 font-bold">Hóa đơn đã được ghi nhận: ${escapeHtml(inv.status_text)}</div>`}
-        </div>`);
     } catch (err) { showToast('Lỗi', err.message, 'error'); }
 }
-async function kcPayFromQueue(id, method) {
-    await kcQueueAction('invoice_pay', { id, method });
-}
-function kcPayFromQueueVietQR() {
-    const inv = window.kcQueueActiveInv;
-    if (!inv) return;
-    kcVietQRPay(inv.id, inv.total, () => kcPayFromQueue(inv.id, 'vietqr'));
-}
+
+function kcMoChuyenBuong(stt) { document.getElementById('cb-so-thu-tu').value = stt; openModal('modal-chuyen-buong'); }
+document.getElementById('form-chuyen-buong')?.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    try {
+        const res = await kcPost('index.php?page=staff&action=chuyen_buong_kham', new FormData(this));
+        showToast('Thành công', res.thong_bao || res.message, 'success');
+        setTimeout(() => location.reload(), 650);
+    } catch (err) { showToast('Lỗi', err.message, 'error'); }
+});
+
+function kcMoDoiBs(stt) { document.getElementById('q-dbs-stt').value = stt; openModal('modal-doi-bs'); }
+document.getElementById('form-doi-bs')?.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    try {
+        const res = await kcPost('index.php?page=staff&action=doi_bac_si_hang_cho', new FormData(this));
+        showToast('Thành công', res.thong_bao || res.message, 'success');
+        setTimeout(() => location.reload(), 650);
+    } catch (err) { showToast('Lỗi', err.message, 'error'); }
+});
+
+function kcMoHuyLuot(stt) { document.getElementById('q-hl-stt').value = stt; openModal('modal-huy-luot-q'); }
+document.getElementById('form-huy-luot-q')?.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    try {
+        const res = await kcPost('index.php?page=staff&action=huy_luot_kham', new FormData(this));
+        showToast('Đã hủy lượt', res.thong_bao || res.message, 'success');
+        setTimeout(() => location.reload(), 650);
+    } catch (err) { showToast('Lỗi', err.message, 'error'); }
+});
 </script>
