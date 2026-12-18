@@ -314,7 +314,36 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                                         </button>
                                     <?php endif; ?>
                                 <?php endif; ?>
-                            <?php elseif ($isDone || $isInProgress): ?>
+                            <?php elseif ($isDone): ?>
+                                <div id="cls-view-<?= (int)$sid ?>" class="space-y-1.5">
+                                    <div class="p-2.5 rounded-xl bg-white border border-emerald-200 min-w-0">
+                                        <div class="text-[10px] font-bold text-emerald-700 uppercase tracking-wide">Kết quả<?= !empty($item['updated_by']) ? ' · ' . htmlspecialchars($item['updated_by']) : '' ?></div>
+                                        <div class="text-xs text-slate-800 font-semibold mt-0.5 break-words"><?= htmlspecialchars($item['result'] ?? '') ?></div>
+                                    </div>
+                                    <?php if (trim((string)($item['note'] ?? '')) !== ''): ?>
+                                        <div class="p-2.5 rounded-xl bg-white/80 border border-dominant-border min-w-0">
+                                            <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Dặn dò</div>
+                                            <div class="text-[11px] text-slate-700 mt-0.5 break-words"><?= htmlspecialchars($item['note']) ?></div>
+                                        </div>
+                                    <?php endif; ?>
+                                    <?php if (empty($isLocked)): ?>
+                                        <button type="button" onclick="kcEditClsResult(<?= (int)$sid ?>)"
+                                                class="w-full px-3 py-1.5 rounded-xl border border-dominant-border bg-white text-[11px] font-bold text-slate-600 hover:bg-dominant-bg transition cursor-pointer flex items-center justify-center gap-1.5">
+                                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i> Sửa
+                                        </button>
+                                    <?php endif; ?>
+                                </div>
+                                <?php if (empty($isLocked)): ?>
+                                    <div id="cls-edit-<?= (int)$sid ?>" class="space-y-1.5 hidden">
+                                        <textarea id="cls-result-<?= (int)$sid ?>" name="cls_results[<?= (int)$sid ?>]" rows="1" placeholder="Kết quả..." class="kc-autogrow w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs resize-none overflow-hidden"><?= htmlspecialchars($item['result'] ?? '') ?></textarea>
+                                        <textarea id="cls-note-<?= (int)$sid ?>" name="cls_notes[<?= (int)$sid ?>]" rows="1" placeholder="Dặn dò (tùy chọn)..." class="kc-autogrow w-full px-3 py-1.5 rounded-xl border border-dominant-border bg-white/80 text-[11px] text-slate-600 resize-none overflow-hidden"><?= htmlspecialchars($item['note'] ?? '') ?></textarea>
+                                        <button type="button" <?= ClinicService::permLockAttr('doc_exam', 'Lưu kết quả CLS') ?> onclick="kcSaveClsCard(<?= (int)$sid ?>)"
+                                                class="w-full px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition cursor-pointer flex items-center justify-center gap-1.5">
+                                            <i data-lucide="check" class="w-3.5 h-3.5"></i> Lưu
+                                        </button>
+                                    </div>
+                                <?php endif; ?>
+                            <?php elseif ($isInProgress): ?>
                                 <div class="space-y-1.5">
                                     <textarea id="cls-result-<?= (int)$sid ?>" name="cls_results[<?= (int)$sid ?>]" rows="1" placeholder="Kết quả..." class="kc-autogrow w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs resize-none overflow-hidden"><?= htmlspecialchars($item['result'] ?? '') ?></textarea>
                                     <textarea id="cls-note-<?= (int)$sid ?>" name="cls_notes[<?= (int)$sid ?>]" rows="1" placeholder="Dặn dò (tùy chọn)..." class="kc-autogrow w-full px-3 py-1.5 rounded-xl border border-dominant-border bg-white/80 text-[11px] text-slate-600 resize-none overflow-hidden"><?= htmlspecialchars($item['note'] ?? '') ?></textarea>
@@ -327,20 +356,24 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                                 <?php endif; ?>
                             <?php else: ?>
                                 <?php if (empty($isLocked) && !empty($availableDoctors)): ?>
-                                    <div class="pt-2 border-t border-dominant-border/70 space-y-1.5">
+                                    <div id="cls-performer-box-<?= (int)$sid ?>" class="pt-2 border-t border-dominant-border/70 space-y-1.5">
                                         <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Người thực hiện dịch vụ</div>
                                         <div class="flex items-center gap-1.5">
-                                            <select id="cls-assign-sel-<?= (int)$sid ?>"
+                                            <select id="cls-assign-sel-<?= (int)$sid ?>" onchange="kcTogglePerformerFields(<?= (int)$sid ?>)"
                                                     class="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl border border-dominant-border bg-white text-[11px] font-semibold focus:outline-none focus:border-secondary">
                                                 <option value="">Tôi tự thực hiện</option>
                                                 <?php foreach ($availableDoctors as $ad): ?>
                                                     <option value="<?= htmlspecialchars($ad['name']) ?>"><?= htmlspecialchars($ad['name']) ?></option>
                                                 <?php endforeach; ?>
                                             </select>
-                                            <button type="button" <?= ClinicService::permLockAttr('doc_exam', 'Phân công bác sĩ thực hiện CLS') ?> onclick="kcAssignClsDoctor(<?= (int)$sid ?>)"
+                                            <button type="button" <?= ClinicService::permLockAttr('doc_exam', 'Phân công bác sĩ thực hiện CLS') ?> onclick="kcConfirmClsPerformer(<?= (int)$sid ?>)"
                                                     class="shrink-0 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition cursor-pointer">
                                                 Xác nhận
                                             </button>
+                                        </div>
+                                        <div id="cls-selfexec-<?= (int)$sid ?>" class="space-y-1.5">
+                                            <textarea id="cls-result-<?= (int)$sid ?>" name="cls_results[<?= (int)$sid ?>]" rows="1" placeholder="Kết quả..." class="kc-autogrow w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs resize-none overflow-hidden"></textarea>
+                                            <textarea id="cls-note-<?= (int)$sid ?>" name="cls_notes[<?= (int)$sid ?>]" rows="1" placeholder="Dặn dò (tùy chọn)..." class="kc-autogrow w-full px-3 py-1.5 rounded-xl border border-dominant-border bg-white/80 text-[11px] text-slate-600 resize-none overflow-hidden"></textarea>
                                         </div>
                                     </div>
                                 <?php endif; ?>
@@ -601,20 +634,25 @@ function kcSyncClsTracking() {
                     <button type="button" onclick="kcCancelClsCard(${sid})" class="px-2 py-0.5 rounded-lg bg-rose-100 text-rose-700 font-bold text-[10px] hover:bg-rose-200 transition cursor-pointer">Hủy</button>
                 </div>
             </div>
-            <div class="space-y-1.5">
+            <div id="cls-performer-box-${sid}" class="space-y-1.5">
                 <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Người thực hiện dịch vụ</div>
                 <div class="flex items-center gap-1.5">
-                    <select id="cls-assign-sel-${sid}" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl border border-dominant-border bg-white text-[11px] font-semibold focus:outline-none focus:border-secondary">
+                    <select id="cls-assign-sel-${sid}" onchange="kcTogglePerformerFields(${sid})" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl border border-dominant-border bg-white text-[11px] font-semibold focus:outline-none focus:border-secondary">
                         <option value="">Tôi tự thực hiện</option>
                         ${docOptions}
                     </select>
-                    <button type="button" ${window.kcPermLockAttr('doc_exam', 'Phân công bác sĩ thực hiện CLS')} onclick="kcAssignClsDoctor(${sid})" class="shrink-0 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition cursor-pointer">
+                    <button type="button" ${window.kcPermLockAttr('doc_exam', 'Phân công bác sĩ thực hiện CLS')} onclick="kcConfirmClsPerformer(${sid})" class="shrink-0 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition cursor-pointer">
                         Xác nhận
                     </button>
+                </div>
+                <div id="cls-selfexec-${sid}" class="space-y-1.5">
+                    <textarea id="cls-result-${sid}" name="cls_results[${sid}]" rows="1" placeholder="Kết quả..." class="kc-autogrow w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs resize-none overflow-hidden"></textarea>
+                    <textarea id="cls-note-${sid}" name="cls_notes[${sid}]" rows="1" placeholder="Dặn dò (tùy chọn)..." class="kc-autogrow w-full px-3 py-1.5 rounded-xl border border-dominant-border bg-white/80 text-[11px] text-slate-600 resize-none overflow-hidden"></textarea>
                 </div>
             </div>
         `;
         grid.appendChild(card);
+        if (window.kcInitAutoGrow) window.kcInitAutoGrow(card);
     });
 
     const total = grid.querySelectorAll('[id^="cls-card-"]').length;
@@ -640,6 +678,37 @@ function kcPerformClsRemoval(sid) {
     if (wasSaved) {
         window.location.href = 'index.php?page=doctor&action=cancelClsItem&patient_id=<?= $pid ?>&srv_id=' + sid + '<?= $emrIdParam ?>';
     }
+}
+
+function kcEditClsResult(sid) {
+    sid = Number(sid);
+    const view = document.getElementById('cls-view-' + sid);
+    const edit = document.getElementById('cls-edit-' + sid);
+    if (!edit) return;
+    if (view) view.classList.add('hidden');
+    edit.classList.remove('hidden');
+    if (window.kcInitAutoGrow) window.kcInitAutoGrow(edit);
+}
+
+function kcTogglePerformerFields(sid) {
+    sid = Number(sid);
+    const sel = document.getElementById('cls-assign-sel-' + sid);
+    const box = document.getElementById('cls-selfexec-' + sid);
+    if (!box) return;
+    box.classList.toggle('hidden', (sel?.value || '') !== '');
+}
+
+function kcConfirmClsPerformer(sid) {
+    sid = Number(sid);
+    const sel = document.getElementById('cls-assign-sel-' + sid);
+    const doctor = sel?.value || '';
+    // Chỉ định bác sĩ khác: giữ nguyên luồng cũ (xác nhận + gọi API + tải lại trang)
+    if (doctor !== '') {
+        kcAssignClsDoctor(sid);
+        return;
+    }
+    // Tôi tự thực hiện: ô Kết quả & Dặn dò đã hiển thị sẵn, xác nhận là lưu luôn
+    kcSaveClsCard(sid);
 }
 
 async function kcAssignClsDoctor(sid, forcedDoctor = null) {
