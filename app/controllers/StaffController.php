@@ -52,6 +52,7 @@ class StaffController
             'reassign_doctor' => ['stf_appointments_edit', true],
             'billing' => ['stf_cashier', false],
             'invoice_for_patient' => ['stf_cashier', true],
+            'invoice_status' => ['stf_cashier', true],
             'invoice_create' => ['stf_cashier_create', true],
             'invoice_add_service' => ['stf_cashier_pay', true],
             'invoice_set_med_choice' => ['stf_cashier_pay', true],
@@ -2347,6 +2348,26 @@ class StaffController
             jsonResponse(['success' => false, 'message' => $result['error']], 422);
         }
         jsonResponse(['success' => true, 'message' => 'Thanh toán thành công! Đã chuyển đơn thuốc sang quầy Dược.', 'data' => $result]);
+    }
+
+    /**
+     * Tác dụng: API polling nhẹ cho modal QR tại quầy — FE gọi lặp lại vài giây/lần để
+     * tự phát hiện hóa đơn đã được Webhook SePay đối soát & đánh dấu "paid" hay chưa,
+     * nhờ đó không cần thu ngân bấm xác nhận tay khi phụ huynh đã chuyển khoản xong.
+     */
+    public function invoice_status()
+    {
+        $id = trim($_GET['id'] ?? $_POST['id'] ?? '');
+        $inv = InvoiceModel::find($id);
+        if (!$inv) {
+            jsonResponse(['success' => false, 'message' => 'Không tìm thấy hóa đơn.'], 404);
+        }
+        jsonResponse(['success' => true, 'data' => [
+            'id' => $inv['id'],
+            'status' => $inv['status'],
+            'status_text' => $inv['status_text'],
+            'total' => $inv['total'],
+        ]]);
     }
 
     public function invoice_update_paid()

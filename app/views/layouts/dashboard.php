@@ -315,6 +315,14 @@ $innerViewPath = !empty($contentView)
     </style>
     <script>
         window.KC_ACTOR_PERMS = <?= json_encode($actor ? ClinicService::normalizeStaffPermissions($actor) : [], JSON_UNESCAPED_UNICODE) ?>;
+        window.KC_VIETQR = <?= json_encode([
+            'enabled' => !empty($settings['vietqr_enabled']),
+            'bank' => strtoupper(trim((string)($settings['vietqr_bank_code'] ?? ''))) ?: 'MB',
+            'bankLabel' => $settings['vietqr_bank'] ?? 'MB Bank (MB)',
+            'account' => $settings['vietqr_account'] ?? '',
+            'owner' => $settings['vietqr_owner'] ?? '',
+            'template' => $settings['vietqr_template'] ?? 'compact2',
+        ], JSON_UNESCAPED_UNICODE) ?>;
         window.kcHasPerm = function (key) {
             return Boolean(window.KC_ACTOR_PERMS && window.KC_ACTOR_PERMS[key]);
         };

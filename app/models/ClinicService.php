@@ -2152,6 +2152,37 @@ class ClinicService
      * 6. CẤU HÌNH PHÒNG KHÁM (cau_hinh_he_thong)
      * ========================================================================= */
 
+    /**
+     * Danh sách mã ngân hàng chuẩn VietQR (dùng cho ảnh QR img.vietqr.io) — chọn qua
+     * dropdown thay vì gõ tay để tránh sai định dạng (gây lệch logo/ngân hàng trên mã QR).
+     */
+    public static function vietqrBankList(): array
+    {
+        return [
+            'TPB' => 'TPBank',
+            'MB' => 'MB Bank (Ngân hàng Quân đội)',
+            'VCB' => 'Vietcombank',
+            'ICB' => 'VietinBank',
+            'BIDV' => 'BIDV',
+            'VBA' => 'Agribank',
+            'TCB' => 'Techcombank',
+            'ACB' => 'ACB',
+            'VPB' => 'VPBank',
+            'STB' => 'Sacombank',
+            'HDB' => 'HDBank',
+            'VIB' => 'VIB',
+            'SHB' => 'SHB',
+            'EIB' => 'Eximbank',
+            'MSB' => 'MSB',
+            'OCB' => 'OCB',
+            'SEAB' => 'SeABank',
+            'NAB' => 'Nam A Bank',
+            'ABB' => 'ABBANK',
+            'SCB' => 'SCB',
+            'LPB' => 'LPBank',
+        ];
+    }
+
     public static function defaultSettings(): array
     {
         return [
@@ -2170,10 +2201,12 @@ class ClinicService
             'fefo_alert_days' => '60',
             'low_stock_threshold' => '20',
             'vietqr_enabled' => '1',
-            'vietqr_bank' => 'MB Bank (MB)',
-            'vietqr_account' => '888866669999',
-            'vietqr_owner' => 'PHONG KHAM CHUYEN KHOA NHI KidCare',
+            'vietqr_bank' => 'TPBank (TPB)',
+            'vietqr_bank_code' => 'TPB',
+            'vietqr_account' => '10004885897',
+            'vietqr_owner' => 'TRAN QUANG TUAN',
             'vietqr_template' => 'compact2',
+            'sepay_webhook_token' => '',
             'zns_enabled' => '1',
             'zns_oa_id' => 'KidCare-OA-8668',
             'sms_brandname' => 'KidCare',
@@ -2207,6 +2240,15 @@ class ClinicService
             if (array_key_exists($k, $post)) {
                 $val = is_bool($post[$k]) ? ($post[$k] ? '1' : '0') : trim((string)$post[$k]);
                 self::upsertSetting($k, $val);
+            }
+        }
+        // Mã ngân hàng chọn qua dropdown chuẩn hoá cả nhãn hiển thị "vietqr_bank" theo đúng
+        // định dạng "Tên ngân hàng (MÃ)" — tránh gõ tay sai format làm lệch logo trên mã QR.
+        if (array_key_exists('vietqr_bank_code', $post)) {
+            $bankCode = strtoupper(trim((string)$post['vietqr_bank_code']));
+            $bankList = self::vietqrBankList();
+            if ($bankCode !== '' && isset($bankList[$bankCode])) {
+                self::upsertSetting('vietqr_bank', $bankList[$bankCode] . ' (' . $bankCode . ')');
             }
         }
         foreach (['vietqr_enabled', 'zns_enabled'] as $cb) {

@@ -205,6 +205,7 @@ async function kcQueueBill(q) {
     try {
         const res = await kcPost('index.php?page=staff&action=invoice_for_patient', { patient: q.patient_name, phone: q.phone, doctor: q.doctor });
         const inv = res.data;
+        window.kcQueueActiveInv = inv;
         openModal('Hóa đơn Thu ngân: ' + inv.id, `<div class="space-y-4 text-xs">
             <div class="p-4 rounded-2xl bg-dominant-bg border border-dominant-border flex justify-between items-center">
                 <div><div class="font-bold text-sm text-slate-900">${escapeHtml(inv.patient)}</div><div class="text-slate-500">${escapeHtml(inv.status_text)}</div></div>
@@ -216,7 +217,7 @@ async function kcQueueBill(q) {
                 <div class="p-2.5 rounded-xl bg-white border border-dominant-border">Thuốc<br><strong>${formatMoney(inv.med_fee)}</strong></div>
             </div>
             ${inv.status === 'pending' ? `<div class="flex gap-2.5">
-                <button type="button" onclick="kcPayFromQueue('${inv.id}','vietqr')" class="flex-1 py-3 rounded-xl bg-secondary text-white font-bold">Thu bằng VietQR</button>
+                <button type="button" onclick="kcPayFromQueueVietQR()" class="flex-1 py-3 rounded-xl bg-secondary text-white font-bold">Thu bằng VietQR</button>
                 <button type="button" onclick="kcPayFromQueue('${inv.id}','cash')" class="flex-1 py-3 rounded-xl bg-emerald-600 text-white font-bold">Thu Tiền mặt</button>
             </div>` : `<div class="text-center text-emerald-700 font-bold">Hóa đơn đã được ghi nhận: ${escapeHtml(inv.status_text)}</div>`}
         </div>`);
@@ -224,5 +225,10 @@ async function kcQueueBill(q) {
 }
 async function kcPayFromQueue(id, method) {
     await kcQueueAction('invoice_pay', { id, method });
+}
+function kcPayFromQueueVietQR() {
+    const inv = window.kcQueueActiveInv;
+    if (!inv) return;
+    kcVietQRPay(inv.id, inv.total, () => kcPayFromQueue(inv.id, 'vietqr'));
 }
 </script>

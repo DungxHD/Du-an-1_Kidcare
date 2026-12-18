@@ -107,7 +107,7 @@ $totalPaidAmount = $totalPaidAmount ?? array_sum(array_map(fn($i) => max(0.0, (f
                                     <?php if (!empty($inv['medications'])): ?>
                                         <button type="button" <?= ClinicService::permLockAttr('stf_cashier_pay', 'Chọn thuốc thanh toán') ?> onclick="kcOpenMedSelectModal(<?= json_attr($inv) ?>)" class="px-2.5 py-1.5 rounded-xl border border-teal-200 bg-teal-50/70 text-accent-teal text-xs font-bold">Chọn thuốc</button>
                                     <?php endif; ?>
-                                    <button type="button" <?= ClinicService::permLockAttr('stf_cashier_pay', 'Thu tiền VietQR') ?> onclick="kcPayInvoice('<?= htmlspecialchars($inv['id']) ?>','vietqr')" class="px-2.5 py-1.5 rounded-xl bg-secondary text-white text-xs font-bold">VietQR</button>
+                                    <button type="button" <?= ClinicService::permLockAttr('stf_cashier_pay', 'Thu tiền VietQR') ?> onclick="kcPayInvoiceVietQR(<?= json_attr($inv) ?>)" class="px-2.5 py-1.5 rounded-xl bg-secondary text-white text-xs font-bold">VietQR</button>
                                     <button type="button" <?= ClinicService::permLockAttr('stf_cashier_pay', 'Thu tiền Tiền mặt') ?> onclick="kcPayInvoice('<?= htmlspecialchars($inv['id']) ?>','cash')" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">Tiền mặt</button>
                                     <button type="button" <?= ClinicService::permLockAttr('stf_cashier_cancel_refund', 'Gửi yêu cầu hủy hóa đơn') ?> onclick="kcReqCancelInv('<?= htmlspecialchars($inv['id']) ?>')" class="px-2.5 py-1.5 rounded-xl border border-red-200 text-red-600 text-xs font-semibold">Yêu cầu Hủy</button>
                                 <?php elseif ($st === 'paid' && $inv['refund_status'] !== 'refund_pending' && $medRefundRemain > 0): ?>
@@ -195,6 +195,9 @@ async function kcPayInvoice(id, method) {
         showToast('Thanh toán thành công', res.message, 'success');
         setTimeout(() => location.reload(), 700);
     } catch (err) { showToast('Lỗi', err.message, 'error'); }
+}
+function kcPayInvoiceVietQR(inv) {
+    kcVietQRPay(inv.id, inv.total, () => kcPayInvoice(inv.id, 'vietqr'));
 }
 async function kcReqCancelInv(id) {
     const reason = prompt('Nhập lý do đề nghị hủy hóa đơn (chờ Quản trị viên phê duyệt):', 'Khách hủy khám / Nhầm thông tin');
