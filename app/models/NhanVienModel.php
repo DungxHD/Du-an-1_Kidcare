@@ -557,7 +557,7 @@ class NhanVienModel
             'danh_sach_buong_kham'  => RoomModel::all(),
             'danh_sach_chuyen_khoa' => ClinicService::getSpecialties(),
             'danh_sach_thuoc'       => MedicationModel::all(),
-            'chi_so_sinh_hieu_dong' => BoKiemTraDuLieu::lay_cau_hinh_chi_so_do(Database::pdo(), true),
+            'chi_so_sinh_hieu_dong' => [],
             'cau_hinh_phong_kham'   => $cau_hinh,
             'cau_hinh_ca_kham'      => WorkflowStore::getShiftConfig($cau_hinh),
             'moc_dong_bo'           => WorkflowStore::getSyncTick(),

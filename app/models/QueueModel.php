@@ -321,8 +321,8 @@ class QueueModel
             ];
         }
 
-        // Validate 4 chỉ số cơ bản & chỉ số mở rộng động (nếu Admin có cấu hình trong cau_hinh_chi_so_do)
-        $cauHinhMoRong = BoKiemTraDuLieu::lay_cau_hinh_chi_so_do(Database::pdo(), true);
+        // Validate 4 chỉ số sinh hiệu cơ bản tại quầy (Form LT-09)
+        $cauHinhMoRong = [];
         $ktSinhHieu = BoKiemTraDuLieu::kiem_tra_chi_so_sinh_hieu([
             'can_nang_kg' => $data['weight'] ?? ($data['can_nang_kg'] ?? ''),
             'chieu_cao_cm' => $data['height'] ?? ($data['chieu_cao_cm'] ?? ''),

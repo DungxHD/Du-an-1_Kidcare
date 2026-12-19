@@ -362,12 +362,6 @@ $danh_sach_tab = [
                             <p class="text-xs text-slate-600 mt-0.5">Tra cứu kết quả khám bệnh, đơn thuốc, lịch tái khám và hóa đơn viện phí của bé.</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-5">
-                            <?php if ($tong_cho_thanh_toan > 0): ?>
-                                <div class="text-right">
-                                    <div class="text-[11px] font-bold text-amber-800 uppercase">Đang chờ thanh toán</div>
-                                    <div class="font-display font-extrabold text-xl text-amber-700 tabular-nums"><?= formatMoney($tong_cho_thanh_toan) ?></div>
-                                </div>
-                            <?php endif; ?>
                             <div class="text-right">
                                 <div class="text-[11px] font-bold text-secondary-dark uppercase">Tổng đã thanh toán</div>
                                 <div class="font-display font-extrabold text-2xl text-secondary tabular-nums"><?= formatMoney($tong_da_chi_tieu) ?></div>
@@ -385,7 +379,6 @@ $danh_sach_tab = [
                                 $lop_hd = match ($tt_hd) {
                                     'da_thanh_toan'  => 'bg-emerald-50 text-emerald-700 border-emerald-200',
                                     'da_hoan_tien'   => 'bg-purple-50 text-purple-700 border-purple-200',
-                                    'cho_thanh_toan' => 'bg-amber-50 text-amber-800 border-amber-200',
                                     default          => 'bg-slate-100 text-slate-600 border-slate-200',
                                 };
                             ?>
@@ -406,22 +399,19 @@ $danh_sach_tab = [
                                         </div>
                                         <div class="text-[11px] text-slate-500">
                                             <?= count($luot['ket_qua_xet_nghiem']) ?> xét nghiệm/dịch vụ · <?= count($luot['don_thuoc']) ?> thuốc đã kê
-                                            <?php if ($tt_hd === 'cho_thanh_toan' && !empty($luot['ma_vietqr'])): ?>
-                                                · <strong class="text-amber-700">Có sẵn mã VietQR để quét thanh toán</strong>
-                                            <?php endif; ?>
                                         </div>
                                     </div>
                                     <div class="flex flex-wrap items-center gap-3 shrink-0">
                                         <?php if ($hd): ?>
                                             <div class="text-right">
                                                 <div class="text-[10px] font-semibold text-slate-400 uppercase">Tổng hóa đơn</div>
-                                                <div class="font-display font-extrabold text-base <?= $tt_hd === 'cho_thanh_toan' ? 'text-amber-700' : 'text-secondary' ?> tabular-nums"><?= formatMoney($hd['tong_tien_phai_tra']) ?></div>
+                                                <div class="font-display font-extrabold text-base text-secondary tabular-nums"><?= formatMoney($hd['tong_tien_phai_tra']) ?></div>
                                             </div>
                                         <?php endif; ?>
                                         <button type="button" onclick='kcMoChiTietKhamVaHoaDon(<?= json_attr($luot) ?>)'
-                                            class="px-4 py-2 rounded-xl <?= $tt_hd === 'cho_thanh_toan' ? 'bg-accent hover:bg-accent-hover' : 'bg-secondary hover:bg-secondary-dark' ?> text-white text-xs font-bold cursor-pointer shrink-0 flex items-center gap-1.5 shadow-sm">
-                                            <i data-lucide="<?= $tt_hd === 'cho_thanh_toan' ? 'qr-code' : 'file-text' ?>" class="w-3.5 h-3.5"></i>
-                                            <?= $tt_hd === 'cho_thanh_toan' ? 'Xem chi tiết & Mã QR' : 'Xem chi tiết' ?>
+                                            class="px-4 py-2 rounded-xl bg-secondary hover:bg-secondary-dark text-white text-xs font-bold cursor-pointer shrink-0 flex items-center gap-1.5 shadow-sm">
+                                            <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                                            Xem chi tiết
                                         </button>
                                     </div>
                                 </div>
@@ -968,7 +958,6 @@ $danh_sach_tab = [
     function kcMoChiTietKhamVaHoaDon(luot) {
         if (!luot) return;
         const hd = luot.hoa_don || null;
-        const qr = luot.ma_vietqr || null;
         const sh = luot.chi_so_sinh_hieu || {};
         const dsXn = Array.isArray(luot.ket_qua_xet_nghiem) ? luot.ket_qua_xet_nghiem : [];
         const dsThuoc = Array.isArray(luot.don_thuoc) ? luot.don_thuoc : [];
@@ -1002,24 +991,6 @@ $danh_sach_tab = [
                 <td class="py-2 px-3 text-center whitespace-nowrap">${escapeHtml(m.so_luong_text || '')}</td>
                 <td class="py-2 px-3 text-right font-bold tabular-nums">${formatMoney(m.thanh_tien || 0)}</td>
             </tr>`).join('') : '<tr><td colspan="5" class="py-3 px-3 text-center text-slate-400">Không kê đơn thuốc trong lượt khám này.</td></tr>';
-
-        const khoiVietQr = (hd && hd.trang_thai === 'cho_thanh_toan' && qr) ? `
-            <div class="p-5 rounded-2xl bg-amber-50 border border-amber-200 grid sm:grid-cols-12 gap-4 items-center">
-                <div class="sm:col-span-5 text-center">
-                    <img src="${escapeHtml(qr.duong_dan_anh_qr)}" alt="Mã VietQR thanh toán" class="w-48 h-48 mx-auto rounded-2xl border border-amber-200 bg-white p-2 object-contain shadow-sm">
-                </div>
-                <div class="sm:col-span-7 space-y-2 text-xs text-amber-950">
-                    <div class="font-bold text-sm text-amber-900">Mã Chuyển Khoản Ngân Hàng VietQR</div>
-                    <div class="space-y-1 bg-white p-3.5 rounded-xl border border-amber-200">
-                        <div class="flex justify-between gap-2"><span class="text-slate-500">Ngân hàng:</span><strong>${escapeHtml(qr.ten_ngan_hang)}</strong></div>
-                        <div class="flex justify-between gap-2"><span class="text-slate-500">Số tài khoản:</span><strong class="text-secondary">${escapeHtml(qr.so_tai_khoan)}</strong></div>
-                        <div class="flex justify-between gap-2"><span class="text-slate-500">Chủ tài khoản:</span><strong>${escapeHtml(qr.chu_tai_khoan)}</strong></div>
-                        <div class="flex justify-between gap-2"><span class="text-slate-500">Số tiền:</span><strong class="text-accent">${formatMoney(qr.so_tien)}</strong></div>
-                        <div class="flex justify-between gap-2"><span class="text-slate-500">Nội dung CK:</span><strong>${escapeHtml(qr.noi_dung_chuyen_khoan)}</strong></div>
-                    </div>
-                    <p class="text-[11px] text-amber-800 leading-relaxed">${escapeHtml(qr.luu_y)}</p>
-                </div>
-            </div>` : '';
 
         const khoiHoaDon = hd ? `
             <div class="border border-dominant-border rounded-2xl overflow-hidden text-xs">
@@ -1074,8 +1045,7 @@ $danh_sach_tab = [
                 <div class="overflow-x-auto"><table class="w-full"><thead class="bg-dominant-bg text-slate-500"><tr><th class="py-2 px-3 text-left w-8">#</th><th class="py-2 px-3 text-left">Tên thuốc</th><th class="py-2 px-3 text-left">Liều dùng &amp; Cách uống</th><th class="py-2 px-3 text-center">SL</th><th class="py-2 px-3 text-right">Thành tiền</th></tr></thead><tbody>${dongThuoc}</tbody></table></div>
             </div>
 
-            ${khoiHoaDon}
-            ${khoiVietQr}`;
+            ${khoiHoaDon}`;
         openModal('prof-medrecord-detail-modal');
     }
 

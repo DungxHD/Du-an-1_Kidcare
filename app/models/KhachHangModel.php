@@ -1068,7 +1068,8 @@ class KhachHangModel
 
     /**
      * [Chức năng 11] Lấy toàn bộ Lịch sử khám gộp Hóa đơn viện phí (đủ 7 nhóm thông tin theo Đặc tả 3.6).
-     * Hiển thị cả lượt khám HOAN_TAT đang CHO_THANH_TOAN (tự sinh mã VietQR) lẫn DA_THANH_TOAN / DA_HOAN_TIEN.
+     * Chỉ hiển thị các lượt khám HOAN_TAT đã thanh toán hóa đơn xong (DA_THANH_TOAN / CHO_DUYET_HOAN / DA_HOAN_TIEN).
+     * Ca đang CHO_THANH_TOAN tuyệt đối không hiển thị vào Lịch sử khám & không hiện VietQR ở Khách hàng.
      */
     public static function lay_lich_su_kham_va_hoa_don(string $so_dien_thoai, int $ma_phu_huynh = 0): array
     {
@@ -1219,9 +1220,16 @@ class KhachHangModel
             $hoa_don_db = $hd_theo_benh_an[$ma_benh_an]
                 ?? ($ma_nhom_kham !== '' ? ($hd_theo_nhom[$ma_nhom_kham] ?? null) : null);
 
+            if (!$hoa_don_db) {
+                continue;
+            }
+            $trang_thai_hd_check = (string)($hoa_don_db['trang_thai_thanh_toan'] ?? '');
+            if (!in_array($trang_thai_hd_check, ['DA_THANH_TOAN', 'CHO_DUYET_HOAN', 'DA_HOAN_TIEN'], true)) {
+                continue;
+            }
             $hoa_don = null;
             $ma_vietqr = null;
-            $da_thanh_toan = false;
+            $da_thanh_toan = true;
             if ($hoa_don_db) {
                 $trang_thai_hd = (string)$hoa_don_db['trang_thai_thanh_toan'];
                 $tien_kham = (float)$hoa_don_db['tien_kham_bac_si'];
@@ -1261,12 +1269,7 @@ class KhachHangModel
                     $hoa_don_da_cong_tong[$ma_dinh_danh_hd] = true;
                 }
 
-                if ($trang_thai_hd === 'CHO_THANH_TOAN') {
-                    if ($chua_cong) {
-                        $tong_cho_thanh_toan += $tong_tien;
-                    }
-                    $ma_vietqr = self::tao_thong_tin_vietqr($hoa_don);
-                } elseif ($da_thanh_toan && $chua_cong) {
+                if ($da_thanh_toan && $chua_cong) {
                     $tong_da_chi_tieu += max(0.0, $tong_tien - $tien_hoan);
                 }
             }
@@ -1659,43 +1662,6 @@ class KhachHangModel
         }
         // Luôn giữ nguyên lịch sử ghi chú cũ và nối thêm ghi chú bổ sung kèm mốc thời gian
         return $cu . "\n" . (str_starts_with($moi, '[') ? $moi : ($moc . $moi));
-    }
-
-    private static function tao_thong_tin_vietqr(array $hoa_don): ?array
-    {
-        $cau_hinh = ClinicService::getSettings();
-        $ngan_hang_tho = (string)($cau_hinh['vietqr_bank'] ?? 'MB Bank (MB)');
-        $ma_ngan_hang = preg_match('/\(([A-Za-z0-9]+)\)/', $ngan_hang_tho, $khop) ? strtoupper($khop[1]) : 'MB';
-        $so_tai_khoan = preg_replace('/\s+/', '', (string)($cau_hinh['vietqr_account'] ?? '888866669999')) ?? '';
-        $chu_tai_khoan = (string)($cau_hinh['vietqr_owner'] ?? 'PHONG KHAM CHUYEN KHOA NHI KIDCARE');
-        $mau_qr = (string)($cau_hinh['vietqr_template'] ?? 'compact2');
-        $so_tien = (int)round((float)($hoa_don['tong_tien_phai_tra'] ?? 0));
-        $noi_dung_ck = 'KIDCARE ' . (string)($hoa_don['ma_hoa_don'] ?? '');
-
-        if ($so_tai_khoan === '' || $so_tien <= 0) {
-            return null;
-        }
-
-        $duong_dan_anh_qr = sprintf(
-            'https://img.vietqr.io/image/%s-%s-%s.png?amount=%d&addInfo=%s&accountName=%s',
-            rawurlencode($ma_ngan_hang),
-            rawurlencode($so_tai_khoan),
-            rawurlencode($mau_qr),
-            $so_tien,
-            rawurlencode($noi_dung_ck),
-            rawurlencode($chu_tai_khoan)
-        );
-
-        return [
-            'ten_ngan_hang'         => $ngan_hang_tho,
-            'ma_ngan_hang'          => $ma_ngan_hang,
-            'so_tai_khoan'          => $so_tai_khoan,
-            'chu_tai_khoan'         => $chu_tai_khoan,
-            'so_tien'               => $so_tien,
-            'noi_dung_chuyen_khoan' => $noi_dung_ck,
-            'duong_dan_anh_qr'      => $duong_dan_anh_qr,
-            'luu_y'                 => 'Quét mã để chuyển khoản. Nhân viên thu ngân hoặc ngân hàng sẽ xác nhận; phụ huynh không tự bấm xác nhận thanh toán.',
-        ];
     }
 
     private static function nhan_trang_thai_hoa_don(string $trang_thai_db): string
