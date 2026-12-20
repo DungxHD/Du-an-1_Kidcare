@@ -9,10 +9,137 @@ class ClinicService
      * 1. TIỆN ÍCH CHUNG: NGÀY THÁNG, CHUẨN HÓA BÁC SĨ & VAI TRÒ
      * ========================================================================= */
 
+    private static bool $scheduledPriceChecked = false;
+
     public static function initSessionData(): void
     {
         // Khởi tạo kết nối DB quan hệ (MySQL chính / SQLite dự phòng) ngay đầu request.
         Database::pdo();
+        if (!self::$scheduledPriceChecked) {
+            self::$scheduledPriceChecked = true;
+            self::applyDueScheduledPriceChanges();
+        }
+    }
+
+    public static function getScheduledPriceChanges(): array
+    {
+        try {
+            $raw = Database::fetchValue(
+                "SELECT gia_tri FROM cau_hinh_he_thong WHERE khoa_cau_hinh = 'kc_scheduled_price_changes' LIMIT 1"
+            );
+            if (!is_string($raw) || trim($raw) === '') {
+                return [];
+            }
+            $decoded = json_decode($raw, true);
+            return is_array($decoded) ? $decoded : [];
+        } catch (Throwable $e) {
+            return [];
+        }
+    }
+
+    private static function saveScheduledPriceChanges(array $map): void
+    {
+        if (empty($map)) {
+            Database::execute("DELETE FROM cau_hinh_he_thong WHERE khoa_cau_hinh = 'kc_scheduled_price_changes'");
+            return;
+        }
+        self::upsertSetting('kc_scheduled_price_changes', json_encode($map, JSON_UNESCAPED_UNICODE));
+    }
+
+    public static function schedulePriceChange(string $type, int $id, float $oldPrice, float $newPrice, ?string $effectiveDate = null): array
+    {
+        $prefix = ($type === 'medication' || $type === 'med') ? 'med' : 'srv';
+        $effIso = $effectiveDate ?: date('Y-m-d', strtotime('+1 day'));
+        $map = self::getScheduledPriceChanges();
+        $map[$prefix . '_' . $id] = [
+            'type' => $prefix === 'med' ? 'medication' : 'service',
+            'id' => $id,
+            'old_price' => $oldPrice,
+            'new_price' => $newPrice,
+            'effective_date' => $effIso,
+            'updated_at' => date('Y-m-d H:i:s'),
+        ];
+        self::saveScheduledPriceChanges($map);
+        return [
+            'effective_date' => $effIso,
+            'effective_date_vn' => self::toVnDate($effIso),
+            'new_price' => $newPrice,
+        ];
+    }
+
+    public static function cancelScheduledPriceChange(string $type, int $id): bool
+    {
+        $prefix = ($type === 'medication' || $type === 'med') ? 'med' : 'srv';
+        $key = $prefix . '_' . $id;
+        $map = self::getScheduledPriceChanges();
+        if (!isset($map[$key])) {
+            return false;
+        }
+        unset($map[$key]);
+        self::saveScheduledPriceChanges($map);
+        WorkflowStore::bumpSyncTick('catalog_updated');
+        return true;
+    }
+
+    /**
+     * Tự động áp dụng các lịch thay đổi giá dịch vụ / thuốc khi đến ngày hiệu lực (00:00 ngày hôm sau).
+     * Không đụng vào chi_dinh_dich_vu, chi_tiet_don_thuoc hoặc hoa_don_vien_phi cũ để bảo toàn 100% lịch sử.
+     */
+    public static function applyDueScheduledPriceChanges(?string $asOfDate = null): int
+    {
+        $map = self::getScheduledPriceChanges();
+        if (empty($map)) {
+            return 0;
+        }
+        $todayIso = $asOfDate ?: date('Y-m-d');
+        $applied = 0;
+        $remaining = [];
+        foreach ($map as $key => $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $effDate = trim((string)($item['effective_date'] ?? ''));
+            $id = (int)($item['id'] ?? 0);
+            $newPrice = max(0.0, (float)($item['new_price'] ?? 0));
+            $type = (string)($item['type'] ?? '');
+            if ($id <= 0 || $effDate === '' || $effDate > $todayIso) {
+                $remaining[$key] = $item;
+                continue;
+            }
+
+            if ($type === 'service') {
+                $curRow = Database::fetchOne(
+                    "SELECT ma_dich_vu_id, ma_ky_hieu_dich_vu, don_gia_niem_yet FROM danh_muc_dich_vu WHERE ma_dich_vu_id=?",
+                    [$id]
+                );
+                if ($curRow) {
+                    $curPrice = (float)$curRow['don_gia_niem_yet'];
+                    Database::execute("UPDATE danh_muc_dich_vu SET don_gia_niem_yet=? WHERE ma_dich_vu_id=?", [$newPrice, $id]);
+                    $isDefaultExam = (($curRow['ma_ky_hieu_dich_vu'] ?? '') === 'DV_KHAMNHI') || ($id === 1);
+                    if ($isDefaultExam) {
+                        self::upsertSetting('exam_fee', (string)$newPrice);
+                        Database::execute(
+                            "UPDATE ho_so_bac_si SET gia_kham_niem_yet=? WHERE ABS(gia_kham_niem_yet - ?) < 0.01",
+                            [$newPrice, $curPrice]
+                        );
+                    }
+                    $applied++;
+                }
+            } elseif ($type === 'medication') {
+                $curMed = Database::fetchOne("SELECT ma_thuoc_id FROM danh_muc_thuoc WHERE ma_thuoc_id=?", [$id]);
+                if ($curMed) {
+                    Database::execute("UPDATE danh_muc_thuoc SET gia_ban_le_niem_yet=? WHERE ma_thuoc_id=?", [$newPrice, $id]);
+                    $applied++;
+                }
+            }
+        }
+        if ($applied > 0 || count($remaining) !== count($map)) {
+            self::saveScheduledPriceChanges($remaining);
+            if ($applied > 0) {
+                WorkflowStore::bumpSyncTick('scheduled_price_applied');
+            }
+        }
+        return $applied;
     }
 
     public static function resetData(): void
@@ -628,6 +755,7 @@ class ClinicService
             'title' => $row['chuc_danh_hien_thi'] ?: self::resolveRoleLabel($role),
             'specialty' => $row['ten_chuyen_khoa'] ?? ($row['chuc_danh_hien_thi'] ?? ''),
             'default_room' => $row['buong_kham_mac_dinh'] ?? ($row['phong_mac_dinh'] ?? ''),
+            'exam_fee' => isset($row['gia_kham_niem_yet']) ? (float)$row['gia_kham_niem_yet'] : 200000.0,
             'status' => !empty($row['trang_thai_hoat_dong']) ? 'active' : 'off',
             'avatar' => self::makeInitials((string)$row['ho_va_ten']),
             'is_super_admin' => $isSuper,
@@ -642,7 +770,7 @@ class ClinicService
     {
         $where = $includeCustomers ? '1=1' : 'u.ma_vai_tro_id != 5';
         $rows = Database::fetchAll(
-            "SELECT u.*, v.ten_ma_vai_tro, bs.buong_kham_mac_dinh, ck.ten_chuyen_khoa
+            "SELECT u.*, v.ten_ma_vai_tro, bs.buong_kham_mac_dinh, bs.gia_kham_niem_yet, ck.ten_chuyen_khoa
              FROM nguoi_dung u
              JOIN vai_tro v ON v.ma_vai_tro_id = u.ma_vai_tro_id
              LEFT JOIN ho_so_bac_si bs ON bs.ma_nguoi_dung_id = u.ma_nguoi_dung_id
@@ -660,7 +788,7 @@ class ClinicService
             return null;
         }
         $row = Database::fetchOne(
-            "SELECT u.*, v.ten_ma_vai_tro, bs.buong_kham_mac_dinh, ck.ten_chuyen_khoa
+            "SELECT u.*, v.ten_ma_vai_tro, bs.buong_kham_mac_dinh, bs.gia_kham_niem_yet, ck.ten_chuyen_khoa
              FROM nguoi_dung u
              JOIN vai_tro v ON v.ma_vai_tro_id = u.ma_vai_tro_id
              LEFT JOIN ho_so_bac_si bs ON bs.ma_nguoi_dung_id = u.ma_nguoi_dung_id
@@ -1147,7 +1275,8 @@ class ClinicService
         );
 
         if ($role === 'doctor') {
-            $fee = (float)(self::getSettings()['exam_fee'] ?? 200000);
+            $rawFee = isset($post['exam_fee']) && $post['exam_fee'] !== '' ? (float)$post['exam_fee'] : -1;
+            $fee = $rawFee >= 0 ? $rawFee : (float)(self::getSettings()['exam_fee'] ?? 200000);
             Database::insert(
                 "INSERT INTO ho_so_bac_si (ma_nguoi_dung_id, ma_chuyen_khoa_id, so_chung_chi_hanh_nghe, hoc_ham_hoc_vi, gia_kham_niem_yet, trang_thai_realtime, diem_danh_gia_sao, buong_kham_mac_dinh)
                  VALUES (?, 1, ?, 'BS.CKI', ?, 'SAN_SANG', 5.00, '')",
@@ -1155,6 +1284,7 @@ class ClinicService
             );
         }
 
+        WorkflowStore::bumpSyncTick('staff_updated');
         self::appendPermissionLog($fullName, 'Tạo mới tài khoản vai trò ' . $roleTitle);
         return ['ok' => true, 'id' => $newUid, 'msg' => 'staff_added'];
     }
@@ -1215,14 +1345,27 @@ class ClinicService
         );
 
         if ($role === 'doctor') {
-            $docRow = Database::fetchOne("SELECT ma_bac_si_id FROM ho_so_bac_si WHERE ma_nguoi_dung_id=?", [$id]);
+            $docRow = Database::fetchOne("SELECT ma_bac_si_id, gia_kham_niem_yet FROM ho_so_bac_si WHERE ma_nguoi_dung_id=?", [$id]);
+            $hasFeeInput = array_key_exists('exam_fee', $post) && $post['exam_fee'] !== '';
+            $newDocFee = $hasFeeInput ? max(0.0, (float)$post['exam_fee']) : null;
             if ($docRow) {
-                Database::execute(
-                    "UPDATE ho_so_bac_si SET buong_kham_mac_dinh='' WHERE ma_nguoi_dung_id=?",
-                    [$id]
-                );
+                $oldDocFee = (float)($docRow['gia_kham_niem_yet'] ?? 200000);
+                if ($newDocFee !== null) {
+                    Database::execute(
+                        "UPDATE ho_so_bac_si SET buong_kham_mac_dinh='', gia_kham_niem_yet=? WHERE ma_nguoi_dung_id=?",
+                        [$newDocFee, $id]
+                    );
+                    if (abs($newDocFee - $oldDocFee) > 0.01) {
+                        self::syncPendingDoctorFee((int)$docRow['ma_bac_si_id'], $fullName, $oldDocFee, $newDocFee);
+                    }
+                } else {
+                    Database::execute(
+                        "UPDATE ho_so_bac_si SET buong_kham_mac_dinh='' WHERE ma_nguoi_dung_id=?",
+                        [$id]
+                    );
+                }
             } else {
-                $fee = (float)(self::getSettings()['exam_fee'] ?? 200000);
+                $fee = $newDocFee !== null ? $newDocFee : (float)(self::getSettings()['exam_fee'] ?? 200000);
                 Database::insert(
                     "INSERT INTO ho_so_bac_si (ma_nguoi_dung_id, ma_chuyen_khoa_id, so_chung_chi_hanh_nghe, hoc_ham_hoc_vi, gia_kham_niem_yet, trang_thai_realtime, buong_kham_mac_dinh)
                      VALUES (?, 1, ?, 'BS.CKI', ?, 'SAN_SANG', '')",
@@ -1230,6 +1373,7 @@ class ClinicService
                 );
             }
         }
+        WorkflowStore::bumpSyncTick('staff_updated');
         return ['ok' => true, 'msg' => 'staff_updated'];
     }
 
@@ -1630,16 +1774,35 @@ class ClinicService
         $where = $activeOnly ? "WHERE trang_thai_ap_dung = 1" : "";
         $rows = Database::fetchAll("SELECT * FROM danh_muc_dich_vu {$where} ORDER BY ma_dich_vu_id ASC");
         $links = self::getServiceSupplyLinks();
-        return array_map(fn($r) => [
-            'id' => (int)$r['ma_dich_vu_id'],
-            'code' => $r['ma_ky_hieu_dich_vu'],
-            'name' => $r['ten_dich_vu_ky_thuat'],
-            'category' => $r['nhom_dich_vu'],
-            'room' => $r['buong_mac_dinh'],
-            'price' => (float)$r['don_gia_niem_yet'],
-            'active' => !empty($r['trang_thai_ap_dung']),
-            'bundled_supplies' => $links[(int)$r['ma_dich_vu_id']] ?? [],
-        ], $rows);
+        $scheduled = self::getScheduledPriceChanges();
+        return array_map(function ($r) use ($links, $scheduled) {
+            $sid = (int)$r['ma_dich_vu_id'];
+            $pend = $scheduled['srv_' . $sid] ?? null;
+            $effIso = is_array($pend) ? (string)($pend['effective_date'] ?? '') : '';
+            return [
+                'id' => $sid,
+                'code' => $r['ma_ky_hieu_dich_vu'],
+                'name' => $r['ten_dich_vu_ky_thuat'],
+                'category' => $r['nhom_dich_vu'],
+                'room' => $r['buong_mac_dinh'],
+                'price' => (float)$r['don_gia_niem_yet'],
+                'scheduled_price' => is_array($pend) ? (float)($pend['new_price'] ?? 0) : null,
+                'scheduled_date' => $effIso !== '' ? $effIso : null,
+                'scheduled_date_vn' => $effIso !== '' ? self::toVnDate($effIso) : null,
+                'active' => !empty($r['trang_thai_ap_dung']),
+                'bundled_supplies' => $links[$sid] ?? [],
+            ];
+        }, $rows);
+    }
+
+    public static function getServiceById(int $id): ?array
+    {
+        foreach (self::getServices(false) as $s) {
+            if ((int)$s['id'] === $id) {
+                return $s;
+            }
+        }
+        return null;
     }
 
     public static function addService(array $post): void
@@ -1651,26 +1814,243 @@ class ClinicService
         $code = trim((string)($post['code'] ?? ('DV_' . date('His'))));
         Database::insert(
             "INSERT INTO danh_muc_dich_vu (ma_ky_hieu_dich_vu, ten_dich_vu_ky_thuat, nhom_dich_vu, buong_mac_dinh, don_gia_niem_yet, trang_thai_ap_dung) VALUES (?, ?, ?, ?, ?, 1)",
-            [$code, $name, trim((string)($post['category'] ?? 'Cận lâm sàng')), trim((string)($post['room'] ?? 'PK202')), (float)($post['price'] ?? 0)]
+            [$code, $name, trim((string)($post['category'] ?? 'Cận lâm sàng')), trim((string)($post['room'] ?? 'PK202')), max(0.0, (float)($post['price'] ?? 0))]
         );
+        WorkflowStore::bumpSyncTick('catalog_updated');
     }
 
-    public static function updateService(array $post): void
+    public static function updateService(array $post): array
     {
         $id = (int)($post['id'] ?? 0);
         if ($id <= 0) {
+            return ['ok' => false, 'error' => 'Không tìm thấy dịch vụ cần cập nhật.'];
+        }
+        $oldRow = Database::fetchOne(
+            "SELECT ma_dich_vu_id, ma_ky_hieu_dich_vu, ten_dich_vu_ky_thuat, don_gia_niem_yet FROM danh_muc_dich_vu WHERE ma_dich_vu_id=?",
+            [$id]
+        );
+        if (!$oldRow) {
+            return ['ok' => false, 'error' => 'Dịch vụ không tồn tại.'];
+        }
+        $newName = trim((string)($post['name'] ?? ''));
+        $newCat = trim((string)($post['category'] ?? 'Cận lâm sàng'));
+        $newRoom = trim((string)($post['room'] ?? 'PK202'));
+        $newPrice = max(0.0, (float)($post['price'] ?? 0));
+        $oldPrice = (float)($oldRow['don_gia_niem_yet'] ?? 0);
+
+        // Cập nhật tên/nhóm/phòng ngay; giữ nguyên đơn giá hôm nay, giá mới hẹn 00:00 ngày mai mới áp dụng
+        Database::execute(
+            "UPDATE danh_muc_dich_vu SET ten_dich_vu_ky_thuat=?, nhom_dich_vu=?, buong_mac_dinh=? WHERE ma_dich_vu_id=?",
+            [$newName, $newCat, $newRoom, $id]
+        );
+
+        $priceScheduled = false;
+        $schedInfo = null;
+        if (abs($newPrice - $oldPrice) >= 0.01) {
+            $schedInfo = self::schedulePriceChange('service', $id, $oldPrice, $newPrice);
+            $priceScheduled = true;
+        } else {
+            self::cancelScheduledPriceChange('service', $id);
+        }
+
+        WorkflowStore::bumpSyncTick('catalog_updated');
+        return [
+            'ok' => true,
+            'price_scheduled' => $priceScheduled,
+            'effective_date' => $schedInfo['effective_date'] ?? null,
+            'effective_date_vn' => $schedInfo['effective_date_vn'] ?? null,
+            'service' => self::getServiceById($id),
+        ];
+    }
+
+    private static function syncPendingDoctorFee(int $docId, string $doctorName, float $oldFee, float $newFee): void
+    {
+        if ($docId <= 0) {
             return;
         }
         Database::execute(
-            "UPDATE danh_muc_dich_vu SET ten_dich_vu_ky_thuat=?, nhom_dich_vu=?, buong_mac_dinh=?, don_gia_niem_yet=? WHERE ma_dich_vu_id=?",
-            [trim((string)($post['name'] ?? '')), trim((string)($post['category'] ?? 'Cận lâm sàng')), trim((string)($post['room'] ?? 'PK202')), (float)($post['price'] ?? 0), $id]
+            "UPDATE benh_an_dien_tu_emr emr
+             SET emr.chi_phi_kham_bac_si = ?
+             WHERE emr.ma_bac_si_id = ?
+               AND NOT EXISTS (
+                   SELECT 1 FROM hoa_don_vien_phi hd
+                   WHERE hd.ma_benh_an_id = emr.ma_benh_an_id
+                     AND hd.trang_thai_thanh_toan IN ('DA_THANH_TOAN', 'CHO_DUYET_HOAN', 'DA_HOAN_TIEN', 'DA_HUY')
+               )",
+            [$newFee, $docId]
         );
+        $pendingInvs = Database::fetchAll(
+            "SELECT hd.ma_hoa_don_id, hd.ma_benh_an_id, hd.ma_nhom_kham, hd.tien_kham_bac_si, hd.tien_dich_vu_ky_thuat, hd.tien_thuoc_phong_kham, hd.chi_tiet_hoa_don,
+                    emr.ma_bac_si_id
+             FROM hoa_don_vien_phi hd
+             LEFT JOIN benh_an_dien_tu_emr emr ON emr.ma_benh_an_id = hd.ma_benh_an_id
+             WHERE hd.trang_thai_thanh_toan = 'CHO_THANH_TOAN'"
+        );
+        foreach ($pendingInvs as $inv) {
+            $meta = json_decode((string)($inv['chi_tiet_hoa_don'] ?? ''), true) ?: [];
+            $changed = false;
+            $examFee = (float)$inv['tien_kham_bac_si'];
+            if (!empty($meta['per_doctor']) && is_array($meta['per_doctor'])) {
+                $sumDoc = 0.0;
+                foreach ($meta['per_doctor'] as &$pd) {
+                    if (self::isSameDoctor((string)($pd['doctor'] ?? ''), $doctorName)) {
+                        $pd['exam_fee'] = $newFee;
+                        $changed = true;
+                    }
+                    $sumDoc += (float)($pd['exam_fee'] ?? 0);
+                }
+                unset($pd);
+                if ($changed) {
+                    $examFee = $sumDoc;
+                }
+            } elseif ((int)($inv['ma_bac_si_id'] ?? 0) === $docId) {
+                $examFee = $newFee;
+                $changed = true;
+            }
+            if ($changed) {
+                $newTotal = $examFee + (float)$inv['tien_dich_vu_ky_thuat'] + (float)$inv['tien_thuoc_phong_kham'];
+                Database::execute(
+                    "UPDATE hoa_don_vien_phi SET tien_kham_bac_si=?, tong_tien_phai_thanh_toan=?, chi_tiet_hoa_don=? WHERE ma_hoa_don_id=?",
+                    [$examFee, $newTotal, json_encode($meta, JSON_UNESCAPED_UNICODE), $inv['ma_hoa_don_id']]
+                );
+            }
+        }
+    }
+
+    private static function syncPendingServiceAndExamFees(
+        int $serviceId,
+        string $oldName,
+        string $newName,
+        float $oldPrice,
+        float $newPrice,
+        bool $isDefaultExam
+    ): void {
+        Database::execute(
+            "UPDATE chi_dinh_dich_vu cd
+             JOIN benh_an_dien_tu_emr emr ON emr.ma_benh_an_id = cd.ma_benh_an_id
+             SET cd.don_gia_tai_thoi_diem_kham = ?,
+                 cd.thanh_tien_dich_vu = COALESCE(cd.so_luong_thuc_hien, 1) * ?
+             WHERE cd.ma_dich_vu_id = ?
+               AND cd.trang_thai_thuc_hien <> 'DA_HUY'
+               AND NOT EXISTS (
+                   SELECT 1 FROM hoa_don_vien_phi hd
+                   WHERE hd.ma_benh_an_id = emr.ma_benh_an_id
+                     AND hd.trang_thai_thanh_toan IN ('DA_THANH_TOAN', 'CHO_DUYET_HOAN', 'DA_HOAN_TIEN', 'DA_HUY')
+               )",
+            [$newPrice, $newPrice, $serviceId]
+        );
+
+        $affectedDoctorNames = [];
+        if ($isDefaultExam) {
+            self::upsertSetting('exam_fee', (string)$newPrice);
+            $matchedDocs = Database::fetchAll(
+                "SELECT bs.ma_bac_si_id, u.ho_va_ten
+                 FROM ho_so_bac_si bs
+                 JOIN nguoi_dung u ON u.ma_nguoi_dung_id = bs.ma_nguoi_dung_id
+                 WHERE ABS(bs.gia_kham_niem_yet - ?) < 0.01",
+                [$oldPrice]
+            );
+            foreach ($matchedDocs as $md) {
+                $affectedDoctorNames[] = (string)$md['ho_va_ten'];
+            }
+            if (!empty($matchedDocs)) {
+                Database::execute(
+                    "UPDATE ho_so_bac_si SET gia_kham_niem_yet = ? WHERE ABS(gia_kham_niem_yet - ?) < 0.01",
+                    [$newPrice, $oldPrice]
+                );
+                Database::execute(
+                    "UPDATE benh_an_dien_tu_emr emr
+                     SET emr.chi_phi_kham_bac_si = ?
+                     WHERE ABS(emr.chi_phi_kham_bac_si - ?) < 0.01
+                       AND NOT EXISTS (
+                           SELECT 1 FROM hoa_don_vien_phi hd
+                           WHERE hd.ma_benh_an_id = emr.ma_benh_an_id
+                             AND hd.trang_thai_thanh_toan IN ('DA_THANH_TOAN', 'CHO_DUYET_HOAN', 'DA_HOAN_TIEN', 'DA_HUY')
+                       )",
+                    [$newPrice, $oldPrice]
+                );
+            }
+        }
+
+        // Cập nhật đơn giá trên các hóa đơn ĐANG CHỜ THANH TOÁN (không sửa hóa đơn đã thu/đã hoàn/đã hủy)
+        $pendingInvs = Database::fetchAll(
+            "SELECT hd.ma_hoa_don_id, hd.ma_benh_an_id, hd.tien_kham_bac_si, hd.tien_dich_vu_ky_thuat, hd.tien_thuoc_phong_kham, hd.chi_tiet_hoa_don,
+                    u.ho_va_ten AS doctor_name, emr.chi_phi_kham_bac_si
+             FROM hoa_don_vien_phi hd
+             LEFT JOIN benh_an_dien_tu_emr emr ON emr.ma_benh_an_id = hd.ma_benh_an_id
+             LEFT JOIN ho_so_bac_si bs ON bs.ma_bac_si_id = emr.ma_bac_si_id
+             LEFT JOIN nguoi_dung u ON u.ma_nguoi_dung_id = bs.ma_nguoi_dung_id
+             WHERE hd.trang_thai_thanh_toan = 'CHO_THANH_TOAN'"
+        );
+        foreach ($pendingInvs as $inv) {
+            $meta = json_decode((string)($inv['chi_tiet_hoa_don'] ?? ''), true) ?: [];
+            $changed = false;
+            $examFee = (float)$inv['tien_kham_bac_si'];
+            $srvFee = (float)$inv['tien_dich_vu_ky_thuat'];
+
+            if (!empty($meta['services']) && is_array($meta['services'])) {
+                $newSrvSum = 0.0;
+                foreach ($meta['services'] as &$sv) {
+                    $svName = trim((string)($sv['name'] ?? ''));
+                    if ($svName !== '' && ($svName === $oldName || $svName === $newName)) {
+                        $sv['name'] = $newName !== '' ? $newName : $svName;
+                        $sv['price'] = $newPrice;
+                        $changed = true;
+                    }
+                    $newSrvSum += (float)($sv['price'] ?? 0);
+                }
+                unset($sv);
+                if ($changed) {
+                    $srvFee = $newSrvSum;
+                }
+            }
+
+            if ($isDefaultExam && !empty($affectedDoctorNames)) {
+                if (!empty($meta['per_doctor']) && is_array($meta['per_doctor'])) {
+                    $sumDoc = 0.0;
+                    $docChanged = false;
+                    foreach ($meta['per_doctor'] as &$pd) {
+                        $pdName = (string)($pd['doctor'] ?? '');
+                        foreach ($affectedDoctorNames as $adn) {
+                            if (self::isSameDoctor($pdName, $adn) && abs((float)($pd['exam_fee'] ?? 0) - $oldPrice) < 0.01) {
+                                $pd['exam_fee'] = $newPrice;
+                                $docChanged = true;
+                            }
+                        }
+                        $sumDoc += (float)($pd['exam_fee'] ?? 0);
+                    }
+                    unset($pd);
+                    if ($docChanged) {
+                        $examFee = $sumDoc;
+                        $changed = true;
+                    }
+                } elseif (abs($examFee - $oldPrice) < 0.01) {
+                    $docName = (string)($inv['doctor_name'] ?? '');
+                    foreach ($affectedDoctorNames as $adn) {
+                        if (self::isSameDoctor($docName, $adn)) {
+                            $examFee = $newPrice;
+                            $changed = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if ($changed) {
+                $newTotal = $examFee + $srvFee + (float)$inv['tien_thuoc_phong_kham'];
+                Database::execute(
+                    "UPDATE hoa_don_vien_phi SET tien_kham_bac_si=?, tien_dich_vu_ky_thuat=?, tong_tien_phai_thanh_toan=?, chi_tiet_hoa_don=? WHERE ma_hoa_don_id=?",
+                    [$examFee, $srvFee, $newTotal, json_encode($meta, JSON_UNESCAPED_UNICODE), $inv['ma_hoa_don_id']]
+                );
+            }
+        }
     }
 
     public static function toggleService(int $id): void
     {
         $cur = (int)Database::fetchValue("SELECT trang_thai_ap_dung FROM danh_muc_dich_vu WHERE ma_dich_vu_id=?", [$id], 1);
         Database::execute("UPDATE danh_muc_dich_vu SET trang_thai_ap_dung=? WHERE ma_dich_vu_id=?", [$cur ? 0 : 1, $id]);
+        WorkflowStore::bumpSyncTick('catalog_updated');
     }
 
     public static function deleteService(int $id): void
@@ -1680,6 +2060,7 @@ class ClinicService
         } catch (Throwable $e) {
             Database::execute("UPDATE danh_muc_dich_vu SET trang_thai_ap_dung=0 WHERE ma_dich_vu_id=?", [$id]);
         }
+        WorkflowStore::bumpSyncTick('catalog_updated');
     }
 
     public static function getSupplies(bool $activeOnly = false): array
@@ -1716,8 +2097,9 @@ class ClinicService
         $code = trim((string)($post['code'] ?? ('VT_' . date('His'))));
         Database::insert(
             "INSERT INTO vat_tu_y_te (ma_ky_hieu_vat_tu, ten_vat_tu, nhom_vat_tu, don_vi_tinh, so_luong_mac_dinh, don_gia, ton_kho, trang_thai_ap_dung) VALUES (?, ?, ?, ?, ?, ?, ?, 1)",
-            [$code, $name, trim((string)($post['category'] ?? 'Vật tư chung')), trim((string)($post['unit'] ?? 'Chiếc')), max(1, (int)($post['default_qty'] ?? 1)), (float)($post['price'] ?? 0), (int)($post['stock'] ?? 100)]
+            [$code, $name, trim((string)($post['category'] ?? 'Vật tư chung')), trim((string)($post['unit'] ?? 'Chiếc')), max(1, (int)($post['default_qty'] ?? 1)), max(0.0, (float)($post['price'] ?? 0)), (int)($post['stock'] ?? 100)]
         );
+        WorkflowStore::bumpSyncTick('catalog_updated');
     }
 
     public static function updateSupply(array $post): void
@@ -1728,14 +2110,16 @@ class ClinicService
         }
         Database::execute(
             "UPDATE vat_tu_y_te SET ten_vat_tu=?, nhom_vat_tu=?, don_vi_tinh=?, don_gia=?, ton_kho=? WHERE ma_vat_tu_id=?",
-            [trim((string)($post['name'] ?? '')), trim((string)($post['category'] ?? 'Vật tư chung')), trim((string)($post['unit'] ?? 'Chiếc')), (float)($post['price'] ?? 0), (int)($post['stock'] ?? 100), $id]
+            [trim((string)($post['name'] ?? '')), trim((string)($post['category'] ?? 'Vật tư chung')), trim((string)($post['unit'] ?? 'Chiếc')), max(0.0, (float)($post['price'] ?? 0)), (int)($post['stock'] ?? 100), $id]
         );
+        WorkflowStore::bumpSyncTick('catalog_updated');
     }
 
     public static function toggleSupply(int $id): void
     {
         $cur = (int)Database::fetchValue("SELECT trang_thai_ap_dung FROM vat_tu_y_te WHERE ma_vat_tu_id=?", [$id], 1);
         Database::execute("UPDATE vat_tu_y_te SET trang_thai_ap_dung=? WHERE ma_vat_tu_id=?", [$cur ? 0 : 1, $id]);
+        WorkflowStore::bumpSyncTick('catalog_updated');
     }
 
     public static function deleteSupply(int $id): void
@@ -1745,6 +2129,7 @@ class ClinicService
         } catch (Throwable $e) {
             Database::execute("UPDATE vat_tu_y_te SET trang_thai_ap_dung=0 WHERE ma_vat_tu_id=?", [$id]);
         }
+        WorkflowStore::bumpSyncTick('catalog_updated');
     }
 
     /* =========================================================================
@@ -1824,11 +2209,28 @@ class ClinicService
                 'status' => $l['trang_thai_lo_thuoc'],
             ];
         }
+        $scheduled = self::getScheduledPriceChanges();
         $result = [];
         foreach ($medRows as $m) {
-            $result[] = self::normalizeMedication($m, $lotsByMed[(int)$m['ma_thuoc_id']] ?? []);
+            $norm = self::normalizeMedication($m, $lotsByMed[(int)$m['ma_thuoc_id']] ?? []);
+            $pend = $scheduled['med_' . (int)$m['ma_thuoc_id']] ?? null;
+            $effIso = is_array($pend) ? (string)($pend['effective_date'] ?? '') : '';
+            $norm['scheduled_price'] = is_array($pend) ? (int)round((float)($pend['new_price'] ?? 0)) : null;
+            $norm['scheduled_date'] = $effIso !== '' ? $effIso : null;
+            $norm['scheduled_date_vn'] = $effIso !== '' ? self::toVnDate($effIso) : null;
+            $result[] = $norm;
         }
         return $result;
+    }
+
+    public static function getMedicationById(int $id): ?array
+    {
+        foreach (self::getMedications() as $m) {
+            if ((int)$m['id'] === $id) {
+                return $m;
+            }
+        }
+        return null;
     }
 
     public static function getMedicationSummary(): array
@@ -1950,24 +2352,54 @@ class ClinicService
         }
     }
 
-    public static function updateMedication(array $post): void
+    public static function updateMedication(array $post): array
     {
         $id = (int)($post['id'] ?? 0);
         if ($id <= 0) {
-            return;
+            return ['ok' => false, 'error' => 'Không tìm thấy thuốc cần cập nhật.'];
         }
+        $oldRow = Database::fetchOne("SELECT ma_thuoc_id, dang_bao_che_thuoc, gia_ban_le_niem_yet FROM danh_muc_thuoc WHERE ma_thuoc_id=?", [$id]);
+        if (!$oldRow) {
+            return ['ok' => false, 'error' => 'Thuốc không tồn tại.'];
+        }
+        $oldPrice = (float)($oldRow['gia_ban_le_niem_yet'] ?? 0);
+        $newPrice = max(0.0, (float)($post['price_sell'] ?? $oldPrice));
+        $dosageForm = trim((string)($post['dosage_form'] ?? ($oldRow['dang_bao_che_thuoc'] ?? 'BOT_PHA_HON_DICH')));
+        if (!in_array($dosageForm, ['SIRO_NUOC', 'BOT_PHA_HON_DICH', 'VIEN_NEN', 'ONG_UONG'], true)) {
+            $dosageForm = (string)($oldRow['dang_bao_che_thuoc'] ?? 'BOT_PHA_HON_DICH');
+        }
+
+        // Cập nhật tên/hoạt chất/nhóm/đơn vị/dạng bào chế ngay; giá bán mới hẹn 00:00 ngày mai mới áp dụng
         Database::execute(
-            "UPDATE danh_muc_thuoc SET ten_biet_duoc_thuong_mai=?, ten_hoat_chat_chinh=?, nhom_thuoc=?, don_vi_tinh=?, huong_dan_mac_dinh=?, gia_ban_le_niem_yet=? WHERE ma_thuoc_id=?",
+            "UPDATE danh_muc_thuoc SET ten_biet_duoc_thuong_mai=?, ten_hoat_chat_chinh=?, nhom_thuoc=?, don_vi_tinh=?, dang_bao_che_thuoc=?, huong_dan_mac_dinh=? WHERE ma_thuoc_id=?",
             [
                 trim((string)($post['name'] ?? '')),
                 trim((string)($post['active_ingredient'] ?? '')),
                 trim((string)($post['group'] ?? 'Nhi khoa')),
                 trim((string)($post['default_unit'] ?? 'Gói')),
+                $dosageForm,
                 trim((string)($post['default_usage'] ?? '')),
-                (float)($post['price_sell'] ?? 0),
                 $id,
             ]
         );
+
+        $priceScheduled = false;
+        $schedInfo = null;
+        if (abs($newPrice - $oldPrice) >= 0.01) {
+            $schedInfo = self::schedulePriceChange('medication', $id, $oldPrice, $newPrice);
+            $priceScheduled = true;
+        } else {
+            self::cancelScheduledPriceChange('medication', $id);
+        }
+
+        WorkflowStore::bumpSyncTick('catalog_updated');
+        return [
+            'ok' => true,
+            'price_scheduled' => $priceScheduled,
+            'effective_date' => $schedInfo['effective_date'] ?? null,
+            'effective_date_vn' => $schedInfo['effective_date_vn'] ?? null,
+            'medication' => self::getMedicationById($id),
+        ];
     }
 
     public static function importMedicationLot(array $post): void
@@ -2137,11 +2569,26 @@ class ClinicService
 
     public static function saveSettings(array $post): void
     {
+        $prevSettings = self::getSettings();
+        $oldExamFee = (float)($prevSettings['exam_fee'] ?? 200000);
         $defaults = self::defaultSettings();
         foreach ($defaults as $k => $v) {
             if (array_key_exists($k, $post)) {
                 $val = is_bool($post[$k]) ? ($post[$k] ? '1' : '0') : trim((string)$post[$k]);
                 self::upsertSetting($k, $val);
+            }
+        }
+        if (array_key_exists('exam_fee', $post) && $post['exam_fee'] !== '') {
+            $newExamFee = max(0.0, (float)$post['exam_fee']);
+            if (abs($newExamFee - $oldExamFee) > 0.01) {
+                // Giữ nguyên exam_fee hôm nay, hẹn 00:00 ngày mai áp dụng cho DV_KHAMNHI & exam_fee
+                self::upsertSetting('exam_fee', (string)$oldExamFee);
+                $examSrv = Database::fetchOne(
+                    "SELECT ma_dich_vu_id, don_gia_niem_yet FROM danh_muc_dich_vu WHERE ma_ky_hieu_dich_vu='DV_KHAMNHI' OR ma_dich_vu_id=1 ORDER BY (ma_ky_hieu_dich_vu='DV_KHAMNHI') DESC LIMIT 1"
+                );
+                if ($examSrv) {
+                    self::schedulePriceChange('service', (int)$examSrv['ma_dich_vu_id'], (float)$examSrv['don_gia_niem_yet'], $newExamFee);
+                }
             }
         }
         // Mã ngân hàng chọn qua dropdown chuẩn hoá cả nhãn hiển thị "vietqr_bank" theo đúng

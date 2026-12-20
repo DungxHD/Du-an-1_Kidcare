@@ -53,6 +53,9 @@ $filteredStaff = array_values(array_filter($staffList, fn($s) => !ClinicService:
                                 </td>
                                 <td class="px-3.5 py-3.5 text-xs">
                                     <div class="font-semibold text-secondary"><?= htmlspecialchars($roleDisplay) ?></div>
+                                    <?php if (($st['role'] ?? '') === 'doctor'): ?>
+                                        <div class="text-[11px] text-slate-500 mt-0.5">Phí khám: <strong class="text-accent"><?= formatMoney((float)($st['exam_fee'] ?? 200000)) ?></strong></div>
+                                    <?php endif; ?>
                                 </td>
                                 <td class="px-3.5 py-3.5 whitespace-nowrap">
                                     <span class="px-2.5 py-1 rounded-full text-xs font-bold border <?= $isAct ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-red-50 text-red-700 border-red-200' ?>">
@@ -61,9 +64,10 @@ $filteredStaff = array_values(array_filter($staffList, fn($s) => !ClinicService:
                                 </td>
                                 <td class="px-3.5 py-3.5 text-right">
                                     <div class="flex flex-wrap justify-end gap-1.5">
-                                        <button type="button" <?= ClinicService::permLockAttr('adm_staff_edit', 'Sửa thông tin nhân viên') ?> onclick='kcOpenEditStaff(<?= json_encode($st, JSON_UNESCAPED_UNICODE) ?>)' class="px-2.5 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold">Sửa</button>
+                                        <button type="button" <?= ClinicService::permLockAttr('adm_staff_edit', 'Sửa thông tin nhân viên') ?> onclick="kcOpenEditStaff(<?= json_attr($st) ?>)" class="px-2.5 py-1.5 rounded-xl border border-dominant-border text-xs font-semibold">Sửa</button>
                                         <?php if (empty($st['is_super_admin'])): ?>
                                             <form method="POST" action="index.php?page=admin&action=staff" class="inline">
+                                                <?= csrf_field() ?>
                                                 <input type="hidden" name="staff_action" value="toggle_status">
                                                 <input type="hidden" name="id" value="<?= (int)$st['id'] ?>">
                                                 <button type="submit" <?= ClinicService::permLockAttr('adm_staff_lock', 'Khóa / Mở khóa nhân viên') ?> class="px-2.5 py-1.5 rounded-xl border <?= $isAct ? 'border-amber-200 text-amber-700' : 'border-emerald-200 text-emerald-700' ?> text-xs font-bold">
@@ -83,6 +87,7 @@ $filteredStaff = array_values(array_filter($staffList, fn($s) => !ClinicService:
     <?php elseif ($tab === 'shifts'): ?>
         <?php $doctorsOnly = array_values(array_filter($staffList, fn($s) => $s['role'] === 'doctor')); ?>
         <form method="POST" action="index.php?page=admin&action=staff" class="bg-white rounded-3xl p-6 border border-dominant-border shadow-sm space-y-5">
+            <?= csrf_field() ?>
             <input type="hidden" name="staff_action" value="save_shifts">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -141,6 +146,7 @@ $filteredStaff = array_values(array_filter($staffList, fn($s) => !ClinicService:
             <button type="button" data-modal-close="modal-add-staff" class="p-1 rounded-xl hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
         <form method="POST" action="index.php?page=admin&action=staff" class="space-y-3 text-xs">
+            <?= csrf_field() ?>
             <input type="hidden" name="staff_action" value="add">
             <div><label class="font-bold block mb-1">Họ và Tên *</label><input type="text" name="full_name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <div><label class="font-bold block mb-1">Số điện thoại *</label><input type="tel" name="phone" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
@@ -148,7 +154,8 @@ $filteredStaff = array_values(array_filter($staffList, fn($s) => !ClinicService:
                 <label class="font-bold block mb-1">Mật khẩu <span class="font-normal text-slate-400">(tối thiểu 6 ký tự — bỏ trống mặc định 123456)</span></label>
                 <input type="password" name="password" minlength="6" placeholder="Để trống nếu dùng mặc định 123456" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm">
             </div>
-            <div><label class="font-bold block mb-1">Vai trò</label><select name="role" id="as-role" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="doctor">Bác sĩ Nhi khoa</option><option value="staff">Nhân viên Lễ tân / Dược</option><option value="admin">Quản trị viên</option></select></div>
+            <div><label class="font-bold block mb-1">Vai trò</label><select name="role" id="as-role" onchange="kcToggleStaffExamFee('as')" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="doctor">Bác sĩ Nhi khoa</option><option value="staff">Nhân viên Lễ tân / Dược</option><option value="admin">Quản trị viên</option></select></div>
+            <div id="as-fee-wrap"><label class="font-bold block mb-1">Phí khám niêm yết (VNĐ)</label><input type="number" name="exam_fee" id="as-fee" min="0" step="1000" value="<?= (int)round((float)(ClinicService::getSettings()['exam_fee'] ?? 200000)) ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <button type="submit" class="w-full py-3 rounded-2xl bg-accent text-white font-bold text-sm cursor-pointer">Tạo Tài Khoản</button>
         </form>
     </div>
@@ -162,13 +169,15 @@ $filteredStaff = array_values(array_filter($staffList, fn($s) => !ClinicService:
             <button type="button" data-modal-close="modal-edit-staff" class="p-1 rounded-xl hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
         <form method="POST" action="index.php?page=admin&action=staff" class="space-y-3 text-xs">
+            <?= csrf_field() ?>
             <input type="hidden" name="staff_action" value="update">
             <input type="hidden" name="id" id="es-id">
             <div><label class="font-bold block mb-1">Họ và Tên</label><input type="text" name="full_name" id="es-name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <div class="grid grid-cols-2 gap-3">
                 <div><label class="font-bold block mb-1">Số điện thoại</label><input type="tel" name="phone" id="es-phone" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
-                <div><label class="font-bold block mb-1">Vai trò</label><select name="role" id="es-role" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="doctor">Bác sĩ Nhi khoa</option><option value="staff">Nhân viên Lễ tân / Dược</option><option value="admin">Quản trị viên</option></select></div>
+                <div><label class="font-bold block mb-1">Vai trò</label><select name="role" id="es-role" onchange="kcToggleStaffExamFee('es')" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm bg-white"><option value="doctor">Bác sĩ Nhi khoa</option><option value="staff">Nhân viên Lễ tân / Dược</option><option value="admin">Quản trị viên</option></select></div>
             </div>
+            <div id="es-fee-wrap"><label class="font-bold block mb-1">Phí khám niêm yết (VNĐ)</label><input type="number" name="exam_fee" id="es-fee" min="0" step="1000" value="200000" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <div>
                 <label class="font-bold block mb-1">Mật khẩu mới <span class="font-normal text-slate-400">(tùy chọn)</span></label>
                 <input type="password" name="password" id="es-password" minlength="6" placeholder="Để trống nếu giữ nguyên" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm">
@@ -179,12 +188,23 @@ $filteredStaff = array_values(array_filter($staffList, fn($s) => !ClinicService:
 </div>
 
 <script>
+function kcToggleStaffExamFee(prefix) {
+    const roleEl = document.getElementById(prefix + '-role');
+    const wrap = document.getElementById(prefix + '-fee-wrap');
+    const inp = document.getElementById(prefix + '-fee');
+    const isDoc = roleEl && roleEl.value === 'doctor';
+    if (wrap) wrap.classList.toggle('hidden', !isDoc);
+    if (inp) inp.disabled = !isDoc;
+}
 function kcOpenEditStaff(st) {
     document.getElementById('es-id').value = st.id;
     document.getElementById('es-name').value = st.full_name;
     document.getElementById('es-phone').value = st.phone;
     document.getElementById('es-role').value = ['doctor', 'staff', 'admin'].includes(st.role) ? st.role : 'staff';
+    document.getElementById('es-fee').value = Math.round(Number(st.exam_fee || 200000));
     document.getElementById('es-password').value = '';
+    kcToggleStaffExamFee('es');
     openModal('modal-edit-staff');
 }
+document.addEventListener('DOMContentLoaded', () => kcToggleStaffExamFee('as'));
 </script>

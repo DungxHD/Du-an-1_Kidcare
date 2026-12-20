@@ -97,6 +97,7 @@ $patients = $patients ?? [];
                                         <button type="button" <?= ClinicService::permLockAttr('adm_customers_account_edit', 'Sửa & đổi mật khẩu tài khoản') ?> onclick='kcEditCust(<?= json_encode($safeAccount, JSON_UNESCAPED_UNICODE) ?>)' class="px-2.5 py-1.5 rounded-xl border border-dominant-border hover:bg-secondary-light text-xs font-semibold cursor-pointer">Sửa</button>
                                         <button type="button" <?= ClinicService::permLockAttr('adm_customers_account_edit', 'Sửa & đổi mật khẩu tài khoản') ?> onclick='kcOpenCustPasswordModal(<?= json_encode(["id" => (int)$cu["id"], "full_name" => $cu["full_name"], "phone" => $cu["phone"]], JSON_UNESCAPED_UNICODE) ?>)' class="px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100 text-xs font-bold cursor-pointer">Đổi mật khẩu</button>
                                         <form method="POST" action="index.php?page=admin&action=customers&tab=accounts" class="inline">
+                                            <?= csrf_field() ?>
                                             <input type="hidden" name="customer_action" value="toggle_status">
                                             <input type="hidden" name="return_tab" value="accounts">
                                             <input type="hidden" name="id" value="<?= (int)$cu['id'] ?>">
@@ -223,6 +224,7 @@ $patients = $patients ?? [];
             <button type="button" data-modal-close="modal-add-cust" class="p-1 rounded-xl hover:bg-slate-100 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
         <form method="POST" action="index.php?page=admin&action=customers&tab=accounts" class="space-y-3 text-xs">
+            <?= csrf_field() ?>
             <input type="hidden" name="customer_action" value="add_customer">
             <input type="hidden" name="return_tab" value="accounts">
             <div><label class="font-bold block mb-1">Họ tên *</label><input type="text" name="full_name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
@@ -250,6 +252,7 @@ $patients = $patients ?? [];
             <button type="button" data-modal-close="modal-edit-cust" class="p-1 rounded-xl hover:bg-slate-100 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
         <form method="POST" action="index.php?page=admin&action=customers&tab=accounts" class="space-y-3 text-xs">
+            <?= csrf_field() ?>
             <input type="hidden" name="customer_action" value="update_customer">
             <input type="hidden" name="return_tab" value="accounts">
             <input type="hidden" name="id" id="ec-id">
@@ -275,6 +278,7 @@ $patients = $patients ?? [];
         </div>
         <div id="cp-acc-info" class="p-3 rounded-2xl bg-dominant-bg border border-dominant-border text-xs text-slate-700 font-semibold"></div>
         <form method="POST" action="index.php?page=admin&action=customers&tab=accounts" class="space-y-3 text-xs" onsubmit="return kcValidateCustPwForm()">
+            <?= csrf_field() ?>
             <input type="hidden" name="customer_action" value="change_password">
             <input type="hidden" name="return_tab" value="accounts">
             <input type="hidden" name="id" id="cp-id">
@@ -294,6 +298,7 @@ $patients = $patients ?? [];
             <button type="button" data-modal-close="modal-add-child-profile" class="p-1 rounded-xl hover:bg-slate-100 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
         <form method="POST" action="index.php?page=admin&action=customers&tab=profiles" class="space-y-3 text-xs">
+            <?= csrf_field() ?>
             <input type="hidden" name="customer_action" value="add_child">
             <input type="hidden" name="return_tab" value="profiles">
             <div><label class="font-bold block mb-1">Họ tên Bé *</label><input type="text" name="name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
@@ -325,6 +330,7 @@ $patients = $patients ?? [];
             <button type="button" data-modal-close="modal-edit-child-profile" class="p-1 rounded-xl hover:bg-slate-100 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
         <form method="POST" action="index.php?page=admin&action=customers&tab=profiles" class="space-y-3 text-xs">
+            <?= csrf_field() ?>
             <input type="hidden" name="customer_action" value="update_child">
             <input type="hidden" name="return_tab" value="profiles">
             <input type="hidden" name="child_id" id="ep-id">
@@ -345,6 +351,7 @@ $patients = $patients ?? [];
             <button type="submit" <?= ClinicService::permLockAttr('adm_customers_profile_manage', 'Quản lý hồ sơ bệnh nhi') ?> class="w-full py-3 rounded-2xl bg-secondary hover:bg-secondary-dark text-white font-bold text-sm cursor-pointer">Lưu Thay Đổi Hồ Sơ</button>
         </form>
         <form id="ep-delete-form" method="POST" action="index.php?page=admin&action=customers&tab=profiles" onsubmit="return confirm('Xác nhận xóa hồ sơ bệnh nhi này?');" class="hidden pt-2 border-t border-dominant-border">
+            <?= csrf_field() ?>
             <input type="hidden" name="customer_action" value="delete_child">
             <input type="hidden" name="return_tab" value="profiles">
             <input type="hidden" name="customer_id" value="0">

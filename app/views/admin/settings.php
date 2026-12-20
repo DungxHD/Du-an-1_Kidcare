@@ -8,12 +8,14 @@
             <a href="index.php?page=admin&action=settings&tab=notify" class="px-4 py-2 rounded-xl text-xs font-bold <?= $tab === 'notify' ? 'bg-secondary text-white' : 'bg-dominant-bg text-slate-600' ?>">SMS / Zalo ZNS</a>
         </div>
         <form method="POST" action="index.php?page=admin&action=settings" onsubmit="return confirm('Khôi phục cài đặt mặc định?')">
+            <?= csrf_field() ?>
             <input type="hidden" name="settings_action" value="reset"><input type="hidden" name="return_tab" value="<?= htmlspecialchars($tab) ?>">
             <button type="submit" class="px-4 py-2 rounded-xl border border-dominant-border text-xs font-bold text-slate-600 hover:bg-slate-100">Khôi phục mặc định</button>
         </form>
     </div>
 
     <form method="POST" action="index.php?page=admin&action=settings" class="bg-white rounded-3xl p-6 sm:p-8 border border-dominant-border shadow-sm space-y-5 max-w-3xl text-xs">
+        <?= csrf_field() ?>
         <input type="hidden" name="settings_action" value="save">
         <input type="hidden" name="return_tab" value="<?= htmlspecialchars($tab) ?>">
 

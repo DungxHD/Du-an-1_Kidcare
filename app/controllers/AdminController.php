@@ -311,14 +311,44 @@ class AdminController
     {
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $act = $_POST['med_action'] ?? '';
+            $isAjax = !empty($_GET['ajax']) || !empty($_POST['ajax'])
+                || str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json')
+                || strtolower((string)($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest';
             if ($act === 'add_med') {
                 $this->requirePerm('adm_pharmacy_add');
                 ClinicService::addMedication($_POST);
                 $this->redirect('pharmacy', ['msg' => 'med_added']);
             } elseif ($act === 'update_med') {
                 $this->requirePerm('adm_pharmacy_edit');
-                ClinicService::updateMedication($_POST);
-                $this->redirect('pharmacy', ['msg' => 'med_updated']);
+                $res = ClinicService::updateMedication($_POST);
+                if ($isAjax) {
+                    $ok = !empty($res['ok']);
+                    $msgText = !$ok
+                        ? ($res['error'] ?? 'Không thể cập nhật thông tin thuốc.')
+                        : (!empty($res['price_scheduled'])
+                            ? 'Đã lưu thông tin thuốc. Giá bán mới sẽ tự động áp dụng từ 00:00 ngày ' . ($res['effective_date_vn'] ?? 'mai') . ' (giữ nguyên giá hôm nay & lịch sử cũ).'
+                            : 'Đã cập nhật thông tin thuốc thành công.');
+                    jsonResponse([
+                        'success' => $ok,
+                        'message' => $msgText,
+                        'price_scheduled' => !empty($res['price_scheduled']),
+                        'effective_date_vn' => $res['effective_date_vn'] ?? null,
+                        'medication' => $res['medication'] ?? null,
+                    ], $ok ? 200 : 400);
+                }
+                $this->redirect('pharmacy', ['msg' => !empty($res['price_scheduled']) ? 'med_price_scheduled' : 'med_updated']);
+            } elseif ($act === 'cancel_scheduled_price') {
+                $this->requirePerm('adm_pharmacy_edit');
+                $medId = (int)($_POST['id'] ?? 0);
+                ClinicService::cancelScheduledPriceChange('medication', $medId);
+                if ($isAjax) {
+                    jsonResponse([
+                        'success' => true,
+                        'message' => 'Đã hủy lịch hẹn đổi giá bán thuốc cho ngày mai.',
+                        'medication' => ClinicService::getMedicationById($medId),
+                    ]);
+                }
+                $this->redirect('pharmacy', ['msg' => 'price_schedule_cancelled']);
             } elseif ($act === 'import_lot') {
                 $this->requirePerm('adm_pharmacy_import');
                 ClinicService::importMedicationLot($_POST);
@@ -387,14 +417,44 @@ class AdminController
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $act = $_POST['catalog_action'] ?? '';
             $tab = $_POST['return_tab'] ?? $tab;
+            $isAjax = !empty($_GET['ajax']) || !empty($_POST['ajax'])
+                || str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json')
+                || strtolower((string)($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest';
             if ($act === 'add_service') {
                 $this->requirePerm('adm_services_add');
                 ClinicService::addService($_POST);
                 $this->redirect('services', ['tab' => 'services', 'msg' => 'srv_added']);
             } elseif ($act === 'update_service') {
                 $this->requirePerm('adm_services_edit');
-                ClinicService::updateService($_POST);
-                $this->redirect('services', ['tab' => 'services', 'msg' => 'srv_updated']);
+                $res = ClinicService::updateService($_POST);
+                if ($isAjax) {
+                    $ok = !empty($res['ok']);
+                    $msgText = !$ok
+                        ? ($res['error'] ?? 'Không thể cập nhật dịch vụ.')
+                        : (!empty($res['price_scheduled'])
+                            ? 'Đã lưu dịch vụ. Đơn giá mới sẽ tự động áp dụng từ 00:00 ngày ' . ($res['effective_date_vn'] ?? 'mai') . ' (giữ nguyên giá hôm nay & lịch sử cũ).'
+                            : 'Đã cập nhật thông tin dịch vụ thành công.');
+                    jsonResponse([
+                        'success' => $ok,
+                        'message' => $msgText,
+                        'price_scheduled' => !empty($res['price_scheduled']),
+                        'effective_date_vn' => $res['effective_date_vn'] ?? null,
+                        'service' => $res['service'] ?? null,
+                    ], $ok ? 200 : 400);
+                }
+                $this->redirect('services', ['tab' => 'services', 'msg' => !empty($res['price_scheduled']) ? 'srv_price_scheduled' : 'srv_updated']);
+            } elseif ($act === 'cancel_scheduled_price') {
+                $this->requirePerm('adm_services_edit');
+                $srvId = (int)($_POST['id'] ?? 0);
+                ClinicService::cancelScheduledPriceChange('service', $srvId);
+                if ($isAjax) {
+                    jsonResponse([
+                        'success' => true,
+                        'message' => 'Đã hủy lịch hẹn đổi giá dịch vụ cho ngày mai.',
+                        'service' => ClinicService::getServiceById($srvId),
+                    ]);
+                }
+                $this->redirect('services', ['tab' => 'services', 'msg' => 'price_schedule_cancelled']);
             } elseif ($act === 'toggle_service') {
                 $this->requirePerm('adm_services_edit');
                 ClinicService::toggleService((int)($_POST['id'] ?? 0));

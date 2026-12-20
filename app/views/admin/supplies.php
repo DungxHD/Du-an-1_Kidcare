@@ -30,12 +30,14 @@
                             <td class="px-3.5 py-3.5 font-bold text-accent whitespace-nowrap"><?= formatMoney($sp['price']) ?></td>
                             <td class="px-3.5 py-3.5 whitespace-nowrap"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold whitespace-nowrap <?= $sp['active'] ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500' ?>"><?= $sp['active'] ? 'Đang dùng' : 'Ngưng dùng' ?></span></td>
                             <td class="px-4 py-3.5 text-right whitespace-nowrap space-x-1">
-                                <button type="button" <?= ClinicService::permLockAttr('adm_services_edit', 'Sửa & bật/tắt vật tư') ?> onclick='kcEditSupply(<?= json_encode($sp, JSON_UNESCAPED_UNICODE) ?>)' class="px-2.5 py-1 rounded-xl border border-dominant-border text-xs font-semibold">Sửa</button>
+                                <button type="button" <?= ClinicService::permLockAttr('adm_services_edit', 'Sửa & bật/tắt vật tư') ?> onclick="kcEditSupply(<?= json_attr($sp) ?>)" class="px-2.5 py-1 rounded-xl border border-dominant-border text-xs font-semibold">Sửa</button>
                                 <form method="POST" action="index.php?page=admin&action=supplies" class="inline">
+                                    <?= csrf_field() ?>
                                     <input type="hidden" name="catalog_action" value="toggle_supply"><input type="hidden" name="id" value="<?= (int)$sp['id'] ?>">
                                     <button type="submit" <?= ClinicService::permLockAttr('adm_services_edit', 'Sửa & bật/tắt vật tư') ?> class="px-2.5 py-1 rounded-xl border border-dominant-border text-xs font-semibold"><?= $sp['active'] ? 'Tắt' : 'Bật' ?></button>
                                 </form>
                                 <form method="POST" action="index.php?page=admin&action=supplies" class="inline" onsubmit="return confirm('Xóa vật tư này?')">
+                                    <?= csrf_field() ?>
                                     <input type="hidden" name="catalog_action" value="delete_supply"><input type="hidden" name="id" value="<?= (int)$sp['id'] ?>">
                                     <button type="submit" <?= ClinicService::permLockAttr('adm_services_delete', 'Xóa vật tư') ?> class="px-2.5 py-1 rounded-xl border border-red-200 text-red-600 text-xs font-bold">Xóa</button>
                                 </form>
@@ -53,6 +55,7 @@
     <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-dominant-border">
         <div class="flex items-center justify-between"><h3 class="font-display font-bold text-lg text-secondary">Thêm Vật Tư Tiêu Hao</h3><button type="button" data-modal-close="modal-add-sup" class="p-1"><i data-lucide="x" class="w-5 h-5"></i></button></div>
         <form method="POST" action="index.php?page=admin&action=supplies" class="space-y-3 text-xs">
+            <?= csrf_field() ?>
             <input type="hidden" name="catalog_action" value="add_supply">
             <div><label class="font-bold block mb-1">Tên vật tư *</label><input type="text" name="name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <div class="grid grid-cols-2 gap-3">
@@ -72,6 +75,7 @@
     <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-dominant-border">
         <div class="flex items-center justify-between"><h3 class="font-display font-bold text-lg text-secondary">Sửa Vật Tư Y Tế</h3><button type="button" data-modal-close="modal-edit-sup" class="p-1"><i data-lucide="x" class="w-5 h-5"></i></button></div>
         <form method="POST" action="index.php?page=admin&action=supplies" class="space-y-3 text-xs">
+            <?= csrf_field() ?>
             <input type="hidden" name="catalog_action" value="update_supply"><input type="hidden" name="id" id="esp-id">
             <div><label class="font-bold block mb-1">Tên vật tư</label><input type="text" name="name" id="esp-name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
             <div class="grid grid-cols-2 gap-3">

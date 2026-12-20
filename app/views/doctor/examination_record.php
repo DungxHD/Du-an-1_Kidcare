@@ -143,7 +143,7 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                                 <div class="min-w-0 flex-1">
                                     <div class="font-bold text-slate-800 truncate" title="<?= htmlspecialchars($sp['name']) ?>"><?= htmlspecialchars($sp['name']) ?></div>
                                     <div class="text-[11px] <?= $spStock <= 0 ? 'text-rose-600 font-bold' : 'text-slate-500' ?>">
-                                        <?= formatMoney($sp['price']) ?> · Kho: <strong><?= $spStock ?></strong><?= $spStock <= 0 ? ' (Hết tồn!)' : '' ?>
+                                        Miễn phí kèm dịch vụ · Kho: <strong><?= $spStock ?></strong><?= $spStock <= 0 ? ' (Hết tồn!)' : '' ?>
                                     </div>
                                     <span id="sup-badge-<?= $spId ?>" class="hidden inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold"></span>
                                 </div>
@@ -208,7 +208,7 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                     </div>
                     <div class="flex items-center justify-between text-slate-600">
                         <span>Vật tư đi kèm</span>
-                        <strong id="step2-sup-sum" class="text-accent-teal">0 đ</strong>
+                        <strong id="step2-sup-sum" class="text-accent-teal">0 đ (Miễn phí)</strong>
                     </div>
                     <div class="flex items-center justify-between font-display font-extrabold text-sm text-accent pt-1 border-t border-dominant-border/60">
                         <span>Tổng cộng Bước 2</span>
@@ -335,8 +335,8 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                                 </div>
                                 <?php if (empty($isLocked)): ?>
                                     <div id="cls-edit-<?= (int)$sid ?>" class="space-y-1.5 hidden">
-                                        <textarea id="cls-result-<?= (int)$sid ?>" name="cls_results[<?= (int)$sid ?>]" rows="1" placeholder="Kết quả..." class="kc-autogrow w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs resize-none overflow-hidden"><?= htmlspecialchars($item['result'] ?? '') ?></textarea>
-                                        <textarea id="cls-note-<?= (int)$sid ?>" name="cls_notes[<?= (int)$sid ?>]" rows="1" placeholder="Dặn dò (tùy chọn)..." class="kc-autogrow w-full px-3 py-1.5 rounded-xl border border-dominant-border bg-white/80 text-[11px] text-slate-600 resize-none overflow-hidden"><?= htmlspecialchars($item['note'] ?? '') ?></textarea>
+                                        <textarea id="cls-result-<?= (int)$sid ?>" name="cls_results[<?= (int)$sid ?>]" rows="1" placeholder="Kết quả..." class="kc-autogrow w-full min-h-[38px] px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs leading-snug resize-none overflow-hidden focus:outline-none focus:border-secondary"><?= htmlspecialchars($item['result'] ?? '') ?></textarea>
+                                        <textarea id="cls-note-<?= (int)$sid ?>" name="cls_notes[<?= (int)$sid ?>]" rows="1" placeholder="Dặn dò (tùy chọn)..." class="kc-autogrow w-full min-h-[38px] px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs leading-snug resize-none overflow-hidden focus:outline-none focus:border-secondary"><?= htmlspecialchars($item['note'] ?? '') ?></textarea>
                                         <button type="button" <?= ClinicService::permLockAttr('doc_exam', 'Lưu kết quả CLS') ?> onclick="kcSaveClsCard(<?= (int)$sid ?>)"
                                                 class="w-full px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition cursor-pointer flex items-center justify-center gap-1.5">
                                             <i data-lucide="check" class="w-3.5 h-3.5"></i> Lưu
@@ -345,8 +345,8 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                                 <?php endif; ?>
                             <?php elseif ($isInProgress): ?>
                                 <div class="space-y-1.5">
-                                    <textarea id="cls-result-<?= (int)$sid ?>" name="cls_results[<?= (int)$sid ?>]" rows="1" placeholder="Kết quả..." class="kc-autogrow w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs resize-none overflow-hidden"><?= htmlspecialchars($item['result'] ?? '') ?></textarea>
-                                    <textarea id="cls-note-<?= (int)$sid ?>" name="cls_notes[<?= (int)$sid ?>]" rows="1" placeholder="Dặn dò (tùy chọn)..." class="kc-autogrow w-full px-3 py-1.5 rounded-xl border border-dominant-border bg-white/80 text-[11px] text-slate-600 resize-none overflow-hidden"><?= htmlspecialchars($item['note'] ?? '') ?></textarea>
+                                    <textarea id="cls-result-<?= (int)$sid ?>" name="cls_results[<?= (int)$sid ?>]" rows="1" placeholder="Kết quả..." class="kc-autogrow w-full min-h-[38px] px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs leading-snug resize-none overflow-hidden focus:outline-none focus:border-secondary"><?= htmlspecialchars($item['result'] ?? '') ?></textarea>
+                                    <textarea id="cls-note-<?= (int)$sid ?>" name="cls_notes[<?= (int)$sid ?>]" rows="1" placeholder="Dặn dò (tùy chọn)..." class="kc-autogrow w-full min-h-[38px] px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs leading-snug resize-none overflow-hidden focus:outline-none focus:border-secondary"><?= htmlspecialchars($item['note'] ?? '') ?></textarea>
                                 </div>
                                 <?php if (empty($isLocked)): ?>
                                     <button type="button" <?= ClinicService::permLockAttr('doc_exam', 'Lưu kết quả CLS') ?> onclick="kcSaveClsCard(<?= (int)$sid ?>)"
@@ -372,8 +372,8 @@ $curDoctorDisplay = trim((string)($currentDoctorName ?? ($patient['doctor'] ?? '
                                             </button>
                                         </div>
                                         <div id="cls-selfexec-<?= (int)$sid ?>" class="space-y-1.5">
-                                            <textarea id="cls-result-<?= (int)$sid ?>" name="cls_results[<?= (int)$sid ?>]" rows="1" placeholder="Kết quả..." class="kc-autogrow w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs resize-none overflow-hidden"></textarea>
-                                            <textarea id="cls-note-<?= (int)$sid ?>" name="cls_notes[<?= (int)$sid ?>]" rows="1" placeholder="Dặn dò (tùy chọn)..." class="kc-autogrow w-full px-3 py-1.5 rounded-xl border border-dominant-border bg-white/80 text-[11px] text-slate-600 resize-none overflow-hidden"></textarea>
+                                            <textarea id="cls-result-<?= (int)$sid ?>" name="cls_results[<?= (int)$sid ?>]" rows="1" placeholder="Kết quả..." class="kc-autogrow w-full min-h-[38px] px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs leading-snug resize-none overflow-hidden focus:outline-none focus:border-secondary"></textarea>
+                                            <textarea id="cls-note-<?= (int)$sid ?>" name="cls_notes[<?= (int)$sid ?>]" rows="1" placeholder="Dặn dò (tùy chọn)..." class="kc-autogrow w-full min-h-[38px] px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs leading-snug resize-none overflow-hidden focus:outline-none focus:border-secondary"></textarea>
                                         </div>
                                     </div>
                                 <?php endif; ?>
@@ -583,16 +583,10 @@ function kcRecalcStep2Totals() {
     document.querySelectorAll('.srv-check:checked').forEach(c => {
         srvSum += Number(c.dataset.price || 0);
     });
-    let supSum = 0;
-    document.querySelectorAll('.sup-qty-input').forEach(c => {
-        const qty = Math.max(0, Number(c.value || 0));
-        if (qty > 0) {
-            supSum += Number(c.dataset.price || 0) * qty;
-        }
-    });
+    // Vật tư tiêu hao đi kèm không tính tiền và không đưa vào hóa đơn
     document.getElementById('step2-srv-sum').textContent = formatMoney(srvSum);
-    document.getElementById('step2-sup-sum').textContent = formatMoney(supSum);
-    document.getElementById('step2-total-sum').textContent = formatMoney(srvSum + supSum);
+    document.getElementById('step2-sup-sum').textContent = '0 đ (Miễn phí)';
+    document.getElementById('step2-total-sum').textContent = formatMoney(srvSum);
 }
 
 function kcSyncClsTracking() {
@@ -646,13 +640,12 @@ function kcSyncClsTracking() {
                     </button>
                 </div>
                 <div id="cls-selfexec-${sid}" class="space-y-1.5">
-                    <textarea id="cls-result-${sid}" name="cls_results[${sid}]" rows="1" placeholder="Kết quả..." class="kc-autogrow w-full px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs resize-none overflow-hidden"></textarea>
-                    <textarea id="cls-note-${sid}" name="cls_notes[${sid}]" rows="1" placeholder="Dặn dò (tùy chọn)..." class="kc-autogrow w-full px-3 py-1.5 rounded-xl border border-dominant-border bg-white/80 text-[11px] text-slate-600 resize-none overflow-hidden"></textarea>
+                    <textarea id="cls-result-${sid}" name="cls_results[${sid}]" rows="1" placeholder="Kết quả..." class="kc-autogrow w-full min-h-[38px] px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs leading-snug resize-none overflow-hidden focus:outline-none focus:border-secondary"></textarea>
+                    <textarea id="cls-note-${sid}" name="cls_notes[${sid}]" rows="1" placeholder="Dặn dò (tùy chọn)..." class="kc-autogrow w-full min-h-[38px] px-3 py-2 rounded-xl border border-dominant-border bg-white text-xs leading-snug resize-none overflow-hidden focus:outline-none focus:border-secondary"></textarea>
                 </div>
             </div>
         `;
         grid.appendChild(card);
-        if (window.kcInitAutoGrow) window.kcInitAutoGrow(card);
     });
 
     const total = grid.querySelectorAll('[id^="cls-card-"]').length;
@@ -660,6 +653,7 @@ function kcSyncClsTracking() {
     if (emptyHint) emptyHint.classList.toggle('hidden', total > 0);
     if (queueLink) queueLink.classList.toggle('hidden', total === 0);
     if (trackingForm) trackingForm.classList.toggle('hidden', total === 0);
+    if (total > 0 && window.kcInitAutoGrow) window.kcInitAutoGrow(grid);
 }
 
 function kcPerformClsRemoval(sid) {

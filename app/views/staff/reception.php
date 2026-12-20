@@ -198,9 +198,7 @@ $medCatalog = array_map(fn($m) => [
                                     default => 'bg-emerald-50 text-emerald-700 border-emerald-200',
                                 };
                         ?>
-                                <tr class="rec-unified-row hover:bg-dominant-bg/40 transition cursor-pointer"
-                                    title="Bấm để xem / sửa thông tin bé"
-                                    onclick="kcOnRecRowClick(event, <?= json_attr(['patient_id' => (int)($q['patient_id'] ?? 0), 'appointment_id' => (int)($q['appointment_id'] ?? 0), 'is_queue' => true, 'patient_name' => $q['patient_name'] ?? '', 'parent_name' => $q['parent_name'] ?? '', 'phone' => $q['phone'] ?? '', 'dob' => $q['dob'] ?? '', 'gender' => $q['gender'] ?? 'Nam']) ?>)"
+                                <tr class="rec-unified-row hover:bg-dominant-bg/40 transition"
                                     data-sections="<?= htmlspecialchars($secsAttr) ?>"
                                     data-wf="<?= htmlspecialchars($wfKey) ?>"
                                     data-shift="<?= htmlspecialchars($shiftKey) ?>"
@@ -256,10 +254,13 @@ $medCatalog = array_map(fn($m) => [
                                 $apWfLbl = $ap['workflow_status_label'] ?? 'Chưa đến';
                                 $missLt08 = !empty($ap['is_placeholder_child']) || empty($ap['dob']);
                                 $missLt09 = empty($ap['vitals_completed']);
+                                $canEditApptRow = in_array($wfKey, ['chua_den', 'da_dat_lich'], true);
                             ?>
-                                <tr class="rec-unified-row hover:bg-dominant-bg/40 transition cursor-pointer"
-                                    title="Bấm để xem / sửa thông tin bé"
-                                    onclick="kcOnRecRowClick(event, <?= json_attr(['patient_id' => (int)($ap['patient_id'] ?? 0), 'appointment_id' => (int)($ap['db_id'] ?? 0), 'is_queue' => false, 'patient_name' => $ap['patient'] ?? '', 'parent_name' => $ap['parent_name'] ?? '', 'phone' => $ap['phone'] ?? '', 'dob' => $ap['dob'] ?? '', 'gender' => $ap['gender'] ?? 'Nam', 'national_id' => $ap['national_id'] ?? '', 'is_placeholder_child' => !empty($ap['is_placeholder_child'])]) ?>)"
+                                <tr class="rec-unified-row hover:bg-dominant-bg/40 transition <?= $canEditApptRow ? 'cursor-pointer' : '' ?>"
+                                    <?php if ($canEditApptRow): ?>
+                                        title="Bấm để xem / sửa thông tin bé"
+                                        onclick="kcOnRecRowClick(event, <?= json_attr(['patient_id' => (int)($ap['patient_id'] ?? 0), 'appointment_id' => (int)($ap['db_id'] ?? 0), 'is_queue' => false, 'can_edit' => true, 'patient_name' => $ap['patient'] ?? '', 'parent_name' => $ap['parent_name'] ?? '', 'phone' => $ap['phone'] ?? '', 'dob' => $ap['dob'] ?? '', 'gender' => $ap['gender'] ?? 'Nam', 'national_id' => $ap['national_id'] ?? '', 'is_placeholder_child' => !empty($ap['is_placeholder_child'])]) ?>)"
+                                    <?php endif; ?>
                                     data-sections="<?= htmlspecialchars($secsAttr) ?>"
                                     data-wf="<?= htmlspecialchars($wfKey) ?>"
                                     data-shift="<?= htmlspecialchars($shiftKey) ?>"
@@ -594,6 +595,9 @@ function kcFilterSwapDoctors() {
 }
 
 async function kcOnRecRowClick(event, rowMeta) {
+    if (!rowMeta || rowMeta.is_queue || rowMeta.can_edit === false) {
+        return;
+    }
     if (event && event.target && event.target.closest('button, a, input, select, textarea, label')) {
         return;
     }

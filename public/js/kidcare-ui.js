@@ -12,8 +12,14 @@
 
     function kcAutoGrow(el) {
         if (!el) return;
+        if (el.offsetParent === null) {
+            el.style.height = '';
+            return;
+        }
         el.style.height = 'auto';
-        el.style.height = el.scrollHeight + 'px';
+        if (el.scrollHeight > 0) {
+            el.style.height = Math.max(el.scrollHeight, 38) + 'px';
+        }
     }
 
     function kcInitAutoGrow(root) {

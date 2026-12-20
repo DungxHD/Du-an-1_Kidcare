@@ -76,9 +76,10 @@
         <!-- Medications List -->
         <div class="divide-y divide-dominant-border" id="med-list-container">
             <?php foreach ($medications as $m):
+                $mid = (int)$m['id'];
                 $searchBlob = mb_strtolower(($m['code'] ?? '') . ' ' . ($m['name'] ?? '') . ' ' . ($m['active_ingredient'] ?? '') . ' ' . ($m['group'] ?? ''), 'UTF-8');
             ?>
-                <div class="med-row p-5 space-y-3 hover:bg-dominant-bg/20 transition"
+                <div id="med-card-<?= $mid ?>" class="med-row p-5 space-y-3 hover:bg-dominant-bg/20 transition"
                      data-name="<?= htmlspecialchars(mb_strtolower($m['name'] ?? '', 'UTF-8')) ?>"
                      data-code="<?= htmlspecialchars(mb_strtolower($m['code'] ?? '', 'UTF-8')) ?>"
                      data-search="<?= htmlspecialchars($searchBlob) ?>">
@@ -86,18 +87,25 @@
                         <div>
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="px-2.5 py-0.5 rounded-full bg-secondary-light text-secondary text-xs font-bold"><?= htmlspecialchars($m['code']) ?></span>
-                                <h3 class="font-bold text-base text-slate-900"><?= htmlspecialchars($m['name']) ?></h3>
+                                <h3 id="med-name-<?= $mid ?>" class="font-bold text-base text-slate-900"><?= htmlspecialchars($m['name']) ?></h3>
                                 <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold"><?= count($m['lots']) ?> lô nhập</span>
                             </div>
-                            <div class="text-xs text-slate-500 mt-1">
-                                Hoạt chất: <strong><?= htmlspecialchars($m['active_ingredient']) ?></strong> · Nhóm: <?= htmlspecialchars($m['group']) ?> · Giá bán: <strong class="text-accent"><?= formatMoney($m['price_sell']) ?> / <?= htmlspecialchars($m['default_unit']) ?></strong>
+                            <div class="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                                <span>Hoạt chất: <strong id="med-active-<?= $mid ?>"><?= htmlspecialchars($m['active_ingredient']) ?></strong> · Nhóm: <span id="med-group-<?= $mid ?>"><?= htmlspecialchars($m['group']) ?></span> · Giá bán: <strong id="med-price-<?= $mid ?>" class="text-accent"><?= formatMoney($m['price_sell']) ?> / <?= htmlspecialchars($m['default_unit']) ?></strong></span>
+                                <span id="med-sched-wrap-<?= $mid ?>" class="<?= !empty($m['scheduled_date_vn']) ? '' : 'hidden' ?> inline-flex items-center gap-1.5 text-[11px]">
+                                    <span class="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 font-semibold">
+                                        Từ <span class="med-sched-date"><?= htmlspecialchars((string)($m['scheduled_date_vn'] ?? '')) ?></span>: <strong class="med-sched-price"><?= !empty($m['scheduled_price']) ? formatMoney((float)$m['scheduled_price']) : '' ?></strong>
+                                    </span>
+                                    <button type="button" onclick="kcCancelMedSchedule(<?= $mid ?>)" class="text-rose-600 hover:underline font-bold cursor-pointer">Hủy</button>
+                                </span>
                             </div>
                         </div>
                         <div class="flex items-center gap-2 text-xs">
                             <span class="px-3 py-1 rounded-full font-bold <?= $m['status'] === 'available' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700' ?>">
-                                Tổng tồn: <?= (int)$m['stock_qty'] ?> <?= htmlspecialchars($m['default_unit']) ?>
+                                Tổng tồn: <?= (int)$m['stock_qty'] ?> <span id="med-unit-badge-<?= $mid ?>"><?= htmlspecialchars($m['default_unit']) ?></span>
                             </span>
-                            <button type="button" <?= ClinicService::permLockAttr('adm_pharmacy_import', 'Nhập lô thuốc') ?> onclick="kcOpenImportForMed(<?= (int)$m['id'] ?>, '<?= htmlspecialchars($m['code'], ENT_QUOTES) ?>')" class="px-3 py-1.5 rounded-xl bg-secondary-light hover:bg-secondary text-secondary hover:text-white font-bold transition cursor-pointer">+ Nhập lô</button>
+                            <button type="button" id="med-edit-btn-<?= $mid ?>" <?= ClinicService::permLockAttr('adm_pharmacy_edit', 'Sửa thông tin & giá bán thuốc') ?> onclick="kcOpenEditMed(<?= json_attr($m) ?>)" class="px-3 py-1.5 rounded-xl border border-dominant-border hover:bg-dominant-bg text-slate-700 font-bold transition cursor-pointer">Sửa thuốc / Giá</button>
+                            <button type="button" <?= ClinicService::permLockAttr('adm_pharmacy_import', 'Nhập lô thuốc') ?> onclick="kcOpenImportForMed(<?= $mid ?>, '<?= htmlspecialchars($m['code'], ENT_QUOTES) ?>')" class="px-3 py-1.5 rounded-xl bg-secondary-light hover:bg-secondary text-secondary hover:text-white font-bold transition cursor-pointer">+ Nhập lô</button>
                         </div>
                     </div>
 
@@ -180,6 +188,7 @@
     <div class="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-dominant-border max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between"><h3 class="font-display font-bold text-lg text-secondary">Thêm Thuốc Mới Vào Danh Mục</h3><button type="button" data-modal-close="modal-add-med" class="p-1"><i data-lucide="x" class="w-5 h-5"></i></button></div>
         <form method="POST" action="index.php?page=<?= htmlspecialchars($currentPortal ?? 'admin') ?>&action=pharmacy" class="space-y-3 text-xs">
+            <?= csrf_field() ?>
             <input type="hidden" name="med_action" value="add_med">
             <div class="grid sm:grid-cols-2 gap-3">
                 <div><label class="font-bold block mb-1">Tên thuốc / Biệt dược *</label><input type="text" name="name" required placeholder="VD: Hapacol 250mg, Cefixim..." class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
@@ -232,6 +241,7 @@
     <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-dominant-border">
         <div class="flex items-center justify-between"><h3 class="font-display font-bold text-lg text-secondary">Nhập Lô Thuốc Mới</h3><button type="button" data-modal-close="modal-import-lot" class="p-1"><i data-lucide="x" class="w-5 h-5"></i></button></div>
         <form method="POST" action="index.php?page=<?= htmlspecialchars($currentPortal ?? 'admin') ?>&action=pharmacy" class="space-y-3 text-xs">
+            <?= csrf_field() ?>
             <input type="hidden" name="med_action" value="import_lot">
             <div>
                 <label class="font-bold block mb-1">Chọn thuốc</label>
@@ -260,6 +270,7 @@
     <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-dominant-border">
         <div class="flex items-center justify-between"><h3 class="font-display font-bold text-lg text-secondary">Cập Nhật Lô Thuốc</h3><button type="button" data-modal-close="modal-edit-lot" class="p-1"><i data-lucide="x" class="w-5 h-5"></i></button></div>
         <form method="POST" action="index.php?page=<?= htmlspecialchars($currentPortal ?? 'admin') ?>&action=pharmacy" class="space-y-3 text-xs">
+            <?= csrf_field() ?>
             <input type="hidden" name="med_action" value="update_lot">
             <input type="hidden" name="med_id" id="el-med-id">
             <input type="hidden" name="lot_id" id="el-lot-id">
@@ -274,11 +285,48 @@
     </div>
 </div>
 
+<!-- Edit Medication & Scheduled Price Modal -->
+<div id="modal-edit-med" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-dominant-border max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between">
+            <h3 class="font-display font-bold text-lg text-secondary">Sửa Thông Tin &amp; Giá Bán Thuốc <span id="em-code-lbl" class="text-sm font-semibold text-slate-400"></span></h3>
+            <button type="button" data-modal-close="modal-edit-med" class="p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <form id="form-edit-med" method="POST" action="index.php?page=<?= htmlspecialchars($currentPortal ?? 'admin') ?>&action=pharmacy" class="space-y-3 text-xs">
+            <?= csrf_field() ?>
+            <input type="hidden" name="med_action" value="update_med">
+            <input type="hidden" name="id" id="em-id">
+            <div><label class="font-bold block mb-1">Tên thuốc / Biệt dược *</label><input type="text" name="name" id="em-name" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+            <div class="grid sm:grid-cols-2 gap-3">
+                <div><label class="font-bold block mb-1">Hoạt chất chính *</label><input type="text" name="active_ingredient" id="em-active" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div><label class="font-bold block mb-1">Nhóm thuốc</label><input type="text" name="group" id="em-group" list="med-group-list" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+            </div>
+            <div class="grid grid-cols-3 gap-3">
+                <div><label class="font-bold block mb-1">Đơn vị tính</label><input type="text" name="default_unit" id="em-unit" list="med-unit-list" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+                <div>
+                    <label class="font-bold block mb-1">Dạng bào chế</label>
+                    <select name="dosage_form" id="em-form" class="w-full px-2.5 py-2.5 rounded-xl border border-dominant-border text-xs bg-white">
+                        <option value="BOT_PHA_HON_DICH">Bột pha / Gói</option>
+                        <option value="SIRO_NUOC">Siro / Dung dịch</option>
+                        <option value="VIEN_NEN">Viên nén / Nang</option>
+                        <option value="ONG_UONG">Ống uống / Xịt</option>
+                    </select>
+                </div>
+                <div><label class="font-bold block mb-1">Giá bán mới (VNĐ) *</label><input type="number" name="price_sell" id="em-price" min="0" step="500" required class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm font-bold text-accent"></div>
+            </div>
+            <div><label class="font-bold block mb-1">Hướng dẫn sử dụng mặc định</label><input type="text" name="default_usage" id="em-usage" class="w-full px-3.5 py-2.5 rounded-xl border border-dominant-border text-sm"></div>
+            <p class="text-[11px] text-amber-700 font-medium">Thông tin thuốc cập nhật ngay; nếu thay đổi <strong>Giá bán</strong>, mức giá mới sẽ tự động áp dụng từ <strong>00:00 ngày hôm sau</strong> (giữ nguyên giá hôm nay &amp; đơn/hóa đơn cũ).</p>
+            <button type="submit" id="btn-save-edit-med" class="w-full py-3 rounded-2xl bg-secondary hover:bg-secondary-dark text-white font-bold text-sm cursor-pointer">Lưu Cập Nhật (Không Reload)</button>
+        </form>
+    </div>
+</div>
+
 <!-- Dispose Lot Modal -->
 <div id="modal-dispose-lot" class="kc-modal hidden fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-dominant-border">
         <div class="flex items-center justify-between"><h3 class="font-display font-bold text-lg text-red-700">Xuất Hủy Lô Thuốc — <span id="dl-lot-lbl"></span></h3><button type="button" data-modal-close="modal-dispose-lot" class="p-1"><i data-lucide="x" class="w-5 h-5"></i></button></div>
         <form method="POST" action="index.php?page=<?= htmlspecialchars($currentPortal ?? 'admin') ?>&action=pharmacy" class="space-y-3 text-xs">
+            <?= csrf_field() ?>
             <input type="hidden" name="med_action" value="dispose_lot">
             <input type="hidden" name="med_id" id="dl-med-id">
             <input type="hidden" name="lot_id" id="dl-lot-id">
@@ -394,6 +442,90 @@ function kcSelectLotVariant(medId, idx) {
         p.classList.toggle('hidden', i !== idx);
     });
 }
+
+const kcMedsStore = {};
+function kcOpenEditMed(m) {
+    const cur = kcMedsStore[Number(m.id)] || m;
+    kcMedsStore[Number(cur.id)] = cur;
+    document.getElementById('em-id').value = cur.id;
+    document.getElementById('em-code-lbl').textContent = cur.code ? ('(' + cur.code + ')') : '';
+    document.getElementById('em-name').value = cur.name || '';
+    document.getElementById('em-active').value = cur.active_ingredient || '';
+    document.getElementById('em-group').value = cur.group || 'Nhi khoa';
+    document.getElementById('em-unit').value = cur.default_unit || 'Gói';
+    document.getElementById('em-form').value = cur.dosage_form || 'BOT_PHA_HON_DICH';
+    document.getElementById('em-price').value = cur.scheduled_price !== null && cur.scheduled_price !== undefined ? cur.scheduled_price : (cur.price_sell || 0);
+    document.getElementById('em-usage').value = cur.default_usage || '';
+    openModal('modal-edit-med');
+}
+
+function kcApplyMedDom(m) {
+    if (!m || !m.id) return;
+    const mid = Number(m.id);
+    kcMedsStore[mid] = m;
+    const card = document.getElementById('med-card-' + mid);
+    const nameEl = document.getElementById('med-name-' + mid);
+    const actEl = document.getElementById('med-active-' + mid);
+    const grpEl = document.getElementById('med-group-' + mid);
+    const priceEl = document.getElementById('med-price-' + mid);
+    const unitBadge = document.getElementById('med-unit-badge-' + mid);
+    const schedWrap = document.getElementById('med-sched-wrap-' + mid);
+    if (nameEl) nameEl.textContent = m.name || '';
+    if (actEl) actEl.textContent = m.active_ingredient || '';
+    if (grpEl) grpEl.textContent = m.group || '';
+    if (priceEl) priceEl.textContent = formatMoney(m.price_sell || 0) + ' / ' + (m.default_unit || 'Gói');
+    if (unitBadge) unitBadge.textContent = m.default_unit || 'Gói';
+    if (card) {
+        card.dataset.name = String(m.name || '').toLowerCase();
+        card.dataset.search = [m.code, m.name, m.active_ingredient, m.group].join(' ').toLowerCase();
+    }
+    if (schedWrap) {
+        if (m.scheduled_date_vn && m.scheduled_price !== null && m.scheduled_price !== undefined) {
+            schedWrap.querySelector('.med-sched-date').textContent = m.scheduled_date_vn;
+            schedWrap.querySelector('.med-sched-price').textContent = formatMoney(m.scheduled_price);
+            schedWrap.classList.remove('hidden');
+        } else {
+            schedWrap.classList.add('hidden');
+        }
+    }
+    const editBtn = document.getElementById('med-edit-btn-' + mid);
+    if (editBtn) {
+        editBtn.onclick = () => kcOpenEditMed(kcMedsStore[mid]);
+    }
+}
+
+async function kcCancelMedSchedule(mid) {
+    try {
+        const res = await kcPost('index.php?page=<?= htmlspecialchars($currentPortal ?? 'admin') ?>&action=pharmacy&ajax=1', {
+            med_action: 'cancel_scheduled_price',
+            id: mid,
+            ajax: '1'
+        });
+        if (res.medication) kcApplyMedDom(res.medication);
+        showToast('Đã hủy lịch giá', res.message || 'Đã hủy lịch hẹn đổi giá bán thuốc.', 'info');
+    } catch (err) {
+        showToast('Lỗi', err.message || 'Không thể hủy lịch hẹn đổi giá.', 'error');
+    }
+}
+
+document.getElementById('form-edit-med')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('btn-save-edit-med');
+    const oldTxt = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = 'Đang lưu...'; }
+    try {
+        const fd = new FormData(e.target);
+        fd.set('ajax', '1');
+        const res = await kcPost('index.php?page=<?= htmlspecialchars($currentPortal ?? 'admin') ?>&action=pharmacy&ajax=1', fd);
+        if (res.medication) kcApplyMedDom(res.medication);
+        closeModal('modal-edit-med');
+        showToast('Thành công', res.message || 'Đã cập nhật thông tin thuốc.', 'success');
+    } catch (err) {
+        showToast('Lỗi', err.message || 'Không thể lưu cập nhật thuốc.', 'error');
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = oldTxt; }
+    }
+});
 
 document.addEventListener('DOMContentLoaded', () => {
     kcRenderMedList();
